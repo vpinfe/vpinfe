@@ -231,8 +231,13 @@ class _Blanks(dict):
     should cost one ugly label rather than the page it is on.
     """
 
+    def __init__(self, params: dict[str, Any], quiet: bool = False) -> None:
+        super().__init__(params)
+        self._quiet = quiet
+
     def __missing__(self, key: str) -> str:
-        logger.debug("No value for {%s}", key)
+        if not self._quiet:
+            logger.debug("No value for {%s}", key)
         return "{" + key + "}"
 
 
@@ -276,8 +281,9 @@ def _separator(key: str, language_name: str | None) -> str:
     return str(entry) if entry else t(key)
 
 
-def _fill(entry: Any, params: dict[str, Any], language_name: str | None = None) -> str:
-    return _Filler(language_name).vformat(str(entry), (), _Blanks(params))
+def _fill(entry: Any, params: dict[str, Any], language_name: str | None = None,
+          quiet: bool = False) -> str:
+    return _Filler(language_name).vformat(str(entry), (), _Blanks(params, quiet))
 
 
 def _plural(forms: dict[str, Any], count: Any, language_name: str) -> str:
@@ -313,6 +319,12 @@ def t(key: str, /, **params: Any) -> str:
     and punctuation belong to the translator. Never build a sentence by adding fragments
     together - the join is different in most languages and invisible in this one.
     """
+    return _say(key, params)
+
+
+def _say(key: str, params: dict[str, Any], quiet: bool = False) -> str:
+    """`t`, with `quiet` for a caller that passes no values on purpose and wants each
+    `{slot}` left as written for the receiver to fill."""
     for name in chain():
         entry = _load(name).get(key)
         if entry is None:
@@ -322,7 +334,7 @@ def t(key: str, /, **params: Any) -> str:
         if not entry:
             continue
         try:
-            return _fill(entry, params, name)
+            return _fill(entry, params, name, quiet)
         except (ValueError, IndexError):
             logger.warning("Could not fill %r from %s", key, name)
             return str(entry)
@@ -387,14 +399,16 @@ def under(prefix: str) -> dict[str, Any]:
     """Every entry below a prefix, resolved, with the prefix stripped.
 
     For handing a block of strings to something that wants them all at once - AG Grid's
-    `localeText` is one dictionary, not a lookup per phrase.
+    `localeText` is one dictionary, not a lookup per phrase. An entry with `{slots}` goes
+    out with them unfilled, for whoever receives it to fill.
     """
     out: dict[str, Any] = {}
     dotted = prefix if prefix.endswith(".") else prefix + "."
     for name in reversed(chain()):
         for key, entry in _load(name).items():
             if key.startswith(dotted):
-                out[key[len(dotted):]] = dict(entry) if isinstance(entry, dict) else t(key)
+                out[key[len(dotted):]] = (dict(entry) if isinstance(entry, dict)
+                                          else _say(key, {}, quiet=True))
     return out
 
 
