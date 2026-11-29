@@ -1900,6 +1900,16 @@ class TestParametersMatchTheirTemplate(unittest.TestCase):
                             f"gets {sorted(fills)}")
         self.assertEqual(offenders, [], "a slot nobody fills renders as its own name")
 
+    def test_a_block_sent_whole_leaves_its_slots_without_a_log_line(self) -> None:
+        with self.assertNoLogs("vpinfe.common.i18n", level="DEBUG"):
+            words = i18n.under("frontend")
+        self.assertIn("{name}", words["collection.saved"])
+
+    def test_a_call_that_forgets_a_value_still_says_so(self) -> None:
+        with self.assertLogs("vpinfe.common.i18n", level="DEBUG") as seen:
+            i18n.t("frontend.collection.saved")
+        self.assertIn("No value for {name}", seen.output[0])
+
 
 class TestASlotIsNamedForWhatItHolds(unittest.TestCase):
     """A translator reads the slot's name to know what goes there."""
