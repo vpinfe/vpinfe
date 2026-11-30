@@ -531,7 +531,8 @@ class NoBrowserTests(unittest.TestCase):
             mock.patch.object(ChromiumManager, "launch_window", launch),
             mock.patch.object(chromium_manager.time, "sleep"),
         ):
-            ChromiumManager().launch_all_windows(config)
+            self.manager = ChromiumManager()
+            self.manager.launch_all_windows(config)
         return launch
 
     def test_one_plain_line_says_so_and_no_other_window_is_tried(self) -> None:
@@ -542,6 +543,7 @@ class NoBrowserTests(unittest.TestCase):
         self.assertEqual([record.levelname for record in warnings], ["WARNING"])
         self.assertIsNone(warnings[0].exc_info)
         launch.assert_called_once()
+        self.assertTrue(self.manager.browser_missing)
 
     def test_a_path_with_nothing_there_raises_the_error_that_says_so(self) -> None:
         monitor = types.SimpleNamespace(x=0, y=0, width=800, height=600)

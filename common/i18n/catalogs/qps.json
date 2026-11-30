@@ -6630,6 +6630,7 @@
   "frontend_browser.fix.set_chrome": "Îñšţàŀŀ Ĝööĝŀè Çĥřöɱè, ţĥèñ šèţ Ɓřöŵšèř Þřöĝřàɱ ţö îţ",
   "frontend_browser.fix.no_browser": "Îñšţàŀŀ Ĝööĝŀè Çĥřöɱè, öř šèţ Ɓřöŵšèř Þřöĝřàɱ ţö ţĥè ƀřöŵšèř ýöû ŵàñţ",
   "frontend_browser.fix.use_chrome": "Ĝööĝŀè Çĥřöɱè îš îñšţàŀŀèđ öñ ţĥîš đèṽîçè, àñđ þŀàýš ţĥèɱ",
+  "frontend_browser.setup_waiting": "Šèţûþ îš ŵàîţîñĝ. Öþèñ {url} îñ àñý ƀřöŵšèř ţö ƒîñîšĥ îţ.",
   "grid.andCondition": "ÀÑĐ",
   "grid.applyFilter": "Àþþŀý",
   "grid.ariaChecked": "çĥèçķèđ",

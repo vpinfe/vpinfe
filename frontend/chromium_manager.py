@@ -549,6 +549,8 @@ class ChromiumManager:
         # two shapes this platform answers with.
         self._processes: list[tuple[str, subprocess.Popen[Any], str, Any]] = []
         self._exit_event = threading.Event()
+        # The last launch found no browser to open a window with.
+        self.browser_missing = False
         # Which set of windows a monitor belongs to. Closing the windows moves it on, so
         # a monitor watching the ones that were closed on purpose stays quiet instead of
         # reading their going as a person closing a window.
@@ -666,6 +668,7 @@ class ChromiumManager:
         # list - is launched last and takes focus.
         from frontend.runtime import window_configs
 
+        self.browser_missing = False
         configs = window_configs(iniconfig)
         named = [int(screen) for _, key in configs
                  if (screen := displays.window_screen_id(key).strip())]
@@ -728,6 +731,7 @@ class ChromiumManager:
             except BrowserNotFoundError as missing:
                 # The same browser serves every window, so one line says it for all.
                 logger.warning("No browser, running headless: %s", missing)
+                self.browser_missing = True
                 break
             except Exception:
                 logger.exception("Could not launch the %s window", window_name)
