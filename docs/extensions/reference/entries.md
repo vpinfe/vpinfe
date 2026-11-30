@@ -12,9 +12,15 @@ Adds something to every entry a theme is handed.  See
 
 `ctx.entries.contribute(key, fetch)`.  Required: both.
 
-Answer about one game at a time.  `fetch(game)` receives `{game_id, vps_id, name,
-manufacturer, year, ipdb_id}`, each the effective value, and returns whatever a theme should
-read, or None where there is nothing to say.  Core calls it on its own thread when the wheel
+Answer about one game at a time.  `fetch(game)` receives `{game_id, vps_id,
+discovered_vps_id, name, manufacturer, year, ipdb_id}`, each the effective value except
+`discovered_vps_id`, and returns whatever a theme should read, or None where there is nothing
+to say.  `discovered_vps_id` is the match the scan made, which stays where a person's alternate
+id makes `vps_id` something else.  It is empty where the scan found nothing, including where a
+person picked the entry by hand, and it still holds the scan's guess where a person declared
+the game to be in no catalog, which leaves `vps_id` empty.  A service that files games by the
+catalog's own id sends nothing while `vps_id` is empty, and otherwise files under
+`discovered_vps_id` or, where that is empty, `vps_id`.  Core calls it on its own thread when the wheel
 stops, so it may block.  It must not raise for a game it simply has no answer about.
 
 ```python

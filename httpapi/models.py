@@ -3907,11 +3907,12 @@ class TagMerge(ApiModel):
 
 
 class OwnedRequest(ApiModel):
-    """`keys` says whose ids these are, `vps` or `vpinfe`. `kind` says `game` or `table`;
-    left out, a VPS id may be either."""
+    """`keys` says whose ids these are: `vps`, `vpinfe`, or `vps_base` for a game's VPS entry
+    as it was first matched, which an alternate id does not change. `kind` says `game` or
+    `table`; left out, a VPS id may be either."""
 
     ids: list[str]
-    keys: Literal["vps", "vpinfe"] = "vps"
+    keys: Literal["vps", "vpinfe", "vps_base"] = "vps"
     kind: Literal["", "game", "table"] = ""
 
 

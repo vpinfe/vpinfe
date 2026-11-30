@@ -157,6 +157,19 @@ class WhereTheyLand(DerivedTagCase):
             self.assertEqual(["Kept"], derived_tags.table_tags(self.table(self.afm, "new")))
             self.assertEqual([], derived_tags.table_tags(self.table(self.afm, "old")))
 
+    def test_a_list_of_first_matched_ids_tags_a_game_given_an_alternate_id(self) -> None:
+        moved = _game("moved", "Moved", "moved-first", {"one": "moved-1"}, default="one")
+        assert moved.meta_config is not None
+        moved.meta_config["vpinfe"]["alt_vpsid"] = "moved-alt"
+        kept = [{"key": "challenge/kept", "extension": "challenge", "display_name": "",
+                 "list": "kept", "title": "Kept", "base": "", "tag": "Kept",
+                 "field": "id", "keys": "vps_entry_base", "ids": ["moved-first"],
+                 "read_at": "", "stale": False, "error": ""}]
+        with patch.object(derived_tags, "declared", return_value=kept):
+            derived_tags.forget()
+            self.assertEqual(["Kept"], derived_tags.game_tags(moved))
+            self.assertEqual([], derived_tags.game_tags(self.mm))
+
     def test_the_tags_list_counts_them_and_names_their_source(self) -> None:
         self.week(machines="mm-entry", releases="afm-1-3")
         self.read()

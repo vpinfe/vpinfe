@@ -2346,7 +2346,7 @@ class Library:
         return said.get("owned") or {}, said.get("other_versions") or {}
 
     def owned_as(self, ids: list[str], keys: str = "vps", kind: str = "") -> dict[str, Any]:
-        """`owned` whole, for ids of `keys` (`vps` or `vpinfe`) and a `kind` (`game`,
+        """`owned` whole, for ids of `keys` (`vps`, `vps_base` or `vpinfe`) and a `kind` (`game`,
         `table`, or "" for a VPS id of either): what the library holds, the other versions
         it holds, and what VPSdb calls an id it does not (`known`)."""
         return self._client.owned(ids, keys, kind)

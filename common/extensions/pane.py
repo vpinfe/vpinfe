@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .accounts import scrubbed
-from .context import ID_KEYS
+from .context import ID_KEYS, id_keys_of
 from .fields import PATH_KINDS, SETTINGS_TYPES, number_text, ticked
 from .pictures import is_openable
 
@@ -107,9 +107,9 @@ def _fact(one: Any, where: str) -> dict:
         raise PaneError("error.extensions.pane_link", what=f"{where} fact")
     keys = str(fact.get("keys") or ID_KEYS[0])
     if kind in LIBRARY_FACTS:
-        if keys not in ID_KEYS:
+        if keys not in id_keys_of(kind):
             raise PaneError("error.extensions.pane_shape", what=f"{where} fact keys",
-                            need=f"one of {', '.join(ID_KEYS)}")
+                            need=f"one of {', '.join(id_keys_of(kind))}")
     elif any(fact.get(own) is not None for own in ("says", "keys", "picture")):
         raise PaneError("error.extensions.pane_own", what=f"{where} fact")
     return {"label": _text(fact, "label", f"{where} fact"), "value": value, "kind": kind,

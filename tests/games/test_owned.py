@@ -16,17 +16,20 @@ CATALOG = [{"id": "vps-afm", "tableFiles": [
                             "urls": []}]}]
 
 
-def _game(game_id: str, vps_id: str, release: str = ""):
+def _game(game_id: str, vps_id: str, release: str = "", **vpinfe: object):
     tables = {"t1": {"id": "t1", "filename": f"{game_id}.vpx", "version": "1.2",
                      **({"source": {"vps_file_id": release}} if release else {})}}
-    info = game_info(game_id, vps_id=vps_id, game_id=game_id, tables=tables)
+    info = game_info(game_id, vps_id=vps_id, game_id=game_id, tables=tables, vpinfe=vpinfe)
     return fake_game(f"/nowhere/{game_id}", game_id, meta=info)
 
 
 class Owned(TempTree):
     def setUp(self) -> None:
         super().setUp()
-        games = [_game("afm", "vps-afm", release="rel-afm-vpw"), _game("mm", "vps-mm")]
+        games = [_game("afm", "vps-afm", release="rel-afm-vpw"), _game("mm", "vps-mm"),
+                 _game("moved", "vps-first", alt_vpsid="vps-alt"),
+                 _game("picked", "", alt_vpsid="vps-pick"),
+                 _game("none", "vps-guess", alt_vpsid=None)]
         patcher = patch("common.games.game_repository.all_games", lambda: games)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -75,6 +78,31 @@ class Owned(TempTree):
         self.assertEqual({"afm": ""}, {one: held["table_id"] for one, held in games.items()})
         self.assertEqual({"t1"}, set(tables))
         self.assertEqual("afm", tables["t1"]["game_id"])
+
+    def test_an_alternate_id_answers_for_the_entry_in_force_and_not_the_first_match(self) -> None:
+        said = self._said(["vps-first", "vps-alt"], kind="game")["owned"]
+
+        self.assertEqual({"vps-alt"}, set(said))
+
+    def test_a_base_id_finds_a_game_by_the_entry_it_was_first_matched_to(self) -> None:
+        said = self._said(["vps-first", "vps-alt", "vps-pick", "vps-guess"],
+                          keys="vps_base", kind="game")["owned"]
+
+        self.assertEqual({"vps-first": "moved", "vps-pick": "picked"},
+                         {one: held["game_id"] for one, held in said.items()})
+
+    def test_a_base_id_is_still_told_apart_from_an_id_vpsdb_does_not_know(self) -> None:
+        said = self._said(["vps-taf"], keys="vps_base", kind="game")
+
+        self.assertEqual({}, said["owned"])
+        self.assertEqual({"vps-taf"}, set(said["known"]))
+
+    def test_a_base_id_is_refused_for_a_table_or_for_no_kind(self) -> None:
+        for asked in ({"kind": "table"}, {}):
+            with self.subTest(asked=asked):
+                response = self.client.post("/library/owned", json={
+                    "ids": ["rel-afm-vpw"], "keys": "vps_base", **asked})
+                self.assertEqual(400, response.status_code, response.text)
 
     def test_a_kind_keeps_a_table_from_answering_for_a_game(self) -> None:
         self.assertEqual(set(), set(self._said(["vps-afm"], kind="table")["owned"]))

@@ -159,7 +159,24 @@ class SelectionTests(unittest.TestCase):
 
         self.assertEqual(seen[0].__class__, dict)
         self.assertEqual(sorted(seen[0]),
-                         ["game_id", "ipdb_id", "manufacturer", "name", "vps_id", "year"])
+                         ["discovered_vps_id", "game_id", "ipdb_id", "manufacturer", "name",
+                          "vps_id", "year"])
+
+    def test_the_scans_match_stays_in_the_description_under_an_override(self) -> None:
+        """A service that files by the catalog's own id needs the match the scan made even
+        where a person's alternate id, or their no-match, is the entry in force."""
+        from common.extensions import descriptors
+
+        alternate = self._game("abc")
+        alternate.meta_config["vpinfe"]["alt_vpsid"] = "vps-other"
+        none = self._game("abc")
+        none.meta_config["vpinfe"]["alt_vpsid"] = None
+
+        self.assertEqual(
+            [(one["vps_id"], one["discovered_vps_id"])
+             for one in (descriptors.game(self._game("abc")), descriptors.game(alternate),
+                         descriptors.game(none))],
+            [("vps-1", "vps-1"), ("vps-other", "vps-1"), ("", "vps-1")])
 
 
 if __name__ == "__main__":

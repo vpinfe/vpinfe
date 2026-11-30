@@ -6066,6 +6066,7 @@
   "error.games.table_id_unknown": "{game} has no table with id {table_id}",
   "error.games.not_png": "“{name}” is not a PNG in this game's pictures folder",
   "error.games.not_file": "That is not a file",
+  "error.library.base_needs_games": "The entry a game was first matched to is asked for with kind \"game\"",
   "error.games.table_keys": "Not the game's to set: {keys}. These belong to a table - PUT the table's overrides instead.",
   "error.games.not_list_media": "A list does not show that kind of media",
   "error.games.game_keys": "Not a table's to set: {keys}. These belong to the game - PUT the game's overrides instead.",

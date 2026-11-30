@@ -66,7 +66,7 @@ A person sees the list in the rail under `area`.  It raises `ContractError` for:
 - `rows` or `status` that is not a function
 - `under` on any column but the identifier, or an unknown column kind
 - a view on a column the list does not have
-- `keys` on a column that is not a game or table, or `keys` other than `vps` or `vpinfe`
+- `keys` on a column that is not a game or table, or `keys` other than `vps`, `vpinfe` or, on a game column, `vps_base`
 - `name_from` on a column that is not a link, game or table
 - `picture` or `icon` on any column but the identifier, or `picture` on a picture column
 - more than one `identifier` column, or an `identifier` on a `state`, `chips`, `link` or `picture` column, or a list with no column that can be the row's name

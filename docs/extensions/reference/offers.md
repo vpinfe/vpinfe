@@ -58,8 +58,8 @@ connector that follows.
 
 ```python
 def rating_for(game):
-    # game is {game_id, vps_id, name, manufacturer, year, ipdb_id}: a description,
-    # never core's object.
+    # game is {game_id, vps_id, discovered_vps_id, name, manufacturer, year, ipdb_id}:
+    # a description, never core's object.
     return {"stars": look_it_up(game["vps_id"])}
 
 

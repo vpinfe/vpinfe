@@ -1179,6 +1179,7 @@
   "error.launchers.unknown_scope": "8676c73b2e6d",
   "error.launchers.unknown_scope_app": "88c3abad7f1c",
   "error.launchers.unknown_table": "ec26b6a58c8f",
+  "error.library.base_needs_games": "a2c893fe7ca2",
   "error.library_folders.default_removed": "64c021024404",
   "error.library_folders.duplicate": "31317c4a2492",
   "error.library_folders.folder_removed": "459cce116ea8",

@@ -67,8 +67,11 @@ class Facts(unittest.TestCase):
                                 picture="https://x.test/a.png")
                 self.assertEqual(("vps", "Medieval Madness"), (one["keys"], one["says"]))
                 self.assertEqual("vpinfe", self.fact(kind=kind, keys="vpinfe")["keys"])
+        self.assertEqual("vps_base", self.fact(kind="game", keys="vps_base")["keys"])
         with self.assertRaises(pane.PaneError):
             self.fact(kind="game", keys="rom")
+        with self.assertRaises(pane.PaneError):
+            self.fact(kind="table", keys="vps_base")
 
     def test_says_keys_and_picture_belong_to_a_game_or_table_fact(self) -> None:
         for own in ({"says": "x"}, {"keys": "vps"}, {"picture": "https://x.test/a.png"}):
