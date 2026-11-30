@@ -31,7 +31,7 @@ logger = logging.getLogger("vpinfe.frontend.lifecycle_host")
 
 _config_store = None
 _bridge = None
-_exit_closes_windows = False
+_exit_closes_windows: bool | Callable[[], bool] = False
 
 
 def confirm_scopes() -> tuple[str, ...]:
@@ -110,10 +110,11 @@ def install(*, config_store: ConfigStore,
             open_windows: Callable[[], None] | None = None,
             close_windows: Callable[[], None] | None = None,
             windows_state: Callable[[], str] | None = None,
-            exit_closes_windows: bool = False) -> None:
+            exit_closes_windows: bool | Callable[[], bool] = False) -> None:
     """Wire this process's performers. Called once, from startup. `windows_state` answers
     one of `lifecycle.WINDOWS_*`, which decides which frontend actions can run.
-    `exit_closes_windows` is a run that keeps going when the frontend exits."""
+    `exit_closes_windows` is a run that keeps going when the frontend exits; a callable is
+    asked when the exit arrives."""
     global _config_store, _bridge, _exit_closes_windows
     _config_store = config_store
     _bridge = ws_bridge
@@ -177,7 +178,8 @@ def install(*, config_store: ConfigStore,
 def effective(scope: str, action: str, surface: str) -> tuple[str, str]:
     """What a surface's request means on this install. The frontend's Exit quits VPinFE,
     except on a run that keeps going, where it closes the windows and nothing else."""
-    if (_exit_closes_windows and surface == lifecycle.SURFACE_FRONTEND
+    closes = _exit_closes_windows() if callable(_exit_closes_windows) else _exit_closes_windows
+    if (closes and surface == lifecycle.SURFACE_FRONTEND
             and (scope, action) == (lifecycle.VPINFE, lifecycle.STOP)
             and lifecycle.performable(lifecycle.FRONTEND, lifecycle.STOP)
             # Setup's window is the person quitting, which close_windows leaves alone.

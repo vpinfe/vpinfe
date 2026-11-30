@@ -22,7 +22,7 @@ from common.apps.contract import Field
 from common.config import config_schema, path_state, paths
 from common.config.labels import humanize
 from common.config.paths import CONFIG_DIR, get_ini_config
-from common.devices import install_presence
+from common.devices import install_presence, vpinos
 from common.failures import why
 from common.i18n import t
 from common.media.manufacturer_logos import resolve_logos_dir
@@ -160,7 +160,8 @@ def _describe_list(spec: config_schema.ConfigList) -> dict[str, Any]:
 def settable(windows: Sequence[str]) -> tuple[config_schema.ConfigOption, ...]:
     """The schema's settings, with a screen for each of `windows` it does not declare
     placed after its own."""
-    declared = config_schema.settable()
+    declared = tuple(option for option in config_schema.settable()
+                     if not (option.fixed_on_vpinos and vpinos.detected()))
     held = {option.section for option in declared}
     added = tuple(option for option in map(config_schema.window_screen, dict.fromkeys(windows))
                   if option.section not in held)

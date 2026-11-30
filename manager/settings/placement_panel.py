@@ -70,7 +70,7 @@ def _titles() -> list[placement.AppWindow]:
 
 def read(env: Mapping[str, str]) -> Reading | None:
     """None where there is nothing to say: X11, another OS, and VPinOS."""
-    from common.host import vpinos
+    from common.devices import vpinos
 
     found = None if vpinos.detected() else placement.offer(env)
     if found is None:

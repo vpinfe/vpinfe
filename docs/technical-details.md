@@ -181,6 +181,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `startup_collection` | string |  | Open On |
 | `restore_last_table` | bool | `true` | Select the Last Table Played |
 | `splashscreen` | bool | `false` | The VPinFE intro, played while the theme loads |
+| `on_frontend_quit` | choice (quit, keep) | `quit` | When the Frontend Quits |
 | `confirm` | bool | `false` | Closing the frontend never asks |
 | `hide_quit_button` | bool | `false` | Hide Quit from the Main Menu |
 | `mute_audio` | bool | `false` | Tables still play their own sound |
@@ -242,6 +243,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `name` | string |  | Defaults to its hostname |
 | `features` | list | `library,frontend,devices,overview` | Each one you turn on adds its pages to the Manager |
 | `language` | choice (auto, en) | `auto` | What language VPinFE speaks. Your library's own words - table names and the rest - are never translated. |
+| `start_with` | choice (frontend, manager, background) | `frontend` | When VPinFE Starts |
 | `update_channel` | choice (stable, beta) | `stable` | Stable is for everyday use. Beta may be unstable but gets updates first. |
 
 ### `network`

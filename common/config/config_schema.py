@@ -159,6 +159,8 @@ class ConfigOption:
     # else is a claim about where the setting is read, so check that read before
     # declaring it.
     applies: str = "now"
+    # VPinOS does the one thing this setting chooses between, so it is not offered there.
+    fixed_on_vpinos: bool = False
 
     @property
     def keys(self) -> str:
@@ -897,6 +899,14 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             legacy=(("general", "splashscreen"),),
         ),
         ConfigOption(
+            "on_frontend_quit",
+            group=setting_groups.EXIT,
+            type="choice",
+            default="quit",
+            choices=("quit", "keep"),
+            fixed_on_vpinos=True,
+        ),
+        ConfigOption(
             "confirm",
             group=setting_groups.EXIT,
             type="bool",
@@ -1180,6 +1190,14 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="auto",
             choices=("auto",) + i18n.available(),
             legacy=(("general", "language"),),
+        ),
+        ConfigOption(
+            "start_with",
+            group=setting_groups.STARTUP,
+            type="choice",
+            default="frontend",
+            choices=("frontend", "manager", "background"),
+            fixed_on_vpinos=True,
         ),
         ConfigOption(
             "update_channel",

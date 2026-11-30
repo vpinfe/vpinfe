@@ -15,7 +15,8 @@ from fastapi.testclient import TestClient
 
 import httpapi
 from common.config import paths
-from common.host import tools, vpinos
+from common.devices import vpinos
+from common.host import tools
 from common.i18n import t
 from manager.kit import panel
 from manager.kit.data import Library

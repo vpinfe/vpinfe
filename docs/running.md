@@ -123,7 +123,7 @@ Run `./vpinfe --help` for the list.  Options that change how it starts:
 | Option | What it does |
 |---|---|
 | `--version` | Show the version |
-| `--headless` | Run the servers and services only, with no frontend windows at start. They can still be opened from the Manager's power menu, and closing them, by hand or with the theme's Exit, leaves the run going |
+| `--headless` | Run the servers and services only, with no frontend windows at start, whatever **When VPinFE Starts** is set to. They can still be opened from the Manager's power menu, and closing them, by hand or with the theme's Exit, leaves the run going |
 | `--configdir DIR` | Keep the config in `DIR` instead of the OS default, with the cache in `DIR/cache`, the state in `DIR/state` and the logs in `DIR/logs`.  Same as the `VPINFE_CONFIG_DIR` environment variable |
 | `--listres` | List your screens and their IDs |
 | `--gamepadtest` | Open the gamepad button tester |

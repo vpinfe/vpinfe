@@ -184,7 +184,8 @@ class AssetAnalyzerTests(unittest.TestCase):
             self.assertEqual(result.assets[0].media_kind, "wheel")
 
     def test_rar_tool_hint_is_the_registrys(self):
-        from common.host import tools, vpinos
+        from common.devices import vpinos
+        from common.host import tools
         from common.uploads.asset_analyzer_service import rar_tool_hint
         with mock.patch.object(vpinos, "detected", return_value=False):
             for here, says in ((tools.WINDOWS, "7-Zip"), (tools.DARWIN, "brew install unar"),

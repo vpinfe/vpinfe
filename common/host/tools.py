@@ -24,10 +24,11 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from common.devices import vpinos
 from common.i18n import t
 from common.launcher_path import resolve_launcher_path
 
-from . import bundled_libraries, get_ffmpeg, vpinos
+from . import bundled_libraries, get_ffmpeg
 
 logger = logging.getLogger("vpinfe.common.host.tools")
 
