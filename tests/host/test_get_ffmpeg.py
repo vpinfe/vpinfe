@@ -22,7 +22,8 @@ from fastapi.testclient import TestClient
 import httpapi
 from common import service_errors
 from common.capture import preflight
-from common.host import get_ffmpeg, tools, vpinos
+from common.devices import vpinos
+from common.host import get_ffmpeg, tools
 from common.i18n import size, t
 from common.runtime import jobs
 from common.security import http_client

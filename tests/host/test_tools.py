@@ -11,7 +11,8 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-from common.host import tools, vpinos
+from common.devices import vpinos
+from common.host import tools
 
 POSIX = not sys.platform.startswith("win")
 

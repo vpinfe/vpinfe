@@ -18,7 +18,7 @@ from common.capture import freeze
 from common.config.config_access import DisplayConfig, NetworkConfig, SettingsConfig
 from common.config.config_store import ConfigStore
 from common.config.paths import THEMES_FOLDER
-from common.devices import discovery, install_setup, serving
+from common.devices import browser_opener, discovery, install_setup, serving
 from common.games import remote_library
 from common.host import key_reader, metrics, system_actions
 from common.host.display_service import get_display_monitors
@@ -241,15 +241,33 @@ def build_mount_points(base_path: str, config_dir: Path,
     return mount_points
 
 
-def wait_for_server_ready(port: int, timeout_seconds: float = 15.0) -> None:
+def wait_for_server_ready(port: int, timeout_seconds: float = 15.0) -> bool:
+    """Whether the server answered within `timeout_seconds`."""
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
         try:
             http_client.get_text(
                 f"http://localhost:{serving.loopback_or(port)}/api/v1/health", timeout=1)
-            return
+            return True
         except Exception:
             time.sleep(0.5)
+    return False
+
+
+def open_manager_when_ready(port: int, logger: logging.Logger) -> None:
+    """Open the Manager in this device's default browser once the server answers, on a
+    thread of its own so the start is not held up by it."""
+    def _open() -> None:
+        if not wait_for_server_ready(port):
+            logger.warning("The server did not answer; not opening the Manager")
+            return
+        url = f"http://localhost:{serving.loopback_or(port)}/"
+        if browser_opener.open_link(url):
+            logger.info("Opened the Manager in the default browser")
+        else:
+            logger.info("The Manager is at %s", url)
+
+    threading.Thread(target=_open, name="open-manager", daemon=True).start()
 
 
 SETUP_POLL_S = 0.5
@@ -319,11 +337,13 @@ def open_windows(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
                  shutdown_event: threading.Event,
                  is_window_connected: Callable[[str], bool] | None = None,
                  serve: Callable[[ConfigStore], None] | None = None,
-                 keep_running: bool = False) -> bool:
+                 keep_running: bool | Callable[[], bool] = False) -> bool:
     """Open the windows the settings describe and watch them. A window closed by hand
     ends the run, which is `shutdown_event`, unless `keep_running`: then the rest are
-    closed and the run goes on. True when one is up. `serve` is told the settings first,
-    to give any window they newly describe an API to answer from."""
+    closed and the run goes on. A callable is asked when the window is lost, so a setting
+    changed while the windows are up applies to the next one closed. True when one is up.
+    `serve` is told the settings first, to give any window they newly describe an API to
+    answer from."""
     # Prime the monitor cache before any windows spawn. Each
     # window's JS calls api.get_monitors() on its own pywebview worker thread;
     # opening X11 display connections concurrently races in libXau and aborts the
@@ -332,16 +352,24 @@ def open_windows(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
 
     if serve:
         serve(iniconfig)
-    if keep_running:
+    if _keeps(keep_running):
         # A window closed by hand earlier set it, and its reset can come after this open.
         frontend_browser.reset_exit()
     settings_waiting.windows_opened(iniconfig)
     frontend_browser.launch_all_windows(iniconfig)
-    frontend_browser.watch(
-        is_window_connected=is_window_connected,
-        on_lost=(lambda: _windows_lost(frontend_browser)) if keep_running
-        else shutdown_event.set)
+
+    def lost() -> None:
+        if _keeps(keep_running):
+            _windows_lost(frontend_browser)
+        else:
+            shutdown_event.set()
+
+    frontend_browser.watch(is_window_connected=is_window_connected, on_lost=lost)
     return frontend_browser.has_windows
+
+
+def _keeps(keep_running: bool | Callable[[], bool]) -> bool:
+    return keep_running() if callable(keep_running) else keep_running
 
 
 # Serializes everything that changes which windows are up, shutdown included: a reopen
@@ -388,7 +416,8 @@ def windows_state(frontend_browser: ChromiumManager) -> str:
 
 def reopen_windows(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
                    ws_bridge: DeviceChannel, shutdown_event: threading.Event,
-                   logger: logging.Logger, keep_running: bool = False) -> None:
+                   logger: logging.Logger,
+                   keep_running: bool | Callable[[], bool] = False) -> None:
     """Close the windows, if any are up, and open them again on the settings as they are
     now. The same call opens windows that were closed.
 
@@ -433,7 +462,8 @@ def run_frontend_loop(headless: bool, iniconfig: ConfigStore,
                       frontend_browser: ChromiumManager,
                       shutdown_event: threading.Event, logger: logging.Logger,
                       is_window_connected: Callable[[str], bool] | None = None,
-                      serve: Callable[[ConfigStore], None] | None = None) -> None:
+                      serve: Callable[[ConfigStore], None] | None = None,
+                      keep_running: bool | Callable[[], bool] = False) -> None:
     # Only headless used to handle a signal, so killing the windowed frontend died where
     # it stood and skipped shutdown_services - the play data never reached VPinPlay, and
     # Chromium runs in its own session, so its windows outlived us on screen.
@@ -482,7 +512,7 @@ def run_frontend_loop(headless: bool, iniconfig: ConfigStore,
     # runs headless, as logged. Once there is a window, the run belongs to the event, as a
     # headless one does, and the windows come and go under it.
     opened = open_windows(iniconfig, frontend_browser, shutdown_event, is_window_connected,
-                          serve=serve)
+                          serve=serve, keep_running=keep_running)
     if opened or frontend_browser.browser_missing:
         _wait_for(shutdown_event)
     # A no-op when a closed window already took the others down with it; the work

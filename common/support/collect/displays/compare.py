@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from apps.vpx import screens as vpx_screens
-from common.host import vpinos
+from common.devices import vpinos
 
 from . import desktop as desk
 from .model import Finding, ScreenFact, Seen

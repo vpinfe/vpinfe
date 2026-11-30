@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from common.host import vpinos
+from common.devices import vpinos
 
 from ..model import OK, Reading
 from ..run import Run

@@ -17,6 +17,7 @@ from common.config.paths import APP_ROOT
 from common.devices import device_registry
 
 RESTART_KEY = "restart_requested"
+RESTARTED_KEY = "restarted"
 
 
 def system_command_env() -> dict[str, str]:
@@ -34,6 +35,16 @@ def cancel_app_restart() -> None:
     device_registry.get_device_registry().set_self(**{RESTART_KEY: None})
 
 
+def was_restarted() -> bool:
+    """True when this run was started by `restart_if_requested`. Read once: it clears the
+    mark, so a later start of the same install is not taken for a restart."""
+    registry = device_registry.get_device_registry()
+    marked = bool(registry.self_get(RESTARTED_KEY))
+    if marked:
+        registry.set_self(**{RESTARTED_KEY: None})
+    return marked
+
+
 def restart_if_requested(
         logger: logging.Logger, main_script: Path | None = None,
         sleep_func: Callable[[float], None] | None = None) -> None:
@@ -42,6 +53,7 @@ def restart_if_requested(
         return
 
     cancel_app_restart()
+    device_registry.get_device_registry().set_self(**{RESTARTED_KEY: True})
     logger.info("Restart requested, re-launching...")
     if sleep_func is None:
         import time

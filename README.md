@@ -71,8 +71,15 @@ cd vpinfe
 vpinfe.bat
 ```
 
+### Choosing what opens when VPinFE starts
+**Settings > VPinFE > This Device > When VPinFE Starts** sets what a start opens on this device: **Open the Frontend** (the default), **Open the Manager** in this device's web browser, or **Run in the Background**, which opens nothing.  The Manager still works from any device on your network.  A device with the frontend turned off is not offered **Open the Frontend**, a device that cannot open a web browser is not offered **Open the Manager**, and a VPinOS device always opens the frontend.
+
+**Settings > Frontend > Behaviors > Exit > When the Frontend Quits** sets what Quit, or closing a frontend window, does: **Quit VPinFE** (the default), or **Keep VPinFE Running**, which closes the frontend and leaves the Manager up so the frontend can be opened again from it.  When VPinFE started without the frontend, closing a frontend you opened later always leaves it running.
+
+On Windows and Linux, starting VPinFE again while it runs does what **When VPinFE Starts** says in the copy that is already running, and the new one exits.  With **Run in the Background** it opens the Manager, so starting it again is never a dead click.
+
 ### Without the frontend windows
-Start VPinFE with `--headless` on a device that only looks after the library, or that you reach from another device.  It runs the Manager and its services and opens no frontend windows.  The Manager's power menu offers **Open the Frontend** while the windows are closed, and **Close the Frontend** and **Restart the Frontend** while they are open, so the windows can still be brought up when you want them.
+Start VPinFE with `--headless` on a device that only looks after the library, or that you reach from another device, whatever **When VPinFE Starts** is set to.  It runs the Manager and its services and opens no frontend windows.  The Manager's power menu offers **Open the Frontend** while the windows are closed, and **Close the Frontend** and **Restart the Frontend** while they are open, so the windows can still be brought up when you want them.
 
 # First run
 

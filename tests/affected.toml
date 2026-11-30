@@ -169,6 +169,7 @@ tests = [
   "extensions/library_importer/tests/test_manager_back_button_drive.py",
   "tests/theming/test_manager_pages_drive.py",
   "tests/theming/test_setup_controls_drive.py",
+  "tests/theming/test_start_choice_follows_the_frontend_switch_drive.py",
   "tests/theming/test_vpx_settings_in_place_drive.py",
 ]
 

@@ -71,15 +71,18 @@ from common.config.paths import (
     VPINFE_INI_PATH,
     configure_nicegui_storage,
     ensure_config_dir,
+    get_ini_config,
 )
 from common.devices import (
     device_migration,  # noqa: F401
     install_setup,
     port_check,
+    second_start,
     serving,
+    startup,
 )
 from common.games import launcher_migration, launchers, library_folders  # noqa: F401
-from common.host import this_machine
+from common.host import system_actions, this_machine
 from common.host.dof_service import start_dof_service_if_enabled, stop_dof_service
 from common.host.libdmdutil_service import (
     stop_libdmdutil_service,
@@ -114,13 +117,21 @@ if "--support-package" in sys.argv[1:]:
 nicegui_storage_path = configure_nicegui_storage()
 log_path = configure_logging(LOG_DIR, enable_file=False)
 config_store = ConfigStore(str(VPINFE_INI_PATH))
-log_path = configure_logging(LOG_DIR, config_store)
-logger = get_logger("vpinfe.main")
 
 # Before anything builds a label. Every registry resolves through the catalog at
 # attribute access, so this only has to happen ahead of the first page, not ahead of the
 # imports - but there is no reason to leave it later than the config that answers it.
 spoken = i18n.set_language(config_store.value("general", "language"))
+
+
+# Ahead of the log file, which rolls vpinfe.log: a second copy that rolled it would take
+# the running copy's log away from it. Nothing else of a start has run yet.
+if startup.is_plain_start(sys.argv[1:]) and second_start.hand_over(
+        NetworkConfig.from_config(config_store), config_store):
+    raise SystemExit(0)
+
+log_path = configure_logging(LOG_DIR, config_store)
+logger = get_logger("vpinfe.main")
 logger.info("Logging to %s", log_path)
 logger.info("Language: %s (%s)", spoken, " -> ".join(i18n.chain()))
 logger.info("Using NiceGUI storage path: %s", nicegui_storage_path)
@@ -239,13 +250,13 @@ def create_api_instances():
 
     def open_windows() -> None:
         runtime.reopen_windows(config_store, frontend_browser, ws_bridge,
-                               _shutdown_event, logger, keep_running=bool(headless))
+                               _shutdown_event, logger, keep_running=_quit_keeps_running)
 
     def close_windows() -> None:
         runtime.close_windows(frontend_browser, logger)
 
-    # Now that there is a browser to stop, this process can say what it can do. Headless is
-    # how this run started: its windows can still be opened, and closing them, by hand or
+    # Now that there is a browser to stop, this process can say what it can do. A run that
+    # started without the frontend can still open its windows, and closing them, by hand or
     # with the frontend's Exit, does not end it.
     lifecycle_host.install(
         config_store=config_store,
@@ -255,13 +266,26 @@ def create_api_instances():
         open_windows=open_windows,
         close_windows=close_windows,
         windows_state=lambda: runtime.windows_state(frontend_browser),
-        exit_closes_windows=bool(headless),
+        exit_closes_windows=_quit_keeps_running,
     )
     app_control.install_notices()
 
 
 cli_args = parse_args() if len(sys.argv) > 0 else None
-headless = cli_args and cli_args.headless
+started_as = startup.start(config_store, headless=bool(cli_args and cli_args.headless))
+# The frontend loop's name for a run that opens no windows of its own.
+headless = not startup.opens_frontend(started_as)
+
+
+def _quit_keeps_running() -> bool:
+    """Read when a quit arrives, from the file: the Manager writes through a store of its
+    own, so the one this process started with does not see a change made since."""
+    try:
+        return startup.quit_keeps_running(
+            get_ini_config(), started_with_frontend=not headless)
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not read what the frontend's Quit does; keeping VPinFE running")
+        return True
 
 
 def _a_screen_can_show_a_code() -> bool:
@@ -499,6 +523,10 @@ except Exception:
 # Start the WebSocket bridge
 ws_bridge.start()
 
+# A restart is the Manager's own Restart: the person already has it open.
+if not system_actions.was_restarted() and started_as == startup.MANAGER:
+    runtime.open_manager_when_ready(network.http_port, logger)
+
 runtime.run_frontend_loop(
     headless,
     config_store,
@@ -507,6 +535,7 @@ runtime.run_frontend_loop(
     logger,
     is_window_connected=ws_bridge.is_window_connected,
     serve=lambda ini: runtime.register_window_apis(ini, ws_bridge, frontend_browser, logger),
+    keep_running=_quit_keeps_running,
 )
 
 # Shutdown items - wrap each in try/except so restart check always runs

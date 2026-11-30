@@ -80,7 +80,7 @@ def report(adapter: Any = None, held: Any = None, **kwargs: Any) -> dict[str, An
     kwargs.setdefault("browser_state", frontend_browser.PLAYS)
     # An app that says nothing, so no test reads this machine's own settings.
     kwargs.setdefault("shown", placing.Shown(""))
-    with patch("common.host.vpinos.detected", return_value=False), \
+    with patch("common.devices.vpinos.detected", return_value=False), \
             patch("common.host.tools.here", return_value=tools.LINUX):
         return preflight.report(adapter=FakeAdapter() if adapter is None else adapter,
                                 config=config() if held is None else held,

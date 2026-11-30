@@ -20,6 +20,7 @@
     "loading_screen_fallback": "table_image",
     "loading_video_file": "",
     "mute_audio": "false",
+    "on_frontend_quit": "quit",
     "paging_group": "sort",
     "paging_size": "10",
     "restore_last_table": "true",
@@ -72,6 +73,7 @@
     "language": "auto",
     "name": "",
     "setup_pending": "false",
+    "start_with": "frontend",
     "update_channel": "stable"
   },
   "dof": {

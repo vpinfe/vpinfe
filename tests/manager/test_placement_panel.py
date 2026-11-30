@@ -64,7 +64,7 @@ class ReadTests(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.enterContext(patch.object(placement, "CONFIG_DIR", Path(self.dir.name)))
         self.enterContext(patch.object(placement.tools, "here", return_value="linux"))
-        self.enterContext(patch("common.host.vpinos.detected", return_value=False))
+        self.enterContext(patch("common.devices.vpinos.detected", return_value=False))
         self.rows = self.enterContext(patch.object(placement_panel, "_rows", return_value=(
             [placement.Row("playfield", "playfield", "DP-1")], False)))
         self.adapter = self.enterContext(patch.object(placement_panel, "WlrAdapter"))
@@ -74,7 +74,7 @@ class ReadTests(unittest.TestCase):
         self.assertIsNone(placement_panel.read({}))
 
     def test_vpinos_has_no_offer_because_its_config_carries_the_line(self) -> None:
-        with patch("common.host.vpinos.detected", return_value=True):
+        with patch("common.devices.vpinos.detected", return_value=True):
             self.assertIsNone(placement_panel.read(SWAY))
 
     def test_sway_gets_the_rules_for_the_screens_as_they_stand(self) -> None:

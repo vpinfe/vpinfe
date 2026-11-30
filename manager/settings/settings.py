@@ -29,7 +29,7 @@ from common import extensions, tokens
 from common.backups import folder as backups_folder
 from common.config import config_schema, input_registry, path_state
 from common.config.labels import field_label, humanize
-from common.devices import install_identity, serving
+from common.devices import install_identity, serving, startup, vpinos
 from common.extensions import host as extension_host
 from common.failures import why
 from common.games.asset_registry import ALWAYS_KEPT, ASSET_SPECS
@@ -1873,6 +1873,16 @@ def _noted(option: dict, value: Any, save: Callable[[Any], Any],
     return saved, (panel.ASIDE, draw)
 
 
+def _starts_without_frontend(values: dict) -> bool:
+    """Whether the device these values belong to starts without its frontend, so that
+    quitting the frontend has nothing to decide there."""
+    held = dict(values.get("device") or {})
+    chosen = startup.read_start(held.get("start_with"))
+    features = install_identity.DEFAULT_FEATURES if "features" not in held else held["features"]
+    return chosen != startup.FRONTEND \
+        or install_identity.FRONTEND not in _listed(features)
+
+
 def section_rows(source: Any, section: str, options: list[dict], values: dict,
                  writable: bool, refill: Callable[[], None],
                  checks: dict[tuple[str, str], dict] | None = None,
@@ -1926,6 +1936,8 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
             entries += replaced
             continue
         value = current.get(option["key"], option.get("default"))
+        stays_up = section == "behavior" and option["key"] == "on_frontend_quit" \
+            and _starts_without_frontend(values)
         refusal = Refusal() if option.get("unit") == config_schema.UNIT_PORT else None
         save, note = _noted(option, value, saver(source, section, option["key"], refusal),
                             (resolved or {}).get(option["key"], ""))
@@ -1954,7 +1966,7 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
         else:
             control = control_for(
                 option, value, save,
-                writable=writable, refill=refill,
+                writable=writable and not stays_up, refill=refill,
                 check=(checks or {}).get((section, option["key"])),
                 suggestions=suggestions,
                 section_values=effective, browse=browse, refusal=refusal, saved=saved)
@@ -1965,6 +1977,8 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
                         else control))
         if note is not None:
             entries.append(note)
+        if stays_up:
+            entries.append(panel.note(t("manager.settings.quit_stays_up")))
         entries += (under or {}).get(option["key"], [])
         for one in linked:
             entries += one.under(option["key"])
@@ -2559,6 +2573,11 @@ async def _identity_page(library: Library, reported: str,
             on.clear()
             on.update(after)
             await _shell_follows(state)
+            if starts is not None:
+                starts.follow(on)
+
+    start_option = config_schema.option("device", "start_with")
+    starts = _StartPicker(start_option, held) if start_option is not None else None
 
     # Bound by a call rather than captured off the loop variable, which a lambda
     # would read only when it fires.
@@ -2607,8 +2626,15 @@ async def _identity_page(library: Library, reported: str,
             entries.append((t(install_identity.LABELS[name]),
                             panel.switch(name in on, flipper(name))))
             entries.append(panel.note(t(FEATURE_NOTES[name])))
+        if starts is not None:
+            entries += _start_entries(starts, on, restart)
         entries += _setup_entries()
         panel.facts(ui, entries)
+
+    @on_page
+    async def restart(value: str) -> None:
+        if await _write(library, "device", "start_with", value):
+            held["start_with"] = value
 
     # The version can be asked of GitHub, and a change here draws this part in place.
     part = panel.region(draw)
@@ -2656,6 +2682,58 @@ async def _version_entries(library: Library, held: dict[str, Any], reported: str
     if channel.description:
         entries.append(panel.note(channel.description))
     return entries
+
+
+class _StartPicker:
+    """The list of what a start opens, kept in step with the Frontend switch in place: the
+    switch is not drawn again after it is thrown."""
+
+    def __init__(self, option: config_schema.ConfigOption, held: dict[str, Any]) -> None:
+        self.option = option
+        self.held = held
+        self.control: Any = None
+        self.following = False
+
+    def choices(self, on: set[str]) -> tuple[dict[str, str], str, dict[str, str]]:
+        """The options offered, the one shown, and the line under each."""
+        offered = startup.offered_for(install_identity.FRONTEND in on)
+        shown = startup.honored(startup.read_start(self.held.get("start_with")), offered)
+        words = self.option.choice_labels
+        helped = self.option.choice_help
+        return ({value: words.get(value, value) for value in offered}, shown,
+                {words.get(value, value): helped[value]
+                 for value in offered if value in helped})
+
+    def hold(self, control: Any) -> None:
+        self.control = control
+
+    def follow(self, on: set[str]) -> None:
+        if self.control is None:
+            return
+        options, shown, describes = self.choices(on)
+        # A change made here is not the person's choice, so it is not written.
+        self.following = True
+        try:
+            if hasattr(self.control, "describe_options"):
+                self.control.describe_options(describes)
+            self.control.set_options(options, value=shown)
+        finally:
+            self.following = False
+
+
+def _start_entries(picker: _StartPicker, on: set[str],
+                   write: Callable[[str], Any]) -> list[tuple[Any, Any]]:
+    """What VPinFE does when it starts. Not on VPinOS, which always opens the frontend."""
+    if vpinos.detected():
+        return []
+    options, shown, describes = picker.choices(on)
+    return [
+        (panel.HEADING, picker.option.group_label),
+        (picker.option.label,
+         panel.select(options, shown,
+                      lambda event: None if picker.following else write(event.value),
+                      describes=describes or None, on_control=picker.hold)),
+    ]
 
 
 def _setup_entries() -> list[tuple[Any, Any]]:
