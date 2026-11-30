@@ -209,6 +209,17 @@ class InACollection(RankedCase):
                          [game_id(one) for one in
                           resolve_games("Builds", self.collections, self.games)])
 
+    def test_a_view_over_first_matched_ids_ranks_a_game_given_an_alternate_id(self) -> None:
+        assert self.mm.meta_config is not None
+        self.mm.meta_config["vpinfe"]["alt_vpsid"] = "mm-alt"
+        first = {"challenge/kept/top": ("vps_entry_base", {"mm-entry": 0})}
+
+        with patch.object(rankings, "_index", return_value=first):
+            self.assertEqual(["mm", "afm", "bk", "cv"],
+                             [game_id(one) for one in
+                              sorted([self.afm, self.bk, self.cv, self.mm],
+                                     key=rankings.rank_key("challenge/kept/top"))])
+
     def test_a_view_over_vpinfe_ids_ranks_by_vpinfe_s_own_ids(self) -> None:
         by_game = {"challenge/kept/top": ("vpinfe_game", {"mm": 0, "afm": 1})}
         by_table = {"challenge/kept/top": ("vpinfe_table", {"vpw": 0})}

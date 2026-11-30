@@ -62,6 +62,12 @@ class TheDeclaration(unittest.TestCase):
                          columns=[{"field": "art", "header": "Art", "kind": "html"}],
                          area="community")
 
+    def test_keys_that_are_not_text_are_refused_as_a_contract_error(self) -> None:
+        with self.assertRaises(ContractError):
+            self.ui.list("tables", _rows, title="Site",
+                         columns=[{"field": "id", "kind": "game", "keys": ["vps"]}],
+                         area="community")
+
     def test_a_view_on_a_column_it_does_not_have_is_refused(self) -> None:
         with self.assertRaises(ContractError):
             self.ui.list("tables", _rows, title="Site", columns=COLUMNS,
@@ -191,9 +197,17 @@ class TheDeclaration(unittest.TestCase):
             self.ui.list("tables", _rows, title="Site",
                          columns=[{**GAMES[0], "keys": "rom"}, *GAMES[1:]], area="community")
 
+    def test_a_release_has_no_first_match_to_hold_its_id_by(self) -> None:
+        """`vps_base` is a game's entry as first matched, which a build does not have."""
+        with self.assertRaises(ContractError):
+            self.ui.list("tables", _rows, title="Site",
+                         columns=[{**TABLES[0], "keys": "vps_base"}, *TABLES[1:]],
+                         area="community")
+
     def test_the_identifier_is_what_the_list_relates_to(self) -> None:
         for column, keys in ((GAMES[0], "vps_entry"), (TABLES[0], "vps_release"),
                              ({**GAMES[0], "keys": "vpinfe"}, "vpinfe_game"),
+                             ({**GAMES[0], "keys": "vps_base"}, "vps_entry_base"),
                              ({**TABLES[0], "keys": "vpinfe"}, "vpinfe_table")):
             with self.subTest(keys=keys):
                 ui = ExtensionUI("site", allowed=True)

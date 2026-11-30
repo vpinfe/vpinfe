@@ -264,15 +264,24 @@ CELL_KINDS = frozenset({"state", "chips", "link", "picture"})
 LIBRARY_KINDS = frozenset({"game", "table"})
 COLUMN_KEYS = frozenset({"field", "header", "kind", "help", "under", "states", "name_from",
                          "keys", "picture", "icon", "identifier"})
-# Whose ids a `game` or `table` holds: the catalog's, or VPinFE's own.
-ID_KEYS = ("vps", "vpinfe")
+# Whose ids a `game` or `table` holds: the catalog's, the catalog's as a game was first matched
+# (a game only), or VPinFE's own.
+ID_KEYS = ("vps", "vpinfe", "vps_base")
 # The chip tiers a state can wear; a state with neither a tier nor an icon is a quiet word.
 STATE_TIERS = frozenset({"on", "off", "unknown", "warn", "bad"})
 STATE_LOOKS = frozenset({"tier", "icon"})
 RANKING_KINDS = frozenset({"number", "date"})
 # What a list's identifier column relates its rows to, by its kind and `keys`.
 RELATIONS = {("game", "vps"): "vps_entry", ("table", "vps"): "vps_release",
+             ("game", "vps_base"): "vps_entry_base",
              ("game", "vpinfe"): "vpinfe_game", ("table", "vpinfe"): "vpinfe_table"}
+
+
+def id_keys_of(kind: str) -> tuple[str, ...]:
+    """The `keys` a `game` or `table` can name: `vps_base` is a game's alone."""
+    return tuple(one for one in ID_KEYS if (kind, one) in RELATIONS)
+
+
 VERB_KEYS = frozenset({"key", "run", "link", "action", "each", "danger", "needs", "one",
                        "label"})
 
@@ -1017,9 +1026,9 @@ class ExtensionUI:
             raise ContractError(f"{where} a name_from that is not the name of a row field")
         if column.get("keys") is not None and kind not in LIBRARY_KINDS:
             raise ContractError(f"{where} keys, which only a game or table column has")
-        if kind in LIBRARY_KINDS and (column.get("keys") or ID_KEYS[0]) not in ID_KEYS:
+        if kind in LIBRARY_KINDS and (kind, str(column.get("keys") or ID_KEYS[0])) not in RELATIONS:
             raise ContractError(f"{where} keys of {column.get('keys')!r}, which is not one "
-                                f"of {', '.join(ID_KEYS)}")
+                                f"of {', '.join(id_keys_of(kind))}")
         for named in ("picture", "icon"):
             if column.get(named) is not None \
                     and not (isinstance(column[named], str) and column[named].strip()):

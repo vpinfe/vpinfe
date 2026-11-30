@@ -14,8 +14,8 @@ from common.atomic_write import write_atomic
 from common.config import paths
 from common.games.game import GameRecord
 from common.games.game_identity import game_id
+from common.games.game_metadata import first_matched_vps_id, game_vps_id, normalize_tag
 from common.games.game_metadata import game_tags as own_game_tags
-from common.games.game_metadata import game_vps_id, normalize_tag
 from common.games.game_metadata import table_tags as own_table_tags
 from common.games.tables import table_entries, table_id
 from common.i18n import t
@@ -134,7 +134,9 @@ def game_tags(game: GameRecord) -> list[str]:
     carried = getattr(game, "derived_tags", None)
     if carried is not None:
         return list(carried)
-    return _tags_of(("vps_entry", game_vps_id(game)), ("vpinfe_game", game_id(game)))
+    return _tags_of(("vps_entry", game_vps_id(game)),
+                    ("vps_entry_base", first_matched_vps_id(game)),
+                    ("vpinfe_game", game_id(game)))
 
 
 def table_tags(table: dict) -> list[str]:

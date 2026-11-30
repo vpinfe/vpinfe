@@ -114,7 +114,7 @@ from `register`, so the extension fails to start and the log names the clash.
 | `under` | The identifier only.  Row fields shown on the line beneath its value, as a game's maker and year are |
 | `states` | A `state` column only, and required there.  `{value: look}`, the values the field may hold |
 | `name_from` | A `link`, `game` or `table` column only.  The row field the link reads as, or for a game or table the name to draw where neither the library nor VPS knows the id.  Left out, a link reads as the column's header and a game or table as its id |
-| `keys` | A `game` or `table` column only.  Whose ids the field holds, `vps` (default) or `vpinfe` |
+| `keys` | A `game` or `table` column only.  Whose ids the field holds, `vps` (default), `vpinfe`, or for a `game` `vps_base` |
 | `picture` | The identifier only.  The row field holding a picture, drawn where the library has none |
 | `icon` | The identifier only.  A Material icon name or SVG path, drawn where there is no picture |
 
@@ -196,7 +196,11 @@ extension runs again.
 A `game` or `table` column holds an id and draws the game or table it names, as the Games and
 Tables lists do.  `keys` says whose ids they are: `vps` (default) for a VPS entry, which is a
 game, or a VPS release, which is one build of it, or `vpinfe` for the ids VPinFE gave games and
-tables in this library.
+tables in this library.  A game can also be held under an alternate VPS id, which `vps` follows.
+Where a service files games under the entry they were first matched to, a `game` column says
+`vps_base`: it finds a game by what the scan matched it to, or the person's pick where the scan
+matched nothing, whatever alternate id has been set since.  Views that rank and tags follow the
+same choice.
 
 Where this library holds the id, the cell is the library's own: its name, its maker and year
 (for a table, its version and author), the picture the Thumbnails settings choose, and the name

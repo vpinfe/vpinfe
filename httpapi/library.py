@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Body, Request, Response
 
+from common import service_errors
 from common.games import (
     collection_ops,
     game_ops,
@@ -52,6 +53,8 @@ def filters() -> models.FilterAxisList:
              dependencies=[requires(scopes.GAMES_READ)])
 def post_owned(payload: models.OwnedRequest) -> models.OwnedMap:
     """A POST so a long list fits: it reads and changes nothing."""
+    if payload.keys == owned.VPS_BASE and payload.kind != "game":
+        raise service_errors.RefusedError(t("error.library.base_needs_games"))
     return models.OwnedMap.model_validate(owned.owned(payload.ids, payload.keys, payload.kind))
 
 

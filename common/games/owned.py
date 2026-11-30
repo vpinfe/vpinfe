@@ -4,17 +4,25 @@ from collections.abc import Iterable
 from typing import Any
 
 from common.games import game_identity, game_repository
-from common.games.game_metadata import default_table, game_title, game_vps_id, normalize_meta
+from common.games.game_metadata import (
+    default_table,
+    first_matched_vps_id,
+    game_title,
+    game_vps_id,
+    normalize_meta,
+)
 from common.games.tables import table_entries, table_id
 
 VPS = "vps"
+VPS_BASE = "vps_base"
 VPINFE = "vpinfe"
 
 
 def owned(ids: Iterable[Any], keys: str = VPS, kind: str = "") -> dict[str, Any]:
-    """What the library holds of `ids`. `keys` says whose ids they are, VPS's or VPinFE's;
-    `kind` says `game` or `table`, or "" for a VPS id of either. `known` is what VPSdb
-    calls each VPS id the library does not hold."""
+    """What the library holds of `ids`. `keys` says whose ids they are, VPS's, VPS's as a
+    game was first matched (`vps_base`) or VPinFE's; `kind` says `game` or `table`, or ""
+    for a VPS id of either. `known` is what VPSdb calls each VPS id the library does not
+    hold."""
     wanted = {str(one or "").strip() for one in ids} - {""}
     if not wanted:
         return {"owned": {}, "other_versions": {}, "known": {}}
@@ -23,8 +31,8 @@ def owned(ids: Iterable[Any], keys: str = VPS, kind: str = "") -> dict[str, Any]
     missing = wanted - set(found)
     return {"owned": found,
             "other_versions": (_other_versions(missing, games)
-                               if keys == VPS and kind != "game" else {}),
-            "known": _known(missing, kind) if keys == VPS and kind else {}}
+                               if keys != VPINFE and kind != "game" else {}),
+            "known": _known(missing, kind) if keys != VPINFE and kind else {}}
 
 
 def held(vps_ids: Iterable[Any]) -> dict[str, dict[str, str]]:
@@ -40,7 +48,8 @@ def _held(wanted: set[str], games: list[Any], keys: str = VPS,
         game_id = game_identity.game_id(game)
         name = game_title(game)
         if kind != "table":
-            entry = game_vps_id(game) if keys == VPS else game_id
+            entry = (game_id if keys == VPINFE
+                     else first_matched_vps_id(game) if keys == VPS_BASE else game_vps_id(game))
             if entry in wanted and entry not in found:
                 found[entry] = {"game_id": game_id, "table_id": "", "name": name}
         if kind == "game":
@@ -48,7 +57,7 @@ def _held(wanted: set[str], games: list[Any], keys: str = VPS,
         for key, table in table_entries(normalize_meta(game.meta_config)).items():
             source = table.get("source") if isinstance(table, dict) else None
             said = (str((source or {}).get("vps_file_id") or "").strip()
-                    if keys == VPS else str(key))
+                    if keys != VPINFE else str(key))
             if said in wanted and said not in found:
                 found[said] = {"game_id": game_id, "table_id": str(key), "name": name}
     return found

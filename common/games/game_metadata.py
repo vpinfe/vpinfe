@@ -716,6 +716,13 @@ def base_game_vps_id(game: GameRecord) -> str:
     return str(section(getattr(game, "meta_config", {}), "Info").get("VPSId", "") or "").strip()
 
 
+def first_matched_vps_id(game: GameRecord) -> str:
+    """The entry a game was first matched to, which an alternate id does not change: what
+    the scan found, else the person's pick, and "" where the person declared no match."""
+    effective = game_vps_id(game)
+    return (base_game_vps_id(game) or effective) if effective else ""
+
+
 def get_or_create_user_meta(config: dict[str, Any]) -> dict[str, Any]:
     user = config.setdefault("User", {})
     user.setdefault("Rating", 0)
