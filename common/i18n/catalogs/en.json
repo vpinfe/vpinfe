@@ -6630,6 +6630,7 @@
   "frontend_browser.fix.set_chrome": "Install Google Chrome, then set Browser Program to it",
   "frontend_browser.fix.no_browser": "Install Google Chrome, or set Browser Program to the browser you want",
   "frontend_browser.fix.use_chrome": "Google Chrome is installed on this device, and plays them",
+  "frontend_browser.setup_waiting": "Setup is waiting. Open {url} in any browser to finish it.",
   "grid.andCondition": "AND",
   "grid.applyFilter": "Apply",
   "grid.ariaChecked": "checked",

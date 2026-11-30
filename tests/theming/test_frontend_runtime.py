@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import configparser
+import logging
 import os
 import signal
 import subprocess
@@ -15,7 +16,7 @@ from unittest import mock
 
 from common.runtime import lifecycle, shutdown
 from frontend import runtime
-from frontend.chromium_manager import ChromiumManager
+from frontend.chromium_manager import BrowserNotFoundError, ChromiumManager
 
 # `install_setup.pending()` reads this as false: no `device.setup_pending` option means
 # `cfg_bool`'s own fallback answers.
@@ -114,8 +115,21 @@ class TerminationSignalTests(unittest.TestCase):
         browser.launch_all_windows.assert_called_once()
         browser.terminate_all.assert_called_once_with()
 
+    def test_no_browser_keeps_the_run_up_until_told_to_quit(self):
+        browser = mock.Mock(has_windows=False, browser_missing=True)
+        shutdown_event = threading.Event()
+        threading.Timer(0.3, shutdown_event.set).start()
+        started = time.monotonic()
+
+        with mock.patch.object(runtime, "get_display_monitors", return_value=[]):
+            runtime.run_frontend_loop(False, _NOT_PENDING, browser, shutdown_event,
+                                      mock.Mock())
+
+        self.assertGreaterEqual(time.monotonic() - started, 0.25)
+        browser.terminate_all.assert_called_once_with()
+
     def test_no_window_opening_at_all_still_ends_the_run(self):
-        browser = mock.Mock(has_windows=False)
+        browser = mock.Mock(has_windows=False, browser_missing=False)
 
         with mock.patch.object(runtime, "get_display_monitors", return_value=[]):
             runtime.run_frontend_loop(False, _NOT_PENDING, browser, threading.Event(),
@@ -159,6 +173,63 @@ class SetupPendingTests(unittest.TestCase):
         url = browser.launch_window.call_args.kwargs["url"]
         self.assertTrue(url.startswith("http://localhost:"), url)
         self.assertTrue(url.endswith("/?setup=window"), url)
+
+    def test_no_browser_says_so_with_the_manager_address_and_waits_for_setup(self):
+        browser = mock.Mock()
+        browser.launch_window.side_effect = BrowserNotFoundError("/no/such/browser")
+        seen = {"n": 0}
+
+        def _still_pending(_config) -> bool:
+            seen["n"] += 1
+            return seen["n"] < 4
+
+        logger = logging.getLogger("test.no_browser_at_setup")
+        with mock.patch.object(runtime, "get_display_monitors",
+                               return_value=[mock.Mock()]), \
+             mock.patch.object(runtime, "SETUP_POLL_S", 0.01), \
+             mock.patch.object(runtime, "install_setup") as fake_pending, \
+             mock.patch.object(runtime.serving, "own_port", return_value=8123), \
+             mock.patch("common.config.paths.get_ini_config", return_value=mock.Mock()), \
+             self.assertLogs(logger, "WARNING") as logged:
+            fake_pending.pending.side_effect = _still_pending
+            finished = runtime._wait_out_setup(mock.Mock(), browser, threading.Event(), logger)
+
+        self.assertTrue(finished)
+        line = logged.output[0]
+        self.assertIn("VPinFE found no browser", line)
+        self.assertIn("set Browser Program", line)
+        self.assertIn("http://localhost:8123", line)
+        self.assertGreaterEqual(seen["n"], 4)
+
+    def test_a_signal_while_waiting_with_no_browser_quits(self):
+        self.addCleanup(shutdown.reset_for_tests)
+        shutdown._requested.set()
+        browser = mock.Mock()
+        browser.launch_window.side_effect = BrowserNotFoundError("/no/such/browser")
+
+        with mock.patch.object(runtime, "get_display_monitors",
+                               return_value=[mock.Mock()]), \
+             mock.patch.object(runtime, "install_setup") as fake_pending, \
+             mock.patch("common.config.paths.get_ini_config", return_value=mock.Mock()):
+            fake_pending.pending.return_value = True
+            finished = runtime._wait_out_setup(mock.Mock(), browser, threading.Event(), mock.Mock())
+
+        self.assertFalse(finished)
+
+    def test_the_managers_quit_while_waiting_with_no_browser_quits(self):
+        browser = mock.Mock()
+        browser.launch_window.side_effect = BrowserNotFoundError("/no/such/browser")
+        quit_asked = threading.Event()
+        quit_asked.set()
+
+        with mock.patch.object(runtime, "get_display_monitors",
+                               return_value=[mock.Mock()]), \
+             mock.patch.object(runtime, "install_setup") as fake_pending, \
+             mock.patch("common.config.paths.get_ini_config", return_value=mock.Mock()):
+            fake_pending.pending.return_value = True
+            finished = runtime._wait_out_setup(mock.Mock(), browser, quit_asked, mock.Mock())
+
+        self.assertFalse(finished)
 
     def test_closing_the_window_while_still_pending_quits(self):
         browser = _browser_that_waits()

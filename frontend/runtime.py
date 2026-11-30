@@ -22,6 +22,7 @@ from common.devices import discovery, install_setup, serving
 from common.games import remote_library
 from common.host import key_reader, metrics, system_actions
 from common.host.display_service import get_display_monitors
+from common.i18n import t_source
 from common.players import player_pictures
 from common.runtime import lifecycle, shutdown
 from common.security import http_client
@@ -37,7 +38,7 @@ from frontend import (
     sign_in_prompt,
 )
 from frontend.api import API
-from frontend.chromium_manager import ChromiumManager
+from frontend.chromium_manager import BrowserNotFoundError, ChromiumManager
 from frontend.device_channel import DeviceChannel
 
 
@@ -255,7 +256,7 @@ SETUP_POLL_S = 0.5
 
 
 def _wait_out_setup(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
-                    logger: logging.Logger) -> bool:
+                    shutdown_event: threading.Event, logger: logging.Logger) -> bool:
     """One window on the playfield screen, showing Setup, until it closes.
 
     True when Setup finished under it - the caller opens the real windows next, no
@@ -269,12 +270,15 @@ def _wait_out_setup(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
     monitors = get_display_monitors()
     monitor = monitors[screen_id] if screen_id < len(monitors) else monitors[0]
     logger.info("Setup pending: opening Setup in a chromium window.")
-    frontend_browser.launch_window(
-        window_name="table",
-        url=f"http://localhost:{serving.own_port(iniconfig)}/?setup=window",
-        monitor=monitor,
-        index=0,
-    )
+    try:
+        frontend_browser.launch_window(
+            window_name="table",
+            url=f"http://localhost:{serving.own_port(iniconfig)}/?setup=window",
+            monitor=monitor,
+            index=0,
+        )
+    except BrowserNotFoundError:
+        return _wait_out_setup_without_a_browser(iniconfig, shutdown_event, logger)
 
     stop_polling = threading.Event()
 
@@ -289,6 +293,26 @@ def _wait_out_setup(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
     stop_polling.set()
 
     return not install_setup.pending(get_ini_config())
+
+
+def _wait_out_setup_without_a_browser(iniconfig: ConfigStore,
+                                      shutdown_event: threading.Event,
+                                      logger: logging.Logger) -> bool:
+    """Log that there is no browser and where Setup can be opened, then wait. True when
+    Setup finished meanwhile, False when VPinFE was told to quit, by a signal or by the
+    Manager's Quit, which sets `shutdown_event`. Opens no window."""
+    from common.config.paths import get_ini_config
+
+    logger.warning(
+        "%s. %s. %s",
+        t_source("frontend_browser.finding.no_browser"),
+        t_source("frontend_browser.fix.no_browser"),
+        t_source("frontend_browser.setup_waiting",
+                 url=f"http://localhost:{serving.own_port(iniconfig)}"))
+    while install_setup.pending(get_ini_config()):
+        if shutdown.requested() or shutdown_event.wait(SETUP_POLL_S):
+            return False
+    return True
 
 
 def open_windows(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
@@ -441,7 +465,7 @@ def run_frontend_loop(headless: bool, iniconfig: ConfigStore,
         return
 
     if install_setup.pending(iniconfig):
-        if not _wait_out_setup(iniconfig, frontend_browser, logger):
+        if not _wait_out_setup(iniconfig, frontend_browser, shutdown_event, logger):
             frontend_browser.terminate_all()
             return
         frontend_browser.terminate_all()
@@ -454,10 +478,12 @@ def run_frontend_loop(headless: bool, iniconfig: ConfigStore,
         from common.config.paths import get_ini_config
         iniconfig = get_ini_config()
 
-    # No window up at all ends the run. Once there is one, the run belongs to the event,
-    # as a headless one does, and the windows come and go under it.
-    if open_windows(iniconfig, frontend_browser, shutdown_event, is_window_connected,
-                    serve=serve):
+    # No window up at all ends the run, unless it is the browser that is missing: that
+    # runs headless, as logged. Once there is a window, the run belongs to the event, as a
+    # headless one does, and the windows come and go under it.
+    opened = open_windows(iniconfig, frontend_browser, shutdown_event, is_window_connected,
+                          serve=serve)
+    if opened or frontend_browser.browser_missing:
         _wait_for(shutdown_event)
     # A no-op when a closed window already took the others down with it; the work
     # is for the signal, which leaves the windows up.
