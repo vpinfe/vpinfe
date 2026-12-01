@@ -48,7 +48,7 @@ from common.games.game_metadata import (
     vpinfe_section,
 )
 from common.games.game_repository import reread_game
-from common.games.game_service import companions_beside, find_vps_release
+from common.games.game_service import companion_target, companions_beside, find_vps_release
 from common.games.info_file import MetaConfig
 from common.games.library_enrichment import read_one
 from common.games.tables import table_entries
@@ -109,9 +109,13 @@ def named_files(folder: Path, filename: str) -> dict[str, Path]:
 
 def _kinds_brought(source: Path) -> set[str]:
     """The kinds of file that sit beside `source` under its own stem."""
-    beside = {one.name for one in companions_beside(source)}
-    return {kind for kind, path in named_files(source.parent, source.name).items()
-            if path.name in beside}
+    found = companions_beside(source)
+    beside = {one.name for one in found}
+    kinds = {kind for kind, path in named_files(source.parent, source.name).items()
+             if path.name in beside}
+    if any(one.suffix.lower() == ".vbs" and one.parent != source.parent for one in found):
+        kinds.add("script")
+    return kinds
 
 
 def brought(source: Path | None) -> set[str]:
@@ -306,8 +310,9 @@ def replace(game_id: str, table_id: str, path: str, *, carry: Iterable[str] | No
                 target.unlink(missing_ok=True)
             file.rename(target)
         for each in companions_beside(source):
-            beside = held.folder / each.name
+            beside = held.folder / companion_target(source, each)
             if not beside.exists():
+                beside.parent.mkdir(exist_ok=True)
                 shutil.copy2(each, beside)
         if not _one_file(new, old):
             old.unlink(missing_ok=True)

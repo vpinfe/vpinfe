@@ -31,7 +31,7 @@ from common.games import (
     ties,
 )
 from common.games.collection_store import CollectionStore
-from common.games.formats.vpx_parser import VPXParser
+from common.games.formats.vpx_parser import VPXParser, find_sidecar_script
 from common.games.game import Game, GameRecord
 from common.games.game_metadata import (
     CONFIRMED_BY_USER,
@@ -792,9 +792,34 @@ def companions_beside(source: Path, beside: Iterable[Path] | None = None) -> lis
         return []
 
     stem = source.stem.lower()
-    return [one for one in (files_in(source.parent) if beside is None else beside)
-            if one != source and one.stem.lower() == stem
-            and one.suffix.lower() in wanted]
+    found = [one for one in (files_in(source.parent) if beside is None else beside)
+             if one != source and one.stem.lower() == stem
+             and one.suffix.lower() in wanted]
+    if ".vbs" in wanted:
+        script = find_sidecar_script(source)
+        if script is not None and script not in found and script != source:
+            found.append(script)
+    return found
+
+
+def companion_target(source: Path, companion: Path) -> Path:
+    """Where `companion` of `source` sits relative to the table's folder once it has
+    come with it.
+
+    A script found in `user/` or `scripts/` keeps that folder, and one named for the
+    table's old folder takes the table's name, because the folder it is named for is
+    not the folder it is going to. Everything else keeps its name.
+    """
+    if companion.parent == source.parent:
+        if companion.stem.lower() == source.stem.lower():
+            return Path(companion.name)
+        return Path(source.with_suffix(".vbs").name)
+    return Path(companion.parent.name) / source.with_suffix(".vbs").name
+
+
+def _shared_script(source: Path, companion: Path) -> bool:
+    return (companion.parent == source.parent
+            and companion.stem.lower() != source.stem.lower())
 
 
 def _already(path: Path) -> FileExistsError:
@@ -833,6 +858,7 @@ def add_table_file(game_dir: Path, source: Path, table_id: str, move: bool = Fal
     `names` are looked for in the table's script, in the same read that finds its ROM;
     the answer's `named` holds those the script mentions.
     """
+    names = tuple(names)
     landing = game_dir / source.name
     if landing.exists():
         raise _already(landing)
@@ -857,16 +883,25 @@ def add_table_file(game_dir: Path, source: Path, table_id: str, move: bool = Fal
 
     brought = []
     for one in companions:
-        beside = game_dir / one.name
+        target = companion_target(source, one)
+        beside = game_dir / target
         # Never over something already here. A second run, or a file somebody put there
         # on purpose, is not ours to replace - the same rule the import applies to games.
         if beside.exists():
             continue
         try:
-            carry(one, beside)
-            brought.append(one.name)
+            beside.parent.mkdir(exist_ok=True)
+            # A script named for the folder serves every table in it, so it is copied.
+            (shutil.copy2 if _shared_script(source, one) else carry)(one, beside)
+            brought.append(target.as_posix())
         except OSError as exc:
             logger.warning("%s did not come with %s: %s", one.name, source.name, exc)
+
+    if any(Path(one).suffix.lower() == ".vbs" for one in brought):
+        # The record was made from the script inside the table, and this one replaces it.
+        again = record_arrived_table(game_dir, landing, listed or table_id, keep=True,
+                                     listed=True, names=names)
+        arrived = again if again != Arrived() else arrived
 
     refresh_game(game_dir)
     return {"table": source.name, "table_id": listed or table_id,
