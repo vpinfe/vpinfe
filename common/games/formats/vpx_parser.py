@@ -20,6 +20,50 @@ import olefile
 logger = logging.getLogger("vpinfe.common.games.formats.vpx_parser")
 
 
+def _listing(folder: pathlib.Path) -> list[tuple[str, bool]]:
+    """(name, is a folder) for what `folder` holds, and nothing where it cannot be read."""
+    try:
+        with os.scandir(folder) as entries:
+            return [(entry.name, entry.is_dir()) for entry in entries]
+    except OSError:
+        return []
+
+
+def _named(listing: list[tuple[str, bool]], name: str, folder: bool) -> str | None:
+    """The entry called `name` in any case, the exact spelling first, else the first by name."""
+    same = sorted(one for one, is_folder in listing
+                  if is_folder == folder and one.casefold() == name.casefold())
+    return name if name in same else (same[0] if same else None)
+
+
+def find_sidecar_script(table_file: str | os.PathLike[str]) -> pathlib.Path | None:
+    """The `.vbs` the player runs in place of the table's own script, if one is there.
+
+    Looked for in the table's own folder, ignoring case, in the order the player tries:
+    `<table>.vbs`, then the same name in `user/` and in `scripts/`, then `<folder>.vbs`.
+    The player's shared script folders are not searched, since a script there does not
+    belong to this table.
+    """
+    table = pathlib.Path(table_file)
+    if not table.name:
+        return None
+    folder = table.parent
+    wanted = table.with_suffix(".vbs").name
+    listing = _listing(folder)
+
+    found = _named(listing, wanted, folder=False)
+    if found:
+        return folder / found
+    for sub in ("user", "scripts"):
+        inside = _named(listing, sub, folder=True)
+        if inside:
+            found = _named(_listing(folder / inside), wanted, folder=False)
+            if found:
+                return folder / inside / found
+    found = _named(listing, f"{pathlib.Path(os.path.abspath(folder)).name}.vbs", folder=False)
+    return folder / found if found else None
+
+
 class VPXParser:
     """Opens a `.vpx` as the OLE compound file it is, and reads what is inside."""
 
@@ -114,8 +158,8 @@ class VPXParser:
 
     def load_sidecar_vb_code(self, vpx_file: str,
                              vpx_file_values: dict[str, str]) -> None:
-        vbs_path = pathlib.Path(vpx_file).with_suffix(".vbs")
-        if not vbs_path.exists():
+        vbs_path = find_sidecar_script(vpx_file)
+        if vbs_path is None:
             return
 
         vbscript = vbs_path.read_bytes().decode("utf-8-sig", errors="ignore")
