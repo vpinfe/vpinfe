@@ -540,8 +540,19 @@ def _drop_for(upload_id: str, found: arrival.Arrival,
                              request.get("convert"))
 
 
+def _picked_folder(upload_id: str) -> str:
+    """The name of the folder this session reads in place, "" for one that holds what was
+    dropped: a folder chosen on this device is not part of its files' paths."""
+    try:
+        source = _source_of(upload_id)
+    except service_errors.NotFoundError:
+        return ""
+    return source.name if source and source.is_dir() else ""
+
+
 def _built_plan(found: arrival.Arrival, request: dict[str, Any], *,
-                require_picks: bool, drop: drop_convert.Drop | None = None) -> ImportPlan:
+                require_picks: bool, drop: drop_convert.Drop | None = None,
+                picked_folder: str = "") -> ImportPlan:
     try:
         return arrival.plan(
             found, picks=request.get("picks"), require_picks=require_picks,
@@ -550,7 +561,8 @@ def _built_plan(found: arrival.Arrival, request: dict[str, Any], *,
             location_id=request.get("location_id") or "",
             add_table=bool(request.get("add_table")),
             replace_table=request.get("replace_table") or "",
-            carry=request.get("carry"), instead=bool(request.get("instead")))
+            carry=request.get("carry"), instead=bool(request.get("instead")),
+            picked_folder=picked_folder)
     except arrival.ChooseOneError as exc:
         raise PicksNeededError(
             why(exc), details={"groups": [_group_dict(one) for one in exc.groups]}) from exc
@@ -568,7 +580,8 @@ def plan_for(upload_id: str, request: dict[str, Any]) -> dict[str, Any]:
     found = _arrival_for(upload_id, request)
     vps_entry = _vps_entry(request.get("vps_id") or "")
     drop = _drop_for(upload_id, found, request)
-    plan = _built_plan(found, request, require_picks=False, drop=drop)
+    plan = _built_plan(found, request, require_picks=False, drop=drop,
+                       picked_folder=_picked_folder(upload_id))
     return _plan_to_dict(_as_asked(plan, request, vps_entry, None), found, drop, request)
 
 
@@ -669,7 +682,8 @@ def _prepared(upload_id: str, request: dict[str, Any],
     found = _arrival_for(upload_id, request)
     vps_entry = _vps_entry(request.get("vps_id") or "")
     drop = _drop_for(upload_id, found, request)
-    plan = _built_plan(found, request, require_picks=True, drop=drop)
+    plan = _built_plan(found, request, require_picks=True, drop=drop,
+                       picked_folder=_picked_folder(upload_id))
     if vps_entry is not None and not plan.new_game_dir_name:
         raise service_errors.RefusedError(t("error.uploads.vps_new_only"))
 

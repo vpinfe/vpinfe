@@ -32,6 +32,7 @@ from common.games import (
     table_swap,
 )
 from common.games.asset_registry import spec_for
+from common.games.formats import script_folders
 from common.games.formats.vpx_parser import VPXParser
 from common.games.game_repository import refresh_game
 from common.games.game_service import (
@@ -44,7 +45,12 @@ from common.games.game_service import (
 from common.games.identity_claims import DeclaredIdentity
 from common.games.info_file import GAME_ID_KEY, VPINFE_SECTION, migration_backup_reason, record_of
 from common.games.info_migration import needs_migration
-from common.games.tables import entry_filename, entry_for_filename, table_entries
+from common.games.tables import (
+    SCRIPT_FOLDERS_KEY,
+    entry_filename,
+    entry_for_filename,
+    table_entries,
+)
 from common.i18n import t
 from common.ids import new_id
 from common.kept_copies import IMPORT, copy_aside
@@ -56,6 +62,7 @@ from common.uploads.asset_analyzer_service import (
     DetectedAsset,
     SourceEntry,
     open_source,
+    pup_pack_roots,
     rar_tool_hint,
 )
 
@@ -260,8 +267,12 @@ def _in_game(kind: str, base: Path, rom: str = "") -> Path:
 
 def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
                 source_name: str, game_kind_action: str,
-                sidecar_stem: str = "", media_stem: str = "") -> PlannedItem | BlockedItem:
-    """Where one detected asset lands, or why it cannot."""
+                sidecar_stem: str = "", media_stem: str = "",
+                script: Mapping[str, object] | None = None,
+                picked: str = "") -> PlannedItem | BlockedItem:
+    """Where one detected asset lands, or why it cannot. `script` is what the table's own
+    script names (`script_folders`), which names a pack or music that arrives without a
+    folder."""
     kind = asset.kind
     spec = spec_for(kind)
     if spec.requires_rom and not rom_name:
@@ -292,7 +303,12 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
         return PlannedItem(asset, str(_in_game(kind, base) / name), action)
     if kind in _COLOR_KINDS:
         return _plan_color(asset, base, rom_name)
-    if kind in ("altsound", "pup_pack", "music"):
+    if kind in ("pup_pack", "music"):
+        placed, folder = _pack_place(asset, rom_name, script, picked)
+        if folder is None:
+            return BlockedItem(asset, t("error.uploads.pack_needs_name"))
+        return PlannedItem(placed, str(_in_game(kind, base) / folder), "extract_tree")
+    if kind == "altsound":
         return PlannedItem(asset, str(_in_game(kind, base, rom_name)), "extract_tree")
     if kind == "readme":
         name = _safe_upload_name(_basename(asset.entries[0].arcname))
@@ -307,6 +323,85 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
             return BlockedItem(asset, t("error.uploads.kind_switched_off"))
         return _plan_media(asset, base, media_stem, asset.page or 1)
     return BlockedItem(asset, t("error.uploads.cannot_import_kind"))
+
+
+def _plain(name: object) -> str:
+    """`name` where it is one folder's name, else ""."""
+    text = str(name or "").strip()
+    return text if text and Path(text).name == text and text not in {".", ".."} \
+        and "\\" not in text else ""
+
+
+_WRAPPERS = {"pup_pack": "pupvideos", "music": "music"}
+
+
+def _pack_place(asset: DetectedAsset, rom_name: str, script: Mapping[str, object] | None,
+                picked: str) -> tuple[DetectedAsset, str | None]:
+    """The asset to extract and the folder, under its kind's own, it is placed in.
+
+    PuPlayer and a script's own music calls look in `pupvideos/<name>/` and
+    `music/<name>/`, so a pack that arrived in a folder keeps that folder's name, and the
+    asset's root is moved to the folder that holds the pack so that name is not repeated
+    inside it. `picked` is the folder the sender chose, whose own name is not in the
+    files' paths, and it takes the one name the script gives for the kind when there is
+    one. A folder named for the kind itself is only a wrapper, and so is one
+    that holds several PUP packs: nothing is added beside what is in it. Files that
+    arrived with no folder take the one name the script gives, and a PUP pack otherwise
+    the ROM's unless the script names several. None is a pack with nothing to name it.
+    """
+    root = asset.root
+    packs = pup_pack_roots(asset.entries) if asset.kind == "pup_pack" else []
+    inside = [one for one in packs if root and (one == root or one.startswith(root + "/"))]
+    if root and (inside or not picked):
+        if len(inside) == 1:
+            root = inside[0]
+        name = "" if len(inside) > 1 else _plain(_basename(root))
+        return replace(asset, root=root), _folder_name(asset, name, rom_name, script)
+    if picked:
+        asset = replace(asset, root="")
+        under = [one for one in packs if one]
+        if len(under) > 1 and "" not in packs:
+            return asset, ""
+        chosen = _plain(picked)
+        if chosen.casefold() != _WRAPPERS[asset.kind]:
+            chosen = _script_name(asset, script) or chosen
+        return asset, _folder_name(asset, chosen, rom_name, script)
+    files = [one for one in asset.entries if not one.is_dir]
+    flat = all("/" not in one.arcname for one in files)
+    if asset.kind == "pup_pack":
+        return asset, (_from_script(asset, rom_name, script) or None) if "" in packs else ""
+    return asset, (_from_script(asset, rom_name, script) or "") if flat else ""
+
+
+def _folder_name(asset: DetectedAsset, name: str, rom_name: str,
+                 script: Mapping[str, object] | None) -> str:
+    """`name`, as the folder it is placed in: nothing where it only wraps the kind's own
+    folder, and the script's or the ROM's where it is not a name a folder can have."""
+    if name.casefold() == _WRAPPERS[asset.kind]:
+        return ""
+    return name or _from_script(asset, rom_name, script)
+
+
+def _script_name(asset: DetectedAsset, script: Mapping[str, object] | None) -> str:
+    """The one folder the table's script names for this kind, else nothing."""
+    named = script_folders.tidy(script)
+    if asset.kind == "pup_pack":
+        names = [one for one in map(_plain, named["pup"]) if one]
+        return names[0] if len(names) == 1 else ""
+    arriving = {_basename(one.arcname).casefold() for one in asset.entries}
+    loose = {one.casefold() for one in named["music_files"]}
+    names = [one for one in map(_plain, named["music"]) if one]
+    return names[0] if len(names) == 1 and not arriving & loose else ""
+
+
+def _from_script(asset: DetectedAsset, rom_name: str,
+                 script: Mapping[str, object] | None) -> str:
+    """The name for files that arrived with no folder: the script's, else for a PUP pack
+    the ROM's, unless the script names several packs, which leaves it nameless."""
+    named = _script_name(asset, script)
+    if named or asset.kind != "pup_pack":
+        return named
+    return "" if len(script_folders.tidy(script)["pup"]) > 1 else _plain(rom_name)
 
 
 # The plugins ask for the table's ROM by name: Serum for <rom>/<rom>.cRZ or .cROMc, VNI
@@ -401,6 +496,22 @@ def table_stem(base: Path, table_id: str) -> str:
     if found is None:
         raise ValueError(t("error.games.swap_not_contained"))
     return Path(found["filename"]).stem
+
+
+def _script_names(base: Path, table_id: str) -> dict:
+    """What the script of the table a drop landed on, else the game's default, names. Empty
+    where the library holds no such table or its record does not read."""
+    try:
+        held = held_tables(base)
+        pick = (next((one for one in held if one["id"] == table_id), None)
+                or next((one for one in held if one["default"]), None))
+        if pick is None:
+            return script_folders.empty()
+        entry = table_entries(info_files.open_record(base).data).get(pick["id"])
+        return script_folders.tidy((entry or {}).get(SCRIPT_FOLDERS_KEY))
+    except Exception:  # noqa: BLE001 - a record that does not read leaves the ROM to name it
+        logger.warning("Could not read the script folders of %s", base, exc_info=True)
+        return script_folders.empty()
 
 
 def media_stem(base: Path, table_id: str, scope: str) -> str:
@@ -513,7 +624,7 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
                       location_id: str = "", add_table: bool = False,
                       replace_table: str = "", carry: Iterable[str] | None = None,
                       instead: bool = False, table_id: str = "",
-                      scope: str = "") -> ImportPlan:
+                      scope: str = "", picked_folder: str = "") -> ImportPlan:
     """Route detected assets to destinations for an existing game or a new game bundle.
 
     For an existing game, a table in the drop takes the place of `replace_table`, or of the
@@ -525,7 +636,8 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
     `table_id` is the table the drop landed on. What the drop brings that is named for a
     table follows it, except that a table the drop itself brings names its own. `scope`
     ("game" or "table") says what media is named for; empty lets the game's table count
-    decide.
+    decide. `picked_folder` is the name of the folder the drop was read from, when the
+    sender chose one, since the names of the files in it do not carry it.
     """
     rom_name = require_plain_rom(rom_name)
     items: list[PlannedItem] = []
@@ -561,6 +673,9 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
         sidecar_stem = (arriving or landed_on
                         or _sidecar_stem(analysis.assets, base, vpx_stem))
         landed_media = media_stem(base, table_id, scope)
+        script = (_script_names(base, table_id)
+                  if any(a.kind in ("pup_pack", "music") and not a.root
+                         for a in analysis.assets) else None)
         named = {} if arriving or landed_on else {
             Path(one["filename"]).stem.lower(): Path(one["filename"]).stem
             for one in held_tables(base)}
@@ -577,7 +692,8 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
             planned = _plan_asset(asset, base, vpx_stem, rom_name,
                                   analysis.source_name,
                                   game_kind_action="replace_vpx" if swap else "add_table",
-                                  sidecar_stem=stem, media_stem=for_media)
+                                  sidecar_stem=stem, media_stem=for_media, script=script,
+                                  picked=picked_folder)
             if isinstance(planned, PlannedItem):
                 items.append(planned)
                 defaulted = defaulted or (

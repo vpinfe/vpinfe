@@ -11,6 +11,7 @@ import logging
 import os
 import shutil
 import zipfile
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Protocol
@@ -51,7 +52,7 @@ _ROM_SUFFIXES = {".bin", ".rom", ".cpu", ".snd", ".dat"}
 # archive path and the bare-file path cannot drift - they had already drifted once.
 _SERUM_SUFFIXES = frozenset(spec_for("altcolor_serum").extensions)
 _VIDEO_SUFFIXES = {".mp4", ".avi", ".mkv", ".webm"}
-_AUDIO_SUFFIXES = {".mp3", ".ogg", ".wav"}
+_AUDIO_SUFFIXES = {".mp3", ".ogg", ".wav", ".opus"}
 _ALTSOUND_MARKERS = {"altsound.csv", "g-sound.csv"}
 _PUP_MARKERS_EXACT = {"screens.pup", "editthispuppack.bat", "scriptonly.txt"}
 _PUP_MARKER_GLOBS = ("*option*.bat", "*screen*.bat")
@@ -590,6 +591,11 @@ def _find_pup_roots(entries: list[SourceEntry]) -> list[str]:
     if marker_roots:
         return _dedupe_roots(marker_roots)
     return _find_pup_roots_by_shape(entries)
+
+
+def pup_pack_roots(entries: Iterable[SourceEntry]) -> list[str]:
+    """The folders in `entries` that are a PUP pack: where its marker file sits."""
+    return _find_pup_roots(list(entries))
 
 
 def _find_pup_roots_by_shape(entries: list[SourceEntry]) -> list[str]:

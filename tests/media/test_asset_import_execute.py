@@ -334,7 +334,7 @@ class ImportExecuteTests(unittest.TestCase):
                 report = execute_import_plan(plan, zip_path)
 
                 self.assertTrue((game_dir / "pinmame" / "roms" / "mm.zip").exists())
-                self.assertTrue((game_dir / "pupvideos" / "s1" / "a.mp4").exists())
+                self.assertTrue((game_dir / "pupvideos" / "MyPup" / "s1" / "a.mp4").exists())
                 self.assertTrue((game_dir / "serum" / "mm_rom" / "mm_rom.cRZ").exists())
                 self.assertIn("rom", report["imported"])
 
@@ -349,9 +349,10 @@ class ImportExecuteTests(unittest.TestCase):
             make_zip(zip_path, ["MyPup/screens.pup", "MyPup/s1/a.mp4"])
             plan = build_import_plan(analyze_path(zip_path), game_dir=game_dir)
             seen: list[bool] = []
+            landed = Path("pupvideos") / "MyPup" / "s1" / "a.mp4"
             with mock.patch.object(asset_import_service, "refresh_game",
                                    side_effect=lambda folder: seen.append(
-                                       (Path(folder) / "pupvideos" / "s1" / "a.mp4").exists())
+                                       (Path(folder) / landed).exists())
                                    ) as refresh:
                 execute_import_plan(plan, zip_path)
             refresh.assert_called_with(game_dir)
