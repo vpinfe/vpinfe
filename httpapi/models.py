@@ -1653,7 +1653,7 @@ class PinmameChain(ApiModel):
 
 class FlexDmdState(ApiModel):
     detected: bool | None
-    declared: str | None
+    declared: list[str] | None
     installed: bool
     content: list[str]
 

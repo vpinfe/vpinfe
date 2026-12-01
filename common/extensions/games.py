@@ -303,21 +303,35 @@ class ExtensionGames(Offered):
         Keyed by the path as it was given; a file that is not there is left out, and one
         that names no ROM answers an empty one.
         """
+        return {given: (read["rom"], read["named"])
+                for given, read in self.script_reads_of(paths, names).items()}
+
+    def script_reads_of(self, paths: Iterable[str | Path],
+                        names: Iterable[str] = ()) -> dict[str, dict]:
+        """`reads_of` with the folders each script names, from the same read.
+
+        Answers `{path: {"rom", "named", "folders"}}`: the ROM, which of `names` the script
+        mentions, and `folders`, the lists `dmd`, `music`, `music_files` and `pup` with the
+        flag `old_music_path` (see `docs/extensions/reference/games.md`). Reads the script
+        alone, so it costs a small part of the file rather than all of it.
+        """
         self._needs(GAMES_READ)
+        from common.games.formats import script_folders
         from common.games.formats.script_names import named_in
-        from common.games.library_enrichment import read_one
+        from common.games.library_enrichment import read_script_of
 
         wanted = tuple(names)
-        found: dict[str, tuple[str, tuple[str, ...]]] = {}
+        found: dict[str, dict] = {}
         for given in paths:
             try:
                 source = self._source(given)
             except FileNotFoundError:
                 continue
-            parsed = read_one(source) or {}
-            found[str(given)] = (
-                str(parsed.get("rom") or "").strip(),
-                tuple(sorted(named_in(parsed.get("game_data") or "", wanted))))
+            parsed = read_script_of(source) or {}
+            found[str(given)] = {
+                "rom": str(parsed.get("rom") or "").strip(),
+                "named": tuple(sorted(named_in(parsed.get("game_data") or "", wanted))),
+                "folders": script_folders.tidy(parsed.get("script_folders"))}
         return found
 
     def saved_sets(self, path: str | Path) -> tuple[str, ...]:

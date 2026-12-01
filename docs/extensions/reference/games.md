@@ -19,7 +19,7 @@ declared folders.
 
 | call | scope it needs |
 |---|---|
-| `kinds`, `existing`, `folder_name_for`, `folder`, `survey`, `companions_of`, `companions_for`, `roms_of`, `reads_of`, `saved_sets`, `asset_kinds` | `games:read` |
+| `kinds`, `existing`, `folder_name_for`, `folder`, `survey`, `companions_of`, `companions_for`, `roms_of`, `reads_of`, `script_reads_of`, `saved_sets`, `asset_kinds` | `games:read` |
 | `create`, `add_table`, `put_saved_sets`, `put_asset`, `put_rom_alias`, `put_media`, `put_other_media` | `games:write` |
 | `put_manufacturer_logos` | `config:write` |
 | `reaches` | none |
@@ -182,6 +182,33 @@ Required: `paths`.
 ```python
 read = ctx.games.reads_of(["/data/old/Taxi.vpx"], names=("Taxi", "DOF"))
 rom, named = read["/data/old/Taxi.vpx"]
+```
+
+Raises `ContractError` outside the declared folders.
+
+### `ctx.games.script_reads_of`
+
+`ctx.games.script_reads_of(paths, names=()) -> dict[str, dict]`.  Required: `paths`.
+
+`reads_of` and, from the same read, the folders each script names.  It answers
+`{path: {"rom": str, "named": tuple[str, ...], "folders": dict}}`, where `folders` holds the
+lists `dmd`, `music`, `music_files` and `pup`, and the flag `old_music_path`.
+
+- `dmd`, `music` and `pup` are folder names as the script writes them.  A DMD name the script
+  builds from something it cannot read keeps the readable part and a `*` for the rest:
+  `myGameName & ".FlexDMD"` is `*.FlexDMD`.  Match it against the folders that exist and
+  count it only where it fits exactly one.
+- `music_files` are tracks the script plays from the top of the music folder.
+- `old_music_path` is true where the script looks for music where Visual Pinball kept it before
+  a folder per table.
+
+It reads the script alone, never the whole file, so it costs a small part of what `roms_of`
+cost before.  The script read is the one the player runs: a `.vbs` beside the table takes the
+place of the script inside it.
+
+```python
+read = ctx.games.script_reads_of(["/data/old/Taxi.vpx"])
+folders = read["/data/old/Taxi.vpx"]["folders"]
 ```
 
 Raises `ContractError` outside the declared folders.

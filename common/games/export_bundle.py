@@ -18,14 +18,17 @@ from common.games.asset_registry import (
     is_readme,  # noqa: F401  (one matcher, import and export)
 )
 from common.games.asset_resolver import VPX_ASSET_KINDS, resolve_for_table
+from common.games.formats import script_folders
 from common.games.game_metadata import VPINFE_SECTION, vpinfe_section
 from common.games.info_file import ASSETS_KEY
 from common.games.info_migration import migrate, needs_migration
 from common.games.tables import (
     DEFAULT_TABLE_KEY,
+    SCRIPT_FOLDERS_KEY,
     TABLES_KEY,
     default_entry,
     entry_filename,
+    entry_for_filename,
     recorded_default,
     table_entries,
     table_names,
@@ -112,6 +115,21 @@ def _keep_shipped_tables(record: dict, bundled_arcnames: set[str]) -> None:
         section[DEFAULT_TABLE_KEY] = sorted(ids)[0]
 
 
+def _script_dmd_folders(game_dir: Path, chosen: str | None, folders: list[str]) -> list[str]:
+    """The folders of `folders` that hold the table's DMD animations: the ones named for
+    one, and the ones its script names."""
+    named: list[str] = []
+    if chosen:
+        try:
+            entries = table_entries(info_files.load(game_dir))
+        except (OSError, ValueError):
+            entries = {}
+        declared = script_folders.tidy(
+            entry_for_filename(entries, chosen)[1].get(SCRIPT_FOLDERS_KEY))["dmd"]
+        named = script_folders.dmd_named(declared, folders)
+    return [name for name in folders if script_folders.is_dmd_folder(name) or name in named]
+
+
 def mobile_settings_file(game_dir: Path, word: str, table: str | None = None) -> Path | None:
     """`<table>.<word>.ini` where the folder has one, matched the way VPX matches names."""
     chosen = choose_table(game_dir, table)
@@ -169,11 +187,13 @@ def bundle_paths(game_dir: Path, *, everything: bool = False, table: str | None 
     resolved_companions = {str(picked["file"]).lower()
                            for picked in resolved.values() if picked.get("file")}
     mobile = mobile_settings_file(game_dir, mobile_word, table)
+    dmd_folders = {name.lower() for name in _script_dmd_folders(
+        game_dir, chosen, [entry.name for entry in entries if entry.is_dir()])}
     settings_file = str((resolved.get("ini") or {}).get("file") or "").lower()
     for entry in entries:
         name = entry.name
         if entry.is_dir():
-            if name.lower() in BUNDLE_DIRS:
+            if name.lower() in BUNDLE_DIRS or name.lower() in dmd_folders:
                 for path in sorted(entry.rglob("*")):
                     if path.is_file():
                         yield path, path.relative_to(game_dir).as_posix()

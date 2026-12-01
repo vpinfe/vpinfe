@@ -13,7 +13,7 @@ import os
 import pathlib
 import re
 import sys
-from typing import IO
+from typing import IO, Any
 
 import olefile
 
@@ -60,6 +60,7 @@ class VPXParser:
         'detect_lut': '',
         'detect_flex': '',
         'detect_pinmame': '',
+        'script_folders': '',
     }
 
     # -------------------------------
@@ -126,8 +127,8 @@ class VPXParser:
             vpx_file_values['game_data'].encode("utf-8")
         ).hexdigest()
 
-    def extract_file(self, file: str) -> dict[str, str]:
-        vpx_file_values = {
+    def extract_file(self, file: str) -> dict[str, Any]:
+        vpx_file_values: dict[str, Any] = {
             'filename': os.path.basename(file),
             'file_hash': self.sha256sum(file),
         }
@@ -140,7 +141,23 @@ class VPXParser:
         self.calc_code_hash(vpx_file_values)
         self.extract_rom_name(vpx_file_values)
         self.run_detectors(vpx_file_values)
+        self.extract_script_folders(vpx_file_values)
 
+        return vpx_file_values
+
+    def extract_script(self, file: str) -> dict[str, Any]:
+        """The script and what is read out of it, without the hash of the whole file.
+
+        What a caller that only asks about the script uses: reading the script touches a
+        small part of the file, hashing it touches all of it.
+        """
+        vpx_file_values: dict[str, Any] = {}
+        with olefile.OleFileIO(file) as ole:
+            self.load_vb_code(ole, vpx_file_values)
+
+        self.load_sidecar_vb_code(file, vpx_file_values)
+        self.extract_rom_name(vpx_file_values)
+        self.extract_script_folders(vpx_file_values)
         return vpx_file_values
 
     # -------------------------------
@@ -150,6 +167,9 @@ class VPXParser:
     def strip_vbscript_comments(script: str) -> str:
         lines = []
         for line in script.splitlines():
+            if "'" not in line:
+                lines.append(line)
+                continue
             code = []
             in_string = False
             i = 0
@@ -169,6 +189,17 @@ class VPXParser:
                 i += 1
             lines.append("".join(code))
         return "\n".join(lines)
+
+    def extract_script_folders(self, vpx_file_values: dict[str, Any]) -> None:
+        # Imported here: the reader borrows `strip_vbscript_comments` from this class.
+        from common.games.formats.script_folders import folders_in
+
+        try:
+            vpx_file_values['script_folders'] = folders_in(vpx_file_values['game_data'])
+        except Exception:
+            # A script this reader trips on still parses for everything else.
+            logger.exception("Could not read the folders a script names")
+            vpx_file_values['script_folders'] = {}
 
     def extract_rom_name(self, vpx_file_values: dict[str, str]) -> None:
         game_data = self.strip_vbscript_comments(vpx_file_values['game_data'])
@@ -210,11 +241,22 @@ class VPXParser:
     # -------------------------------
     # Bulk ops
     # -------------------------------
-    def single_file_extract(self, vpx_file: str) -> dict[str, str] | None:
-        if not os.path.exists(vpx_file):
-            logger.warning("File not found: %s", vpx_file)
-            return None
-        if not olefile.isOleFile(vpx_file):
-            logger.warning("Not an OLE file: %s", vpx_file)
+    def single_file_extract(self, vpx_file: str) -> dict[str, Any] | None:
+        if not self._readable(vpx_file):
             return None
         return self.extract_file(vpx_file)
+
+    def single_script_extract(self, vpx_file: str) -> dict[str, Any] | None:
+        if not self._readable(vpx_file):
+            return None
+        return self.extract_script(vpx_file)
+
+    @staticmethod
+    def _readable(vpx_file: str) -> bool:
+        if not os.path.exists(vpx_file):
+            logger.warning("File not found: %s", vpx_file)
+            return False
+        if not olefile.isOleFile(vpx_file):
+            logger.warning("Not an OLE file: %s", vpx_file)
+            return False
+        return True

@@ -94,7 +94,7 @@ class CompanionsForTests(TempTree):
         gone = str(self.tables / "Gone.vpx")
         said = {named: {"rom": " qr_l4 "}, silent: {"rom": ""}}
 
-        with mock.patch("common.games.library_enrichment.read_one",
+        with mock.patch("common.games.library_enrichment.read_script_of",
                         side_effect=lambda path: said.get(str(path))):
             found = self.games.roms_of([named, silent, gone])
 
@@ -107,12 +107,27 @@ class CompanionsForTests(TempTree):
                                                       'y = "Scores.txt"'},
                 silent: {"rom": "", "game_data": "' nothing saved"}}
 
-        with mock.patch("common.games.library_enrichment.read_one",
+        with mock.patch("common.games.library_enrichment.read_script_of",
                         side_effect=lambda path: said.get(str(path))) as read:
             found = self.games.reads_of([named, silent], ["Quarry", "scores", "Other"])
 
         self.assertEqual(found, {named: ("qr_l4", ("Quarry", "scores")), silent: ("", ())})
         self.assertEqual(read.call_count, 2)
+
+    def test_the_folders_a_script_names_come_from_the_same_read(self) -> None:
+        named = str(self.tables / "Quarry Run.vpx")
+        said = {named: {"rom": "qr_l4", "game_data": "",
+                        "script_folders": {"dmd": ["QRDMD"], "pup": ["quarry"]}}}
+
+        with mock.patch("common.games.library_enrichment.read_script_of",
+                        side_effect=lambda path: said.get(str(path))) as read:
+            found = self.games.script_reads_of([named])
+
+        self.assertEqual(found[named]["rom"], "qr_l4")
+        self.assertEqual(found[named]["folders"]["dmd"], ["QRDMD"])
+        self.assertEqual(found[named]["folders"]["music"], [], "a list nobody wrote is empty")
+        self.assertFalse(found[named]["folders"]["old_music_path"])
+        self.assertEqual(read.call_count, 1)
 
     def test_reading_a_rom_name_is_refused_outside_the_declared_roots(self) -> None:
         with self.assertRaises(ContractError):

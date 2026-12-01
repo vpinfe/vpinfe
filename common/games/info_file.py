@@ -33,6 +33,7 @@ from common.games.tables import (
     DETECT_KEYS,
     FORM_CONTAINED,
     PARSED_KEYS,
+    SCRIPT_FOLDERS_KEY,
     TABLE_FILENAME_KEY,
     TABLE_ID_KEY,
     TABLE_PATH_KEY,
@@ -702,7 +703,7 @@ class MetaConfig:
         if parsed:
             entry.update(entry_from_parsed(parsed))
         else:
-            for key in (*PARSED_KEYS, *DETECT_KEYS):
+            for key in (*PARSED_KEYS, *DETECT_KEYS, SCRIPT_FOLDERS_KEY):
                 entry.pop(key, None)
         source = entry.get("source")
         if isinstance(source, dict):

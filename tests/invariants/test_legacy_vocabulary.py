@@ -78,6 +78,10 @@ NOT_THE_ACTION = {
     # Three letters said as letters, so that `real_dmd_color` reads "Real DMD Color".
     # The media kind is scoreview and this file never names a kind.
     "common/config/labels.py": {"dmd"},
+    # The `dmd` list of folders a table's script names, not the old window.
+    "common/games/formats/script_folders.py": {"dmd"},
+    "common/games/export_bundle.py": {"dmd"},
+    "common/games/table_lens.py": {"dmd"},
 }
 
 SKIP_PARTS = {"build", "third_party", "chromium", "tests"}

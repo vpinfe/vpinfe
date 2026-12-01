@@ -255,11 +255,31 @@ class FlexDmdTests(unittest.TestCase):
         self.assertTrue(state["installed"])
         self.assertEqual(state["content"], ["AFM.UltraDMD"])
 
-    def test_declared_stays_none_until_the_script_extraction_exists(self) -> None:
-        """The honest degradation, same as the rom detector."""
-        state = res.flexdmd_state(["AFM.UltraDMD"], detected=None)
+    def test_a_table_nothing_has_read_has_no_declared_folders(self) -> None:
+        """None is "not read yet", and an empty list is "read, names none"."""
+        self.assertIsNone(res.flexdmd_state(["AFM.UltraDMD"], detected=None)["declared"])
+        self.assertEqual(res.flexdmd_state([], detected=False, declared=[])["declared"], [])
 
-        self.assertIsNone(state["declared"])
+    def test_a_folder_the_script_names_is_the_tables_dmd_content(self) -> None:
+        state = res.flexdmd_state(["MFDOOMDMD", "pinmame"], detected=True,
+                                  declared=["mfdoomdmd"])
+
+        self.assertEqual(state["declared"], ["mfdoomdmd"])
+        self.assertTrue(state["installed"])
+        self.assertEqual(state["content"], ["MFDOOMDMD"])
+
+    def test_a_flexdmd_folder_counts_as_content_without_being_named(self) -> None:
+        state = res.flexdmd_state(["got.FlexDMD"], detected=True, declared=[])
+
+        self.assertEqual(state["content"], ["got.FlexDMD"])
+
+    def test_a_wildcard_picks_a_folder_only_where_one_fits(self) -> None:
+        one = res.flexdmd_state(["Skull", "pinmame"], detected=True, declared=["Sk*"])
+        two = res.flexdmd_state(["Skull", "Skate"], detected=True, declared=["Sk*"])
+
+        self.assertEqual(one["content"], ["Skull"])
+        self.assertEqual(two["content"], [])
+        self.assertFalse(two["installed"])
 
 
 class NvramTests(unittest.TestCase):

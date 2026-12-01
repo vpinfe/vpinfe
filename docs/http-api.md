@@ -592,8 +592,11 @@ satisfies, which is a different mechanism from an asset found by naming rule:
   so "not found here" is not "missing". `nvram` rides the chain (`present`, `file`,
   `modified_at`, stat-ed live) because a competition harvester's question is "is there a
   score newer than my last visit".
-- `flexdmd` reports whether the script uses FlexDMD and what `.UltraDMD` content exists;
-  `declared` stays null until the project-folder extraction is built.
+- `flexdmd` reports whether the script uses FlexDMD, which folders the script names for
+  DMD animations (`declared`, a list; a name the script builds carries a `*` for the part it
+  cannot read, and `null` for a table nothing has read yet) and what DMD content exists
+  (`installed`, `content`: every `.UltraDMD` or `.FlexDMD` folder and every folder the
+  script's names pick).
 
 Each table answers for itself. One nothing has read yet reports `null` throughout, its
 `features` included, rather than inheriting another table's answer.
