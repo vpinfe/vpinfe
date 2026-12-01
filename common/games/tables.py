@@ -11,6 +11,7 @@ from pathlib import Path
 
 from common import apps
 from common.games import collation
+from common.games.formats import script_folders
 from common.timestamps import epoch_to_iso, iso_from_asctime, iso_from_authored_date
 
 # One entry per .vpx, keyed by the table's id so a rename rewrites one field:
@@ -72,6 +73,10 @@ DETECT_KEYS = (
     "detect_scorbit", "detect_fastflips", "detect_flex", "detect_pinmame",
 )
 
+# The folders the table's script names (DMD, music, PUP packs), read at parse. Absent on a
+# table parsed before it was read, which is not the same as a script that names none.
+SCRIPT_FOLDERS_KEY = "script_folders"
+
 
 def _as_bool(value: object) -> bool:
     if isinstance(value, bool):
@@ -105,6 +110,7 @@ def entry_from_parsed(parsed: dict | None) -> dict:
     entry["authors"] = parse_authors(parsed.get("author_name", ""))
     for key in DETECT_KEYS:
         entry[key] = _as_bool(parsed.get(key, False))
+    entry[SCRIPT_FOLDERS_KEY] = script_folders.tidy(parsed.get(SCRIPT_FOLDERS_KEY))
     return entry
 
 

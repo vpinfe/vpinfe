@@ -101,6 +101,23 @@ class BundleTests(unittest.TestCase):
         self.assertFalse(any(n.startswith("medias") for n in names),
                          "artwork is for browsing, not playing")
 
+    def test_a_dmd_folder_ships_when_it_is_named_for_one_or_the_script_names_it(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = _library(tmp)
+            for name in ("Cactus.FlexDMD", "SCRIPTDMD", "Unrelated"):
+                (root / name).mkdir()
+                (root / name / "a.png").write_bytes(b"x")
+            info = root / f"{FOLDER}.info"
+            data = json.loads(info.read_text(encoding="utf-8"))
+            data["tables"] = {"t1": {"filename": CHOSEN,
+                                     "script_folders": {"dmd": ["scriptdmd"]}}}
+            info.write_text(json.dumps(data), encoding="utf-8")
+            names = {n.replace("\\", "/") for n in self._names(root)}
+
+        self.assertIn("Cactus.FlexDMD/a.png", names)
+        self.assertIn("SCRIPTDMD/a.png", names, "a script's own name, in any case")
+        self.assertNotIn("Unrelated/a.png", names)
+
     def test_the_authors_notes_ride_along(self) -> None:
         with TemporaryDirectory() as tmp:
             names = self._names(_library(tmp))

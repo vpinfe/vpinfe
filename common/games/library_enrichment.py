@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from common.failures import why
 from common.games import unreadable
@@ -39,7 +39,9 @@ class TableReader(Protocol):
     names the thing that reads a table file exactly once.
     """
 
-    def single_file_extract(self, vpx_file: str) -> dict[str, str] | None: ...
+    def single_file_extract(self, vpx_file: str) -> dict[str, Any] | None: ...
+
+    def single_script_extract(self, vpx_file: str) -> dict[str, Any] | None: ...
 
 
 def pending(games: Iterable[Game]) -> list[tuple[Game, str, str]]:
@@ -94,6 +96,16 @@ def read_one(table: Path) -> dict | None:
     """
     try:
         return _parser().single_file_extract(str(table))
+    except Exception:
+        logger.exception("Could not read %s", table)
+        return None
+
+
+def read_script_of(table: Path) -> dict | None:
+    """What a table's script says, or None if it could not be read: its ROM and the
+    folders it names, without the hash of the whole file `read_one` takes."""
+    try:
+        return _parser().single_script_extract(str(table))
     except Exception:
         logger.exception("Could not read %s", table)
         return None

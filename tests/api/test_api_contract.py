@@ -36,6 +36,7 @@ def _run_probe() -> dict:
         (game / "pinmame" / "roms" / "exmpl.zip").write_bytes(b"rom")
         (game / "music").mkdir()
         (game / "music" / "theme.mp3").write_bytes(b"music")
+        (game / "exampledmd").mkdir()
         # Media: one canonical, one root-fallback, most kinds absent.
         (game / "medias").mkdir()
         (game / "medias" / "wheel.png").write_bytes(b"\x89PNG wheel")
@@ -43,8 +44,9 @@ def _run_probe() -> dict:
         (game / "Example Table (Bally 1990).info").write_text(json.dumps({
             "Info": {"Title": "Example Table", "Manufacturer": "Bally", "Year": "1990",
                      "Type": "SS", "VPSId": "vps-example"},
-            "tables": {"Example Table (Bally 1990).vpx": {"rom": "exmpl",
-                                                            "detect_pinmame": True}},
+            "tables": {"Example Table (Bally 1990).vpx": {
+                "rom": "exmpl", "detect_pinmame": True,
+                "script_folders": {"dmd": ["ExampleDMD"]}}},
             "User": {"Rating": 3},
         }), encoding="utf-8")
 
@@ -220,6 +222,8 @@ class ApiContractTests(unittest.TestCase):
         # carries file, explicitly null.
         self.assertEqual(entry["assets"]["pov"], {"resolution": "none", "file": None})
 
+        self.assertEqual(entry["dependencies"]["flexdmd"]["declared"], ["ExampleDMD"])
+        self.assertEqual(entry["dependencies"]["flexdmd"]["content"], ["exampledmd"])
         chain = entry["dependencies"]["pinmame"]
         self.assertEqual(chain["declared"], "exmpl")
         self.assertEqual(chain["effective"], "exmpl")

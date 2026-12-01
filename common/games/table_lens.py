@@ -31,6 +31,7 @@ from common.games import (
     tables,
     ties,
 )
+from common.games.formats import script_folders
 from common.games.game import Game
 from common.games.game_metadata import (
     game_rating,
@@ -51,6 +52,7 @@ from common.games.game_service import (
 )
 from common.games.info_file import VPINFE_SECTION, MetaConfig
 from common.games.tables import (
+    SCRIPT_FOLDERS_KEY,
     TABLE_ID_KEY,
     entry_for_filename,
     hidden_tables,
@@ -436,8 +438,10 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
                     launcher_view.bin_path(),
                     str(game_dir / "pinmame" / "roms"), chain["effective"])
                 asset_resolver.apply_audit(chain, audit)
+            folders = described_entry.get(SCRIPT_FOLDERS_KEY)
             flex = asset_resolver.flexdmd_state(
-                subdirs, _tristate(described_entry.get("detect_flex")))
+                subdirs, _tristate(described_entry.get("detect_flex")),
+                script_folders.tidy(folders)["dmd"] if isinstance(folders, dict) else None)
         else:
             # Never parsed: added since the last metadata build, and the .info may already
             # carry decisions about it - hidden, or where it came from - without

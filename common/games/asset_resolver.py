@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from common.games.asset_registry import spec_for
+from common.games.formats import script_folders
 
 
 # Asset kinds resolved by naming rule. `folder_fallback` mirrors VPX: the table's .ini
@@ -289,17 +290,20 @@ def nvram_state(game_dir: str, effective_rom: str | None) -> dict:
             "modified_at": int(stat.st_mtime)}
 
 
-def flexdmd_state(subdirs: Iterable[str], detected: bool | None) -> dict:
-    """The flexdmd dependency: script-declared project folder, content on disk.
+def flexdmd_state(subdirs: Iterable[str], detected: bool | None,
+                  declared: Iterable[str] | None = None) -> dict:
+    """The flexdmd dependency: the folders the script names, and the content on disk.
 
-    `declared` stays None until the script extraction exists - the honest
-    degradation, same as the rom detector. `installed` reports any .UltraDMD
-    content folder in the meantime.
+    `declared` is what the script names, or None for a table whose script has not been
+    read. `content` is every `.UltraDMD` or `.FlexDMD` folder and every folder the
+    script's names pick, so a folder named `MFDOOMDMD` counts as installed.
     """
-    content = sorted(d for d in subdirs if d.lower().endswith(".ultradmd"))
+    subdirs = list(subdirs)
+    named = script_folders.dmd_named(declared or (), subdirs)
+    content = sorted({d for d in subdirs if script_folders.is_dmd_folder(d)} | set(named))
     return {
         "detected": detected,
-        "declared": None,
+        "declared": None if declared is None else list(declared),
         "installed": bool(content),
         "content": content,
     }
