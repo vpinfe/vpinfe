@@ -24,7 +24,7 @@ def _config(download: str = "", **stamps: str) -> ConfigStore:
     """`download` is the schedule a person sets; `checked` and `last` (the version held)
     are what the sync keeps beside the catalog."""
     parser = configparser.ConfigParser()
-    parser.read_dict({"updates": {"download_spreadsheet": download} if download else {}})
+    parser.read_dict({"automatic": {"download_spreadsheet": download} if download else {}})
     cache_stamps.put("vpsdb", **{{"last": "version"}.get(key, key): value
                                  for key, value in stamps.items()})
     return cast(ConfigStore, parser)

@@ -245,7 +245,7 @@ class SystemIndexTests(unittest.TestCase):
         self.assertEqual(["Folders", "Media", "Assets", "Checks", "Automatic", "Discovery"],
                          [t(one[1]) for one in library])
         self.assertEqual(["library.folders", "library.media", "library.assets",
-                          "library.checks", "library.updates", "library.discovery"],
+                          "library.checks", "library.automatic", "library.discovery"],
                          [one[0] for one in library])
 
     def test_the_metadata_page_is_not_on_the_rail(self) -> None:

@@ -27,7 +27,7 @@ class _Kept(TempTree):
     def setUp(self) -> None:
         super().setUp()
         self.config = configparser.ConfigParser()
-        self.config.read_dict({"updates": {"update_downloaded_media": "false"}})
+        self.config.read_dict({"automatic": {"update_downloaded_media": "false"}})
         self.folder = self.root / "Alpha"
         (self.folder / "medias").mkdir(parents=True)
         self.file = self.folder / "medias" / "wheel.png"
@@ -89,7 +89,7 @@ class AnswerTests(_Kept):
 
     def test_the_replacement_being_automatic_offers_nothing(self) -> None:
         self.keep(_change(self.folder, have=self.placed))
-        self.config.read_dict({"updates": {"update_downloaded_media": "true"}})
+        self.config.read_dict({"automatic": {"update_downloaded_media": "true"}})
 
         self.assertEqual(picture_changes.pending(), [])
 

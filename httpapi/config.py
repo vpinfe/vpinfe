@@ -171,7 +171,8 @@ def get_settings() -> dict[str, dict[str, object]]:
 @router.get("/settings/{section}", summary="The settings of one section",
             dependencies=[requires(scopes.CONFIG_READ)])
 def get_section(section: str) -> dict[str, object]:
-    found = _hide_secrets(config_service.values(_windows())).get(section)
+    found = _hide_secrets(config_service.values(_windows())).get(
+        config_schema.canonical_section(section))
     if found is None:
         raise NotFoundError(t("error.config.no_section", section=section))
     return found

@@ -15,13 +15,13 @@ from manager.library import discovery_list, discovery_marks
 class ShownTests(unittest.TestCase):
     def test_it_is_on_unless_the_setting_says_otherwise(self) -> None:
         self.assertTrue(update_count.shown({}))
-        self.assertTrue(update_count.shown({"updates": {}}))
-        self.assertTrue(update_count.shown({"updates": {"show_updates": True}}))
-        self.assertTrue(update_count.shown({"updates": {"show_updates": "true"}}))
+        self.assertTrue(update_count.shown({"automatic": {}}))
+        self.assertTrue(update_count.shown({"automatic": {"show_updates": True}}))
+        self.assertTrue(update_count.shown({"automatic": {"show_updates": "true"}}))
 
     def test_the_setting_is_a_switch_on_by_default_and_on_the_discovery_page(self) -> None:
         [section] = [one for one in config_service.schema()["sections"]
-                     if one["name"] == "updates"]
+                     if one["name"] == "automatic"]
         [option] = [one for one in section["options"] if one["key"] == "show_updates"]
 
         self.assertEqual(("bool", "true", "library.discovery"),
@@ -30,13 +30,13 @@ class ShownTests(unittest.TestCase):
     def test_a_false_turns_it_off_however_it_was_written(self) -> None:
         for off in (False, "false", "False", "0", "off"):
             with self.subTest(off=off):
-                self.assertFalse(update_count.shown({"updates": {"show_updates": off}}))
+                self.assertFalse(update_count.shown({"automatic": {"show_updates": off}}))
 
 
 class WaitingTests(unittest.TestCase):
     def client(self, shown: object, count: int) -> mock.Mock:
         client = mock.Mock()
-        client.config_values.return_value = {"updates": {"show_updates": shown}}
+        client.config_values.return_value = {"automatic": {"show_updates": shown}}
         client.discovery_updates.return_value = {"count": count, "game_ids": [], "games": []}
         return client
 
@@ -166,7 +166,7 @@ class TieCountsTests(unittest.TestCase):
 
     def test_a_game_asked_about_while_updates_are_off_has_none_and_asks_nothing(self) -> None:
         client = mock.Mock()
-        client.config_values.return_value = {"updates": {"show_updates": False}}
+        client.config_values.return_value = {"automatic": {"show_updates": False}}
         library = Library(client)
 
         self.assertEqual([], library.load_updates("g"))

@@ -165,17 +165,6 @@
     "nvtop_path": "",
     "ydotool_path": ""
   },
-  "updates": {
-    "ask_where_new_games_go": "true",
-    "download_spreadsheet": "daily",
-    "get_media_for_new_games": "true",
-    "match_new_games": "true",
-    "new_games_location": "",
-    "refresh_minutes": "0",
-    "show_updates": "true",
-    "update_downloaded_media": "true",
-    "update_game_details": "false"
-  },
   "vpinplay": {
     "api_endpoint": "https://api.vpinplay.com:8888",
     "initials": "",
@@ -203,5 +192,18 @@
   },
   "windows.topper": {
     "screen_id": ""
+  },
+  "automatic": {
+    "ask_where_new_games_go": "true",
+    "delete_pictures_older_than": "0",
+    "download_spreadsheet": "daily",
+    "get_media_for_new_games": "true",
+    "match_new_games": "true",
+    "new_games_location": "",
+    "pictures_kept_per_game": "0",
+    "refresh_minutes": "0",
+    "show_updates": "true",
+    "update_downloaded_media": "true",
+    "update_game_details": "false"
   }
 }

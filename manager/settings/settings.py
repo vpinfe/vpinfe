@@ -1139,7 +1139,7 @@ PAGE_NOTES: dict[str, str] = {
     "hardware.output": "manager.settings.note_output",
     "frontend.presentation": "manager.settings.note_presentation",
     "vpinfe.tools": "manager.settings.note_tools",
-    "library.updates": "manager.settings.note_updates",
+    "library.automatic": "manager.settings.note_automatic",
     folders.KEY: "manager.settings.note_folders",
     DISCOVERY_PAGE: "manager.settings.note_discovery",
     "library.checks": "manager.settings.checks_note",
@@ -1286,7 +1286,7 @@ async def _discovery_page(library: Library, redraw: Callable[[], None],
             entries += [(panel.HEADING, t("manager.settings.heading_sources")),
                         panel.intro(t("said.settings_unreadable"), hint=why(exc))]
         else:
-            updates = next((one for one in schema if one.get("name") == "updates"), {})
+            updates = next((one for one in schema if one.get("name") == "automatic"), {})
             options = [one for one in updates.get("options") or []
                        if one.get("home") == DISCOVERY_PAGE]
             counted = [one for one in options if one["key"] == SHOW_COUNT]
@@ -1298,11 +1298,11 @@ async def _discovery_page(library: Library, redraw: Callable[[], None],
                 region.refill()
 
             entries.append((panel.HEADING, t("manager.settings.heading_updates")))
-            entries += section_rows(library, "updates", counted, values, writable,
+            entries += section_rows(library, "automatic", counted, values, writable,
                                     region.refill, after={SHOW_COUNT: recount})
             entries += shelves.entries(library, state, values)
             entries.append((panel.HEADING, t("manager.settings.heading_sources")))
-            entries += section_rows(library, "updates", rest, values, writable,
+            entries += section_rows(library, "automatic", rest, values, writable,
                                     region.refill)[0 if writable else 1:]
             entries += await _spreadsheet_check(library, region.refill)
         entries.append((panel.RULE, None))
@@ -1424,7 +1424,7 @@ DEVICE_INDEX: tuple[tuple[str, tuple[DevicePage, ...]], ...] = (
         ("library.media", "manager.settings.page_media", SCHEMA_PAGE, ("media",), "library"),
         ("library.assets", "manager.settings.page_assets", SCHEMA_PAGE, (), "library"),
         ("library.checks", "manager.settings.page_checks", SCHEMA_PAGE, (), "library"),
-        ("library.updates", "manager.settings.page_updates", SCHEMA_PAGE, ("updates",),
+        ("library.automatic", "manager.settings.page_automatic", SCHEMA_PAGE, ("automatic",),
                 "library"),
         (DISCOVERY_PAGE, "manager.settings.page_discovery", BUILT_PAGE, (), "library"),
     )),

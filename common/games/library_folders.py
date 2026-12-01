@@ -5,7 +5,7 @@ folder**. Both kinds coexist in one list, so a library can be a share plus the t
 folders somebody keeps elsewhere without either being second class.
 
 The list is `locations` in `vpinfe.json`, and which one new entries are created in is
-`updates.new_games_location`. **Per install, not per library** - a path is a fact about
+`automatic.new_games_location`. **Per install, not per library** - a path is a fact about
 one machine, and a share reachable from the cabinet may not be reachable from the laptop
 reading the same library. The share a folder was last seen on is not a setting, so it is
 kept on this install's row of the device registry, where a config file carried to another
@@ -38,7 +38,7 @@ from common.settings import config_service
 logger = logging.getLogger("vpinfe.common.games.library_folders")
 
 LOCATIONS_KEY = "locations"
-NEW_GAMES_SECTION = "updates"
+NEW_GAMES_SECTION = "automatic"
 NEW_GAMES_KEY = "new_games_location"
 ORIGINS_KEY = "location_origins"
 

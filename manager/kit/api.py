@@ -10,7 +10,7 @@ import threading
 from collections.abc import Iterable, Iterator
 from itertools import takewhile
 from typing import Any
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -157,7 +157,7 @@ def _as_mobile_device(item: dict) -> dict:
 def updates_shown(values: dict) -> bool:
     """Whether the person has update notices on: the setting is a switch that is on unless
     it says otherwise."""
-    kept = str((values.get("updates") or {}).get("show_updates", "true"))
+    kept = str((values.get("automatic") or {}).get("show_updates", "true"))
     return kept.strip().lower() not in ("false", "0", "no", "off")
 
 
@@ -480,13 +480,42 @@ class ApiClient:
         self._answered(response)
         return response.json()
 
-    def put_picture(self, game_id: str, name: str, data: bytes) -> dict:
-        route = self._picture_path(game_id, name)
+    def put_picture(self, game_id: str, name: str, data: bytes, kept: bool = False) -> dict:
+        route = self._picture_path(game_id, name) + ("?kept=true" if kept else "")
         _refuse_the_event_loop(route)
         response = self._session.put(f"{self._base}{route}",
                                      files={"file": (name, data)}, timeout=_TIMEOUT)
         self._answered(response)
         return response.json()
+
+    def keep_picture(self, game_id: str, name: str, kept: bool) -> dict:
+        return self._put(self._picture_path(game_id, name) + "/kept", {"kept": kept})
+
+    def library_pictures(self, q: str = "") -> dict:
+        """Every game's pictures, newest first; only those of games whose name holds `q`."""
+        return self._get("/pictures" + ("?" + urlencode({"q": q}) if q else ""))
+
+    @staticmethod
+    def _selection(pictures: list[tuple[str, str]]) -> dict:
+        return {"pictures": [{"game_id": game_id, "name": name}
+                             for game_id, name in pictures]}
+
+    def archive_pictures(self, pictures: list[tuple[str, str]]) -> tuple[str, bytes]:
+        """The pictures as one zip: its file name and its bytes."""
+        route = "/pictures/archive"
+        _refuse_the_event_loop(route)
+        response = self._session.post(f"{self._base}{route}", json=self._selection(pictures),
+                                      timeout=_TIMEOUT)
+        self._answered(response)
+        said = response.headers.get("Content-Disposition", "")
+        utf8 = re.search(r"filename\*=UTF-8''([^;]+)", said)
+        plain = re.search(r'filename="([^"]+)"', said)
+        name = unquote(utf8.group(1)) if utf8 else (plain.group(1) if plain else "Pictures.zip")
+        return name, response.content
+
+    def remove_pictures(self, pictures: list[tuple[str, str]]) -> dict:
+        """Delete these pictures: `removed`, `size_bytes` and `failed`."""
+        return self._post("/pictures/delete", self._selection(pictures))
 
     def media(self, game_id: str) -> dict:
         # Cached per client: /games carries VPS addon flags, not media coverage, so
@@ -1691,7 +1720,7 @@ class ApiClient:
 
     def set_location_write_to(self, location_id: str) -> dict:
         """Where a new game's folder is created."""
-        return self.put_config({"updates": {"new_games_location": location_id}})
+        return self.put_config({"automatic": {"new_games_location": location_id}})
 
     def launcher_config(self, launcher_id: str, table: str = "",
                         scope: str = "launcher") -> dict:

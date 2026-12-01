@@ -383,7 +383,7 @@ except Exception:
 try:
     from common.config.config_access import cfg_int
     from common.games.library_refresh import start_periodic
-    start_periodic(cfg_int(config_store, "updates", "refresh_minutes", 0))
+    start_periodic(cfg_int(config_store, "automatic", "refresh_minutes", 0))
 except Exception:
     logger.exception("Could not start the periodic library refresh")
 

@@ -15,7 +15,7 @@ from manager.extensions import extensions as extensions_page
 from manager.frontend import players as players_page
 from manager.frontend import themes as themes_page
 from manager.kit import busy, deeplink, game_tables, panel
-from manager.library import row_drag
+from manager.library import pictures_page, row_drag
 from manager.workbench.all_settings import (
     _all_settings,
     _all_settings_shown,
@@ -51,6 +51,7 @@ from manager.workbench.file import (
 from manager.workbench.game_assets import _assets_block, _assets_label
 from manager.workbench.game_guides import _guides_block, _guides_label
 from manager.workbench.game_media import _media_block
+from manager.workbench.game_pictures import _pictures_block, _pictures_label
 from manager.workbench.game_play import _play_block
 from manager.workbench.game_table import (
     _collections_block,
@@ -239,6 +240,7 @@ SECTIONS: tuple[Section, ...] = (
     # Beside Media, not under Details: both answer "what does this game hold", one
     # for what a screen shows and one for what a launch needs.
     Section("assets", _assets_label, _assets_block, dock=True),
+    Section("pictures", _pictures_label, _pictures_block, titled=True),
     Section("guides", _guides_label, _guides_block, titled=True),
     # A launcher, in reading order: what it is and what it runs, then the program's own
     # settings grouped as the app declares them, then the copies kept of its file.
@@ -304,4 +306,6 @@ SECTIONS: tuple[Section, ...] = (
             subjects=frozenset({"backup"}), titled=True),
     Section("backup_contents", lambda _: t("manager.backups.contents"), backups_page.contents,
             subjects=frozenset({"backup"}), shown=backups_page.has_contents, titled=True),
+    Section("picture_details", lambda _: t("manager.workbench.details"),
+            pictures_page.details, subjects=frozenset({"picture"}), titled=True),
 )

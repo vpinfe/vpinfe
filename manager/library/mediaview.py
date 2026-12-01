@@ -13,6 +13,7 @@ import html
 import json
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from nicegui import ui
@@ -21,6 +22,7 @@ from common.i18n import t
 from common.media.media_specs import media_family
 from manager.kit import dialog as frame
 from manager.kit import panel, verbs
+from manager.kit.on_page import on_page
 
 # Rotated a quarter turn, the picture's visual bounds swap - so the limits that keep it
 # inside the window have to swap with them, or a turned landscape frame runs off the
@@ -39,6 +41,8 @@ _TIME_ID = "manager-viewer-time"
 _COUNT_ID = "manager-viewer-pages"
 _PREV_ID = "manager-viewer-prev"
 _NEXT_ID = "manager-viewer-next"
+_TITLE_ID = "manager-viewer-title"
+_KEEP_ID = "manager-viewer-keep"
 
 # Native <video controls> are part of the element, so they turn with it and a rotated
 # video leaves its scrubber on its side. Ours live in the bar, which never turns.
@@ -52,15 +56,17 @@ _TRANSPORT = f"""
 </div>
 """
 
-def _pages_bar() -> str:
+def _pages_bar(back: str = "", on: str = "") -> str:
+    back = back or t("manager.mediaview.step_back")
+    on = on or t("manager.mediaview.step_on")
     return f"""
 <div class="manager-viewer-transport manager-viewer-pages">
   <button type="button" id="{_PREV_ID}" class="manager-viewer-btn"
-    title="{t("manager.mediaview.step_back")}" aria-label="{t("manager.mediaview.step_back")}">
+    title="{back}" aria-label="{back}">
     <span class="material-icons">chevron_left</span></button>
   <span id="{_COUNT_ID}" class="manager-viewer-clock"></span>
   <button type="button" id="{_NEXT_ID}" class="manager-viewer-btn"
-    title="{t("manager.mediaview.step_on")}" aria-label="{t("manager.mediaview.step_on")}">
+    title="{on}" aria-label="{on}">
     <span class="material-icons">chevron_right</span></button>
 </div>
 """
@@ -281,6 +287,72 @@ if (window.__hubPageKeys) {
   window.removeEventListener('keydown', window.__hubPageKeys);
   window.__hubPageKeys = null;
 }
+window.__hubStep = null;
+"""
+
+
+@dataclass
+class Step:
+    """One picture the stepping viewer can show: where it is, what it is called and whether
+    it is kept."""
+
+    url: str
+    label: str
+    kept: bool = False
+
+
+# Like `_pager`, and also what a picture is called, and whether it is kept - both change
+# as it steps, so both are the browser's to draw. `window.__hubStep` is how the server asks
+# which picture is up and tells the viewer a mark it changed.
+def _stepper(steps: Sequence[Step], start: int, said: str) -> str:
+    return f"""
+(() => {{
+  const el = document.getElementById('{_MEDIA_ID}');
+  const title = document.getElementById('{_TITLE_ID}');
+  const count = document.getElementById('{_COUNT_ID}');
+  const prev = document.getElementById('{_PREV_ID}');
+  const next = document.getElementById('{_NEXT_ID}');
+  const keep = document.getElementById('{_KEEP_ID}');
+  if (!el || !title || !prev || !next) return;
+  const urls = {json.dumps([one.url for one in steps])};
+  const labels = {json.dumps([one.label for one in steps])};
+  const kept = {json.dumps([one.kept for one in steps])};
+  const said = {json.dumps(said)};
+  let at = {start - 1};
+  const mark = () => {{
+    if (!keep) return;
+    const on = kept[at];
+    keep.firstElementChild.textContent = on ? 'lock' : 'lock_open';
+    keep.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }};
+  const show = () => {{
+    el.src = urls[at];
+    title.textContent = labels[at];
+    count.textContent = said.replace('{{page}}', at + 1).replace('{{count}}', urls.length);
+    prev.disabled = at === 0;
+    next.disabled = at === urls.length - 1;
+    mark();
+  }};
+  el.onload = () => window.__hubView && window.__hubView.turn(0);
+  const go = (step) => {{
+    const to = Math.min(urls.length - 1, Math.max(0, at + step));
+    if (to !== at) {{ at = to; show(); }}
+  }};
+  prev.onclick = () => go(-1);
+  next.onclick = () => go(1);
+  const key = (e) => {{
+    if (e.key === 'ArrowLeft') {{ go(-1); e.preventDefault(); }}
+    else if (e.key === 'ArrowRight') {{ go(1); e.preventDefault(); }}
+  }};
+  if (window.__hubPageKeys) window.removeEventListener('keydown', window.__hubPageKeys);
+  window.__hubPageKeys = key;
+  window.addEventListener('keydown', key);
+  window.__hubStep = {{
+    at: () => at,
+    setKept: (i, on) => {{ kept[i] = on; mark(); }},
+  }};
+  show();
+}})()
 """
 
 
@@ -377,6 +449,64 @@ def open_image(src: str, label: str, acts: Sequence[Act] = ()) -> None:
 def open_pages(urls: Sequence[str], label: str, start: int = 1) -> None:
     """Show a paged kind's pictures large, one at a time, starting at page `start`."""
     _open(urls[start - 1], "image", label, pages=urls, start=start)
+
+
+def open_steps(steps: Sequence[Step], start: int, *,
+               download: Callable[[int], Awaitable[Any]],
+               keep: Callable[[int, bool], Awaitable[bool]],
+               delete: Callable[[int], Awaitable[Any]]) -> None:
+    """The pictures a person has taken, one at a time, with the acts on the one in view.
+
+    Stepping, the label and the Keep mark are the browser's; each act is told which picture
+    it is for. `keep` answers whether the mark was changed. Download and Keep leave the
+    viewer open, so a person can go through a set; Delete closes it first, as the page behind
+    redraws.
+    """
+    seen = [one.kept for one in steps]
+
+    async def at() -> int:
+        return int(await ui.run_javascript("window.__hubStep.at()"))
+
+    async def downloaded() -> None:
+        await download(await at())
+
+    @on_page
+    async def kept() -> None:
+        index = await at()
+        wanted = not seen[index]
+        if await keep(index, wanted):
+            seen[index] = wanted
+            ui.run_javascript(f"window.__hubStep.setKept({index}, {json.dumps(wanted)});")
+
+    async def deleted() -> None:
+        index = await at()
+        dialog.close()
+        await delete(index)
+
+    def turn() -> None:
+        ui.run_javascript("window.__hubView && window.__hubView.turn(90);")
+
+    with frame.made() as dialog, ui.card().classes("manager-viewer-card"):
+        with ui.row().classes("items-center gap-2 w-full no-wrap manager-viewer-bar"):
+            ui.label().props(f"id={_TITLE_ID}").classes("manager-card-title shrink-0")
+            ui.space()
+            if len(steps) > 1:
+                ui.html(_pages_bar(t("manager.mediaview.picture_back"),
+                                   t("manager.mediaview.picture_on")))
+            panel.icon_only(verbs.DOWNLOADS, downloaded, hint=t("manager.mediaview.download"))
+            panel.icon_only(verbs.UNLOCK, kept, hint=t("manager.mediaview.keep")) \
+                .props(f"id={_KEEP_ID}")
+            panel.icon_only(verbs.DELETE, deleted, hint=t("word.delete"))
+            panel.icon_only(verbs.ROTATE_VIEW, turn, hint=t("manager.mediaview.rotate_view"))
+            panel.icon_only(verbs.CLOSE, dialog.close, hint=t("word.close"))
+        with ui.element("div").classes("manager-viewer-stage"):
+            ui.html(f'<img id="{_MEDIA_ID}" src="{steps[start - 1].url}" style="{_UPRIGHT}">')
+
+    dialog.open()
+    ui.run_javascript(_VIEW)
+    ui.run_javascript(_stepper(steps, start, t("manager.mediaview.picture_of",
+                                              page="{page}", count="{count}")))
+    dialog.on("hide", lambda: ui.run_javascript(_UNPAGE))
 
 
 def open_document(label: str, draw: Callable[[], None]) -> None:

@@ -73,8 +73,8 @@ def touch(**_: Any) -> None:
 # Sections no row is built from. A key outside these, a list or one in a section not named
 # here moves the generation: an unlisted section is slow, a wrongly listed one is stale.
 SECTIONS_BESIDE_ROWS = frozenset({
-    "backups", "behavior", "capture", "chromium", "commands", "device", "dof", "input",
-    "logger", "manager", "network", "real_dmd", "themes", "tools", "updates", "vpinplay",
+    "automatic", "backups", "behavior", "capture", "chromium", "commands", "device", "dof", "input",
+    "logger", "manager", "network", "real_dmd", "themes", "tools", "vpinplay",
     "vpxmobile", "windows",
 })
 

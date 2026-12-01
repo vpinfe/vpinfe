@@ -57,7 +57,7 @@ class CreateGameCase(unittest.TestCase):
         """Held, and where new games go."""
         self.client.put(f"/config/locations/{location_id}", json={"path": str(path)})
         self.client.put("/config", json={
-            "settings": {"updates": {"new_games_location": location_id}}})
+            "settings": {"automatic": {"new_games_location": location_id}}})
 
     def add_location(self, path: Path, location_id: str = "one") -> None:
         self.put_location(path, location_id)

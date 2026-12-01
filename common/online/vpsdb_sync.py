@@ -31,7 +31,7 @@ logger = logging.getLogger("vpinfe.common.online.vpsdb_sync")
 SECTION = "vpsdb"
 GAMES_KEY = "vps_games_updated_to"
 ART_KEY = "vps_art_checked"
-SCHEDULES = "updates"
+SCHEDULES = "automatic"
 NEVER = "never"
 
 # How long an answer stays good. `never` is absent rather than zero: it is not a very

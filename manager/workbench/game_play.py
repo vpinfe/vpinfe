@@ -15,7 +15,6 @@ from common.failures import why
 from common.i18n import t
 from manager.extensions import ext_groups
 from manager.kit import offload, panel, play_facts, when
-from manager.library import pictures
 from manager.workbench.core import HEADING, _rows, _table_line
 
 
@@ -46,19 +45,16 @@ def _chosen_table(context: dict[str, Any]) -> dict[str, Any] | None:
 
 
 async def _play_block(context: dict[str, Any]) -> None:
-    """What has been done with this, the machine's high score table after it, the
-    pictures players took, and the groups extensions add."""
+    """What has been done with this, the machine's high score table after it, and the
+    groups extensions add."""
     scores = await _high_scores(context)
-    shots = await pictures.read(context)
     with ui.column().classes("gap-0 manager-form"):
-        _rows(ui, _play_section(context, scores, shots))
+        _rows(ui, _play_section(context, scores))
         ext_groups.fill(context, "play")
 
 
-def _play_section(context: dict[str, Any], scores: dict[str, Any],
-                  shots: dict[str, Any]) -> list[tuple[Any, ...]]:
-    return panel.headed([*_play_entries(context), *_high_score_rows(context, scores),
-                         *pictures.rows(context, shots)],
+def _play_section(context: dict[str, Any], scores: dict[str, Any]) -> list[tuple[Any, ...]]:
+    return panel.headed([*_play_entries(context), *_high_score_rows(context, scores)],
                         t("manager.workbench.game_section"))
 
 

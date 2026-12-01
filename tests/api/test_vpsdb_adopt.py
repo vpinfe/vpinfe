@@ -17,7 +17,7 @@ class _Config(ConfigStore):
 
     def __init__(self, schedules: dict[str, str]) -> None:
         self.config = configparser.ConfigParser()
-        self.config.read_dict({"updates": schedules})
+        self.config.read_dict({"automatic": schedules})
         self.saved = 0
 
     def save(self) -> None:
@@ -49,7 +49,7 @@ class WhenASweepIsOwed(_OwnRow):
         from common.config.config_schema import options
 
         declared = next(one for one in options()
-                        if one.section == "updates" and one.key == "update_game_details")
+                        if one.section == "automatic" and one.key == "update_game_details")
         self.assertEqual("bool", declared.type)
         self.assertEqual("false", declared.default)
 

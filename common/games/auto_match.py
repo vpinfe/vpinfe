@@ -32,7 +32,7 @@ logger = logging.getLogger("vpinfe.common.games.auto_match")
 
 
 def enabled() -> bool:
-    return cfg_bool(get_ini_config(), "updates", "match_new_games", True)
+    return cfg_bool(get_ini_config(), "automatic", "match_new_games", True)
 
 
 def unmatched(meta: dict[str, Any]) -> bool:

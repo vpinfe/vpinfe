@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import threading
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -12,10 +14,15 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 from common.atomic_write import staged_for
+from common.i18n import t
 from common.media import sized_media
 
 FOLDER = "pictures"
 SUFFIX = ".png"
+# The names of the pictures a person has chosen to keep, beside the pictures and not in
+# them, so a copy of a picture does not carry the mark. Not a PNG, so no listing reads it
+# as a picture.
+KEPT_FILE = ".kept"
 
 # PNG text keywords. The first two are the format's own.
 SOFTWARE = "Software"
@@ -68,13 +75,17 @@ def listed(game_dir: str | Path) -> list[dict[str, Any]]:
         return []
     # Two taken in one second differ only by the file's own time.
     found.sort(key=lambda each: each[1].st_mtime_ns, reverse=True)
-    return sorted((row(path, stat) for path, stat in found),
+    held = kept_names(game_dir) if found else frozenset()
+    return sorted((row(path, stat, kept=path.name in held) for path, stat in found),
                   key=lambda row: row["taken"], reverse=True)
 
 
-def row(path: Path, stat: os.stat_result | None = None) -> dict[str, Any]:
-    """One picture as a listing shows it."""
+def row(path: Path, stat: os.stat_result | None = None, *,
+        kept: bool | None = None) -> dict[str, Any]:
+    """One picture as a listing shows it. `kept` is read from the folder where not given."""
     stat = stat or path.stat()
+    if kept is None:
+        kept = path.name in kept_names(path.parent.parent)
     said: dict[Any, Any] = {}
     size = (0, 0)
     try:
@@ -85,7 +96,7 @@ def row(path: Path, stat: os.stat_result | None = None) -> dict[str, Any]:
         pass
     return {"name": path.name, "taken": _taken(said.get(TAKEN), stat.st_mtime),
             "table_id": str(said.get(TABLE) or ""), "size_bytes": stat.st_size,
-            "width": size[0], "height": size[1],
+            "width": size[0], "height": size[1], "kept": kept,
             "version": sized_media.version(path) or ""}
 
 
@@ -118,3 +129,72 @@ def put(game_dir: str | Path, name: str, data: bytes) -> Path:
     with staged_for(path) as staged:
         staged.write_bytes(data)
     return path
+
+
+_kept_lock = threading.Lock()
+
+
+def read_kept(game_dir: str | Path) -> frozenset[str]:
+    """The pictures the game's folder marks as kept: none where there is no mark file.
+    Raises OSError or ValueError where the file is there and cannot be read, so a caller
+    that deletes can tell that from no marks."""
+    try:
+        said = json.loads((folder_of(game_dir) / KEPT_FILE).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return frozenset()
+    return frozenset(str(name) for name in said) if isinstance(said, list) else frozenset()
+
+
+def kept_names(game_dir: str | Path) -> frozenset[str]:
+    """`read_kept` for display: a mark file that cannot be read shows no picture as kept.
+    Nothing that deletes may use it."""
+    try:
+        return read_kept(game_dir)
+    except (OSError, ValueError):
+        return frozenset()
+
+
+def set_kept(game_dir: str | Path, name: str, kept: bool) -> None:
+    """Mark the picture `name` as kept, or clear its mark. Raises OSError where the folder
+    cannot be written."""
+    with _kept_lock:
+        held = set(kept_names(game_dir))
+        if (name in held) == kept:
+            return
+        held.add(name) if kept else held.discard(name)
+        folder = folder_of(game_dir)
+        # A mark for a picture no longer there is dropped as the file is rewritten.
+        held = {one for one in held if (folder / one).is_file()}
+        path = folder / KEPT_FILE
+        if not held:
+            path.unlink(missing_ok=True)
+            return
+        with staged_for(path) as staged:
+            staged.write_text(json.dumps(sorted(held)), encoding="utf-8")
+
+
+def delete(game_dir: str | Path, name: str) -> None:
+    """Delete the picture `name` and its mark. Raises FileNotFoundError where there is
+    none, and OSError where it cannot be deleted."""
+    (folder_of(game_dir) / name).unlink()
+    set_kept(game_dir, name, False)
+
+
+FORBIDDEN = '<>:"/\\|?*'
+
+
+def download_name(game_name: str, taken: str) -> str:
+    """What a downloaded picture is called: its game and the time it was taken, in this
+    device's time, as `keep` names a file."""
+    return f"{clean(game_name)} {local_stamp(taken)}{SUFFIX}"
+
+
+def local_stamp(taken: str) -> str:
+    at = datetime.fromisoformat(taken.replace("Z", "+00:00")).astimezone()
+    return at.strftime("%Y-%m-%d %H-%M-%S")
+
+
+def clean(name: str) -> str:
+    """A game's name as a file or folder name on any system."""
+    kept = "".join(char for char in name if char not in FORBIDDEN and ord(char) >= 32)
+    return kept.strip().rstrip(".") or t("word.pictures")

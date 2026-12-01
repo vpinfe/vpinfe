@@ -28,7 +28,7 @@ logger = logging.getLogger("vpinfe.common.online.picture_changes")
 ANSWER_PATH = CACHE_DIR / "picture-changes.json"
 SCHEMA = 1
 # The setting by which a changed picture is replaced without being asked.
-AUTOMATIC = ("updates", "update_downloaded_media")
+AUTOMATIC = ("automatic", "update_downloaded_media")
 # What a change record holds, besides the file it describes.
 FIELDS = ("game_id", "vps_id", "name", "kind", "source", "size", "md5")
 

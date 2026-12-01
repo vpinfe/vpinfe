@@ -34,8 +34,8 @@ STATE_TIERS = {path_state.OK: "on", path_state.READ_ONLY: "warn"}
 # report's Try Again) can refresh what it changed.
 _LIBRARIES: WeakKeyDictionary[Any, Library] = WeakKeyDictionary()
 
-ASKING = {"updates": {"ask_where_new_games_go": True}}
-NOT_ASKING = {"updates": {"ask_where_new_games_go": False}}
+ASKING = {"automatic": {"ask_where_new_games_go": True}}
+NOT_ASKING = {"automatic": {"ask_where_new_games_go": False}}
 
 
 def state_of(row: dict[str, Any]) -> str:

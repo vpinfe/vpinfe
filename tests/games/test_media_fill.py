@@ -831,7 +831,7 @@ class BuildMetadataTests(_Replaced):
 
     def build(self, update_downloaded_media: bool = True) -> None:
         self.config["Settings"] = {"gamerootdir": str(self.root)}
-        self.config["updates"] = {"update_downloaded_media": str(update_downloaded_media)}
+        self.config["automatic"] = {"update_downloaded_media": str(update_downloaded_media)}
         game = next(iter(self.games.values()))
         game.wheel_image_path = str(self.own)
         vps = VPSdb.__new__(VPSdb)
@@ -877,7 +877,7 @@ class LookTests(_Replaced):
 
     def setUp(self) -> None:
         super().setUp()
-        self.config.read_dict({"updates": {"update_downloaded_media": "false"}})
+        self.config.read_dict({"automatic": {"update_downloaded_media": "false"}})
         self.game_id = next(iter(self.games))
 
     def look(self, proceed: Any = lambda: True) -> dict:
@@ -967,7 +967,7 @@ class LookTests(_Replaced):
     def test_nothing_is_offered_while_the_replacement_is_automatic(self) -> None:
         self.ours(WHEEL, OLD_WHEEL)
         self.look()
-        self.config.read_dict({"updates": {"update_downloaded_media": "true"}})
+        self.config.read_dict({"automatic": {"update_downloaded_media": "true"}})
 
         self.assertEqual(picture_changes.pending(), [])
 
@@ -1034,7 +1034,7 @@ class LookTests(_Replaced):
         kinds: list[str] = []
         with patch.object(jobs, "submit", side_effect=lambda kind, work, **_: kinds.append(kind)):
             media_fill.start_update()
-            self.config.read_dict({"updates": {"update_downloaded_media": "true"}})
+            self.config.read_dict({"automatic": {"update_downloaded_media": "true"}})
             media_fill.start_update()
 
         self.assertEqual(kinds, [jobs.KIND_MEDIA_LOOK, jobs.KIND_MEDIA_FILL])
@@ -1159,7 +1159,7 @@ class QueueTests(_Library):
         self.assertIn(f"(Wheel) {FOLDER}.png", self.placed())
 
     def test_switched_off_a_request_does_nothing(self) -> None:
-        self.config.read_dict({"updates": {"get_media_for_new_games": "false"}})
+        self.config.read_dict({"automatic": {"get_media_for_new_games": "false"}})
         with patch.object(media_fill, "_start") as start:
             media_fill.request([self.folder])
 

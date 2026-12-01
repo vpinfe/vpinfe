@@ -1,7 +1,7 @@
 """Where this install looks for entries, over the wire.
 
 What the list is lives under `/config/locations`, and which one new games go to is
-`updates.new_games_location`. What is here is what the disk says about each location
+`automatic.new_games_location`. What is here is what the disk says about each location
 right now, and the questions asked of the library through them.
 
 `common/games/library_folder_ops.py` is what answers.

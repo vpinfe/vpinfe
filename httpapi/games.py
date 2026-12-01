@@ -858,12 +858,22 @@ def get_picture(game_id: str, name: str, request: Request,
 
 @router.put("/{game_id}/pictures/{name}", summary="Put a picture on a game",
             dependencies=[requires(scopes.GAMES_WRITE)])
-async def put_picture(game_id: str, name: str,
-                      file: UploadFile = File(...)) -> models.Picture:
-    """A PNG, under a name no picture of this game has: 409 where one does."""
+async def put_picture(game_id: str, name: str, file: UploadFile = File(...),
+                      kept: bool = Query(False)) -> models.Picture:
+    """A PNG, under a name no picture of this game has: 409 where one does. `kept` puts it
+    back as one the automatic cleanup leaves alone."""
     content = await file.read()
     return models.Picture.model_validate(
-        await run_in_threadpool(picture_ops.put, game_id, name, content))
+        await run_in_threadpool(picture_ops.put, game_id, name, content, kept))
+
+
+@router.put("/{game_id}/pictures/{name}/kept", summary="Keep a picture, or stop keeping it",
+            dependencies=[requires(scopes.GAMES_WRITE)])
+def put_picture_kept(game_id: str, name: str,
+                     payload: models.PictureKeptRequest) -> models.PictureKept:
+    """A kept picture is left alone by the automatic cleanup."""
+    return models.PictureKept.model_validate(
+        picture_ops.set_kept(game_id, name, payload.kept))
 
 
 @router.delete("/{game_id}/pictures/{name}", summary="Delete a picture",

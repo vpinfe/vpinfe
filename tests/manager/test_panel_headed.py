@@ -35,20 +35,20 @@ class HeadedTests(unittest.TestCase):
 class ThePlaySectionTests(unittest.TestCase):
     def test_a_game_with_no_table_chosen_opens_under_a_heading(self) -> None:
         context = {"game": {"user": {}}, "tables": [], "lens": ""}
-        rows = _play_section(context, SCORES, {})
+        rows = _play_section(context, SCORES)
         self.assertEqual(_headings(rows), [GAME, t("manager.workbench.high_scores")])
         self.assertIs(rows[0][0], panel.HEADING)
 
     def test_a_chosen_table_keeps_its_one_heading_each(self) -> None:
         context = {"game": {"user": {}}, "tables": [{"id": "t1", "user": {}}],
                    "lens": "t1"}
-        rows = _play_section(context, SCORES, {})
+        rows = _play_section(context, SCORES)
         self.assertEqual(_headings(rows),
                          [GAME, TABLE, t("manager.workbench.high_scores")])
 
     def test_a_game_without_scores_is_one_group_and_is_headed(self) -> None:
         context = {"game": {"user": {}}, "tables": [], "lens": ""}
-        self.assertEqual(_headings(_play_section(context, {}, {})), [GAME])
+        self.assertEqual(_headings(_play_section(context, {})), [GAME])
 
 
 if __name__ == "__main__":

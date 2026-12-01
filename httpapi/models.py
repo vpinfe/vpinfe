@@ -1538,6 +1538,14 @@ class Picture(ApiModel):
     height: int = 0
     # Changes whenever the file does: the file route's `v`.
     version: str = ""
+    # Kept pictures are left alone by the automatic cleanup.
+    kept: bool = False
+    # The game it is of, as a person calls it.
+    game_id: str = ""
+    game_name: str = ""
+    # What it is called once downloaded: its game and the time it was taken, in the
+    # time of the device that serves it.
+    download_name: str = ""
 
 
 class PictureList(ApiModel):
@@ -1546,6 +1554,41 @@ class PictureList(ApiModel):
 
 class PictureRemoved(ApiModel):
     removed: str
+
+
+class PictureKeptRequest(ApiModel):
+    kept: bool
+
+
+class PictureKept(ApiModel):
+    name: str
+    kept: bool
+
+
+class PictureSelection(ApiModel):
+    """One picture of any game: `name` is the file name in that game's pictures."""
+
+    game_id: str
+    name: str
+
+
+class PictureSelectionRequest(ApiModel):
+    pictures: list[PictureSelection] = Field(min_length=1)
+
+
+class PictureFailure(ApiModel):
+    game_id: str
+    name: str
+    reason: str
+
+
+class PicturesRemoved(ApiModel):
+    """What a delete of several pictures did: `failed` is each one it could not delete,
+    the rest being gone."""
+
+    removed: int
+    size_bytes: int = 0
+    failed: list[PictureFailure] = Field(default_factory=list)
 
 
 class PlayRecord(ApiModel):

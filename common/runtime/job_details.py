@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from common import i18n
 from common.i18n import t
 from common.runtime import jobs
 
@@ -128,6 +129,15 @@ def _marks(result: Any) -> str:
              failed=len(result.get("failed") or ()))
 
 
+def _pictures_clean(result: Any) -> str:
+    if not isinstance(result, dict) or "removed" not in result:
+        return ""
+    failed = int(result.get("failed") or 0)
+    return t("said.job_cleanup_failed" if failed else "said.job_pictures_cleaned",
+             count=int(result["removed"]), size=i18n.size(int(result.get("size_bytes") or 0)),
+             failed=failed)
+
+
 def _capture(result: Any) -> str:
     run = result.get("run") if isinstance(result, dict) else None
     if not isinstance(run, dict) or "of" not in run:
@@ -159,5 +169,6 @@ _KINDS: dict[str, Callable[[Any], str]] = {
     jobs.KIND_TABLE_SETTINGS: _table_settings,
     jobs.KIND_MARKS: _marks,
     jobs.KIND_BACKGLASS_ORDER: _backglass_order,
+    jobs.KIND_PICTURES_CLEAN: _pictures_clean,
     jobs.KIND_DOF_CONFIG: _dof_config,
 }
