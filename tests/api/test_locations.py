@@ -47,7 +47,7 @@ class LocationApiTests(unittest.TestCase):
 
     def _choose(self, location_id: str):
         return self.client.put("/config", json={
-            "settings": {"updates": {"new_games_location": location_id}}})
+            "settings": {"automatic": {"new_games_location": location_id}}})
 
     def test_an_install_with_none_answers_an_empty_list(self) -> None:
         body = self.client.get("/locations").json()

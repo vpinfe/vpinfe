@@ -71,6 +71,7 @@ SECTION_RENAMES = {
     'Network': 'network',
     'DOF': 'dof',
     'libdmdutil': 'real_dmd',
+    'updates': 'automatic',
 }
 
 
@@ -719,7 +720,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
     # What this install does to the library on its own, as against `media`, which is what
     # it collects. Drawn in this order; the options with a `home` are drawn on that page.
     *in_section(
-        "updates",
+        "automatic",
         # The choices are minutes between reloads, and the reader takes the value as a number.
         ConfigOption(
             "refresh_minutes",
@@ -752,6 +753,22 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             "update_downloaded_media",
             type="bool",
             default="true",
+            legacy=(),
+        ),
+        # Days, and the reader takes the value as a number; 0 is never.
+        ConfigOption(
+            "delete_pictures_older_than",
+            type="choice",
+            default="0",
+            choices=("0", "30", "90", "180", "365"),
+            legacy=(),
+        ),
+        # A count of pictures; 0 is all of them.
+        ConfigOption(
+            "pictures_kept_per_game",
+            type="choice",
+            default="0",
+            choices=("0", "1", "3", "5", "10"),
             legacy=(),
         ),
         ConfigOption(

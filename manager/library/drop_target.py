@@ -28,7 +28,7 @@ PLAYER = "player"
 VIEWS: dict[str, bool] = {
     "overview": True, "games": True, "tables": True, "media": True, "assets": True,
     "collections": True,
-    "tags": False, "discovery": False, "players": False, "launchers": False,
+    "pictures": False, "tags": False, "discovery": False, "players": False, "launchers": False,
     "themes": False, "settings": False, "devices": False, "metrics": False,
     "logs": False, "jobs": False, "backups": False, "about": False, "system": False,
     "community": False, "extensions": False, "setup": False,

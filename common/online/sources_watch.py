@@ -207,6 +207,12 @@ def watch_once(config: ConfigStore) -> None:
             vpsdb_sync.update_art()
     except Exception:
         logger.warning("Updating downloaded art failed; will try again", exc_info=True)
+    try:
+        from common.games import picture_cleanup
+
+        picture_cleanup.run_if_due(config)
+    except Exception:
+        logger.warning("Cleaning up pictures failed; will try again", exc_info=True)
     compare_if_owed()
 
 

@@ -40,7 +40,7 @@ KEY = "library.folders"
 # One event for the one list, because a move arrives as {from, to} and nothing else.
 MOVED = "hub_folders_moved"
 
-ASK_SECTION, ASK_KEY = "updates", "ask_where_new_games_go"
+ASK_SECTION, ASK_KEY = "automatic", "ask_where_new_games_go"
 
 
 @dataclass(frozen=True)

@@ -44,6 +44,7 @@ from . import (
     media,
     mediasources,
     metrics,
+    pictures,
     play,
     player_accounts,
     players,
@@ -151,6 +152,7 @@ def create_api_app() -> FastAPI:
     api.include_router(input.router)
     api.include_router(dof.router)
     api.include_router(games.router)
+    api.include_router(pictures.router)
     api.include_router(tables.router)
     api.include_router(media.router)
     api.include_router(assets.router)

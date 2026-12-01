@@ -214,7 +214,7 @@ class RebuildTests(TempTree):
         folder = write_game(self.root, FOLDER, info=info)
         config = configparser.ConfigParser()
         config["Settings"] = {"gamerootdir": str(self.root)}
-        config["updates"] = {"update_downloaded_media": "false"}
+        config["automatic"] = {"update_downloaded_media": "false"}
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": f"{FOLDER}.vpx"}
         with patch("common.games.game_repository.all_games",
@@ -450,7 +450,7 @@ class FirstSightTests(TempTree):
 
     def test_switched_off_nothing_is_matched(self) -> None:
         config = configparser.ConfigParser()
-        config["updates"] = {"match_new_games": "false"}
+        config["automatic"] = {"match_new_games": "false"}
         with patch.object(auto_match, "get_ini_config", return_value=config):
             result = self.refresh()
 
@@ -469,7 +469,7 @@ class FirstSightTests(TempTree):
 
     def test_a_waiting_game_still_unmatched_is_not_handed_again(self) -> None:
         config = configparser.ConfigParser()
-        config["updates"] = {"match_new_games": "false"}
+        config["automatic"] = {"match_new_games": "false"}
         with patch.object(auto_match, "get_ini_config", return_value=config):
             self.refresh()
 

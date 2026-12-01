@@ -15,7 +15,14 @@ from manager.frontend import players as players_page
 from manager.frontend import themes as themes_page
 from manager.kit import deeplink, game_tables, panel
 from manager.kit.on_page import on_page
-from manager.library import collection_adds, discovery_pane, file_acts, game_acts, tageditor
+from manager.library import (
+    collection_adds,
+    discovery_pane,
+    file_acts,
+    game_acts,
+    pictures_page,
+    tageditor,
+)
 from manager.library import discovery as discovery_page
 from manager.library.match_group import pick_a_match
 from manager.workbench.collection import _collection, _written
@@ -215,6 +222,7 @@ SUBJECT_VERBS: dict[str, Callable[[dict[str, Any]], list[panel.Verb]]] = {
     "device": _device_verbs,
     "player": _player_verbs,
     "backup": _backup_verbs,
+    "picture": pictures_page.panel_verbs,
     ext_row.SUBJECT: ext_row.verbs,
     "discovery": _discovery_verbs,
     "media_file": _media_file_verbs,

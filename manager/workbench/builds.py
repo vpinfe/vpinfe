@@ -22,7 +22,14 @@ from manager.frontend import theme_card
 from manager.kit import game_tables, offload, panel, verbs
 from manager.kit.data import Library
 from manager.kit.on_page import on_page
-from manager.library import collection_adds, collection_rules, discovery_get, discovery_kinds
+from manager.library import (
+    collection_adds,
+    collection_rules,
+    discovery_get,
+    discovery_kinds,
+    pictures,
+    pictures_page,
+)
 from manager.library import discovery as discovery_page
 from manager.workbench import discovery_rail, leftovers
 from manager.workbench.all_settings import _playing
@@ -80,6 +87,7 @@ async def _draw(container: ui.column, title: ui.column, library: Library,
     launcher_listing = await offload.io(_launchers_for_panel, library)
     await offload.io(library.media_for, game_id, None)
     rom_files = await offload.io(library.roms_of, game_id)
+    shots = await pictures.read({"library": library, "game_id": game_id, "lens": table_id})
     # The header menu's collections, read here for the same reason as the tables.
     collections = await collection_adds.read(library, str(state.get("collection") or ""))
     in_collections = await _collections_held(library, game_id)
@@ -115,7 +123,7 @@ async def _draw(container: ui.column, title: ui.column, library: Library,
                    "tables": tables, "launchers": launcher_listing, "state": state,
                    "collections": collections, "in_collections": in_collections,
                    "lens": table_id, "redraws": [], "slot": state["slot"],
-                   "rom_files": rom_files}
+                   "rom_files": rom_files, "pictures": shots}
 
         # The subject has to survive a rebuild. Left off, every rail click fell
         # back to the game and the table's own sections vanished under the cursor.
@@ -350,6 +358,40 @@ async def _draw_backup(container: ui.column, title: ui.column, library: Library,
                                        lambda: build_backup(container, title, library,
                                                             backup_id, state))
         await _rail(context, "backup", state)
+
+
+async def build_picture(container: ui.column, title: ui.column, library: Library,
+                        picture_id: str | None,
+                        state: dict[str, Any] | None = None) -> None:
+    """The panel, for a picture taken during play."""
+    state = state if state is not None else {}
+    await _pane_build(container, state,
+                      lambda: _draw_picture(container, title, library, picture_id, state))
+
+
+async def _draw_picture(container: ui.column, title: ui.column, library: Library,
+                        picture_id: str | None, state: dict[str, Any]) -> None:
+    if not picture_id:
+        _blank(container, title, t("manager.page.picture"), t("manager.page.select_picture"))
+        return
+    try:
+        row = await offload.io(pictures_page.read_row, library, picture_id)
+    except Exception:  # noqa: BLE001 - a game that has gone reads as a picture that has
+        row = None
+    if row is None:
+        _blank(container, title, t("manager.page.picture"), t("manager.page.not_found"))
+        return
+
+    container.clear()
+    title.clear()
+    with container:
+        _title(title, row["game"], row["taken_text"])
+        context: dict[str, Any] = {"library": library, "picture": row, "state": state,
+                                   "redraws": [], "dock": None}
+        context["rebuild"] = _rebuilds(context, f"picture:{picture_id}",
+                                       lambda: build_picture(container, title, library,
+                                                             picture_id, state))
+        await _rail(context, "picture", state)
 
 
 async def build_extension_row(container: ui.column, title: ui.column, library: Library,

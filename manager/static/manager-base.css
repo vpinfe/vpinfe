@@ -2577,6 +2577,25 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
   background: var(--scrim-media) !important; transition: opacity 120ms ease;
 }
 .manager-mediatile:hover .manager-mediatile-zoom { opacity: 1; }
+/* A picture's menu: top right, on hover and on keyboard focus. Touch has no hover and
+   shows it always. */
+.manager-mediatile-more {
+  position: absolute; top: 2px; right: 2px; opacity: 0; transition: opacity 120ms ease;
+  border-radius: 50%; background: var(--scrim-media);
+}
+.manager-mediatile:hover .manager-mediatile-more,
+.manager-mediatile-more:focus-within { opacity: 1; }
+@media (hover: none) { .manager-mediatile-more { opacity: 1; } }
+/* A kept picture, top left: a mark of the state, so it shows without hover. */
+.manager-mediatile-kept {
+  position: absolute; top: 4px; left: 4px; padding: 2px; border-radius: 50%;
+  font-size: var(--icon-mark); color: var(--ink); background: var(--scrim-media);
+}
+/* A picture in the panel: the width of it, whole, and a click opens it larger. */
+.manager-picture-large {
+  width: 100%; height: auto; border-radius: 6px; cursor: zoom-in;
+  background: var(--surface-viewer);
+}
 
 /* A panel over the page, sized by its content, so the media decides how big it is. */
 .manager-viewer-card {
@@ -2772,6 +2791,7 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
 }
 .manager-hero-name { font-size: var(--fs-title); font-weight: 700; color: var(--ink); line-height: 1.2; }
 .manager-hero-line { font-size: var(--fs-caption); color: var(--ink-2); }
+.manager-hero-link { font-size: var(--fs-caption); }
 .manager-hero-side { display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
 .manager-hero-score { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .manager-hero-figure {

@@ -59,7 +59,7 @@ class DeclaredTests(unittest.TestCase):
             "restart": [("network", "http_port"), ("network", "ws_port"),
                         ("logger", "level"), ("device", "language"),
                         ("behavior", "startup_collection"), ("commands", "on_vpinfe_start"),
-                        ("updates", "refresh_minutes"),
+                        ("automatic", "refresh_minutes"),
                         ("windows.backglass", "screen_id"), ("themes", "active")],
             "windows": [("windows.playfield", "screen_id"), ("windows.backglass", "override"),
                         ("chromium", "path"), ("presentation", "cab_mode"),

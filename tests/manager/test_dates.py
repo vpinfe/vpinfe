@@ -131,7 +131,7 @@ class ChoiceLabels(unittest.TestCase):
         self.assertEqual(6, len(labels))
 
     def test_a_choice_it_does_not_name_carries_none(self) -> None:
-        option = config_schema.option("updates", "download_spreadsheet")
+        option = config_schema.option("automatic", "download_spreadsheet")
         assert option is not None
         self.assertEqual({}, replace(option, key="no_such_setting").choice_labels)
 

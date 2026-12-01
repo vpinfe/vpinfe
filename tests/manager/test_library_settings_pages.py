@@ -225,7 +225,7 @@ class TheDiscoveryPage(_Offloaded):
         recount.assert_not_awaited()
         await on_change(MagicMock(value=False))
 
-        library.put_config.assert_called_once_with({"updates": {"show_updates": False}})
+        library.put_config.assert_called_once_with({"automatic": {"show_updates": False}})
         recount.assert_awaited_once()
 
     async def test_a_count_setting_that_was_refused_does_not_count_again(self) -> None:
@@ -343,18 +343,19 @@ class TheMediaPage(_Offloaded):
 class TheAutomaticPage(unittest.TestCase):
     def test_the_options_are_drawn_in_the_order_the_schema_declares_them(self) -> None:
         schema = settings.settings_here(config_service.schema()["sections"])
-        [updates] = [block for block in schema if block["name"] == "updates"]
+        [updates] = [block for block in schema if block["name"] == "automatic"]
 
         self.assertEqual(["refresh_minutes", "match_new_games", "update_game_details",
-                          "get_media_for_new_games", "update_downloaded_media"],
+                          "get_media_for_new_games", "update_downloaded_media",
+                          "delete_pictures_older_than", "pictures_kept_per_game"],
                          [one["key"] for one in updates["options"]])
 
     def test_the_page_carries_no_last_checked_foot(self) -> None:
-        self.assertNotIn("updates", settings.FOOTERS)
+        self.assertNotIn("automatic", settings.FOOTERS)
 
     def test_the_spreadsheet_schedule_is_left_to_the_discovery_page(self) -> None:
         schema = settings.settings_here(config_service.schema()["sections"])
-        [updates] = [block for block in schema if block["name"] == "updates"]
+        [updates] = [block for block in schema if block["name"] == "automatic"]
 
         self.assertNotIn("download_spreadsheet", [one["key"] for one in updates["options"]])
 

@@ -68,6 +68,7 @@ from manager.library import (
     drop_target,
     file_acts,
     games,
+    pictures_page,
     row_drag,
     tageditor,
     text_editor,
@@ -171,6 +172,8 @@ NAV_GROUPS: tuple[tuple[tuple[str, str, str] | None, tuple[NavItem, ...]], ...] 
                   ("tables", "manager.section.tables", icons.TABLES, install_identity.LIBRARY),
                   ("media", "manager.section.media", "perm_media", install_identity.LIBRARY),
                   ("assets", "manager.section.assets", "widgets", install_identity.LIBRARY),
+                  ("pictures", "manager.section.pictures", "photo_camera",
+                   install_identity.LIBRARY),
                   ("collections", "manager.section.collections", "collections_bookmark",
                    install_identity.LIBRARY),
                   ("tags", "manager.section.tags", "sell", install_identity.LIBRARY),
@@ -265,6 +268,7 @@ SECTIONS = {
     "collections": "manager.section.collections",
     "media": "manager.section.media",
     "assets": "manager.section.assets",
+    "pictures": "manager.section.pictures",
     "devices": "manager.section.devices",
     "extensions": "manager.section.extensions",
     "settings": "manager.section.settings",
@@ -375,6 +379,7 @@ EMPTY_PANE = {
     "themes": ("manager.page.theme", "manager.page.select_theme"),
     "players": ("manager.page.player", "manager.page.select_player"),
     "backups": ("manager.page.backup", "manager.page.select_backup"),
+    "pictures": ("manager.page.picture", "manager.page.select_picture"),
 }
 
 # The pages the pane has a role on. Media is one of them: a row is one game's slot, so
@@ -692,7 +697,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                    slot: str = "", page: str = "", mode: str = "",
                    collection: str = "", launcher: str = "", sets: str = "",
                    player: str = "", setup: str = "", log: str = "", find: str = "",
-                   backup: str = "", report: str = "", group: str = "",
+                   backup: str = "", picture: str = "", report: str = "", group: str = "",
                    entry: str = "", row: str = "", author: str = "", maker: str = "",
                    theme: str = "", tab: str = "", pane: str = "",
                    file: str = "", extension: str = "") -> None:
@@ -808,6 +813,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                            "section": section, "slot": slot, "page": page,
                            "collection": collection, "launcher": launcher, "sets": sets,
                            "player": player, "log": log, "find": find, "backup": backup,
+                           "picture": picture,
                            "report": report, "group": group, "entry": entry,
                            "row": row, "author": author, "maker": maker, "theme": theme,
                            "tab": tab, "pane": pane, "file": file,
@@ -1833,6 +1839,14 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         deeplink.sync(state)
 
     @on_page
+    async def show_picture(row: dict | None) -> None:
+        """What the grid has selected is what the workbench is about, the same rule
+        every other subject follows."""
+        state["picture"] = (row or {}).get("id")
+        await builds.build_picture(panel, workbench_title, library, state["picture"], state)
+        deeplink.sync(state)
+
+    @on_page
     async def show_extension(row: dict | None) -> None:
         """What the Extensions grid has selected is what the workbench is about, the same
         rule every other subject follows."""
@@ -2021,6 +2035,9 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             elif view == "backups":
                 state["rerender"] = redraw
                 backups_page.build(library, state, show_backup, redraw)
+            elif view == "pictures":
+                state["rerender"] = redraw
+                pictures_page.build(library, state, show_picture, redraw)
             elif view == "discovery":
                 discovery_page.build(library, state, show_discovery, redraw)
             elif view == "about":
@@ -2218,6 +2235,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             arrival = show_player({"id": state["player"]})
         elif state["view"] == "backups" and state.get("backup"):
             arrival = show_backup({"id": state["backup"]})
+        elif state["view"] == "pictures" and state.get("picture"):
+            arrival = show_picture({"id": state["picture"]})
         elif state["view"] == "extensions" and state.get("extension"):
             arrival = show_extension({"id": state["extension"]})
         elif state["view"] == "discovery" and state.get("entry"):
@@ -2424,6 +2443,8 @@ def _land(state: dict[str, Any]) -> None:
         grid.land_on(players_page.SCOPE, {"id": str(state["player"])})
     elif view == "backups" and state.get("backup"):
         grid.land_on(backups_page.SCOPE, {"id": str(state["backup"])})
+    elif view == "pictures" and state.get("picture"):
+        grid.land_on(pictures_page.SCOPE, {"id": str(state["picture"])})
     elif view == "extensions" and state.get("extension"):
         grid.land_on(extensions_page.SCOPE, {"id": str(state["extension"])})
     elif view == "discovery" and state.get("entry"):
@@ -2498,6 +2519,7 @@ def leave_for(state: dict[str, Any], view: str) -> None:
         state["launcher"] = None
         state["player"] = None
         state["backup"] = None
+        state["picture"] = None
         state["extension"] = None
         state["entry"] = None
         state["ext_row"] = ""

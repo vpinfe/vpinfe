@@ -53,9 +53,9 @@ SEARCH_PATH = (INSTALLED_DIR, OFFICIAL_DIR, BUNDLED_DIR)
 
 # Running.
 # The names core's rail already uses, by the keys of `manager.section.*`.
-CORE_SECTIONS = ("overview", "games", "tables", "media", "assets", "collections", "tags",
-                 "discovery", "players", "launchers", "themes", "settings", "devices", "extensions",
-                 "metrics", "logs", "jobs", "backups", "about", "library", "frontend",
+CORE_SECTIONS = ("overview", "games", "tables", "media", "assets", "pictures", "collections",
+                 "tags", "discovery", "players", "launchers", "themes", "settings", "devices",
+                 "extensions", "metrics", "logs", "jobs", "backups", "about", "library", "frontend",
                  "community", "system")
 
 # Read, and waiting for the second pass of the start to run it.

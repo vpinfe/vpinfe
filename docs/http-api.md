@@ -276,6 +276,10 @@ the documented entry point is a plain 200. Both spellings work.
 | GET | `/api/v1/games/{id}/pictures/{name}` | One picture. `?size=` and `?v=` as for media |
 | PUT | `/api/v1/games/{id}/pictures/{name}` | A PNG as `file`, under a name no picture of the game has; `409` where one does. Answers with the picture as listed |
 | DELETE | `/api/v1/games/{id}/pictures/{name}` | Delete one picture |
+| PUT | `/api/v1/games/{id}/pictures/{name}/kept` | Keep a picture, or stop keeping it, `{"kept": bool}`. The automatic cleanup leaves a kept picture alone. Answers `{name, kept}` |
+| GET | `/api/v1/pictures` | Every game's pictures, newest first, each with `game_id` and `game_name`. `?q=` keeps the games whose name holds it. See [Pictures](#pictures) |
+| POST | `/api/v1/pictures/archive` | Several pictures as one zip, `{"pictures": [{"game_id", "name"}]}`. Pictures of more than one game come in a folder for each. Changes nothing |
+| POST | `/api/v1/pictures/delete` | Delete several pictures, same body. Answers `{removed, size_bytes, failed}`; one that cannot be deleted is named in `failed` and the rest are deleted anyway |
 | DELETE | `/api/v1/games/{id}/tables/{table_id}/play_record` | Reset one table's |
 | PUT | `/api/v1/games/{id}/tables/{table_id}/tags` | One table's own tags, the whole set |
 | PUT | `/api/v1/games/{id}/tables/{table_id}/hidden` | Hide one table, or show it again, `{"hidden": bool}`. The file stays on disk. Answers with `table` and `default`, the table the game now offers first, or `null` when it offers none. Hiding the table chosen as the default clears the choice |
@@ -2081,6 +2085,8 @@ listed too, and one deleted from it is no longer listed.
 | `table_id` | The table that was playing, from the PNG's `VPinFE Table`. Empty where it does not say |
 | `size_bytes`, `width`, `height` | The file's size and the picture's |
 | `version` | Changes whenever the file does. Sent back as `v`, it lets a browser keep the file |
+| `kept` | True where the picture is marked Keep. Settings > Library > Automatic can delete pictures by age or by how many a game holds, and never a kept one |
+| `game_id`, `game_name` | The game it is of. Set on `GET /pictures`, which lists every game's |
 
 ## Adding routes
 

@@ -19,6 +19,7 @@ from common.media.media_specs import MEDIA_SPECS, media_family
 from common.online import sources as source_registry
 from common.runtime.jobs import KIND_MEDIA_FILL
 from common.security import accepted
+from common.timestamps import iso_to_epoch
 from manager.kit import art, game_tables, media_ownership, need_keys, thumbnails, when
 from manager.kit.api import ApiClient, updates_shown
 from manager.kit.thumbnails import Look
@@ -1412,10 +1413,12 @@ class Library:
 
         `player` is whose plays `records` holds by game id, `recent` the game ids newest
         first, `top` the machine's best score for the game playing, else the first of them,
+        `pictures` how many of that game's pictures were taken since its last play began,
         `play` is `/play/state`, `jobs` the ones still running and `listed` the latest
         jobs, None where they could not be read."""
         out: dict[str, Any] = {"players": [], "player": None, "records": {}, "recent": [],
-                               "top": None, "play": {}, "jobs": [], "listed": None}
+                               "top": None, "pictures": 0, "play": {}, "jobs": [],
+                               "listed": None}
         try:
             if time.monotonic() - self._games_at >= FRONT_FRESH_S:
                 self._forget_games()
@@ -1466,6 +1469,15 @@ class Library:
                                    for entry in section.get("entries") or []), None)
             except Exception:  # noqa: BLE001 - a hero without a score is still a hero
                 logger.debug("manager: could not read the top score", exc_info=True)
+            began = iso_to_epoch((records.get(subject) or {}).get("last_played"))
+            if began is not None:
+                try:
+                    out["pictures"] = sum(
+                        1 for row in self._client.pictures(subject).get("pictures") or []
+                        if (taken := iso_to_epoch(row.get("taken"))) is not None
+                        and taken >= began)
+                except Exception:  # noqa: BLE001 - a hero without the link is still a hero
+                    logger.debug("manager: could not read the pictures", exc_info=True)
         return out
 
     def watched(self) -> dict[str, Any]:
@@ -2126,8 +2138,25 @@ class Library:
         self._client.remove_picture(game_id, name)
         return held
 
-    def put_picture(self, game_id: str, name: str, data: bytes) -> dict[str, Any]:
-        return self._client.put_picture(game_id, name, data)
+    def put_picture(self, game_id: str, name: str, data: bytes,
+                    kept: bool = False) -> dict[str, Any]:
+        return self._client.put_picture(game_id, name, data, kept)
+
+    def keep_picture(self, game_id: str, name: str, kept: bool) -> dict[str, Any]:
+        return self._client.keep_picture(game_id, name, kept)
+
+    def library_pictures(self, q: str = "") -> list[dict[str, Any]]:
+        """Every game's pictures, newest first."""
+        return list(self._client.library_pictures(q).get("pictures") or [])
+
+    def archive_pictures(self, pictures: list[tuple[str, str]]) -> tuple[str, bytes]:
+        return self._client.archive_pictures(pictures)
+
+    def remove_pictures(self, pictures: list[tuple[str, str]]) -> dict[str, Any]:
+        return self._client.remove_pictures(pictures)
+
+    def picture_bytes(self, game_id: str, name: str) -> bytes:
+        return self._client.picture_bytes(game_id, name)
 
     def tables_for(self, game_id: str) -> list[dict[str, Any]]:
         """Fetched when something asks, not with the library.

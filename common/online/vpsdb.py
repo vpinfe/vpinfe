@@ -122,7 +122,7 @@ class VPSdb:
             playfieldvariant=self.playfieldvariant,
             playfieldresolution=self.playfieldresolution,
             playfieldvideoresolution=self.playfieldvideoresolution,
-            update_downloaded=cfg_bool(self._vpinfe_config_store, "updates",
+            update_downloaded=cfg_bool(self._vpinfe_config_store, "automatic",
                                        "update_downloaded_media", True),
         )
 

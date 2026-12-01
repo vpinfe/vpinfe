@@ -47,6 +47,11 @@ def _address(game_id: str) -> str:
     return "/manager?" + deeplink.query({"view": "games", "game": game_id})
 
 
+def _pictures_address(game_id: str) -> str:
+    return "/manager?" + deeplink.query(
+        {"view": "games", "game": game_id, "section": "pictures"})
+
+
 def _elapsed(started_at: str | None) -> str:
     began = when.parsed(started_at)
     if began is None:
@@ -126,6 +131,10 @@ def hero(library: Library, front: dict[str, Any], quit_table: Callable[[], Any])
                 ui.label(subject["name"]).classes("manager-hero-name")
             ui.label(game_tables.JOIN.join(part for part in line if part)) \
                 .classes("manager-hero-line")
+            pictured = int(front.get("pictures") or 0)
+            if game_id and game and pictured:
+                panel.link(t("manager.front.pictures", count=pictured),
+                           to=_pictures_address(game_id), classes="manager-hero-link")()
         with ui.element("div").classes("manager-hero-side"):
             if score:
                 with ui.element("div").classes("manager-hero-score"):

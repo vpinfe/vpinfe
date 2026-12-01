@@ -16,7 +16,7 @@ class HomeTests(unittest.TestCase):
                      for block in config_service.schema()["sections"]
                      for option in block["options"]}
 
-        self.assertEqual(described[("updates", "ask_where_new_games_go")]["home"],
+        self.assertEqual(described[("automatic", "ask_where_new_games_go")]["home"],
                          "library.folders")
 
     def test_the_spreadsheet_schedule_names_the_discovery_page_as_its_home(self) -> None:
@@ -24,7 +24,7 @@ class HomeTests(unittest.TestCase):
                      for block in config_service.schema()["sections"]
                      for option in block["options"]}
 
-        self.assertEqual(described[("updates", "download_spreadsheet")]["home"],
+        self.assertEqual(described[("automatic", "download_spreadsheet")]["home"],
                          "library.discovery")
 
     def test_settings_leaves_out_what_another_page_is_the_home_of(self) -> None:

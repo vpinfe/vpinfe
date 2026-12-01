@@ -13,6 +13,7 @@ exists has nowhere to stay.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from functools import partial
@@ -31,6 +32,8 @@ from manager.kit import dialog as frame
 from manager.kit.on_page import on_page
 from manager.library import collection_adds, getting_file, media_fill, vps_match
 from manager.library import record as recorder
+
+logger = logging.getLogger("vpinfe.manager.library.game_acts")
 
 Refresh = Callable[[list[str]], Awaitable[None]]
 After = Callable[[list[str], bool], Awaitable[None]]
@@ -264,9 +267,17 @@ def delete_games(library: Any, games: list[dict[str, Any]], refresh: Refresh) ->
     """Remove each game's whole folder from the disk, after a question that names them."""
     @on_page
     async def delete() -> None:
+        held = 0
+        for one in games:
+            try:
+                held += len(await run.io_bound(library.pictures, str(one["id"])) or ())
+            except Exception:  # noqa: BLE001 - the question is still asked, without the count
+                logger.debug("manager: could not count the pictures of %s", one.get("id"),
+                             exc_info=True)
         if not await confirm.ask(
                 t("manager.games.delete_question", count=len(games)),
-                detail=t("manager.games.delete_detail"),
+                detail=[t("manager.games.delete_detail"),
+                        *([t("manager.games.delete_pictures", count=held)] if held else [])],
                 lines=[str(one.get("folder") or one.get("name") or "") for one in games]):
             return
         gone: list[str] = []

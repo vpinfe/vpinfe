@@ -32,7 +32,7 @@ from manager.library import convert_row, drop_sheet, import_swap, info_row
 
 logger = logging.getLogger("vpinfe.manager.library.import_dialog")
 
-STOP_ASKING = {"updates": {"ask_where_new_games_go": False}}
+STOP_ASKING = {"automatic": {"ask_where_new_games_go": False}}
 
 
 @dataclass

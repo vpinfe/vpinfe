@@ -49,6 +49,7 @@ GRID_OF = {
     "game_selection": ("game_acts.py", "game_acts", "games.py"),
     "media_file": ("file_acts.py", "media_acts", "media.py"),
     "asset_file": ("file_acts.py", "asset_acts", "assets.py"),
+    "picture": ("pictures_page.py", "panel_verbs", "pictures_page.py"),
 }
 
 # Direct `ui.button(` calls outside `panel.py`. A count that only comes down: lower it
