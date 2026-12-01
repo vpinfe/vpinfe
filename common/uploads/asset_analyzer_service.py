@@ -23,6 +23,7 @@ from common.games.asset_registry import (
     match_media_kind,
     spec_for,
 )
+from common.games.formats import script_folders
 from common.host import tools
 from common.i18n import t
 from common.media.media_specs import IMAGE_FAMILY
@@ -482,6 +483,15 @@ def _analyze_entries(
                 "altsound", spec_for("altsound").label, tuple(picked), root=root,
                 size=sum(p.size for p in picked), detail=_files(picked)))
 
+    # 3b. DMD folder: before the PUP and music claimers, since its frames are pictures
+    # and videos and its sounds are audio.
+    for root in dmd_folder_roots(unclaimed()):
+        picked = claim_subtree(root)
+        if picked:
+            assets.append(DetectedAsset(
+                "dmd_content", spec_for("dmd_content").label, tuple(picked), root=root,
+                size=sum(p.size for p in picked), detail=_files(picked)))
+
     # 4. PUP pack
     pup_roots = _find_pup_roots(unclaimed())
     for root in pup_roots:
@@ -580,6 +590,17 @@ def _dedupe_roots(roots: list[str]) -> list[str]:
             continue
         kept.append(root)
     return kept
+
+
+def dmd_folder_roots(entries: Iterable[SourceEntry]) -> list[str]:
+    """The folders in `entries` named for a DMD project, at any depth."""
+    roots: list[str] = []
+    for e in entries:
+        parts = PurePosixPath(e.arcname).parts
+        for depth, part in enumerate(parts[:-1], start=1):
+            if script_folders.is_dmd_folder(part):
+                roots.append(str(PurePosixPath(*parts[:depth])))
+    return _dedupe_roots(roots)
 
 
 def _find_pup_roots(entries: list[SourceEntry]) -> list[str]:

@@ -16,12 +16,17 @@ def _table(table_id: str, **extra: Any) -> dict[str, Any]:
             **extra}
 
 
+class _Library:
+    def kept_kinds(self) -> dict[str, set[str]]:
+        return {"asset": set()}
+
+
 def _context(lens: str = "") -> dict[str, Any]:
     tables = [_table("alpha", default=True, default_kind=game_tables.DERIVED),
               _table("beta")]
     game = {"name": "Sample Game", "folder": "/library/Sample Game", "rating": 4,
             "user": {"favorite": True, "tags": ["Night"]}, "overrides": {}}
-    return {"library": object(), "game": game, "game_id": "g1", "tables": tables,
+    return {"library": _Library(), "game": game, "game_id": "g1", "tables": tables,
             "launchers": [], "state": {}, "lens": lens, "redraws": [],
             "slot": {"kind": None}}
 

@@ -89,6 +89,7 @@ ASSET_SPECS = (
     AssetSpec("altsound", "volume_up", (), True, True, True),
     AssetSpec("pup_pack", "video_library", (), True, False, True),
     AssetSpec("music", "music_note", (), True, False, True),
+    AssetSpec("dmd_content", "tv", (), True, False, True),
     AssetSpec("media", "image", tuple(sorted(MEDIA_EXTENSIONS)), True, False, True),
     AssetSpec("readme", "description", (), True, False, True),
 )

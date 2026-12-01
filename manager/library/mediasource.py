@@ -88,7 +88,7 @@ _LIGHT = ("(e) => { " + _TAKE + "e.dataTransfer.dropEffect = 'copy'; "
 _DIM = ("(e) => { if (!e.currentTarget.contains(e.relatedTarget)) "
         "e.currentTarget.classList.remove('manager-drop-hot'); }")
 # The kinds a person usually has as one archive, so the file button takes one.
-_ONE_OR_FOLDER = frozenset({"pup_pack", "alt_sound", "altsound"})
+_ONE_OR_FOLDER = frozenset({"pup_pack", "alt_sound", "altsound", "dmd_content"})
 _MANY = ("(e) => { " + _TAKE + "e.currentTarget.classList.remove('manager-drop-hot'); "
          "window.__managerDrop(e.dataTransfer, emit); }")
 
