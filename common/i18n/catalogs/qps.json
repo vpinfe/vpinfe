@@ -6416,6 +6416,7 @@
   "error.uploads.folder_exists": "À ƒöŀđèř çàŀŀèđ {name} îš àŀřèàđý ţĥèřè",
   "error.uploads.folder_unnamed": "Ţĥè ñèŵ ĝàɱè'š ƒöŀđèř ñèèđš à ñàɱè",
   "error.uploads.no_rom": "Ţĥîš ĝàɱè ĥàš ñö ŘÖḾ ýèţ. Îɱþöřţ îţ ƒîřšţ.",
+  "error.uploads.pack_needs_name": "Àđđ ţĥè þàçķ àš à ƒöŀđèř, šö îţ ĥàš à ñàɱè",
   "error.uploads.rom_not_plain": "{name} îš ñöţ à ŘÖḾ ñàɱè. Îţ ɱûšţ ƀè à šîñĝŀè ñàɱè ŵîţĥ ñö šŀàšĥèš.",
   "error.uploads.pac_not_loaded": "ṼÞẊ đöèš ñöţ ŀöàđ .þàç ƒîŀèš",
   "error.uploads.same_name": "Àñöţĥèř ƒîŀè îñ ţĥîš đřöþ îš àŀřèàđý ĝöîñĝ ţö ƀè {name}",

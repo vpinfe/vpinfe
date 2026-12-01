@@ -43,6 +43,15 @@ class FromPathTests(_Here):
 
         self.assertEqual(["pup_pack"], [item["kind"] for item in plan["items"]])
 
+    def test_a_folder_chosen_as_the_pack_is_planned_under_its_own_name(self) -> None:
+        upload = upload_ops.begin_from(str(self.incoming / "MyPup"))["id"]
+        self.addCleanup(upload_ops.abort, upload)
+
+        plan = upload_ops.plan_for(upload, {"game_dir": str(self.game), "asset_kind": "pup_pack"})
+
+        self.assertEqual([item["destination"] for item in plan["items"]],
+                         [str(self.game / "pupvideos" / "MyPup")])
+
     def test_importing_it_leaves_the_original_where_it_was(self) -> None:
         with mock.patch.object(asset_import_service, "refresh_game"):
             upload_ops.execute(self._begun(),

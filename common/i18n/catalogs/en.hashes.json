@@ -1370,6 +1370,7 @@
   "error.uploads.nothing_recognized": "0a2b74e2b1f6",
   "error.uploads.over_size_limit": "24202066a8d7",
   "error.uploads.pac_not_loaded": "d28a6492738c",
+  "error.uploads.pack_needs_name": "06977c3d0953",
   "error.uploads.patch_mismatch": "ecccf30655cb",
   "error.uploads.picture_file": "089d7be92597",
   "error.uploads.reads_folder_here": "463117d9827b",
