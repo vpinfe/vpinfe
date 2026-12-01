@@ -14,6 +14,7 @@ from nicegui import run, ui
 from common.devices import install_identity
 from common.failures import why
 from common.games import ties
+from common.games.formats import script_folders
 from common.i18n import t
 from common.online import sites, vps_updates
 from manager.backups import backup_rows
@@ -728,6 +729,8 @@ def _table_entries(table: dict[str, Any],
                     "on" if present else "bad")))
     if not game_tables.is_keyed(table):
         entries.append((t("manager.workbench.rom"), _rom_state(pinmame, rom, context=context)))
+        if context is not None and (shown := _dmd_state(context, table)) is not None:
+            entries.append((t("manager.workbench.dmd"), shown))
     if context is not None:
         entries.append(_hidden_row(context, table))
         entries.append(_launcher_report(context, table))
@@ -902,6 +905,26 @@ def _rom_state(pinmame: dict[str, Any], rom: str,
     return draw
 
 
+def _dmd_state(context: dict[str, Any], table: dict[str, Any]) -> Any:
+    """The DMD folders the table's script asks for and whether they are there, with the
+    way to add one that is not. None where the library does not collect them, or the
+    table has no DMD to show: a table that never reads one has nothing to be missing."""
+    kept = set(context["library"].kept_kinds()["asset"])
+    if kept and "dmd_content" not in kept:
+        return None
+    flex = (table.get("dependencies") or {}).get("flexdmd") or {}
+    held = [str(one) for one in flex.get("content") or []]
+    named = [str(one) for one in flex.get("declared") or []]
+    if not (flex.get("detected") or named or held):
+        return None
+    wanted = [one for one in named if not script_folders.folders_matching(one, held)]
+    if held and not wanted:
+        return _state(t("word.installed"), "on", beside=", ".join(held))
+    chip = _state(t("manager.workbench.not_installed"), "warn" if wanted else "off",
+                  beside=", ".join(wanted))
+    return _with_add(context, "dmd_content", chip)
+
+
 def _rom_row(context: dict[str, Any], pinmame: dict[str, Any]) -> Any:
     rom = str(pinmame.get("effective") or pinmame.get("declared") or "-")
     chip = _rom_state(pinmame, rom)
@@ -931,7 +954,7 @@ def _add_opener(context: dict[str, Any], kind: str) -> Callable[[], Any] | None:
     done = context["rebuild"]
     if kind == "readme":
         return partial(mediasource.open_notes_sources, context, label, done)
-    if kind in file_acts.WHOLE_FOLDER or kind == "rom":
+    if kind in file_acts.WHOLE_FOLDER or kind in ("rom", "dmd_content"):
         return partial(mediasource.open_folder_sources, context, kind, label, done)
     if kind in file_acts.PLACEABLE:
         return partial(mediasource.open_asset_sources, context, kind, label, done)

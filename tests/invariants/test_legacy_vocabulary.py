@@ -82,6 +82,7 @@ NOT_THE_ACTION = {
     "common/games/formats/script_folders.py": {"dmd"},
     "common/games/export_bundle.py": {"dmd"},
     "common/games/table_lens.py": {"dmd"},
+    "common/uploads/asset_import_service.py": {"dmd"},
 }
 
 SKIP_PARTS = {"build", "third_party", "chromium", "tests"}

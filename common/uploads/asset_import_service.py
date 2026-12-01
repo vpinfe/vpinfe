@@ -61,6 +61,7 @@ from common.uploads.asset_analyzer_service import (
     AssetSource,
     DetectedAsset,
     SourceEntry,
+    dmd_folder_roots,
     open_source,
     pup_pack_roots,
     rar_tool_hint,
@@ -308,6 +309,11 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
         if folder is None:
             return BlockedItem(asset, t("error.uploads.pack_needs_name"))
         return PlannedItem(placed, str(_in_game(kind, base) / folder), "extract_tree")
+    if kind == "dmd_content":
+        placed, folder = _dmd_place(asset, script, picked)
+        if folder is None:
+            return BlockedItem(asset, t("error.uploads.dmd_needs_name"))
+        return PlannedItem(placed, str(_in_game(kind, base) / folder), "extract_tree")
     if kind == "altsound":
         return PlannedItem(asset, str(_in_game(kind, base, rom_name)), "extract_tree")
     if kind == "readme":
@@ -371,6 +377,37 @@ def _pack_place(asset: DetectedAsset, rom_name: str, script: Mapping[str, object
     if asset.kind == "pup_pack":
         return asset, (_from_script(asset, rom_name, script) or None) if "" in packs else ""
     return asset, (_from_script(asset, rom_name, script) or "") if flat else ""
+
+
+def _dmd_place(asset: DetectedAsset, script: Mapping[str, object] | None,
+               picked: str) -> tuple[DetectedAsset, str | None]:
+    """The asset to extract and the folder, beside the table, it is placed in.
+
+    A DMD folder keeps the name it arrived under, because the script finds it by that
+    name or by its `.UltraDMD` or `.FlexDMD` ending. The asset's root is moved to the
+    DMD folder inside the files, so the name is not repeated within it, and a folder
+    that holds several of them is only a wrapper: their own names are kept, and files
+    beside them are left out. A folder the sender chose keeps the name it was chosen
+    under, whatever it holds. Files that arrived with no folder take the one name the
+    script gives. None is a folder with nothing to name it.
+    """
+    inside = dmd_folder_roots(asset.entries)
+    if inside:
+        kept = tuple(one for one in asset.entries
+                     if any(one.arcname == r or one.arcname.startswith(r + "/") for r in inside))
+        if len(inside) > 1:
+            return replace(asset, entries=kept), ""
+        return replace(asset, root=inside[0], entries=kept), _plain(_basename(inside[0])) or None
+    if picked:
+        return replace(asset, root=""), _plain(picked) or None
+    name = _plain(_basename(asset.root)) if asset.root else ""
+    return asset, name or _dmd_name_from_script(script)
+
+
+def _dmd_name_from_script(script: Mapping[str, object] | None) -> str | None:
+    names = [one for one in map(_plain, script_folders.tidy(script)["dmd"])
+             if one and "*" not in one]
+    return names[0] if len(names) == 1 else None
 
 
 def _folder_name(asset: DetectedAsset, name: str, rom_name: str,
@@ -674,7 +711,7 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
                         or _sidecar_stem(analysis.assets, base, vpx_stem))
         landed_media = media_stem(base, table_id, scope)
         script = (_script_names(base, table_id)
-                  if any(a.kind in ("pup_pack", "music") and not a.root
+                  if any(a.kind in ("pup_pack", "music", "dmd_content") and not a.root
                          for a in analysis.assets) else None)
         named = {} if arriving or landed_on else {
             Path(one["filename"]).stem.lower(): Path(one["filename"]).stem

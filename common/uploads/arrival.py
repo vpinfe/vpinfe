@@ -70,7 +70,7 @@ logger = logging.getLogger("vpinfe.common.uploads.arrival")
 
 # Kinds that take everything the arrival holds, because each is a folder (or a whole
 # archive) rather than a file.
-_WHOLE = frozenset({"altsound", "pup_pack", "music", "rom"})
+_WHOLE = frozenset({"altsound", "pup_pack", "music", "rom", "dmd_content"})
 _TEXT_SUFFIXES = frozenset({".txt", ".md", ".html", ".rtf"})
 _README_SUFFIXES = DOC_EXTENSIONS | {".nfo"}
 _LONE_SIDECARS = {extension: kind for kind in ("pov", "scv", "nix")
