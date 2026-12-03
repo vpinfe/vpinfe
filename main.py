@@ -58,6 +58,10 @@ from common.config_bootstrap import apply_configdir_override
 
 apply_configdir_override(sys.argv[1:])
 
+from common.host import hyprland_instance
+
+hyprland_instance.adopt()
+
 import requests
 
 # device_migration and the games modules below register the seeds the 2.x conversion runs,
