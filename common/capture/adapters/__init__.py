@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from common.config.config_access import cfg_get
-from common.host import tools
+from common.host import hyprland_instance, tools
 
 from ..geometry import Turn
 
@@ -210,6 +210,9 @@ def resolve(env: Mapping[str, str] | None = None,
     if system == tools.DARWIN:
         return MacAdapter()
     if env.get("WAYLAND_DISPLAY"):
+        if env is not os.environ:
+            env = dict(env)
+        hyprland_instance.adopt(env)
         if WlrAdapter.applies(env):
             return WlrAdapter(env)
         desktop = PortalAdapter.desktop_of(env)
