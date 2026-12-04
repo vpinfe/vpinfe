@@ -27,6 +27,11 @@ NO_WHEEL = "no_wheel"
 DMD_ALONE = "dmd_alone"
 # Listed in the report only: it is files, so Tables has no group of games to narrow to.
 NOT_BROUGHT = "not_brought"
+# The folders a table's script names, which the importer records per game. Report only: each
+# row is about one game's folder, and Tables has no group to narrow to.
+DMD_CLASH = "dmd_clash"
+MUSIC_OLD = "music_old"
+DMD_MISSING = "dmd_missing"
 # Counted from the library when the report is shown, not recorded by the importer.
 UNSUPPORTED = "unsupported"
 FROM_ITEMS = {NEED_ROM: "manager.report.need_rom", NOT_MATCHED: "manager.report.not_matched",

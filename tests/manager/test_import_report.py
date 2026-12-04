@@ -161,6 +161,37 @@ class WhatTheReportDraws(unittest.TestCase):
         self.assertEqual("/manager?view=tables&game=not_brought-1", hrefs["Open"])
         self.assertEqual(1, import_report.waiting(job))
 
+    def test_a_clash_and_old_music_are_named_with_their_reason_under_needs_review(self) -> None:
+        job = _job(items=[
+            _item(import_report.DMD_CLASH, 1, reason="Taxi, Taxi (Bally)"),
+            _item(import_report.MUSIC_OLD, 1, reason="taxi.mp3 is older than the table")])
+        with ui.column() as body:
+            wizard.report(body, job, "")
+        words = [one.text for one in body.descendants() if isinstance(one, ui.label)]
+        hrefs = [one.props["href"] for one in body.descendants() if isinstance(one, ui.link)
+                 and one.text == "Open"]
+
+        self.assertIn("More Than One DMD Folder Fits", words)
+        self.assertIn("Taxi, Taxi (Bally)", words)
+        self.assertIn("Music May Not Play", words)
+        self.assertIn("taxi.mp3 is older than the table", words)
+        self.assertEqual(["/manager?view=tables&game=dmd_clash-1",
+                          "/manager?view=tables&game=music_old-1"], sorted(hrefs))
+        self.assertEqual(2, import_report.waiting(job))
+
+    def test_a_missing_dmd_folder_is_good_to_know_and_does_not_wait(self) -> None:
+        job = _job(items=[_item(import_report.DMD_MISSING, 1,
+                                reason="Taxi.UltraDMD is not in the library")])
+        with ui.column() as body:
+            wizard.report(body, job, "")
+        words = [one.text for one in body.descendants() if isinstance(one, ui.label)]
+
+        self.assertIn("DMD Folder Not Found", words)
+        self.assertIn("Taxi.UltraDMD is not in the library", words)
+        self.assertIn("Good to Know", words)
+        self.assertNotIn("Needs Review", words)
+        self.assertEqual(0, import_report.waiting(job))
+
     def test_the_figures_above_the_groups_count_what_is_still_to_do(self) -> None:
         job = _job(items=[_item(import_report.NEED_ROM, 1), _item(import_report.NEED_ROM, 2)],
                    against=[{"key": "games", "label": "Games", "expected": 2, "actual": 2}])

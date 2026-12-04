@@ -34,6 +34,9 @@ NOT_MATCHED = report_groups.NOT_MATCHED
 NO_WHEEL = report_groups.NO_WHEEL
 DMD_ALONE = report_groups.DMD_ALONE
 NOT_BROUGHT = report_groups.NOT_BROUGHT
+DMD_CLASH = report_groups.DMD_CLASH
+MUSIC_OLD = report_groups.MUSIC_OLD
+DMD_MISSING = report_groups.DMD_MISSING
 
 # What a fixed row says it is, by group.
 TICKS = {NEED_ROM: "manager.report.tick.added", NOT_MATCHED: "manager.report.tick.matched",
@@ -247,6 +250,12 @@ def _unsettled(job: dict[str, Any], result: dict[str, Any]) -> None:
                                _to(str(one["game_id"]), view="media", slot="wheel"))),
             (NOT_BROUGHT, "manager.report.not_imported",
              lambda one: str(one.get("reason") or ""),
+             lambda one: _link(t("manager.report.open"), _to(str(one["game_id"])))),
+            (DMD_CLASH, "manager.report.dmd_clash",
+             lambda one: str(one.get("reason") or ""),
+             lambda one: _link(t("manager.report.open"), _to(str(one["game_id"])))),
+            (MUSIC_OLD, "manager.report.music_old",
+             lambda one: str(one.get("reason") or ""),
              lambda one: _link(t("manager.report.open"), _to(str(one["game_id"]))))):
         _group(job, group, title, _items(result, group),
                lambda one, fixed, group=group, note=note, link=link: _row(  # type: ignore[misc]
@@ -258,10 +267,12 @@ def _unsettled(job: dict[str, Any], result: dict[str, Any]) -> None:
 def _known(job: dict[str, Any], result: dict[str, Any]) -> None:
     held = list(result.get("already_here") or [])
     dmd = _items(result, DMD_ALONE)
+    absent = _items(result, DMD_MISSING)
     unsupported = int(job.get("unsupported") or 0)
-    if not held and not dmd and not unsupported:
+    if not held and not dmd and not absent and not unsupported:
         return
-    with _section(KNOWING, "manager.report.know", len(held) + len(dmd) + bool(unsupported)):
+    with _section(KNOWING, "manager.report.know",
+                  len(held) + len(dmd) + len(absent) + bool(unsupported)):
         with _card():
             _group(job, report_groups.ALREADY_HERE, "manager.report.already", held,
                    lambda one, _fixed: _row(
@@ -277,6 +288,10 @@ def _known(job: dict[str, Any], result: dict[str, Any]) -> None:
                                     _to(str(one["game_id"]),
                                         table=str(one.get("table_id") or ""),
                                         section="table_settings")),)))
+            _group(job, DMD_MISSING, "manager.report.dmd_missing", absent,
+                   lambda one, _fixed: _row(
+                       str(one.get("name") or one.get("key")), str(one.get("reason") or ""),
+                       links=(_link(t("manager.report.open"), _to(str(one["game_id"]))),)))
             if unsupported:
                 _unsupported(unsupported)
 
@@ -370,6 +385,7 @@ def _summary(job: dict[str, Any], result: dict[str, Any], failed: list[dict[str,
     that is drawn."""
     held = list(result.get("already_here") or [])
     dmd = _items(result, DMD_ALONE)
+    absent = _items(result, DMD_MISSING)
     unsupported = bool(job.get("unsupported"))
     behind = list(result.get("left_behind") or [])
     games = _games(job, result)
@@ -377,8 +393,9 @@ def _summary(job: dict[str, Any], result: dict[str, Any], failed: list[dict[str,
         if _lists(result, failed):
             left = waiting(job)
             _jump(LOOKING, left, t("manager.report.jump.look"), warm=bool(left))
-        if held or dmd or unsupported:
-            _jump(KNOWING, len(held) + len(dmd) + unsupported, t("manager.report.know"))
+        if held or dmd or absent or unsupported:
+            _jump(KNOWING, len(held) + len(dmd) + len(absent) + unsupported,
+                  t("manager.report.know"))
         if behind:
             _jump(LEAVING, len(behind), t("manager.report.left_behind"))
         _jump(IMPORTING, games, t("manager.report.jump.imported"))
@@ -410,7 +427,7 @@ def draw(job: dict[str, Any]) -> None:
 # What the import is called in the Jobs list, and so what its jobs are found by.
 IMPORT_KIND = "library_importer.import"
 # The groups whose rows are for the person to settle, counted by the line on Locations.
-LOOK = (NEED_ROM, NOT_MATCHED, NO_WHEEL, NOT_BROUGHT)
+LOOK = (NEED_ROM, NOT_MATCHED, NO_WHEEL, NOT_BROUGHT, DMD_CLASH, MUSIC_OLD)
 LOOKBACK = jobs_list.LIMIT
 # `check` reads the library, and Locations draws again on every folder action.
 FRESH_FOR = 15.0
