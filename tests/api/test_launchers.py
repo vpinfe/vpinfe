@@ -9,6 +9,7 @@ import asyncio
 import configparser
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import threading
@@ -25,7 +26,7 @@ from nicegui import run, ui
 
 import httpapi
 from common import service_errors
-from common.games import launcher_ops, launchers
+from common.games import launcher_ops, launcher_settings, launchers
 from common.runtime import jobs
 from manager.kit import data, panel
 from manager.kit.api import ApiClient
@@ -682,6 +683,91 @@ class MakeSettingsFileTests(unittest.TestCase):
 
         self.assertEqual(got.status_code, 400, got.text)
         run_program.assert_not_called()
+
+
+class FolderAsSettingsFileTests(unittest.TestCase):
+    """A Settings File that names a folder is refused on save and mended by Create."""
+
+    def setUp(self) -> None:
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = own_launchers(self, self.tmp.name)
+        patcher = patch.object(launchers, "get_launcher_store", return_value=self.store)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(launcher_ops._wrote_nothing.clear)
+        self.store.save([], {})
+        self.client = _client()
+        self.folder = pathlib.Path(self.tmp.name, "10.9")
+        self.folder.mkdir()
+        self.program = pathlib.Path(self.tmp.name, "vpx")
+        self.program.write_text("#!/bin/sh\n")
+        self.program.chmod(0o755)
+
+    def _save(self, ini_path: str) -> Any:
+        return put_launcher(self.client, "l1", json={"app": "vpx", "settings": {
+            "bin_path": str(self.program), "ini_path": ini_path}})
+
+    def _held_with_folder(self) -> None:
+        """A launcher saved while the path named nothing, which has since become a folder."""
+        shutil.rmtree(self.folder)
+        self.assertEqual(self._save(str(self.folder)).status_code, 200)
+        self.folder.mkdir()
+
+    def test_a_folder_is_refused_on_save_and_the_message_names_the_field(self) -> None:
+        got = self._save(str(self.folder))
+
+        self.assertEqual(got.status_code, 400, got.text)
+        self.assertIn("Settings File is a folder", got.text)
+        self.assertEqual(self.store.launchers(), [])
+
+    def test_a_file_that_is_not_there_yet_is_still_accepted(self) -> None:
+        got = self._save(str(self.folder / "VPinballX.ini"))
+
+        self.assertEqual(got.status_code, 200, got.text)
+
+    def test_create_uses_the_file_inside_the_folder_it_was_pointed_at(self) -> None:
+        self._held_with_folder()
+        (self.folder / "VPinballX.ini").write_text("[Player]\n", encoding="utf-8")
+
+        with _Program() as run_program:
+            got = self.client.post("/launchers/l1/config/file")
+
+        self.assertEqual(got.status_code, 200, got.text)
+        run_program.assert_not_called()
+        inside = str(self.folder / "VPinballX.ini")
+        self.assertEqual(got.json()["files"], {"application": inside})
+        self.assertEqual(self.store.get("l1").value("ini_path"), inside)
+
+    def test_create_makes_the_file_inside_the_folder_when_it_is_not_there(self) -> None:
+        self._held_with_folder()
+        inside = self.folder / "VPinballX.ini"
+
+        with _Program(lambda: inside.write_text("[Player]\n", encoding="utf-8")) as run_program:
+            got = self.client.post("/launchers/l1/config/file")
+
+        self.assertEqual(got.status_code, 200, got.text)
+        self.assertEqual(run_program.call_args.args[0][1:], ["-ini", str(inside), "-v"])
+
+    def test_a_create_that_makes_no_file_leaves_the_setting_as_it_was(self) -> None:
+        self._held_with_folder()
+
+        with _Program():
+            got = self.client.post("/launchers/l1/config/file")
+
+        self.assertEqual(got.status_code, 400, got.text)
+        self.assertEqual(self.store.get("l1").value("ini_path"), str(self.folder))
+
+    def test_putting_back_a_launcher_that_held_a_folder_keeps_the_file_it_has_now(self) -> None:
+        self._held_with_folder()
+        before = self.store.get("l1")
+        inside = str(self.folder / "VPinballX.ini")
+        self.store.put(launchers.replace_settings(before, ini_path=inside))
+        snapshot = launcher_settings._Snapshot("l1", before, {})
+
+        launcher_settings._put_back(snapshot)
+
+        self.assertEqual(self.store.get("l1").value("ini_path"), inside)
 
 
 class NeverRunTests(unittest.TestCase):

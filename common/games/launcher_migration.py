@@ -105,6 +105,10 @@ def _kept(old: dict[str, object]) -> dict[str, object]:
     kept = {key: old.get(key, "") for key in ("bin_path", "launch_env",
                                                "log_delete_on_start")}
     kept["ini_path"] = old.get("ini_override") or old.get("ini_path") or ""
+    if kept["ini_path"] and launchers.folder_held_as_file("vpx", kept) is not None:
+        logger.warning("The old Settings File %s is a folder, so the launcher starts "
+                       "without one", kept["ini_path"])
+        kept["ini_path"] = ""
     return kept
 
 

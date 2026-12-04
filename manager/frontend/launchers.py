@@ -53,6 +53,7 @@ logger = logging.getLogger("vpinfe.manager.frontend.launchers")
 SCOPE = "manager.launchers.columns"
 
 STATE_READY, STATE_OFF, STATE_MISSING, STATE_NO_PROGRAM = "ready", "off", "missing", "no_program"
+STATE_WRONG_FILE = "wrong_file"
 
 # Switched Off is a choice; the two below it are launchers that cannot run their tables.
 STATES = states.Table(
@@ -65,7 +66,9 @@ STATES = states.Table(
         states.State(STATE_NO_PROGRAM, t("manager.launchers.no_program"),
                      t("manager.launchers.state.no_program"), tone=states.BAD),
         states.State(STATE_MISSING, t("manager.launchers.program_missing"),
-                     t("manager.launchers.state.missing"), tone=states.BAD)))
+                     t("manager.launchers.state.missing"), tone=states.BAD),
+        states.State(STATE_WRONG_FILE, t("manager.launchers.wrong_file"),
+                     t("manager.launchers.state.wrong_file"), tone=states.BAD)))
 
 _NUMERIC: dict[str, Any] = {"type": "numericColumn", "filter": "agNumberColumnFilter"}
 
@@ -96,6 +99,12 @@ def _program_check(one: dict) -> str:
                  for field in one.get("fields") or [] if field.get("path") == "exe"), "")
 
 
+def _holds_a_folder(one: dict) -> bool:
+    checks = one.get("checks") or {}
+    return any((checks.get(field["key"]) or {}).get("state") == path_state.WRONG_KIND
+               for field in one.get("fields") or [] if field.get("path") == "file")
+
+
 def state_of(one: dict) -> str:
     """The worse fact wins. Switched off is a choice somebody made; a launcher with no
     program to run is the one to say when a row is both."""
@@ -104,6 +113,8 @@ def state_of(one: dict) -> str:
         return STATE_NO_PROGRAM
     if program not in ("", path_state.OK):
         return STATE_MISSING
+    if _holds_a_folder(one):
+        return STATE_WRONG_FILE
     return STATE_READY if one.get("enabled") else STATE_OFF
 
 
