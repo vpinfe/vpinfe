@@ -187,6 +187,18 @@ def _arguments_of(launcher: launchers.Launcher | None) -> None:
                                        launcher_name=launcher.display_name, problem=problem))
 
 
+def _files_of(launcher: launchers.Launcher | None) -> None:
+    """Refuses a launcher whose file setting holds a folder, before anything runs."""
+    if launcher is None:
+        return
+    folder = launchers.folder_held_as_file(launcher.app, launcher.settings)
+    if folder is not None:
+        problem = launchers.folder_as_file_problem(launcher.app, folder)
+        logger.warning("%s: refused: %s", launcher.display_name, problem)
+        raise LaunchUnavailableError(t("said.file_refused",
+                                       launcher_name=launcher.display_name, problem=problem))
+
+
 def _resolve_entry(game: Game, named: str | None) -> tuple[str, dict]:
     """(table id, entry) for the thing to launch.
 
@@ -513,6 +525,7 @@ def check_launchable(game: Game, ini_config: ConfigStore,
     launcher = _launcher_for(table_id, entry)[0]
     _binary_of(launcher)
     _arguments_of(launcher)
+    _files_of(launcher)
     return _path_of(game, entry) or tables.entry_native_key(entry)
 
 
@@ -575,6 +588,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
     launcher, asked_for = _launcher_for(table_id, entry)
     binary = _binary_of(launcher)
     _arguments_of(launcher)
+    _files_of(launcher)
     # _binary_of refuses a launcher that is missing or cannot run, so there is one here.
     assert launcher is not None
     if asked_for and asked_for != launcher.launcher_id:

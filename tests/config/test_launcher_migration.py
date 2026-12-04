@@ -102,6 +102,19 @@ class SeedTests(unittest.TestCase):
         self.assertNotIn("ini_override", one.settings)
         self.assertFalse(self.core.config.has_option("general", "vpx_bin_path"))
 
+    def test_a_settings_file_that_is_a_folder_is_left_blank_and_the_rest_is_seeded(self) -> None:
+        parser = configparser.ConfigParser()
+        parser.add_section("general")
+        parser.set("general", "vpx_bin_path", "/usr/bin/VPinballX_BGFX")
+        parser.set("general", "vpx_ini_path", self.tmp.name)
+
+        with self.assertLogs("vpinfe.common.games.launcher_migration", level="WARNING"):
+            self._seed(parser)
+
+        one = self.store.launchers()[0]
+        self.assertEqual(one.value("bin_path"), "/usr/bin/VPinballX_BGFX")
+        self.assertEqual(one.value("ini_path"), "")
+
     def test_an_install_with_nothing_configured_still_gets_one(self) -> None:
         """A launcher with no binary is something a person can fix from the Manager. No
         launcher at all is a machine with nothing to point at."""

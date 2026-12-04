@@ -1013,9 +1013,12 @@ class PrivateTests(LaunchTests):
 
 
 class RefusalTests(LaunchTests):
-    def _check(self, game=None, table=None, launcher_exists=True, launcher=True):
+    def _check(self, game=None, table=None, launcher_exists=True, launcher=True,
+               settings=None):
         found = _launcher("/opt/vpx" if launcher_exists else "/nope/vpx") \
             if launcher else None
+        if found and settings:
+            found.settings.update(settings)
         with mock.patch.object(launch, "_launcher_for",
                                lambda game, vpx_path: (found, "")), \
                 mock.patch.object(launch, "resolve_launcher_path",
@@ -1038,6 +1041,15 @@ class RefusalTests(LaunchTests):
 
         self.assertIn("Visual Pinball X", str(caught.exception),
                       "the refusal names the launcher, not a config key")
+
+    def test_a_settings_file_that_is_a_folder_is_refused_before_the_launch(self) -> None:
+        """Visual Pinball exits at once on a folder, with nothing to say why."""
+        with tempfile.TemporaryDirectory() as folder, \
+                self.assertRaises(launch.LaunchUnavailableError) as caught:
+            self._check(settings={"ini_path": folder})
+
+        self.assertIn("Settings File is a folder", str(caught.exception))
+        self.assertIn("Visual Pinball X", str(caught.exception))
 
     def test_a_second_launch_is_refused_while_one_is_running(self) -> None:
         """Two VPX processes would fight over the same hardware."""

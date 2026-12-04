@@ -18,13 +18,13 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from common import apps
-from common.config import config_schema
+from common.config import config_schema, path_state
 from common.config.config_store import ConfigStore
 from common.config.paths import get_ini_config
 from common.devices.install_identity import mint_id
@@ -317,8 +317,8 @@ def _apart_from_tables(item: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def _refuse_bad_launchers(items: list[dict[str, Any]], held: list[dict[str, Any]]) -> None:
     """A write that names an app this install lacks, a name another launcher has, Arguments
-    that cannot be read, or switches off a launcher whose tables nothing could play is
-    refused by name.
+    that cannot be read, a file setting that names a folder, or switches off a launcher
+    whose tables nothing could play is refused by name.
 
     Only items that are new or changed apart from their tables are asked: a launcher whose
     extension was switched off since it was written would otherwise block every other write,
@@ -345,6 +345,11 @@ def _refuse_bad_launchers(items: list[dict[str, Any]], held: list[dict[str, Any]
             problem = apps.arguments_problem(app_id, typed)
             if problem:
                 raise config_schema.ConfigListError(problem)
+        held_before = (before or {}).get("settings") or {}
+        changed = {key: value for key, value in (item.get("settings") or {}).items()
+                   if value != held_before.get(key)}
+        if (folder := folder_held_as_file(app_id, changed)) is not None:
+            raise config_schema.ConfigListError(folder_as_file_problem(app_id, folder))
         if before is not None and before.get("enabled") and not item.get("enabled"):
             from common.games import launcher_ops
 
@@ -352,6 +357,21 @@ def _refuse_bad_launchers(items: list[dict[str, Any]], held: list[dict[str, Any]
             refused = launcher_ops.switch_off_refusal(launcher) if launcher else ""
             if refused:
                 raise config_schema.ConfigListError(refused)
+
+
+def folder_held_as_file(app_id: str, settings: Mapping[str, Any]) -> apps.Field | None:
+    """The first field of this app that wants a file and holds a folder, or None. A missing
+    file is not asked about: a Settings File is made on first use."""
+    for wanted in apps.launcher_fields(app_id) or ():
+        held = str(settings.get(wanted.key) or "").strip()
+        if (wanted.path == path_state.FILE and held
+                and path_state.look(held, path_state.FILE).state == path_state.WRONG_KIND):
+            return wanted
+    return None
+
+
+def folder_as_file_problem(app_id: str, field: apps.Field) -> str:
+    return t("error.launchers.file_is_folder", label=apps.field_words(app_id, field)["label"])
 
 
 def _name_the_blank(items: list[dict[str, Any]]) -> list[dict[str, Any]]:

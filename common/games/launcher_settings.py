@@ -296,13 +296,25 @@ def _put_back(snapshot: _Snapshot, *, later: bool = False) -> None:
     if snapshot.launcher is None:
         store.remove(snapshot.launcher_id)
     elif not later:
-        store.put(snapshot.launcher)
+        store.put(_not_a_folder(snapshot.launcher, current))
     elif current is not None:
         was = dict(snapshot.launcher.settings)
         settings = {key: value for key, value in current.settings.items() if key != KEY}
         if KEY in was:
             settings[KEY] = was[KEY]
-        store.put(replace(current, owns_ini=snapshot.launcher.owns_ini, settings=settings))
+        store.put(_not_a_folder(
+            replace(current, owns_ini=snapshot.launcher.owns_ini, settings=settings), current))
+
+
+def _not_a_folder(launcher: launchers.Launcher,
+                  current: launchers.Launcher | None) -> launchers.Launcher:
+    """The launcher with a file setting that holds a folder left as it is now: a save
+    refuses a folder, and a restore is a save."""
+    folder = launchers.folder_held_as_file(launcher.app, launcher.settings)
+    if folder is None:
+        return launcher
+    kept = current.settings.get(folder.key, "") if current else ""
+    return launchers.replace_settings(launcher, **{folder.key: kept})
 
 
 def undo(token: str) -> dict[str, Any]:

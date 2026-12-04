@@ -63,6 +63,13 @@ class StateTests(unittest.TestCase):
                                          ini_path=(path_state.MISSING, "Not there"))),
             launchers.STATE_READY)
 
+    def test_a_settings_file_that_is_a_folder_is_the_rows_state(self) -> None:
+        """A folder there stops the program starting, which a missing file does not."""
+        self.assertEqual(
+            launchers.state_of(_launcher(bin_path=(path_state.OK, ""),
+                                         ini_path=(path_state.WRONG_KIND, "A folder"))),
+            launchers.STATE_WRONG_FILE)
+
     def test_a_switched_off_launcher_says_so(self) -> None:
         self.assertEqual(
             launchers.state_of(_launcher(enabled=False, bin_path=(path_state.OK, ""))),

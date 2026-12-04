@@ -818,6 +818,20 @@ def run_for_settings_file(command: list[str], app_name: str,
     return exited
 
 
+def _pointed_into_the_folder(launcher: launchers.Launcher) -> launchers.Launcher | None:
+    """The launcher with its file setting moved to the file its app keeps in the folder the
+    setting names, or None where the setting is not a folder. Nothing is saved: the caller
+    saves it once the file is there. Refused where the app names no such file."""
+    folder = launchers.folder_held_as_file(launcher.app, launcher.settings)
+    if folder is None:
+        return None
+    inside = getattr(_app_settings_surface(launcher), "file_in", None)
+    if not callable(inside):
+        raise service_errors.RefusedError(launchers.folder_as_file_problem(launcher.app, folder))
+    named = inside(Path(str(launcher.settings[folder.key]).strip()).expanduser())
+    return launchers.replace_settings(launcher, **{folder.key: str(named)})
+
+
 def make_settings_file(launcher_id: str) -> dict[str, Any]:
     """Run the program once so it writes its own settings file, then say where it is.
 
@@ -826,6 +840,12 @@ def make_settings_file(launcher_id: str) -> dict[str, Any]:
     """
     found = launcher_or_refuse(launcher_id)
     app_name = apps.app_name(found.app)
+    repaired = _pointed_into_the_folder(found)
+    if repaired is not None:
+        found = repaired
+    if repaired is not None and _has_settings_file(found):
+        launchers.get_launcher_store().put(found)
+        return {"files": config_files(found)}
     command = _settings_file_command(found)
     if not command:
         raise service_errors.RefusedError(t("error.launchers.cannot_make_file", app_name=app_name))
@@ -836,6 +856,8 @@ def make_settings_file(launcher_id: str) -> dict[str, Any]:
         if exited:
             _wrote_nothing[found.launcher_id] = command[0]
         raise service_errors.RefusedError(t("error.launchers.no_file_made", app_name=app_name))
+    if repaired is not None:
+        launchers.get_launcher_store().put(found)
     return {"files": config_files(found)}
 
 

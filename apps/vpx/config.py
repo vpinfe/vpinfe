@@ -802,6 +802,10 @@ class VPXConfig:
         self.write(SCOPE_LAUNCHER, "", values, settings)
         return held
 
+    def file_in(self, folder: Path) -> Path:
+        """The settings file Visual Pinball looks for in a folder it is pointed at."""
+        return folder / SETTINGS_FILE
+
     def settings_file_command(self, settings: Mapping[str, Any]) -> list[str]:
         """The command that has the program write its settings file and exit: it loads
         and saves them before it acts on `-v`. Empty where no program is set. Not a
