@@ -1828,7 +1828,7 @@ Twenty-four. `entry.media` lists the ones a game has a file for, using exactly t
 | `playfield` | `table.png` | `(Playfield)` | |
 | `playfield_fss` | `fss.png` | `(FSS)` | |
 | `backglass` | `bg.png` | `(Backglass)` | |
-| `scoreview` | `dmd.png` | `(DMD)` | |
+| `scoreview` | `dmd.png` | `(ScoreView)` | `(DMD)` |
 | `wheel` | `wheel.png` | `(Wheel)` | |
 | `logo` | `logo.png` | `(Logo)` | |
 | `cab` | `cab.png` | `(Cabinet)` | |
@@ -1843,7 +1843,7 @@ Twenty-four. `entry.media` lists the ones a game has a file for, using exactly t
 | `full_dmd_video` | `fulldmd.mp4` | `(FullDMD)` | |
 | `playfield_video` | `table.mp4` | `(Playfield)` | |
 | `backglass_video` | `bg.mp4` | `(Backglass)` | |
-| `scoreview_video` | `dmd.mp4` | `(DMD)` | |
+| `scoreview_video` | `dmd.mp4` | `(ScoreView)` | `(DMD)` |
 | `topper_video` | `topper.mp4` | `(Topper)` | |
 | `loading` | `loading.mp4` | `(Loading)` | |
 | `loading_image` | `loading.png` | `(Loading)` | |

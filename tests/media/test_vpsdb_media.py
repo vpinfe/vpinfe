@@ -247,9 +247,9 @@ class RemoteVocabularyTests(unittest.TestCase):
     def test_every_kind_the_manifest_offers_is_fetched(self) -> None:
         self.assertEqual(
             self._fetched(),
-            {"(Backglass).png", "(DMD).png", "(Wheel).png", "(Cabinet).png", "(GameInfo).png",
+            {"(Backglass).png", "(ScoreView).png", "(Wheel).png", "(Cabinet).png", "(GameInfo).png",
              "(Audio).mp3", "(RealDMD).png", "(RealColorDMD).png", "(Playfield).png",
-             "(DMD).mp4", "(Playfield).mp4"},
+             "(ScoreView).mp4", "(Playfield).mp4"},
         )
 
     def test_new_art_takes_the_names_the_library_chose(self) -> None:

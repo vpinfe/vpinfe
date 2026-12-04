@@ -77,7 +77,7 @@ Master resolved exactly one fixed name per kind (`wheel.png`). 3.0 resolves
 `(Wheel) <game-file>.png` over `(Wheel) <folder>.png` over `wheel.png`, trying each kind's
 extension family in order — so a spec-named or `.jpg` file that master silently ignored
 now displays. A library using only the fixed names behaves identically.
-Two kinds accept more than one token. Visual Pinball's `FileLayout.md` names the
+Two kinds accept the published name beside ours: Visual Pinball's `FileLayout.md` names the
 instruction card `(GameHelp)` and the game flyer `(GameInfo)`; VPinFE leads with
 `(InstructionCard)` and `(Flyer)` and accepts the published names as well, so media
 packaged either way resolves. The instruction card also accepts `(RuleCard)`, which VPinFE
@@ -1272,7 +1272,15 @@ are contract 1.
 
 **No file moves.** `bg.png` and `dmd.png` are what VPinMediaDB ships and what everyone has
 on disk; only the keys moved. Keys renamed, files frozen - the same split every other
-rename on this branch made. Covered by `tests/theming/test_theme_windows.py`,
+rename on this branch made.
+
+**The score view's spec name follows the window.** `scoreview` and `scoreview_video` are
+spelled `(ScoreView)`, as Visual Pinball's file layout now spells them, and `(DMD)` is an
+alternative token that still resolves. The betas wrote `(DMD)`, so those files keep showing,
+and the next file placed at the same tier replaces one and is written as `(ScoreView)`.
+`full_dmd` keeps `(FullDMD)`. Covered by `tests/media/test_media_placement.py`.
+
+The window keys above are covered by `tests/theming/test_theme_windows.py`,
 `tests/media/test_media_resolution.py` and `tests/js/media-resolution.test.js`.
 
 **PAR-40 — Input actions are named for intent, and a binding names its own device.**
