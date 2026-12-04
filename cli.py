@@ -24,6 +24,8 @@ config_store = ConfigStore(str(VPINFE_INI_PATH))
 def build_metadata(download_media: bool = True, update_all: bool = True,
                    game_name: str | None = None, user_media: bool = False,
                    progress_cb=None, log_cb=None):
+    from common.games import game_service
+
     return metadata_service.build_metadata(
         download_media=download_media,
         update_all=update_all,
@@ -32,6 +34,7 @@ def build_metadata(download_media: bool = True, update_all: bool = True,
         progress_cb=progress_cb,
         log_cb=log_cb,
         iniconfig=config_store,
+        route_match=game_service.route_stranded_release,
     )
 
 
