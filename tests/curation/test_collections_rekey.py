@@ -197,6 +197,8 @@ class ResolvesWhateverIsStillRawTests(TempTree):
               mock.patch.object(library_refresh, "_seen_unmatched", return_value=[]),
               mock.patch.object(library_refresh, "_waiting", return_value=[]),
               mock.patch("common.games.auto_match.match_new", return_value={}),
+              mock.patch("common.games.auto_match.route_stranded"),
+              mock.patch("common.games.auto_match.with_override", return_value=[]),
               mock.patch.object(library_refresh, "_resolve_collections") as resolve):
             library_refresh.read_at_startup(games, [])
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 
 from common.config.config_access import cfg_bool
 from common.config.config_store import ConfigStore
@@ -31,7 +32,14 @@ def build_metadata(
     progress_cb: ProgressCallback | None = None,
     log_cb: LogCallback | None = None,
     iniconfig: ConfigStore | None = None,
+    route_match: Callable[[dict], str] | None = None,
 ) -> dict[str, int]:
+    """Read every game's tables and fetch what is missing for it.
+
+    `route_match` is given each record before the match in force is read, and moves a
+    2.x release id in `alt_vpsid` to the table it names. Injected because that needs the
+    catalog, which is a layer above this one.
+    """
     config = _config(iniconfig)
 
     reporter = JobReporter(logger, progress_cb=progress_cb, log_cb=log_cb)
@@ -72,6 +80,8 @@ def build_metadata(
             continue
 
         meta = MetaConfig(info_path)
+        if route_match is not None and route_match(meta.data) == "bound":
+            log("  - Moved the release id to the table it names")
 
         log(f"Checking VPSdb for {game.game_dir_name}")
         if progress_cb:

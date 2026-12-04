@@ -44,9 +44,10 @@ def refresh(reporter: JobReporter | None = None) -> dict:
     ensure_unique_table_ids(games)
 
     waiting = _seen_unmatched(games, unseen)
-    _catalog_for(unseen + waiting, reporter, 2, 4)
+    _catalog_for(unseen + waiting + auto_match.with_override(games), reporter, 2, 4)
     if reporter:
         reporter.progress(2, 4, t("said.match_new"))
+    auto_match.route_stranded(games)
     matched = auto_match.match_new(unseen)
     again = auto_match.match_new(waiting)
 
@@ -79,7 +80,8 @@ def read_at_startup(games: list, unseen: list, reporter: JobReporter | None = No
     from common.games import auto_match
 
     waiting = _seen_unmatched(games, unseen)
-    _catalog_for(unseen + waiting, reporter, 0, 1)
+    _catalog_for(unseen + waiting + auto_match.with_override(games), reporter, 0, 1)
+    auto_match.route_stranded(games)
     matched = auto_match.match_new(unseen)
     again = auto_match.match_new(waiting)
     read = enrich(games, reporter)
