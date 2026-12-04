@@ -159,7 +159,7 @@ def _game_file(request: Request, folder: str, rest: str) -> Response:
         return PlainTextResponse("Game lookup failed", status_code=500)
     root = os.path.abspath(str(game.full_path_game or "")) if game else ""
     path = os.path.abspath(os.path.join(root, *rest.split("/"))) if root else ""
-    if not path or os.path.commonpath([root, path]) != root or not os.path.isfile(path):
+    if not path or not _inside(root, path) or not os.path.isfile(path):
         return PlainTextResponse("File not found", status_code=404)
     if not auth.caller_is_local(request) and not _in_default_bundle(request, root, path):
         return _forbidden()
@@ -219,13 +219,21 @@ def _bootstrap_page(window: str) -> Response:
 """)
 
 
+def _inside(root: str, path: str) -> bool:
+    """Whether `path` is `root` or below it. A path on another drive is not."""
+    try:
+        return os.path.commonpath([root, path]) == root
+    except ValueError:
+        return False
+
+
 def _theme_locales(theme: str, themes_root: str) -> str | None:
     """`<themes>/<theme>/locales` when it is a folder inside the themes mount."""
     if not themes_root or not theme or theme.startswith(".") or "/" in theme or "\\" in theme:
         return None
     root = os.path.abspath(themes_root)
     folder = os.path.abspath(os.path.join(root, theme, "locales"))
-    if os.path.commonpath([root, folder]) != root or not os.path.isdir(folder):
+    if not _inside(root, folder) or not os.path.isdir(folder):
         return None
     return folder
 

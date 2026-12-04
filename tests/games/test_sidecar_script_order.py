@@ -8,7 +8,7 @@ written with the case changed.
 
 from __future__ import annotations
 
-import os
+import contextlib
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -96,7 +96,7 @@ class CarriedScriptTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        root = Path(self._tmp.name)
+        root = self.root = Path(self._tmp.name)
         self.source = root / "Tables" / "Old Name"
         self.source.mkdir(parents=True)
         self.table = self.source / "Table.vpx"
@@ -168,9 +168,10 @@ class CarriedScriptTests(unittest.TestCase):
         (self.source / "Old Name.vbs").write_text("fixed", encoding="utf-8")
         (self.source / "scripts").mkdir()
         (self.source / "scripts" / "Table.vbs").write_text("runs", encoding="utf-8")
-        relative = Path(os.path.relpath(self.table))
+        relative = self.table.relative_to(self.root)
 
-        found = game_service.companions_beside(relative)
+        with contextlib.chdir(self.root):
+            found = game_service.companions_beside(relative)
 
         self.assertEqual([one.as_posix() for one in found],
                          [(relative.parent / "scripts" / "Table.vbs").as_posix()])
@@ -179,9 +180,10 @@ class CarriedScriptTests(unittest.TestCase):
 
     def test_a_relative_path_gives_the_folder_s_script_the_table_s_name(self) -> None:
         (self.source / "Old Name.vbs").write_text("fixed", encoding="utf-8")
-        relative = Path(os.path.relpath(self.table))
+        relative = self.table.relative_to(self.root)
 
-        found = game_service.companions_beside(relative)
+        with contextlib.chdir(self.root):
+            found = game_service.companions_beside(relative)
 
         self.assertEqual(game_service.companion_target(relative, found[0]).as_posix(),
                          "Table.vbs")
