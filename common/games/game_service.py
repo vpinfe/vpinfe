@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import errno
 import json
 import logging
@@ -313,6 +314,28 @@ def route_legacy_match(data: dict) -> str:
     return "bound"
 
 
+def route_stranded_release(data: dict) -> str:
+    """`route_legacy_match` for a record that may already be at the current schema.
+
+    Moves a release id onto its table and answers `"bound"`, or leaves `data` exactly as it
+    was and answers `""`: an id that is not a release, one the catalog does not hold (the
+    catalog can be older than the machine a person chose), and one that cannot be bound
+    because the game has no table to take it or the table's app cannot play that release.
+    A match made here only ever names a machine, so a release id in `alt_vpsid` came from a
+    2.x file.
+    """
+    vpinfe = data.get(VPINFE_SECTION)
+    wanted = str(vpinfe.get("alt_vpsid", "") or "").strip() if isinstance(vpinfe, dict) else ""
+    if not wanted or classify_vps_id(wanted) != "release":
+        return ""
+    trial = copy.deepcopy(data)
+    if route_legacy_match(trial) != "bound":
+        return ""
+    data.clear()
+    data.update(trial)
+    return "bound"
+
+
 def _plain(text: str) -> str:
     """Lowercased, with every run of punctuation as a space, for comparing names."""
     return _NOT_A_WORD.sub(" ", text.lower()).strip()
@@ -593,7 +616,7 @@ def _scan(job: jobs.Job, download_media: bool, update_all: bool,
     return metadata_service.build_metadata(
         download_media=download_media, update_all=update_all, game_name=game_name,
         user_media=user_media, iniconfig=_fresh_config(),
-        progress_cb=job.progress, log_cb=job.heard)
+        progress_cb=job.progress, log_cb=job.heard, route_match=route_stranded_release)
 
 
 def build_metadata(download_media: bool = True, update_all: bool = True,

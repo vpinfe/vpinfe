@@ -5,6 +5,7 @@ From the catalog on disk only: every caller runs where the network is not allowe
 
 from __future__ import annotations
 
+import copy
 import logging
 from collections.abc import Callable, Iterable
 from typing import Any
@@ -24,7 +25,13 @@ from common.games.game_metadata import (
     record_vps_match,
     vps_matched_by,
 )
-from common.games.info_file import GUIDES_KEY, guides_from_vps, info_from_vps, ipdb_of
+from common.games.info_file import (
+    GUIDES_KEY,
+    VPINFE_SECTION,
+    guides_from_vps,
+    info_from_vps,
+    ipdb_of,
+)
 from common.online.vpsdb import guess, lookup, parse_folder_name
 from common.uploads.asset_import_service import vps_folder_name
 
@@ -54,6 +61,39 @@ def adopt_guess(game: Any, entry: dict[str, Any],
     record_vps_match(config, matched_by)
     dissolve_agreed_overrides(config)
     write(game, config)
+
+
+def with_override(games: Iterable[Any]) -> list[Any]:
+    """The games carrying an `alt_vpsid`, whatever it holds: the ones `route_stranded` may move."""
+    held = []
+    for game in games:
+        vpinfe = normalize_meta(game.meta_config or {}).get(VPINFE_SECTION)
+        if isinstance(vpinfe, dict) and str(vpinfe.get("alt_vpsid") or "").strip():
+            held.append(game)
+    return held
+
+
+def route_stranded(games: Iterable[Any]) -> int:
+    """Move each release id left in `alt_vpsid` onto the table it names, and count them.
+
+    Nothing here holds the id of a release but a 2.x file that was upgraded before the
+    catalog was there to route it. Writes a copy and rebinds, as `persist_game_meta`
+    does, because a reader may be holding the game's current record. A no-op while the
+    catalog is empty.
+    """
+    moved = 0
+    for game in games:
+        config = copy.deepcopy(normalize_meta(game.meta_config or {}))
+        if not game_service.route_stranded_release(config):
+            continue
+        try:
+            keep_game_meta(game, config)
+        except Exception:
+            logger.exception("Could not move the VPS match of %s", game.game_dir_name)
+            continue
+        moved += 1
+        logger.info("Moved the VPS release id of %s onto its table", game.game_dir_name)
+    return moved
 
 
 def match_new(games: Iterable[Any], catalog: list[dict] | None = None) -> dict[str, int]:

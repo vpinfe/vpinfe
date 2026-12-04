@@ -26,6 +26,9 @@ REVIEWED = {
     "common/games/game_lens.py",
     # Knows: a 2.x migration leaves a declared none alone.
     "common/games/game_service.py",
+    # Flattens, correctly: it only picks the games that hold an id for the migration to
+    # look at, and a declared none holds none.
+    "common/games/auto_match.py",
     # Flattens, correctly: an id to match membership against, guarded by truthiness, and
     # a declared none has no id to match by.
     "common/games/collection_store.py",

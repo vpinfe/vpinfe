@@ -7,7 +7,11 @@ import unittest
 from typing import Any
 from unittest.mock import patch
 
-from common.games.game_service import classify_vps_id, route_legacy_match
+from common.games.game_service import (
+    classify_vps_id,
+    route_legacy_match,
+    route_stranded_release,
+)
 
 ENTRY = "kGBkVb-v"
 RELEASE = "butCgIcLzI"
@@ -106,6 +110,48 @@ class RouteTests(RoutingCase):
         source = data["tables"]["tbl001"]["source"]
         self.assertEqual(source["base"], "Old.vpx")
         self.assertEqual(source["vps_file_id"], RELEASE)
+
+
+class RouteStrandedTests(RoutingCase):
+    """A record already at the current schema: only a release id moves."""
+
+    def _stranded(self, alt: str) -> tuple[str, dict]:
+        data = copy.deepcopy(RECORD)
+        data["vpinfe"]["alt_vpsid"] = alt
+        return route_stranded_release(data), data
+
+    def test_a_release_id_binds_to_the_default_table(self) -> None:
+        done, data = self._stranded(RELEASE)
+
+        self.assertEqual(done, "bound")
+        self.assertEqual(data["vpinfe"]["alt_vpsid"], "")
+        self.assertEqual(data["tables"]["tbl001"]["source"]["vps_file_id"], RELEASE)
+
+    def test_an_id_the_catalog_does_not_hold_stays(self) -> None:
+        done, data = self._stranded("nosuchid")
+
+        self.assertEqual(done, "")
+        self.assertEqual(data["vpinfe"]["alt_vpsid"], "nosuchid")
+
+    def test_an_entry_id_stays(self) -> None:
+        done, data = self._stranded(ENTRY)
+
+        self.assertEqual(done, "")
+        self.assertEqual(data["vpinfe"]["alt_vpsid"], ENTRY)
+
+    def test_a_declared_no_match_stays(self) -> None:
+        data = copy.deepcopy(RECORD)
+        data["vpinfe"]["alt_vpsid"] = None
+
+        self.assertEqual(route_stranded_release(data), "")
+        self.assertIsNone(data["vpinfe"]["alt_vpsid"])
+
+    def test_nothing_moves_while_the_catalog_is_empty(self) -> None:
+        data = copy.deepcopy(RECORD)
+        with patch("common.games.game_service.load_vpsdb", return_value=[]):
+            self.assertEqual(route_stranded_release(data), "")
+
+        self.assertEqual(data["vpinfe"]["alt_vpsid"], RELEASE)
 
 
 class NoCatalogTests(unittest.TestCase):

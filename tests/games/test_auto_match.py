@@ -628,5 +628,107 @@ class VpsdbNotThereYetTests(unittest.TestCase):
             self.assertEqual(game_service.load_vpsdb(), [])
 
 
+RELEASE = "release01"
+TABLE = {"tbl0000001": {"id": "tbl0000001", "filename": f"{FOLDER}.vpx"}}
+
+
+class StrandedReleaseTests(TempTree):
+    """A release id in `alt_vpsid` that an upgrade left there, because the catalog that
+    could tell a release from a machine was not on disk yet."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.catalog = [{**_entry("fathom", "Fathom"),
+                         "tableFiles": [{"id": RELEASE, "version": "1.2"},
+                                       {"id": "pinball01", "version": "1.0",
+                                        "tableFormat": "FP"}]}]
+        _offline(self, self.catalog)
+        self.folder = write_game(self.root, FOLDER, info=game_info(
+            "Fathom", vps_id="fathom", tables=TABLE, vpinfe={"alt_vpsid": RELEASE}))
+
+    def game(self):
+        return fake_game(self.folder, FOLDER, meta=_read(self.folder))
+
+    def test_a_rebuild_moves_it_and_fetches_art_for_the_machine(self) -> None:
+        vps = _catalog(*self.catalog)
+        config = configparser.ConfigParser()
+        config["Settings"] = {"gamerootdir": str(self.root)}
+        config["automatic"] = {"update_downloaded_media": "false"}
+        parser = MagicMock()
+        parser.single_file_extract.return_value = {"filename": f"{FOLDER}.vpx"}
+        with patch("common.games.game_repository.all_games", return_value=[self.game()]), \
+                patch.object(metadata_service, "VPSdb", return_value=vps), \
+                patch.object(metadata_service, "VPXParser", return_value=parser):
+            metadata_service.build_metadata(
+                update_all=True, iniconfig=config,  # type: ignore[arg-type]
+                route_match=game_service.route_stranded_release)
+
+        saved = _read(self.folder)
+        download = cast(MagicMock, vps.download_media_for_game)
+        fetched = [call.args[1] for call in download.call_args_list]
+        self.assertEqual(fetched, ["fathom"])
+        self.assertEqual(saved["vpinfe"]["alt_vpsid"], "")
+        self.assertEqual(saved["tables"]["tbl0000001"]["source"]["vps_file_id"], RELEASE)
+
+    def test_the_catch_up_moves_it_onto_the_table_it_names(self) -> None:
+        game = self.game()
+
+        moved = auto_match.route_stranded([game])
+
+        saved = _read(self.folder)
+        self.assertEqual(moved, 1)
+        self.assertEqual(saved["vpinfe"]["alt_vpsid"], "")
+        self.assertEqual(saved["tables"]["tbl0000001"]["source"]["vps_file_id"], RELEASE)
+        self.assertEqual(game.meta_config["vpinfe"]["alt_vpsid"], "")
+
+    def test_a_second_pass_finds_nothing_to_move(self) -> None:
+        auto_match.route_stranded([self.game()])
+
+        self.assertEqual(auto_match.route_stranded([self.game()]), 0)
+
+    def test_a_machine_the_catalog_does_not_hold_yet_is_left_as_the_person_chose_it(self) -> None:
+        write_game(self.root, FOLDER, info=game_info(
+            "Fathom", vps_id="fathom", tables=TABLE, vpinfe={"alt_vpsid": "newerthanthecatalog"}))
+
+        moved = auto_match.route_stranded([self.game()])
+
+        self.assertEqual(moved, 0)
+        self.assertEqual(_read(self.folder)["vpinfe"]["alt_vpsid"], "newerthanthecatalog")
+
+    def test_a_release_with_no_table_to_take_it_is_left_where_it_is(self) -> None:
+        write_game(self.root, FOLDER, info=game_info(
+            "Fathom", vps_id="fathom", tables={}, vpinfe={"alt_vpsid": RELEASE}))
+
+        moved = auto_match.route_stranded([self.game()])
+
+        self.assertEqual(moved, 0)
+        self.assertEqual(_read(self.folder)["vpinfe"]["alt_vpsid"], RELEASE)
+
+    def test_a_release_the_tables_app_cannot_play_is_left_where_it_is(self) -> None:
+        write_game(self.root, FOLDER, info=game_info(
+            "Fathom", vps_id="fathom", tables=TABLE, vpinfe={"alt_vpsid": "pinball01"}))
+
+        moved = auto_match.route_stranded([self.game()])
+
+        self.assertEqual(moved, 0)
+        self.assertEqual(_read(self.folder)["vpinfe"]["alt_vpsid"], "pinball01")
+
+    def test_only_a_game_carrying_an_override_is_looked_at(self) -> None:
+        plain = fake_game(self.folder, FOLDER, meta={"vpinfe": {"alt_vpsid": ""}})
+
+        self.assertEqual(auto_match.with_override([plain, self.game()])[0].meta_config
+                         ["vpinfe"]["alt_vpsid"], RELEASE)
+        self.assertEqual(len(auto_match.with_override([plain, self.game()])), 1)
+
+    def test_a_refresh_does_it_before_it_matches_anything(self) -> None:
+        with patch("common.games.game_repository.all_games", return_value=[self.game()]), \
+                patch.object(library_refresh, "discover", return_value={"found": 0}), \
+                patch.object(library_refresh, "enrich", return_value={"read": 0}), \
+                patch("common.games.media_fill.request"):
+            library_refresh.refresh()
+
+        self.assertEqual(_read(self.folder)["vpinfe"]["alt_vpsid"], "")
+
+
 if __name__ == "__main__":
     unittest.main()
