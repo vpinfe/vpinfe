@@ -88,6 +88,28 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual([p.name for p in going], ["(backglass) mygame.png"])
         self.assertEqual(self._medias(), ["(Backglass) MyGame.png"])
 
+    def test_a_dmd_named_file_still_resolves_and_a_new_placement_replaces_it(self) -> None:
+        from common.media.media_specs import resolve_media_files
+
+        old = self.root / "medias" / f"(DMD) {BUILD}.png"
+        old.write_bytes(b"old")
+
+        def shown() -> str:
+            resolved = resolve_media_files(str(self.root), set(), set(self._medias()),
+                                           "table", BUILD)
+            found = resolved["scoreview"]
+            assert found is not None
+            return found.name
+
+        self.assertEqual(shown(), old.name)
+
+        going = media_placement.displaced(self.root, "scoreview", BUILD, ".png")
+        media_placement.place(self.root, "scoreview", BUILD, self._source())
+
+        self.assertEqual([p.name for p in going], [old.name])
+        self.assertEqual(self._medias(), [f"(ScoreView) {BUILD}.png"])
+        self.assertEqual(shown(), f"(ScoreView) {BUILD}.png")
+
 
 class RemoveTests(unittest.TestCase):
     def setUp(self) -> None:

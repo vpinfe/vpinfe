@@ -263,10 +263,11 @@ class TokenAliasTests(unittest.TestCase):
 
         self.assertEqual(resolved["instruction_card"].name, f"(GameHelp) {TABLE}.png")
 
-    def test_aliases_are_only_where_the_published_name_is_opaque(self) -> None:
+    def test_aliases_are_only_where_a_name_is_opaque_or_was_written_before(self) -> None:
         aliased = {spec.kind for spec in MEDIA_SPECS if spec.alt_tokens}
 
-        self.assertEqual(aliased, {"instruction_card", "flyer"})
+        self.assertEqual(aliased, {"instruction_card", "flyer", "scoreview",
+                                  "scoreview_video"})
 
     def test_spec_named_new_kinds_import_by_token(self) -> None:
         from common.games.asset_registry import match_media_kind

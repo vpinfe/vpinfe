@@ -81,8 +81,8 @@ class MediaSpec:
     # The token for tiers 1 and 2 - "(Wheel) Name.png". Video kinds share their
     # image counterpart's token; the extension family tells them apart.
     token: str | None = None
-    # Also accepted, tried after token. Where VPX's published name is opaque we
-    # lead with the plain-English one and keep theirs readable.
+    # Also accepted, tried after token: VPX's published name where it is opaque (we lead
+    # with the plain-English one), or a spelling VPinFE wrote before it took the current one.
     alt_tokens: tuple[str, ...] = ()
     family: tuple[str, ...] = IMAGE_FAMILY
     # Another kind whose resolved file serves when this kind has none - below
@@ -122,7 +122,8 @@ MEDIA_SPECS = (
         payload_key="DMDImagePath",
         filename_template="dmd.png",
         asset_group="1k",
-        token="(DMD)",
+        token="(ScoreView)",
+        alt_tokens=("(DMD)",),
     ),
     # One kind, two variants: the filename follows [Media] playfieldvariant, the kind
     # never does. playfield_fss is the FSS render on its own, and is what the
@@ -237,7 +238,8 @@ MEDIA_SPECS = (
         payload_key="DMDVideoPath",
         filename_template="dmd.mp4",
         asset_group="table_video_resolution",
-        token="(DMD)",
+        token="(ScoreView)",
+        alt_tokens=("(DMD)",),
         family=VIDEO_FAMILY,
     ),
     MediaSpec(

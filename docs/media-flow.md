@@ -48,7 +48,7 @@ The token in brackets names the kind. Visual Pinball publishes these in its own 
 |---|---|---|---|
 | Playfield | `(Playfield)` | Wheel | `(Wheel)` |
 | Backglass | `(Backglass)` | Logo | `(Logo)` |
-| DMD | `(DMD)` | Instruction card | `(InstructionCard)` |
+| Score view | `(ScoreView)` | Instruction card | `(InstructionCard)` |
 | Real DMD | `(RealDMD)` | Game flyer | `(Flyer)` |
 | Real color DMD | `(RealColorDMD)` | Rulesheet | `(RuleSheet)` |
 | Full DMD | `(FullDMD)` | | |
@@ -57,6 +57,8 @@ The token in brackets names the kind. Visual Pinball publishes these in its own 
 | FSS | `(FSS)` | Launch audio | `(AudioLaunch)` |
 
 A video uses its image counterpart's token and is told apart by extension, so `(Topper) Name.png` and `(Topper) Name.mp4` are different kinds.
+
+The score view is Visual Pinball's ScoreView, and `(ScoreView)` is the name VPinFE writes for it. A file named `(DMD)`, which earlier 3.0 betas wrote, is still read, and placing a new score view file at the same tier replaces it.
 
 Full DMD is carried and listed only; nothing plays it. The library importer fills it from PinballX's `FullDMD Videos` folder and Popper's `Menu` folder, a picture or a video by extension. Popper calls the screen that `Menu` feeds Apron / FullDMD, so the importer assumes the folder holds Full DMD media; an Apron strip kept there arrives as a Full DMD file and is the person's to delete.
 
