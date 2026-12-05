@@ -715,6 +715,7 @@ TYPES: dict[str, str] = {
     'Editor.WindowTop': "int",
     'Global.EnableLog': "bool",
     'Global.LogScriptOutput': "bool",
+    'Global.ProfileName': "string",
     'Global.ResetLogOnPlay': "bool",
     'Input.Devices': "string",
     'Input.NudgeSensorCount': "int",
@@ -1665,7 +1666,7 @@ LINE = '1081'
 
 # Where in that line a setting exists, for the ones not every build we read
 # declares. A setting not here is declared by all of them.
-# 88 of them.
+# 89 of them.
 SPANS: dict[str, Span] = {
     'Backglass.BackglassRotation': Span(5462, None),
     'Editor.EnableLog': Span(0, 5640),
@@ -1674,6 +1675,7 @@ SPANS: dict[str, Span] = {
     'Editor.PartLibraryFolders': Span(6001, None),
     'Global.EnableLog': Span(5640, None),
     'Global.LogScriptOutput': Span(5640, None),
+    'Global.ProfileName': Span(6305, None),
     'Global.ResetLogOnPlay': Span(5640, None),
     'Player.PlayMusic': Span(0, 5384),
     'Player.PlaySound': Span(0, 5384),

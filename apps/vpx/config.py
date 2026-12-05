@@ -20,7 +20,7 @@ import shutil
 import struct
 import sys
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -56,6 +56,7 @@ REST = areas.REST
 # Input page names are the exception, and are offered there only.
 HIDDEN_SECTIONS = frozenset({"Version", "RecentDir"})
 BUILD_KEY = "Version.VPinball"
+PROFILE_KEY = "Global.ProfileName"
 # `Plugin.vpx` is the program itself, and turning it off stops the program.
 HIDDEN_PREFIXES = ("Input.Mapping", "Input.Device", "Plugin.vpx.")
 # A trailing part rather than a whole section: `[Backglass.Priority.PUP]` is one of
@@ -145,6 +146,7 @@ ALL_TABLES_ONLY = frozenset({
     "Plugin.AltSound.Folder", "Plugin.Serum.SerumPath", "Plugin.VNI.VniPath",
     "Plugin.PUP.PUPFolder", "Plugin.UpscaleDMD.UpscaleMode",
     "Standalone.Haptics",
+    PROFILE_KEY,
 })
 # The editor's settings the player reads through the table's.
 BALL_CONTROL = frozenset({"Editor.ThrowBallSize", "Editor.ThrowBallMass",
@@ -343,46 +345,135 @@ def settings_file(settings: Mapping[str, Any]) -> Path | None:
     return own_file(str(settings.get("bin_path") or ""))
 
 
-def table_layer(table: str) -> Path | None:
-    """The one file VPX reads for a table, resolved the way VPX resolves it.
+def profile_of(settings: Mapping[str, Any]) -> str:
+    """The profile VPX adds to a table's file name under this launcher: its Settings
+    File's `Global.ProfileName` as written, or "" where the program has no profiles, the
+    file names none, or the name holds a path separator and so is no file name."""
+    app = read_file(settings_file(settings))
+    name = app.value(PROFILE_KEY)
+    if name is None or "/" in name or "\\" in name:
+        return ""
+    version = app.value(BUILD_KEY)
+    if build.predates_plugins(version):
+        return ""
+    return name if build.declares(PROFILE_KEY, build.rev_of(version)) else ""
 
-    `<table>.ini` if it is there, else `<folder>.ini` matched without regard to case,
-    else nothing yet - and `<table>.ini` is what a write would create.
+
+def _names_in(folder: Path) -> dict[str, Path]:
+    """The files of a folder by lower-cased name, the first where two differ by case."""
+    found: dict[str, Path] = {}
+    try:
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                if entry.is_file():
+                    found.setdefault(entry.name.lower(), Path(entry.path))
+    except OSError:
+        pass
+    return found
+
+
+def _table_files(game_file: Path, profile: str) -> Iterator[Path]:
+    """The table's own files that exist, in the order VPX reads them: the profile's, matched
+    without regard to case, then `<table>.ini`."""
+    if profile:
+        found = _names_in(game_file.parent).get(f"{game_file.stem}{profile}.ini".lower())
+        if found is not None:
+            yield found
+    beside = game_file.with_suffix(".ini")
+    if beside.is_file():
+        yield beside
+
+
+def _folder_files(game_file: Path, profile: str) -> Iterator[Path]:
+    """The game folder's files that exist, in the order VPX reads them, matched without
+    regard to case."""
+    folder = game_file.parent.name
+    names = _names_in(game_file.parent)
+    for wanted in ((f"{folder}{profile}.ini",) if profile else ()) + (f"{folder}.ini",):
+        found = names.get(wanted.lower())
+        if found is not None:
+            yield found
+
+
+def profile_files(game_file: Path, beside: Iterable[Path], words: Iterable[str] = ()) -> list[Path]:
+    """The profile files of a table among `beside`: `<table>.<word>.ini`, whatever the word, and
+    `<table><word>.ini` for each of `words`.
+
+    A file named for another table of the folder is that table's, so `Taxi.cab.vpx` keeps
+    its `Taxi.cab.ini` when `Taxi.vpx` is renamed. The file named for the folder is the
+    game's, never a profile's.
     """
+    stem = game_file.stem.lower()
+    others = {one.stem.lower() for one in beside
+              if one != game_file and one.suffix.lower() == game_file.suffix.lower()}
+    others.add(game_file.parent.name.lower())
+    extra = tuple(word.lower() for word in words if word)
+    found = []
+    for one in beside:
+        name = one.stem.lower()
+        if one.suffix.lower() != ".ini" or name in others or not name.startswith(stem):
+            continue
+        rest = name[len(stem):]
+        if rest.startswith(".") and len(rest) > 1 or rest in extra:
+            found.append(one)
+    return found
+
+
+def profile_split(ini_stem: str, tables: Iterable[str],
+                  words: Iterable[str] = ()) -> tuple[str, str]:
+    """The table a settings file is a profile's of, and the profile's part of its name, or
+    ("", "") where it is not one. The part is what follows the table's name after a dot, or
+    one of `words`; the longest table name that fits is the one the file belongs to."""
+    extra = tuple(word.lower() for word in words if word)
+    for stem in sorted((one for one in tables if one), key=len, reverse=True):
+        rest = ini_stem[len(stem):]
+        if not ini_stem.lower().startswith(stem.lower()):
+            continue
+        if rest.startswith(".") and len(rest) > 1 or rest.lower() in extra:
+            return stem, rest
+    return "", ""
+
+
+def _read_order(game_file: Path, profile: str) -> Iterator[Path]:
+    yield from _table_files(game_file, profile)
+    yield from _folder_files(game_file, profile)
+
+
+def table_layer(table: str, profile: str = "") -> Path | None:
+    """The one file VPX reads for a table, resolved the way VPX resolves it, or nothing
+    yet. `profile` is `profile_of` the table's launcher: pass it, or a profile's files are
+    not looked for."""
     game_file = Path(str(table or "").strip())
     if not game_file.name:
         return None
-    beside = game_file.with_suffix(".ini")
-    if beside.is_file():
-        return beside
-    return _game_layer(game_file)
+    return next(_read_order(game_file, profile), None)
 
 
-def _game_layer(game_file: Path) -> Path | None:
-    """`<folder>.ini` beside a table, matched without regard to case."""
-    folder = game_file.parent
-    wanted = f"{folder.name}.ini".lower()
-    try:
-        with os.scandir(folder) as entries:   # the return below exits part way through
-            for entry in entries:
-                if entry.is_file() and entry.name.lower() == wanted:
-                    return Path(entry.path)
-    except OSError:
-        return None
-    return None
+def _game_layer(game_file: Path, profile: str = "") -> Path | None:
+    """The game folder's file VPX reads for a table beside it."""
+    return next(_folder_files(game_file, profile), None)
 
 
 def path_for(scope: str, target: str, settings: Mapping[str, Any]) -> Path | None:
-    """The file a scope writes to, whether or not it exists yet."""
+    """The file a scope writes to, whether or not it exists yet.
+
+    A table's own scope is the file VPX reads of its own where there is one, else the one a
+    write makes: `<table>.ini`, or `<table><profile>.ini` under a profile. The folder's is
+    the file VPX reads of the folder's, else `<folder>.ini`: a game's file is never made
+    under a profile's name.
+    """
     if scope == SCOPE_LAUNCHER:
         return settings_file(settings)
     game_file = Path(str(target or "").strip())
     if not game_file.name:
         return None
+    profile = profile_of(settings)
     if scope == SCOPE_ENTRY:
-        return game_file.with_suffix(".ini")
+        return (next(_table_files(game_file, profile), None)
+                or game_file.parent / f"{game_file.stem}{profile}.ini")
     if scope == SCOPE_FOLDER:
-        return game_file.parent / f"{game_file.parent.name}.ini"
+        return (next(_folder_files(game_file, profile), None)
+                or game_file.parent / f"{game_file.parent.name}.ini")
     return None
 
 
@@ -696,16 +787,17 @@ class VPXConfig:
         not be shown a number that is not the one in force.
         """
         app = read_file(settings_file(settings))
-        table = read_file(table_layer(target)) if target else vini.Ini()
-        mine_path = path_for(scope, target, settings)
-        mine = read_file(mine_path)
+        profile = profile_of(settings)
         # The table layer is one file. Which of the two spellings it is decides whether
         # a folder file is reaching this table at all - and where a game folder is named
         # after the table it holds, which is the ordinary case, both spellings are the
         # same file and the two scopes coincide.
-        winning = table_layer(target) if target else None
+        winning = table_layer(target, profile) if target else None
+        table = read_file(winning)
+        mine_path = path_for(scope, target, settings)
+        mine = read_file(mine_path)
         table_scope = _scope_of(winning, target, settings)
-        beneath = _beneath(target, winning)
+        beneath, beneath_scope = _beneath(target, winning, profile)
         colors = _colors(app)
         numbers = _numbers(app)
 
@@ -725,7 +817,8 @@ class VPXConfig:
             set_here = mine.value(qualified) is not None
             last = read_by_vpx is table and set(table.settings) == {qualified}
             fallback, fallback_scope = _without(scope, qualified, app, read_by_vpx,
-                                                table_scope, beneath if last else vini.Ini())
+                                                table_scope, beneath if last else vini.Ini(),
+                                                beneath_scope)
             if qualified in colors:
                 effective, fallback = web_color(effective), web_color(fallback)
             elif qualified in numbers:
@@ -885,10 +978,11 @@ class VPXConfig:
                  and one.set_here and areas.view_mode(code) not in used]
         return tuple(used + named)
 
-    def held_groups(self, target: str) -> tuple[ConfigGroup, ...]:
+    def held_groups(self, target: str,
+                    settings: Mapping[str, Any]) -> tuple[ConfigGroup, ...]:
         """The table options a table's settings hold. The table's script declares them
         while it runs, so this ini says nothing of their range or meaning."""
-        held = read_file(table_layer(target))
+        held = read_file(table_layer(target, profile_of(settings)))
         options = tuple(
             Field(key=qualified, label=qualified[len(areas.TABLE_OPTION_KEYS):]
                   .replace("_", " ").strip(), type="text")
@@ -898,9 +992,107 @@ class VPXConfig:
         return ((ConfigGroup(key=areas.TABLE_OPTIONS, settings=options, read_only=True),)
                 if options else ())
 
-    def shared_with_game(self, target: str) -> bool:
+    def shared_with_game(self, target: str, settings: Mapping[str, Any]) -> bool:
         """Whether this table's own settings file is also its game's."""
-        return _same(path_for(SCOPE_ENTRY, target, {}), path_for(SCOPE_FOLDER, target, {}))
+        return _same(path_for(SCOPE_ENTRY, target, settings),
+                     path_for(SCOPE_FOLDER, target, settings))
+
+    def settings_companions(self, table: Path, beside: Iterable[Path],
+                            launchers: Iterable[Mapping[str, Any]] = ()) -> list[Path]:
+        """The files among `beside` that hold this table's settings under a profile.
+        `launchers` is each launcher's settings, whose profile names count as well."""
+        return profile_files(table, beside, [profile_of(one) for one in launchers])
+
+    def profile_split(self, ini_stem: str, tables: Iterable[str],
+                      launchers: Iterable[Mapping[str, Any]] = ()) -> tuple[str, str]:
+        """See `profile_split`; `launchers` is each launcher's settings, whose profile names
+        count as well."""
+        return profile_split(ini_stem, tables, [profile_of(one) for one in launchers])
+
+    def table_profile(self, target: str, settings: Mapping[str, Any],
+                      launchers: Iterable[Mapping[str, Any]] = ()) -> dict[str, Any]:
+        """What a table's Settings says about profiles under this launcher, or nothing
+        where neither it nor any of `launchers` (every launcher of the program) has one.
+
+        `file` is the one a change goes to, by name, and `kind` says what it is: the
+        table's shared `<table>.ini`, its profile file, or not there yet. `changes` are
+        the settings whose value differs between the profile file and the shared one, which
+        is what deleting the profile file changes.
+        """
+        profile = profile_of(settings)
+        game_file = Path(str(target or "").strip())
+        if not game_file.name or not (profile or any(profile_of(one) for one in launchers)):
+            return {}
+        file = path_for(SCOPE_ENTRY, target, settings)
+        shared = game_file.with_suffix(".ini")
+        held = (_names_in(game_file.parent).get(f"{game_file.stem}{profile}.ini".lower())
+                if profile else None)
+        kind = ("none" if file is None or not file.is_file()
+                else "profile" if held is not None else "shared")
+        return {
+            "profile": profile,
+            "file": file.name if file is not None else "",
+            "kind": kind,
+            "profile_file": f"{game_file.stem}{profile}.ini" if profile else "",
+            "shared_file": shared.name if shared.is_file() else "",
+            "changes": (self._changes_between(held, shared, settings)
+                        if kind == "profile" and held is not None and shared.is_file() else []),
+        }
+
+    def create_profile_file(self, target: str, settings: Mapping[str, Any]) -> str:
+        """Copies `<table>.ini` to `<table><profile>.ini` and returns the new name. Raises
+        ValueError where there is no profile or no shared file to copy, and FileExistsError
+        where the profile file is already there, however its capitals are written."""
+        profile = profile_of(settings)
+        game_file = Path(str(target or "").strip())
+        shared = game_file.with_suffix(".ini")
+        if not profile or not game_file.name or not shared.is_file():
+            raise ValueError("There is no shared settings file to copy.")
+        made = game_file.parent / f"{game_file.stem}{profile}.ini"
+        held = shared.read_bytes()
+        with _FILES:
+            if made.name.lower() in _names_in(game_file.parent):
+                raise FileExistsError(made.name)
+            try:
+                with made.open("xb") as out:
+                    out.write(held)
+            except OSError:
+                made.unlink(missing_ok=True)
+                raise
+        return made.name
+
+    def delete_profile_file(self, target: str, settings: Mapping[str, Any]) -> str:
+        """Deletes the table's profile file and returns its name, leaving the shared file
+        the program then reads. Raises ValueError where there is no profile file, or no
+        shared file to fall back to."""
+        facts = self.table_profile(target, settings)
+        file = path_for(SCOPE_ENTRY, target, settings)
+        if file is None or facts.get("kind") != "profile" or not facts.get("shared_file"):
+            raise ValueError("There is no profile file to delete.")
+        with _FILES:
+            file.unlink()
+        return file.name
+
+    def _changes_between(self, leaving: Path, staying: Path,
+                         settings: Mapping[str, Any]) -> list[str]:
+        """The keys a table can set whose value differs between two files, each read as the
+        program does: the file's own value, else the application's."""
+        mine, theirs = read_file(leaving), read_file(staying)
+        app = read_file(settings_file(settings))
+        installed = plugins.installed(str(settings.get("bin_path") or ""))
+        rev = _rev(app, installed)
+        defaults = _defaults(rev, None if installed is None else frozenset(installed),
+                             str(settings.get("bin_path") or ""))
+
+        def said(held: vini.Ini, key: str) -> str | None:
+            own = held.value(key)
+            return own if own is not None else _given(app, key, defaults)
+
+        return [key for key in sorted({*mine.settings, *theirs.settings})
+                if _offered(key) and build.declares(key, rev, _present(key, installed))
+                and SCOPE_ENTRY in self.scopes_for(key)
+                and said(mine, key) != said(theirs, key)
+                and not _alike(key, said(mine, key), said(theirs, key))]
 
     def from_game(self, target: str, settings: Mapping[str, Any]) -> dict[str, str]:
         """By key, what the game's own file sets that does not reach this table because
@@ -921,7 +1113,7 @@ class VPXConfig:
         return self._game_sets(own, settings)
 
     def _game_sets(self, own: Path, settings: Mapping[str, Any]) -> dict[str, str]:
-        game = _game_layer(own)
+        game = _game_layer(own, profile_of(settings))
         if game is None or _same(own, game):
             return {}
         mine, theirs = read_file(own), read_file(game)
@@ -936,17 +1128,17 @@ class VPXConfig:
                 and SCOPE_ENTRY in self.scopes_for(key)
                 and not _alike(key, _given(app, key, defaults), value)}
 
-    def held_for_table(self, target: str) -> dict[str, Any]:
+    def held_for_table(self, target: str, settings: Mapping[str, Any]) -> dict[str, Any]:
         """What the one file VPX reads for this table sets: which scope that file is,
         which settings it changes for the table other than the camera, and whether it
         holds a camera."""
-        winning = table_layer(target)
+        winning = table_layer(target, profile_of(settings))
         held = read_file(winning)
         setting = [q for q in held.settings if held.value(q) is not None]
         keys = sorted(q for q in setting if _offered(q) and read_at_table(q)
                       and not q.startswith(POINT_OF_VIEW))
         return {
-            "scope": _scope_of(winning, target, {}),
+            "scope": _scope_of(winning, target, settings),
             "keys": keys,
             "point_of_view": any(q.startswith(POINT_OF_VIEW) for q in setting),
         }
@@ -1009,17 +1201,17 @@ def _alike(key: str, one: str | None, two: str | None) -> bool:
 
 
 def _without(scope: str, qualified: str, app: vini.Ini, table: vini.Ini,
-             table_scope: str, after: vini.Ini) -> tuple[str, str]:
+             table_scope: str, after: vini.Ini, after_scope: str) -> tuple[str, str]:
     """What would answer if this scope stopped naming it.
 
     Clearing a value has to be able to say what it will follow, or somebody has to
     change it to find out what it was following. `after` is the file VPX reads for the
-    table once clearing this removes the one it reads now.
+    table once clearing this removes the one it reads now, and `after_scope` its scope.
     """
     if scope != SCOPE_LAUNCHER and table_scope == scope:
         from_game = after.value(qualified)
         if from_game is not None:
-            return from_game, SCOPE_FOLDER
+            return from_game, after_scope
         from_app = app.value(qualified)
         return (from_app, SCOPE_LAUNCHER) if from_app is not None else ("", "")
     if scope == SCOPE_LAUNCHER:
@@ -1034,12 +1226,17 @@ def _without(scope: str, qualified: str, app: vini.Ini, table: vini.Ini,
     return (from_app, SCOPE_LAUNCHER) if from_app is not None else ("", "")
 
 
-def _beneath(target: str, winning: Path | None) -> vini.Ini:
-    """The game's `<folder>.ini` where the table's own file is the one VPX reads."""
+def _beneath(target: str, winning: Path | None, profile: str) -> tuple[vini.Ini, str]:
+    """The next file in VPX's order after the one it reads, with its scope: what VPX falls
+    back to once the winning file stops naming a setting."""
     if not target or winning is None:
-        return vini.Ini()
-    game = _game_layer(Path(str(target).strip()))
-    return vini.Ini() if game is None or _same(game, winning) else read_file(game)
+        return vini.Ini(), ""
+    game_file = Path(str(target).strip())
+    for path in _read_order(game_file, profile):
+        if not _same(path, winning):
+            mine = any(_same(path, own) for own in _table_files(game_file, profile))
+            return read_file(path), SCOPE_ENTRY if mine else SCOPE_FOLDER
+    return vini.Ini(), ""
 
 
 def _same(one: Path | None, two: Path | None) -> bool:

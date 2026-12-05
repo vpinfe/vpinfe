@@ -17,7 +17,7 @@ from typing import Any
 from common.apps.contract import VIEW_FSS, Entry
 
 from . import ini as vini
-from .config import read_at_table, read_file, settings_file, table_layer
+from .config import profile_of, read_at_table, read_file, settings_file, table_layer
 from .launch import VPXLaunch
 from .tablefile import fss_enabled
 
@@ -85,9 +85,11 @@ def _content(path: Path | None) -> str:
     return f"{path}:{held[2]}"
 
 
-def _beside(table: Path) -> list[str]:
+def _beside(table: Path, profile: str = "") -> list[str]:
     wanted = {f"{stem}{suffix}".lower() for stem in (table.stem, table.parent.name)
               for suffix in BESIDE}
+    if profile:
+        wanted |= {f"{stem}{profile}.ini".lower() for stem in (table.stem, table.parent.name)}
     try:
         names = os.listdir(table.parent)
     except OSError:
@@ -113,7 +115,7 @@ class VPXCapture:
                         encoding="utf-8")
         cmd = _LAUNCH.command(entry, {**settings, "ini_path": str(copy)})
 
-        table = read_file(table_layer(entry.table))
+        table = read_file(table_layer(entry.table, profile_of(settings)))
         if any(table.value(key) is not None for key in values):
             table_copy = Path(folder) / TABLE_COPY
             table_copy.write_text(vini.written(table, values), encoding="utf-8")
@@ -125,7 +127,7 @@ class VPXCapture:
 
     def outputs(self, entry: Entry, settings: Mapping[str, Any]) -> dict[str, str]:
         app = read_file(settings_file(settings))
-        table = read_file(table_layer(entry.table))
+        table = read_file(table_layer(entry.table, profile_of(settings)))
 
         def value(key: str) -> str:
             said = table.value(key) if read_at_table(key) else None
@@ -150,5 +152,5 @@ class VPXCapture:
         said = [_content(settings_file(settings)), _stamp(Path(program)) if program else "-"]
         if entry.table:
             table = Path(entry.table)
-            said += [_stamp(table), *_beside(table)]
+            said += [_stamp(table), *_beside(table, profile_of(settings))]
         return hashlib.sha256("\n".join(said).encode("utf-8")).hexdigest()

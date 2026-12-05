@@ -87,6 +87,10 @@ class Launcher:
         declared = next((f for f in self.fields() if f.key == key), None)
         return declared.default if declared is not None else ""
 
+    def all_values(self) -> dict[str, Any]:
+        """Every field's `value`: the settings an app's config reads this launcher by."""
+        return {field.key: self.value(field.key) for field in self.fields()}
+
     def in_effect(self, key: str) -> Any:
         """One setting as the program will see it: an empty one is what the app says it
         stands for on this machine, such as Visual Pinball's own settings file."""

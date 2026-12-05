@@ -48,7 +48,12 @@ from common.games.game_metadata import (
     vpinfe_section,
 )
 from common.games.game_repository import reread_game
-from common.games.game_service import companion_target, companions_beside, find_vps_release
+from common.games.game_service import (
+    companion_target,
+    companions_beside,
+    find_vps_release,
+    settings_companions,
+)
 from common.games.info_file import MetaConfig
 from common.games.library_enrichment import read_one
 from common.games.tables import table_entries
@@ -103,8 +108,26 @@ def named_files(folder: Path, filename: str) -> dict[str, Path]:
     shared and is not among them."""
     files, _ = asset_resolver.folder_listing(folder)
     resolved = asset_resolver.resolve_for_table(filename, folder.name, files)
-    return {kind: folder / found["file"] for kind, found in resolved.items()
-            if found["resolution"] in _NAMED_FOR_TABLE}
+    named = {kind: folder / found["file"] for kind, found in resolved.items()
+             if found["resolution"] in _NAMED_FOR_TABLE}
+    if "ini" not in named and not shared_by_name(folder, filename):
+        profile = settings_companions(folder / filename, launchers=True)
+        if profile:
+            named["ini"] = profile[0]
+    return named
+
+
+def settings_files(folder: Path, filename: str) -> list[Path]:
+    """Every settings file named for the table: its own, and those of its profiles."""
+    if shared_by_name(folder, filename):
+        return []
+    own = named_files(folder, filename).get("ini")
+    found = settings_companions(folder / filename, launchers=True)
+    return ([own] if own is not None and own not in found else []) + found
+
+
+def _settings_target(file: Path, old_stem: str, new_stem: str) -> Path:
+    return file.with_name(new_stem + file.name[len(old_stem):])
 
 
 def _kinds_brought(source: Path) -> set[str]:
@@ -277,12 +300,19 @@ def replace(game_id: str, table_id: str, path: str, *, carry: Iterable[str] | No
     new_stem = Path(source.name).stem
     named = named_files(held.folder, held.filename)
 
+    old_stem = Path(held.filename).stem
     moves: dict[Path, Path] = {}
     for kind, file in named.items():
         target = file.with_name(new_stem + file.suffix)
-        if kind in chosen and target != file:
+        if kind in chosen and kind != "ini" and target != file:
             moves[file] = target
-    leaving = [file for kind, file in named.items() if kind not in chosen]
+    leaving = [file for kind, file in named.items() if kind not in chosen and kind != "ini"]
+    for file in settings_files(held.folder, held.filename):
+        target = _settings_target(file, old_stem, new_stem)
+        if "ini" not in chosen:
+            leaving.append(file)
+        elif target != file:
+            moves[file] = target
     displaced = [target for file, target in moves.items()
                  if target.is_file() and not _one_file(file, target)]
     copies = _keep(held, [old, *leaving, *displaced])
@@ -339,6 +369,7 @@ def delete(game_id: str, table_id: str) -> dict[str, Any]:
     """
     held = _held(game_id, table_id)
     files = [held.folder / held.filename, *named_files(held.folder, held.filename).values()]
+    files += [one for one in settings_files(held.folder, held.filename) if one not in files]
     copies = _keep(held, files, REASON_DELETE)
     table_entry.keep(held.game_id, held.filename, held.entry,
                      describe(held.entry, held.filename), REASON_DELETE)

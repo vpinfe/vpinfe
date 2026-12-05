@@ -26,6 +26,7 @@ from common.games import (
     file_move,
     game_lens,
     game_repository,
+    game_service,
     info_files,
     table_swap,
     tables,
@@ -229,12 +230,16 @@ def _followers(plan: _Plan) -> None:
     assert plan.target is not None
     old, new = plan.source.stem, plan.target.stem
     root = plan.game_dir
+    profiles = game_service.settings_companions(plan.source, launchers=True)
     found = [(kind, path, path.with_name(new + path.suffix))
-             for kind, path in table_swap.named_files(root, plan.source.name).items()]
+             for kind, path in table_swap.named_files(root, plan.source.name).items()
+             if path not in profiles]
     if old.lower() != root.name.lower():
         for kind in file_move.MEDIA_KINDS:
             found += [(kind, one.path, one.at(new))
                       for one in file_move.pieces(root, file_move.MEDIA, kind, old)]
+        found += [("ini", one, one.with_name(new + one.name[len(old):]))
+                  for one in profiles]
     shared = new.lower() == root.name.lower()
     for kind, path, to in found:
         if str(to).lower() == str(path).lower():

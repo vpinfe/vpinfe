@@ -309,7 +309,7 @@ class ReadAtTableStartTests(_Case):
     def test_it_counts_among_the_table_s_own(self) -> None:
         self.table_file("[Player]\nAAFactor = 2\nPlayfieldFullScreen = 1\n")
 
-        self.assertEqual(self.config.held_for_table(str(self.table))["keys"], [AA])
+        self.assertEqual(self.config.held_for_table(str(self.table), self.settings)["keys"], [AA])
 
 
 AA = "Player.AAFactor"
@@ -320,7 +320,7 @@ CAMERA = "[TableOverride]\nViewCabMode = 1\nViewCabFOV = 55\nViewCabLayback = 0\
 
 class HeldForTableTests(_Case):
     def held(self, table=None) -> dict:
-        return self.config.held_for_table(str(table or self.table))
+        return self.config.held_for_table(str(table or self.table), self.settings)
 
     def test_a_table_with_no_file_holds_nothing(self) -> None:
         self.assertEqual(self.held(), {"scope": "", "keys": [], "point_of_view": False})
@@ -1123,10 +1123,10 @@ class SharedWithGameTests(_Case):
         named = self.game / "Medieval Madness.vpx"
         named.write_text("")
 
-        self.assertTrue(self.config.shared_with_game(str(named)))
+        self.assertTrue(self.config.shared_with_game(str(named), self.settings))
 
     def test_any_other_table_has_a_file_of_its_own(self) -> None:
-        self.assertFalse(self.config.shared_with_game(str(self.table)))
+        self.assertFalse(self.config.shared_with_game(str(self.table), self.settings))
 
 
 class FromGameTests(_Case):
@@ -1413,7 +1413,7 @@ class TableOptionTests(_Case):
     def test_a_table_s_options_are_a_group_of_their_own(self) -> None:
         self.table_file("[TableOption]\nBall_Speed = 2\nLights = 1\nBlank =\n")
 
-        groups = self.config.held_groups(str(self.table))
+        groups = self.config.held_groups(str(self.table), self.settings)
 
         self.assertEqual([(g.key, g.read_only) for g in groups],
                          [(areas.TABLE_OPTIONS, True)])
@@ -1424,7 +1424,7 @@ class TableOptionTests(_Case):
     def test_a_table_without_them_has_none(self) -> None:
         self.table_file("[Backglass]\nBackglassOutput = 0\n")
 
-        self.assertEqual(self.config.held_groups(str(self.table)), ())
+        self.assertEqual(self.config.held_groups(str(self.table), self.settings), ())
 
 
 class WriteTests(_Case):

@@ -290,6 +290,7 @@ async def _program_entries(context: dict[str, Any],
         "state": context["state"], "rebuild": context["rebuild"],
         "saved": context.get("saved"),
     }
+    entries += _profile_entries(inner, found)
     if shared := shared_note(found, len(context.get("tables") or []) or 1):
         entries.append(shared)
     inner["above_for"] = _game_note_now
@@ -679,6 +680,115 @@ async def _every(context: dict[str, Any], inner: dict[str, Any], title: str) -> 
 
     dialog.on("hide", lambda: context["rebuild"]())
     dialog.open()
+
+
+def _profile_entries(inner: dict[str, Any], found: dict[str, Any]) -> list[tuple[Any, Any]]:
+    """The profile this table's launcher gives it, and the file a change goes to, with the
+    button that makes or deletes that file. Nothing where no launcher has a profile."""
+    facts = dict(found.get("profile") or {})
+    if not facts:
+        return []
+    entries: list[tuple[Any, Any]] = []
+    if profile := str(facts.get("profile") or ""):
+        entries.append((t("manager.app_settings.profile"),
+                        _profile_value(profile, inner["launcher"])))
+    entries.append((t("manager.app_settings.profile_file"), _profile_file_value(inner, facts)))
+    return entries
+
+
+def _profile_value(profile: str, launcher: dict[str, Any]) -> Callable[[], None]:
+    """The profile, with the launcher that gives it as a link to that launcher's settings."""
+    before, _, after = t("manager.app_settings.profile_from", profile=profile,
+                         launcher="\0").partition("\0")
+    to = "/manager?" + deeplink.query({"view": "launchers",
+                                       "launcher": str(launcher["launcher_id"])})
+
+    def draw() -> None:
+        with ui.row().classes("items-center gap-1 no-wrap manager-field-row"):
+            ui.label(before.strip()).classes("manager-fact-value")
+            panel.link(str(launcher.get("display_name") or ""), to=to)()
+            if after.strip():
+                ui.label(after.strip()).classes("manager-fact-value")
+
+    return draw
+
+
+def _profile_file_value(inner: dict[str, Any], facts: dict[str, Any]) -> Callable[[], None]:
+    """The file a change goes to by name, or that there is none yet; with Create Profile
+    File beside the shared file, and Delete Profile File beside a profile file that has a
+    shared one to go back to."""
+    file, shared = str(facts.get("file") or ""), str(facts.get("shared_file") or "")
+    profile_file, kind = str(facts.get("profile_file") or ""), facts.get("kind")
+    launcher = str(inner["launcher"].get("display_name") or "")
+    playing = bool(inner["playing"])
+    act: Callable[[], None] | None = None
+    if kind == "shared" and profile_file:
+        act = panel.action(
+            t("manager.app_settings.profile_file_make"), partial(_make_profile_file, inner),
+            icon=verbs.COPY, inline=True, enabled=not playing,
+            hint=t(all_settings.PLAYING_NOTE) if playing else t(
+                "manager.app_settings.profile_file_make.help", shared=shared,
+                file=profile_file, launcher=launcher))
+    elif kind == "profile" and shared:
+        labels = {field.key: field.label for group in inner["config_groups"]
+                  for field in group.settings}
+        rows = [labels.get(key, key) for key in facts.get("changes") or ()]
+        act = panel.action(
+            t("manager.app_settings.profile_file_delete"),
+            partial(_delete_profile_file, inner, facts, rows), icon=verbs.DELETE, inline=True,
+            enabled=not playing,
+            hint=t(all_settings.PLAYING_NOTE) if playing else " ".join([
+                t("manager.app_settings.profile_file_delete.what", file=file),
+                t("manager.app_settings.profile_file_delete.then_changes" if rows
+                  else "manager.app_settings.profile_file_delete.then",
+                  launcher=launcher, shared=shared)]) + "".join("\n" + row for row in rows))
+
+    def draw() -> None:
+        with ui.row().classes("items-center gap-2 manager-field-row"):
+            if kind == "none":
+                ui.label(t("manager.app_settings.profile_file_none", file=file)) \
+                    .classes("manager-fact-value")
+            else:
+                ui.label(file).classes("manager-fact-value truncate min-w-0").tooltip(file)
+            if act is not None:
+                act()
+
+    return draw
+
+
+@on_page
+async def _make_profile_file(inner: dict[str, Any]) -> None:
+    try:
+        made = await offload.io(inner["library"].make_launcher_profile_file,
+                                inner["launcher"]["launcher_id"], inner["config_table"])
+    except Exception as exc:  # noqa: BLE001 - said, never raised into the page
+        ui.notify(t("said.save_failed"), caption=why(exc), type="negative")
+        return
+    ui.notify(t("manager.app_settings.profile_file_made", file=made.get("file") or ""),
+              type="positive")
+    await inner["rebuild"]()
+
+
+@on_page
+async def _delete_profile_file(inner: dict[str, Any], facts: dict[str, Any],
+                               rows: Sequence[str]) -> None:
+    launcher = str(inner["launcher"].get("display_name") or "")
+    then = {"launcher": launcher, "shared": str(facts.get("shared_file") or "")}
+    if not await confirm.ask(
+            t("manager.app_settings.profile_file_delete.ask", file=facts.get("file") or ""),
+            detail=t("manager.app_settings.profile_file_delete.then_changes" if rows
+                     else "manager.app_settings.profile_file_delete.then", **then),
+            lines=rows, confirm=t("manager.app_settings.profile_file_delete")):
+        return
+    try:
+        gone = await offload.io(inner["library"].delete_launcher_profile_file,
+                                inner["launcher"]["launcher_id"], inner["config_table"])
+    except Exception as exc:  # noqa: BLE001 - said, never raised into the page
+        ui.notify(t("said.delete_failed"), caption=why(exc), type="negative")
+        return
+    ui.notify(t("manager.app_settings.profile_file_deleted", file=gone.get("file") or ""),
+              type="positive")
+    await inner["rebuild"]()
 
 
 def _game_note(inner: dict[str, Any], found: dict[str, Any]) -> list[tuple[Any, Any]]:

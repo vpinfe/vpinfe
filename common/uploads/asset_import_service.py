@@ -25,6 +25,7 @@ from common.games import (
     file_move,
     game_identity,
     game_repository,
+    game_service,
     high_scores,
     info_codec,
     info_files,
@@ -275,7 +276,7 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
                 source_name: str, game_kind_action: str,
                 sidecar_stem: str = "", media_stem: str = "",
                 script: Mapping[str, object] | None = None,
-                picked: str = "") -> PlannedItem | BlockedItem:
+                picked: str = "", profile_tail: str = "") -> PlannedItem | BlockedItem:
     """Where one detected asset lands, or why it cannot. `script` is what the table's own
     script names (`script_folders`), which names a pack or music that arrives without a
     folder."""
@@ -298,7 +299,7 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
     if kind == "backglass":
         return PlannedItem(asset, str(base / f"{stem}.directb2s"), "replace_b2s")
     if kind == "ini":
-        return PlannedItem(asset, str(base / f"{stem}.ini"), "copy")
+        return PlannedItem(asset, str(base / f"{stem}{profile_tail}.ini"), "copy")
     if kind in ("b2spro", "script", "pov", "scv", "nix"):
         return PlannedItem(asset, str(base / f"{stem}{own.suffix.lower()}"), "copy")
     # Which folder each of these lands in is asked of the registry, not repeated here:
@@ -340,6 +341,11 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
             return BlockedItem(asset, t("error.uploads.kind_switched_off"))
         return _plan_media(asset, base, media_stem, asset.page or 1)
     return BlockedItem(asset, t("error.uploads.cannot_import_kind"))
+
+
+def _profile_split(ini_stem: str, tables: Iterable[str], table_name: str) -> tuple[str, str]:
+    """`game_service.profile_split` for the program that plays `table_name`."""
+    return game_service.profile_split(table_name, ini_stem, tables) if table_name else ("", "")
 
 
 def _plain(name: object) -> str:
@@ -700,9 +706,12 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
             / new_dir_name
         sidecar_stem = _sidecar_stem(analysis.assets, base, vpx_stem)
         for asset in _one_file_each(analysis.assets):
-            planned = _plan_asset(asset, base, vpx_stem, rom_name,
-                                  analysis.source_name, game_kind_action="copy",
-                                  sidecar_stem=sidecar_stem)
+            planned = _plan_asset(
+                asset, base, vpx_stem, rom_name, analysis.source_name,
+                game_kind_action="copy", sidecar_stem=sidecar_stem,
+                profile_tail=_profile_split(Path(_basename(asset.entries[0].arcname)).stem,
+                                            [vpx_stem], _basename(game_asset.entries[0].arcname)
+                                            )[1] if asset.kind == "ini" else "")
             if isinstance(planned, PlannedItem):
                 items.append(planned)
             else:
@@ -717,6 +726,9 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
         except (FileNotFoundError, OSError):
             vpx_stem = ""
         arriving = _arriving_stem(analysis.assets)
+        table_name = next((_basename(a.entries[0].arcname) for a in analysis.assets
+                           if a.kind == "table"),
+                          next((one["filename"] for one in held_tables(base)), ""))
         landed_on = table_stem(base, table_id) if table_id else ""
         sidecar_stem = (arriving or landed_on
                         or _sidecar_stem(analysis.assets, base, vpx_stem))
@@ -732,6 +744,12 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
         for asset in _one_file_each(analysis.assets):
             own = Path(_basename(asset.entries[0].arcname)).stem.lower()
             hit = named.get(own, "") if asset.kind in SIDECAR_KINDS else ""
+            tail = ""
+            if asset.kind == "ini":
+                found, tail = _profile_split(Path(_basename(asset.entries[0].arcname)).stem,
+                                             [arriving or landed_on, *named.values()],
+                                             table_name)
+                hit = hit or (found if found in named.values() else "")
             stem = hit or sidecar_stem
             for_media = landed_media
             if asset.table_id:
@@ -741,7 +759,7 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
                                   analysis.source_name,
                                   game_kind_action="replace_vpx" if swap else "add_table",
                                   sidecar_stem=stem, media_stem=for_media, script=script,
-                                  picked=picked_folder)
+                                  picked=picked_folder, profile_tail=tail)
             if isinstance(planned, PlannedItem):
                 items.append(planned)
                 defaulted = defaulted or (

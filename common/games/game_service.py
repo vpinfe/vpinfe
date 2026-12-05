@@ -429,9 +429,11 @@ def _find_directb2s_file(game_dir: Path, preferred_stem: str = "") -> Path | Non
     return b2s_files[0]
 
 
-def _find_ini_file(game_dir: Path, preferred_stem: str = "") -> Path | None:
+def _find_ini_file(game_dir: Path, preferred_stem: str = "",
+                   skip: Iterable[Path] = ()) -> Path | None:
     ini_files = sorted(path for path in game_dir.iterdir()
-                       if path.is_file() and path.suffix.lower() == ".ini")
+                       if path.is_file() and path.suffix.lower() == ".ini"
+                       and path not in set(skip))
     if not ini_files:
         return None
 
@@ -465,7 +467,8 @@ def replace_table(game_dir: Path, filename: str, content: bytes, file_kind: str,
         old_vpx = _find_vpx_file(game_dir, current_vpx_filename)
         new_vpx = game_dir / safe_name
         old_b2s = _find_directb2s_file(game_dir, old_vpx.stem)
-        old_ini = _find_ini_file(game_dir, old_vpx.stem)
+        profiles = settings_companions(old_vpx, launchers=True)
+        old_ini = _find_ini_file(game_dir, old_vpx.stem, profiles)
 
         if old_vpx.resolve() == new_vpx.resolve():
             _write_replace(new_vpx, content)
@@ -491,6 +494,10 @@ def replace_table(game_dir: Path, filename: str, content: bytes, file_kind: str,
                     new_ini.unlink()
                 os.replace(old_ini, new_ini)
             renamed_ini = new_ini.name
+        for profile in profiles:
+            moved = game_dir / f"{new_vpx.stem}{profile.name[len(old_vpx.stem):]}"
+            if profile.exists() and profile.resolve() != moved.resolve():
+                os.replace(profile, moved)
 
         refresh_game(game_dir)
         return {
@@ -794,6 +801,45 @@ def files_in(folder: Path) -> tuple[Path, ...]:
     return files
 
 
+def settings_companions(source: Path, beside: Iterable[Path] | None = None, *,
+                        launchers: bool = False) -> list[Path]:
+    """The files that hold this table's settings under a profile, where its app has them.
+
+    Those named with a dot after the table's name are found from the files alone. With
+    `launchers` the profile names the install's launchers hold count as well, which reads
+    each launcher's settings file: for one table, not for a whole library.
+    """
+    from common import apps
+
+    app = apps.app_for(source.name)
+    find = getattr(getattr(app, "config", None), "settings_companions", None)
+    if app is None or not callable(find):
+        return []
+    held: list[dict[str, Any]] = []
+    if launchers:
+        from common.games import launchers as launcher_store
+
+        held = [one.all_values() for one in launcher_store.get_launcher_store().launchers()
+                if one.app == app.id]
+    return list(find(source, files_in(source.parent) if beside is None else beside, held))
+
+
+def profile_split(table_name: str, ini_stem: str, tables: Iterable[str]) -> tuple[str, str]:
+    """The table among `tables` that a settings file named `ini_stem` is a profile's of, and
+    the profile's part of its name, or ("", "") where its app has no such file. Reads each
+    launcher's settings file: for one import, not for a whole library."""
+    from common import apps
+    from common.games import launchers as launcher_store
+
+    app = apps.app_for(table_name)
+    split = getattr(getattr(app, "config", None), "profile_split", None)
+    if app is None or not callable(split):
+        return "", ""
+    held = [one.all_values() for one in launcher_store.get_launcher_store().launchers()
+            if one.app == app.id]
+    return split(ini_stem, list(tables), held)
+
+
 def companions_beside(source: Path, beside: Iterable[Path] | None = None) -> list[Path]:
     """The files that belong to this table, where it currently sits.
 
@@ -815,9 +861,11 @@ def companions_beside(source: Path, beside: Iterable[Path] | None = None) -> lis
         return []
 
     stem = source.stem.lower()
-    found = [one for one in (files_in(source.parent) if beside is None else beside)
+    listed = files_in(source.parent) if beside is None else beside
+    found = [one for one in listed
              if one != source and one.stem.lower() == stem
              and one.suffix.lower() in wanted]
+    found += [one for one in settings_companions(source, listed) if one not in found]
     if ".vbs" in wanted:
         script = find_sidecar_script(source)
         if script is not None and script not in found and script != source:
@@ -834,7 +882,7 @@ def companion_target(source: Path, companion: Path) -> Path:
     not the folder it is going to. Everything else keeps its name.
     """
     if companion.parent == source.parent:
-        if companion.stem.lower() == source.stem.lower():
+        if companion.stem.lower() == source.stem.lower() or companion.suffix.lower() != ".vbs":
             return Path(companion.name)
         return Path(source.with_suffix(".vbs").name)
     return Path(companion.parent.name) / source.with_suffix(".vbs").name
