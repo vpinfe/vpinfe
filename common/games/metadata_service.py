@@ -5,10 +5,12 @@ from __future__ import annotations
 import logging
 import os
 
+from common import service_errors
 from common.config.config_access import cfg_bool
 from common.config.config_store import ConfigStore
 from common.config.paths import get_ini_config
-from common.games import game_identity, game_repository, info_files, media_fill
+from common.failures import why
+from common.games import game_identity, game_repository, info_files, library_folders, media_fill
 from common.games.formats.vpx_parser import VPXParser
 from common.games.game_metadata import effective_vps_id, record_vps_match, vps_matched_by
 from common.games.info_file import MetaConfig
@@ -38,6 +40,7 @@ def build_metadata(
     log = reporter.log
 
     not_found_games = 0
+    could_not_save: list[tuple[str, str]] = []
     parservpx = VPXParser()
 
     games = game_repository.all_games()
@@ -46,7 +49,7 @@ def build_metadata(
         games = [game for game in games if game.game_dir_name == game_name]
         if not games:
             log(f"Table folder '{game_name}' not found")
-            return {"found": 0, "not_found": 0}
+            return {"found": 0, "not_found": 0, "failed": 0}
         log(f"Processing single table: {game_name}")
 
     total = len(games)
@@ -58,6 +61,10 @@ def build_metadata(
     if (download_media and update_all and not user_media
             and cfg_bool(config, "automatic", "update_downloaded_media", True)):
         refresh_art = media_fill.art_updater(config, vps.vpinmediadbjson)
+
+    to_write = [game for game in games
+                if update_all or not os.path.exists(info_files.info_path_of(game))]
+    locked = {id(game): said for game, said in library_folders.blocked_games(to_write)}
 
     if progress_cb:
         reporter.progress(0, total, t("said.starting"))
@@ -100,6 +107,11 @@ def build_metadata(
             art_for = vps_data["id"]
             record_vps_match(meta.data, "")
 
+        if id(game) in locked:
+            log(f"  - Could not save {game.game_dir_name}: {locked[id(game)]}")
+            could_not_save.append((game.game_dir_name, locked[id(game)]))
+            continue
+
         log(f"Parsing VPX file: {game.full_path_vpx_file}")
         vpx_data = parservpx.single_file_extract(game.full_path_vpx_file)
 
@@ -108,34 +120,45 @@ def build_metadata(
             not_found_games += 1
             continue
 
-        meta.write_config_meta({
-            "vpsdata": vps_data,
-            "vpxdata": vpx_data,
-        })
+        try:
+            meta.write_config_meta({
+                "vpsdata": vps_data,
+                "vpxdata": vpx_data,
+            })
 
-        log(f"Created {game.game_dir_name}.info")
+            log(f"Created {game.game_dir_name}.info")
 
-        # user_media suppresses the fetch outright, for somebody supplying the whole
-        # library themselves. Media already on disk needs no such flag: the
-        # downloader compares hashes and leaves anything it cannot prove is ours
-        # alone (common/online/vpsdb_media.py).
-        if download_media and not user_media and art_for:
-            try:
-                vps.download_media_for_game(game, art_for, meta_config=meta)
-                log("Downloaded media")
-            except KeyError:
-                log("No media found")
-            if refresh_art:
+            # user_media suppresses the fetch outright, for somebody supplying the whole
+            # library themselves. Media already on disk needs no such flag: the
+            # downloader compares hashes and leaves anything it cannot prove is ours
+            # alone (common/online/vpsdb_media.py).
+            if download_media and not user_media and art_for:
                 try:
-                    updated, _failed = refresh_art(game_identity.game_id(game), game, art_for)
-                except Exception:
-                    logger.exception("Updating art: could not read what %s has",
-                                     game.game_dir_name)
-                else:
-                    if updated:
-                        log("Updated downloaded media")
+                    vps.download_media_for_game(game, art_for, meta_config=meta)
+                    log("Downloaded media")
+                except KeyError:
+                    log("No media found")
+                if refresh_art:
+                    try:
+                        updated, _failed = refresh_art(game_identity.game_id(game), game, art_for)
+                    except Exception:
+                        logger.exception("Updating art: could not read what %s has",
+                                         game.game_dir_name)
+                    else:
+                        if updated:
+                            log("Updated downloaded media")
+        except (OSError, service_errors.BlockedError) as exc:
+            said = why(exc)
+            log(f"  - Could not save {game.game_dir_name}: {said}")
+            could_not_save.append((game.game_dir_name, said))
 
     if progress_cb:
         reporter.progress(total, total, t("word.done"))
 
-    return {"found": total, "not_found": not_found_games}
+    if could_not_save:
+        count = len(could_not_save)
+        log(f"Could not save {'1 table' if count == 1 else f'{count} tables'}:")
+        for name, said in could_not_save:
+            log(f"  {name}: {said}")
+
+    return {"found": total, "not_found": not_found_games, "failed": len(could_not_save)}
