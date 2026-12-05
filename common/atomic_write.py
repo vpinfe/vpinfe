@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import os
 import secrets
+import sys
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import IO
@@ -12,6 +14,11 @@ from typing import IO
 # Underscores, not the BACKUP_MARKER hyphen: must not read as a restore point.
 STAGED_PREFIX = ".vpinfe_write_"
 STAGED_SUFFIX = ".tmp"
+
+# Only Windows waits: a held file lets go there, while elsewhere a refusal stays.
+RETRY_REFUSED_REPLACE = sys.platform == "win32"
+REPLACE_RETRY_FOR = 2.0
+REPLACE_RETRY_EVERY = 0.2
 
 
 def _named(exc: OSError) -> str:
@@ -39,19 +46,41 @@ def naming_folder(path: str | Path) -> Iterator[None]:
         raise
 
 
+def _may_clear(target: Path) -> bool:
+    """Whether waiting can help: a folder or a read-only target stays refused."""
+    return not target.is_dir() and os.access(target, os.W_OK)
+
+
+def _replace(staged: Path, target: Path) -> None:
+    """Move `staged` over `target`, waiting out a refusal where one can clear by itself.
+    A refusal names `target`, not the staged file or the folder."""
+    give_up = time.monotonic() + REPLACE_RETRY_FOR
+    while True:
+        try:
+            os.replace(staged, target)
+            return
+        except PermissionError as exc:
+            if not (RETRY_REFUSED_REPLACE and _may_clear(target)) \
+                    or time.monotonic() >= give_up:
+                exc.filename = str(target)
+                exc.filename2 = None
+                raise
+            time.sleep(REPLACE_RETRY_EVERY)
+
+
 @contextlib.contextmanager
 def staged_for(path: str | Path) -> Iterator[Path]:
     """A path beside `path` to write, moved over `path` when the block ends cleanly and
     removed when it does not.
 
     Nothing is made here; whatever writes the staged path makes it. An OSError on it names
-    the folder.
+    the folder, and a refused move names `path`.
     """
     target = Path(os.path.abspath(path))
     staged = target.with_name(f"{STAGED_PREFIX}{secrets.token_hex(6)}{STAGED_SUFFIX}")
     try:
         yield staged
-        os.replace(staged, target)
+        _replace(staged, target)
     except OSError as exc:
         if _named(exc) == str(staged):
             exc.filename = str(target.parent)
