@@ -94,7 +94,13 @@ ASSET_SPECS = (
     AssetSpec("readme", "description", (), True, False, True),
 )
 
-_SPECS_BY_KIND = {spec.kind: spec for spec in ASSET_SPECS}
+# A kind a drop places that the library does not collect: it has no switch in Settings and
+# no slot of its own, so it stays out of `ASSET_SPECS`, which every such list is built from.
+PLACED_SPECS = (
+    AssetSpec("pinmame_file", "memory", (), True, False, True),
+)
+
+_SPECS_BY_KIND = {spec.kind: spec for spec in (*ASSET_SPECS, *PLACED_SPECS)}
 
 _LENS_NAMES = {"altcolor_serum": "alt_color", "altcolor_vni": "alt_color",
                "altsound": "alt_sound"}
