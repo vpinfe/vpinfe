@@ -50,7 +50,8 @@ BASELINE: dict[str, int] = {
     "common/games/archive_service.py": 4,
     # Includes the one read of a table's ROM dependency by its key.
     "common/games/asset_lens.py": 7,
-    "common/games/asset_registry.py": 4,
+    # The placed kind for what a bundle keeps in its own pinmame folder.
+    "common/games/asset_registry.py": 5,
     "common/games/asset_resolver.py": 11,
     # Reading and drawing a backglass file is the subject of these two, so the name is
     # their import, their suffix check, the file's own tag and the calls into the parser,
@@ -100,7 +101,9 @@ BASELINE: dict[str, int] = {
     "common/online/pinmame_score_parser_updater.py": 7,
     "common/online/vps_kinds.py": 1,
     "common/online/vps_lens.py": 2,
-    "common/uploads/asset_analyzer_service.py": 6,
+    # Claiming the files of a bundle's pinmame folder: the folder names, the one file read
+    # from the folder itself, and the step that claims them beside the ROMs.
+    "common/uploads/asset_analyzer_service.py": 17,
     # The two folders a ROM's nvram and cfg are placed in.
     "common/uploads/asset_import_service.py": 20,
     "manager/library/assets.py": 2,

@@ -9,6 +9,7 @@ from __future__ import annotations
 import fnmatch
 import logging
 import os
+import re
 import shutil
 import zipfile
 from collections.abc import Iterable
@@ -59,6 +60,12 @@ _PUP_MARKERS_EXACT = {"screens.pup", "editthispuppack.bat", "scriptonly.txt"}
 _PUP_MARKER_GLOBS = ("*option*.bat", "*screen*.bat")
 _PUP_FALLBACK_MIN_SUBDIRS = 10
 _PUP_FALLBACK_MIN_VIDEOS = 10
+# What PinMAME keeps in its own folder besides the ROMs: the folders whose files all go
+# across, and the one file it reads from the folder itself.
+_PINMAME_FOLDERS = frozenset({"nvram", "cfg", "memmaps", "gamedefs"})
+_PINMAME_FILES = frozenset({"alias.txt"})
+# A name Windows reads as a drive or a stream, which would place the file elsewhere.
+_UNSAFE_NAME = re.compile(r'[<>:"|?*]')
 
 
 
@@ -401,6 +408,24 @@ def _basename(arcname: str) -> str:
     return PurePosixPath(arcname).name
 
 
+def pinmame_part(arcname: str) -> str:
+    """The path of a file under a `pinmame` folder, as it sits in the game's own `pinmame/`,
+    or "" where the file is not one of the parts a game keeps there besides its ROMs.
+
+    The folder names are lowercased and the file keeps its own name's case.
+    """
+    parts = PurePosixPath(arcname).parts
+    names = [one.lower() for one in parts]
+    if "pinmame" not in names or ".." in parts or any(_UNSAFE_NAME.search(one) for one in parts):
+        return ""
+    rest = parts[names.index("pinmame") + 1:]
+    if len(rest) == 1 and rest[0].lower() in _PINMAME_FILES:
+        return rest[0].lower()
+    if len(rest) >= 2 and rest[0].lower() in _PINMAME_FOLDERS:
+        return str(PurePosixPath(rest[0].lower(), *rest[1:]))
+    return ""
+
+
 def _stem(arcname: str) -> str:
     """Lowercased: VPX matches a table's companions without regard to case."""
     return PurePosixPath(arcname).stem.lower()
@@ -526,6 +551,13 @@ def _analyze_entries(
         assets.append(DetectedAsset(
             "altcolor_vni", spec_for("altcolor_vni").label, tuple(group),
             size=sum(g.size for g in group), detail=", ".join(_basename(g.arcname) for g in group)))
+
+    # 6b. What PinMAME keeps beside the ROMs, which are claimed below.
+    for e in list(unclaimed()):
+        if part := pinmame_part(e.arcname):
+            claimed.add(e.path)
+            assets.append(DetectedAsset("pinmame_file", spec_for("pinmame_file").label, (e,),
+                                        size=e.size, detail=part))
 
     # 7. ROM
     remaining = unclaimed()
