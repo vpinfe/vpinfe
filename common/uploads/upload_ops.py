@@ -147,6 +147,8 @@ def _replaces(plan: ImportPlan, item: PlannedItem) -> str:
         return _media_replaces(base, item)
     if item.action in {"replace_b2s", "copy"} and Path(item.destination).exists():
         return t("asset.plan.replaces_file")
+    if item.action == "place_kept" and Path(item.destination).exists():
+        return t("asset.plan.replaces_kept")
     return ""
 
 

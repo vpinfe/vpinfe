@@ -16,6 +16,9 @@ from pathlib import Path, PurePosixPath
 
 from common import tokens
 from common.atomic_write import staged_for, write_atomic
+from common.backups import folder as backup_folder
+from common.backups import media as backup_media
+from common.backups.copies import REASON_IMPORT
 from common.failures import why
 from common.games import (
     asset_resolver,
@@ -63,6 +66,7 @@ from common.uploads.asset_analyzer_service import (
     SourceEntry,
     dmd_folder_roots,
     open_source,
+    pinmame_part,
     pup_pack_roots,
     rar_tool_hint,
 )
@@ -75,6 +79,7 @@ class PlannedItem:
     destination: str        # absolute path (file target, or base dir for tree kinds)
     action: str             # replace_vpx | add_table | replace_b2s | copy | zip_rom
                             # | extract_tree | replace_media | apply_patch | write_info
+                            # | place_kept
     default_enabled: bool = True
     # The arrival member this item comes from and how it was claimed (declared, named),
     # where the arrival engine planned it.
@@ -316,6 +321,12 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
         return PlannedItem(placed, str(_in_game(kind, base) / folder), "extract_tree")
     if kind == "altsound":
         return PlannedItem(asset, str(_in_game(kind, base, rom_name)), "extract_tree")
+    if kind == "pinmame_file":
+        part = pinmame_part(asset.entries[0].arcname)
+        if not part:
+            return BlockedItem(asset, t("error.uploads.cannot_import_kind"))
+        dest = base.joinpath("pinmame", *PurePosixPath(part).parts)
+        return PlannedItem(asset, str(dest), "place_kept", default_enabled=not dest.exists())
     if kind == "readme":
         name = _safe_upload_name(_basename(asset.entries[0].arcname))
         return PlannedItem(asset, str(base / name), "copy")
@@ -1102,6 +1113,24 @@ def _extract_replace(source: AssetSource, entry: SourceEntry, dest: Path) -> Non
         source.extract_member(entry.path, staged)
 
 
+def _place_kept(source: AssetSource, entry: SourceEntry, base: Path, dest: Path) -> None:
+    """Write a file, keeping in Backups the one it replaces. Nothing is replaced where the
+    Backups folder cannot take the copy, and a copy of a file that was not replaced is not
+    left behind."""
+    kept = None
+    if dest.is_file():
+        kept = backup_media.keep(
+            backup_folder.for_writing(), table_swap.game_id_of(base) or base.name, dest,
+            dest.relative_to(base).as_posix(), REASON_IMPORT, area=backup_media.ASSETS)
+    try:
+        _extract_replace(source, entry, dest)
+    except BaseException:
+        if kept is not None:
+            kept.unlink(missing_ok=True)
+            backup_media.prune(kept)
+        raise
+
+
 def has_table(game_dir: Path) -> bool:
     try:
         _find_vpx_file(game_dir)
@@ -1307,6 +1336,8 @@ def execute_import_plan(plan: ImportPlan, source_path: Path,
                 was = _basename(item.asset.entries[0].arcname)
                 if item.asset.kind in _COLOR_KINDS and was != dest.name:
                     renamed.append({"was": was, "now": dest.name})
+            elif item.action == "place_kept":
+                _place_kept(source, item.asset.entries[0], base, dest)
             elif item.action == "apply_patch":
                 if made := _apply_patch(source, item.asset, base, dest):
                     patched.append(made)
