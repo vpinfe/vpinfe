@@ -128,6 +128,27 @@ def make_launcher_settings_file(launcher_id: str) -> dict[str, Any]:
     return launcher_ops.make_settings_file(launcher_id)
 
 
+@router.post("/{launcher_id}/config/profile-file", summary="Give a table its profile's file",
+             dependencies=[requires(scopes.CONFIG_WRITE)])
+def make_launcher_profile_file(launcher_id: str,
+                               body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """`{"table"}`. Copies the table's shared settings file to the one its program reads
+    under this launcher's profile, and answers `{"file"}`, the new name. Refused where the
+    table has that file already or has no shared one to copy."""
+    return launcher_ops.make_profile_file(launcher_id, str(body.get("table") or ""))
+
+
+@router.post("/{launcher_id}/config/profile-file/delete",
+             summary="Delete a table's profile file",
+             dependencies=[requires(scopes.CONFIG_WRITE)])
+def delete_launcher_profile_file(launcher_id: str,
+                                 body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """`{"table"}`. Deletes the file the table's program reads under this launcher's
+    profile, so it reads the shared file again, and answers `{"file"}`, the name deleted.
+    Refused where there is no shared file to go back to."""
+    return launcher_ops.remove_profile_file(launcher_id, str(body.get("table") or ""))
+
+
 @router.post("/settings-file/undo", summary="Undo a change of settings file",
              dependencies=[requires(scopes.CONFIG_WRITE)])
 def undo_launcher_settings_file(body: dict[str, Any] = Body(...)) -> dict[str, Any]:

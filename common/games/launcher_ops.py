@@ -264,7 +264,7 @@ def _app_settings_surface(launcher: launchers.Launcher) -> Any:
 
 
 def _launcher_settings(launcher: launchers.Launcher) -> dict[str, Any]:
-    return {field.key: launcher.value(field.key) for field in launcher.fields()}
+    return launcher.all_values()
 
 
 def _game_file(table_id: str) -> str:
@@ -331,7 +331,7 @@ def app_config(launcher_id: str, table: str = "",
     if config is None:
         return {"groups": [], "values": {}, "scopes": [], "shared_with_game": False,
                 "from_game": {}, "follows_game": {}, "app_name": apps.app_name(found.app),
-                "files": {}, "program": None}
+                "files": {}, "program": None, "profile": {}}
 
     settings = _launcher_settings(found)
     if scope not in config.scopes():
@@ -356,7 +356,7 @@ def app_config(launcher_id: str, table: str = "",
     reported = dict(reporting()) if reporting is not None else {}
     held = getattr(config, "held_groups", None)
     declared = (*config.groups(settings),
-                *(held(target) if target and held is not None else ()))
+                *(held(target, settings) if target and held is not None else ()))
     groups = [(g, [f for f in g.settings if shown(f)]) for g in declared]
     rows = getattr(config, "summary_rows", None)
 
@@ -370,11 +370,13 @@ def app_config(launcher_id: str, table: str = "",
         "files": config_files(found),
         "program": _program(found),
         "scopes": list(config.scopes()),
-        "shared_with_game": bool(target and shares is not None and shares(target)),
+        "shared_with_game": bool(target and shares is not None and shares(target, settings)),
         "from_game": (dict(reach(target, settings))
                       if scope == SCOPE_ENTRY and target and reach is not None else {}),
         "follows_game": (dict(follows(target, settings))
                          if scope == SCOPE_ENTRY and target and follows is not None else {}),
+        "profile": (_table_profile(found, config, target, settings)
+                    if scope == SCOPE_ENTRY and target else {}),
         "groups": [{"key": g.key, **apps.group_words(found.app, g),
                     "summarized": g.summarized, "rows": drawn(g, fields),
                     "read_only": g.read_only,
@@ -389,6 +391,71 @@ def app_config(launcher_id: str, table: str = "",
                          "fallback": one.fallback, "fallback_scope": one.fallback_scope}
                    for key, one in values.items()},
     }
+
+
+def _same_program(launcher: launchers.Launcher) -> list[dict[str, Any]]:
+    """The settings of every launcher that runs the same program as this one."""
+    return [one.all_values() for one in launchers.get_launcher_store().launchers()
+            if one.app == launcher.app]
+
+
+def _table_profile(launcher: launchers.Launcher, config: Any, target: str,
+                   settings: dict[str, Any]) -> dict[str, Any]:
+    """What the program's profiles say about this table under this launcher; empty where
+    the program has none."""
+    facts = getattr(config, "table_profile", None)
+    return dict(facts(target, settings, _same_program(launcher))) if facts is not None else {}
+
+
+def make_profile_file(launcher_id: str, table: str) -> dict[str, Any]:
+    """Gives the table a settings file for this launcher's profile, starting as a copy of
+    its shared file. Refuses where it has one already or has nothing to copy."""
+    found, config, target, settings = _profile_target(launcher_id, table, "create_profile_file")
+    facts = _table_profile(found, config, target, settings)
+    if facts.get("kind") == "profile":
+        raise service_errors.RefusedError(t("error.launchers.profile_file_exists"))
+    if not facts.get("profile_file") or facts.get("kind") != "shared":
+        raise service_errors.RefusedError(t("error.launchers.nothing_to_copy"))
+    try:
+        made = config.create_profile_file(target, settings)
+    except FileExistsError as exc:
+        raise service_errors.RefusedError(t("error.launchers.profile_file_exists")) from exc
+    except ValueError as exc:
+        raise service_errors.RefusedError(t("error.launchers.nothing_to_copy")) from exc
+    except OSError as exc:
+        raise _cannot_write(found) from exc
+    finally:
+        game_repository.touch()
+    return {"file": made}
+
+
+def remove_profile_file(launcher_id: str, table: str) -> dict[str, Any]:
+    """Deletes the table's profile file, so this launcher reads the shared file again.
+    Refuses where there is no profile file, or no shared file to go back to."""
+    found, config, target, settings = _profile_target(launcher_id, table, "delete_profile_file")
+    try:
+        gone = config.delete_profile_file(target, settings)
+    except ValueError as exc:
+        raise service_errors.RefusedError(t("error.launchers.nothing_to_delete")) from exc
+    except OSError as exc:
+        raise _cannot_write(found) from exc
+    finally:
+        game_repository.touch()
+    return {"file": gone}
+
+
+def _profile_target(launcher_id: str, table: str, verb: str
+                    ) -> tuple[launchers.Launcher, Any, str, dict[str, Any]]:
+    found = launcher_or_refuse(launcher_id)
+    config = _app_settings_surface(found)
+    if config is None or not callable(getattr(config, verb, None)):
+        raise service_errors.RefusedError(
+            t("error.launchers.no_profiles", app_name=apps.app_name(found.app)))
+    target = _game_file(table)
+    if not target:
+        raise service_errors.RefusedError(t("error.launchers.unknown_table", wanted=table))
+    _writable_before_writing(found, SCOPE_ENTRY, target)
+    return found, config, target, _launcher_settings(found)
 
 
 def _scopes_for(config: Any) -> Callable[[str], tuple[str, ...]]:

@@ -118,13 +118,16 @@ def _app_configurable(launcher: launchers.Launcher | None) -> bool:
 POINT_OF_VIEW = "point_of_view"
 
 
-def launcher_settings_held(app_id: str, target: str) -> dict:
-    """What the app's own settings file for this table sets, split by whose file it is:
-    one list, a saved camera in it as `POINT_OF_VIEW`, and every count its length.
-    Zeros where there is no file to read or the app keeps no settings of its own."""
+def launcher_settings_held(app_id: str, target: str,
+                           launcher: launchers.Launcher | None) -> dict:
+    """What the app's own settings file for this table sets under `launcher`, split by
+    whose file it is: one list, a saved camera in it as `POINT_OF_VIEW`, and every count
+    its length. Zeros where there is no file to read, no launcher to read it for, or the
+    app keeps no settings of its own."""
     app = apps.get(app_id)
     held_for = getattr(getattr(app, "config", None), "held_for_table", None)
-    held = held_for(target) if held_for is not None and target else {}
+    held = (held_for(target, launcher.all_values())
+            if held_for is not None and target and launcher is not None else {})
     listed = [str(key) for key in held.get("keys") or ()]
     if held.get("point_of_view"):
         listed.append(POINT_OF_VIEW)
@@ -407,7 +410,10 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
         }
         if launcher_settings:
             entry.update(launcher_settings_held(
-                app_id, "" if keyed else points_at or str(game_dir / name)))
+                app_id, "" if keyed else points_at or str(game_dir / name),
+                launchers.launcher_for_entry(
+                    app_id, str(described_entry.get(TABLE_ID_KEY, "") or ""),
+                    launcher_view.launchers, launcher_view.mappings)))
         if media:
             media_file = tables.entry_filename(described_entry)
             entry["shown_media"] = media_service.shown_media(

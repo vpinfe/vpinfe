@@ -973,6 +973,12 @@ class Library:
     def make_launcher_settings_file(self, launcher_id: str) -> dict:
         return self._client.make_launcher_settings_file(launcher_id)
 
+    def make_launcher_profile_file(self, launcher_id: str, table: str) -> dict:
+        return self._client.make_launcher_profile_file(launcher_id, table)
+
+    def delete_launcher_profile_file(self, launcher_id: str, table: str) -> dict:
+        return self._client.delete_launcher_profile_file(launcher_id, table)
+
     def set_launcher_settings_file(self, launcher_id: str, body: dict) -> dict:
         return self._client.set_launcher_settings_file(launcher_id, body)
 

@@ -1733,6 +1733,16 @@ class ApiClient:
         return dict(self._post(f"/launchers/{launcher_id}/config/file", {},
                                timeout=_MAKE_FILE_TIMEOUT) or {})
 
+    def make_launcher_profile_file(self, launcher_id: str, table: str) -> dict:
+        """Gives a table the settings file of the launcher's profile, a copy of its shared one."""
+        return dict(self._post(f"/launchers/{launcher_id}/config/profile-file",
+                               {"table": table}) or {})
+
+    def delete_launcher_profile_file(self, launcher_id: str, table: str) -> dict:
+        """Deletes the table's file for the launcher's profile; it reads the shared file."""
+        return dict(self._post(f"/launchers/{launcher_id}/config/profile-file/delete",
+                               {"table": table}) or {})
+
     def set_launcher_settings_file(self, launcher_id: str, body: dict) -> dict:
         """Give a launcher a settings file. `needs_replace` in the answer means nothing was
         done yet."""

@@ -131,6 +131,18 @@ class CaptureTests(unittest.TestCase):
 
         self.assertEqual(table.value("Player.PlayMusic"), "0")
 
+    def test_a_profile_s_table_file_is_the_one_visual_pinball_would_read(self) -> None:
+        self.settings_file.write_text(SETTINGS + "\n[Global]\nProfileName = cab\n",
+                                      encoding="utf-8")
+        (self.game / "Example.ini").write_text("[Player]\nBGSet = 2\n", encoding="utf-8")
+        (self.game / "ExampleCAB.ini").write_text("[Player]\nPlayMusic = 1\nBGSet = 3\n",
+                                                  encoding="utf-8")
+
+        table = self._passed(self._command(), "-tableini")
+
+        self.assertEqual((table.value("Player.PlayMusic"), table.value("Player.BGSet")),
+                         ("0", "3"))
+
     def test_a_table_setting_sound_is_left_alone_when_the_sound_is_recorded(self) -> None:
         (self.game / "Example.ini").write_text("[Player]\nPlaySound = 1\n", encoding="utf-8")
 
@@ -229,6 +241,16 @@ class OutputTests(unittest.TestCase):
 
         self.assertEqual((said["playfield"], said["scoreview"]), ("DP-1", ""))
 
+    def test_a_profile_s_table_file_is_read_where_vpx_reads_it(self) -> None:
+        profiled = SHOWN_ON_THREE + "\n[Global]\nProfileName = cab\n"
+        (self.game / "Examplecab.ini").write_text("[Backglass]\nBackglassOutput = 0\n",
+                                                  encoding="utf-8")
+
+        said = self._outputs(profiled, "[Backglass]\nBackglassOutput = 1\n")
+        plain = self._outputs(SHOWN_ON_THREE)
+
+        self.assertEqual((said["backglass"], plain["backglass"]), ("", "HDMI-A-1"))
+
     def test_each_window_is_known_by_the_title_vpx_gives_it(self) -> None:
         capture = VPXCapture()
         for title, expected in (("Visual Pinball Player", "playfield"),
@@ -306,6 +328,18 @@ class PlacedByTests(unittest.TestCase):
                 beside = self.game / name
                 self.assertTrue(self._changes(partial(beside.write_bytes, b"x")))
                 beside.unlink()
+
+    def test_a_profile_s_file_beside_the_table_that_decides_a_window(self) -> None:
+        self.settings_file.write_text(SHOWN_ON_THREE + "\n[Global]\nProfileName = cab\n",
+                                      encoding="utf-8")
+        for name in ("Modcab.ini", "EXAMPLECAB.ini"):
+            with self.subTest(name):
+                beside = self.game / name
+                self.assertTrue(self._changes(partial(beside.write_bytes, b"x")))
+                beside.unlink()
+
+    def test_a_profile_s_file_decides_nothing_under_a_launcher_with_none(self) -> None:
+        self.assertFalse(self._changes(partial((self.game / "Modcab.ini").write_bytes, b"x")))
 
     def test_not_the_files_beside_it_that_decide_nothing(self) -> None:
         for name in ("Example.info", "Other.directb2s", "Mod.vbs"):
