@@ -1,4 +1,4 @@
-"""macOS: each `NSScreen` with its Quartz rotation, and whether displays share Spaces.
+"""macOS: each screen with its Quartz rotation, and whether displays share Spaces.
 
 `system_profiler` is never run: its display data carries serial numbers. A screen's own
 name is its model string, which is all that prints.
@@ -22,7 +22,7 @@ SPACES = ("defaults", "read", "com.apple.spaces", "spans-displays")
 
 @dataclass(frozen=True)
 class Display:
-    """One `NSScreen`, in the points and top-left origin Chromium is given."""
+    """One screen, in the points and top-left origin Chromium is given."""
 
     id: int
     name: str
@@ -81,34 +81,24 @@ def probe(env: Mapping[str, str], run: Run, read: Reader | None = None,
     return Reading(SOURCE, OK, screens=tuple(screens(displays)), facts=tuple(facts))
 
 
-def _refresh(screen: object) -> float:
-    """0 where the system is older than the call (before macOS 12), which reads as unknown."""
-    ask = getattr(screen, "maximumFramesPerSecond", None)
-    try:
-        return float(ask()) if callable(ask) else 0.0
-    except Exception:
-        return 0.0
-
-
 def _read() -> list[Display]:
-    """Every screen, in `NSScreen.screens()` order, which is the order VPinFE numbers them
-    by. Raises `ImportError` where `AppKit` is not installed."""
-    import AppKit
+    """Every screen, in the order VPinFE numbers them by, from Core Graphics so the list
+    is the one on now. Raises `ImportError` where Quartz is not installed."""
     import Quartz
 
-    found = list(AppKit.NSScreen.screens())
-    if not found:
-        return []
-    top = found[0].frame().origin.y + found[0].frame().size.height
+    from common.host import mac_screens
+
+    found = mac_screens.active()
+    names = mac_screens.names_of([one.id for one in found])
     displays = []
-    for screen in found:
-        frame = screen.frame()
-        number = int(screen.deviceDescription()["NSScreenNumber"])
+    for screen, name in zip(found, names, strict=True):
+        mode = Quartz.CGDisplayCopyDisplayMode(screen.id)
+        pixels = int(Quartz.CGDisplayModeGetPixelWidth(mode)) if mode else 0
         displays.append(Display(
-            number, str(screen.localizedName() or ""), int(frame.origin.x),
-            int(top - frame.origin.y - frame.size.height), int(frame.size.width),
-            int(frame.size.height), float(screen.backingScaleFactor()),
-            int(_refresh(screen)), int(Quartz.CGDisplayRotation(number)),
-            bool(Quartz.CGDisplayIsMain(number)), bool(Quartz.CGDisplayIsAsleep(number)),
-            int(Quartz.CGDisplayMirrorsDisplay(number))))
+            screen.id, name, screen.x, screen.y, screen.width, screen.height,
+            pixels / screen.width if pixels and screen.width else 1.0,
+            int(Quartz.CGDisplayModeGetRefreshRate(mode)) if mode else 0,
+            int(Quartz.CGDisplayRotation(screen.id)),
+            bool(Quartz.CGDisplayIsMain(screen.id)), bool(Quartz.CGDisplayIsAsleep(screen.id)),
+            int(Quartz.CGDisplayMirrorsDisplay(screen.id))))
     return displays

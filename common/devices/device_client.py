@@ -36,8 +36,8 @@ PROBE_SECONDS = 3
 
 @dataclass(frozen=True)
 class Display:
-    """One screen, flattened out of whatever enumerated it: nothing can receive an
-    NSScreen."""
+    """One screen, flattened out of whatever enumerated it: nothing can receive a
+    screen object."""
 
     id: str
     x: int

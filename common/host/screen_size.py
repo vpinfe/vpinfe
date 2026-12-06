@@ -7,9 +7,7 @@ written over a person's own.
 
 from __future__ import annotations
 
-import ctypes
 import logging
-import sys
 from typing import Any
 
 from common.host import display_service
@@ -30,25 +28,7 @@ def plausible(long_mm: float, short_mm: float) -> bool:
             and _SHAPE[0] <= long_mm / short_mm <= _SHAPE[1])
 
 
-class _Size(ctypes.Structure):
-    _fields_ = [("width", ctypes.c_double), ("height", ctypes.c_double)]
-
-
-def _mac_mm(index: int) -> tuple[float, float] | None:
-    import AppKit
-
-    screens = AppKit.NSScreen.screens()
-    if not 0 <= index < len(screens):
-        return None
-    number = screens[index].deviceDescription()["NSScreenNumber"]
-    graphics = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-    graphics.CGDisplayScreenSize.restype = _Size
-    graphics.CGDisplayScreenSize.argtypes = [ctypes.c_uint32]
-    size = graphics.CGDisplayScreenSize(int(number))
-    return size.width, size.height
-
-
-def _other_mm(index: int) -> tuple[float, float] | None:
+def _cached_mm(index: int) -> tuple[float, float] | None:
     monitors: list[Any] = display_service.get_display_monitors()
     if not 0 <= index < len(monitors):
         return None
@@ -56,12 +36,12 @@ def _other_mm(index: int) -> tuple[float, float] | None:
             float(getattr(monitors[index], "height_mm", 0) or 0))
 
 
-def reported_mm(index: int, system: str = sys.platform) -> tuple[float, float] | None:
+def reported_mm(index: int) -> tuple[float, float] | None:
     """The long and short sides, in millimeters, of the screen `index` counts from zero -
     or None when the screen is not there, will not say, or says something implausible.
     Blocking."""
     try:
-        said = _mac_mm(index) if system == "darwin" else _other_mm(index)
+        said = _cached_mm(index)
     except Exception:
         logger.warning("Could not read the size of screen %s", index, exc_info=True)
         return None

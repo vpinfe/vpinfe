@@ -636,6 +636,62 @@ class ScreenWaitTests(unittest.TestCase):
         self.assertEqual(asked, 1)
 
 
+class PlayfieldFallbackTests(unittest.TestCase):
+    """The playfield's screen is gone: the table still has to be playable."""
+
+    def _launch(self, platform: str, screens: list[Any]) -> list[tuple[str, Any]]:
+        ini = Path(self.enterContext(tempfile.TemporaryDirectory())) / "vpinfe.ini"
+        ini.write_text("[windows.playfield]\nscreen_id = 3\n"
+                       "[windows.backglass]\nscreen_id = 4\n", encoding="utf-8")
+        clock = [0.0]
+        placed: list[tuple[str, Any]] = []
+
+        def sleep(seconds: float) -> None:
+            clock[0] += seconds
+
+        def launch(manager: ChromiumManager, name: str, url: str, monitor: Any,
+                   index: int, **kwargs: Any) -> None:
+            placed.append((name, monitor))
+
+        with (
+            mock.patch.object(theme_windows, "active",
+                              return_value=theme_windows.DEFAULT_WINDOWS[2]),
+            mock.patch.object(sys, "platform", platform),
+            mock.patch("screeninfo.get_monitors", lambda: screens),
+            mock.patch.object(chromium_manager, "get_mac_screens", lambda: screens),
+            mock.patch.object(ChromiumManager, "launch_window", launch),
+            mock.patch.object(ChromiumManager, "_focus_game_window_mac"),
+            mock.patch.object(chromium_manager.time, "sleep", sleep),
+            mock.patch.object(chromium_manager.time, "monotonic", lambda: clock[0]),
+            self.assertLogs(chromium_manager.logger, "WARNING"),
+        ):
+            ChromiumManager().launch_all_windows(ConfigStore(str(ini)))
+        return placed
+
+    def test_a_number_past_the_end_opens_on_the_main_screen_the_system_names(self) -> None:
+        screens = [types.SimpleNamespace(x=0, y=0, width=100, height=100, is_primary=False),
+                   types.SimpleNamespace(x=100, y=0, width=100, height=100, is_primary=True)]
+
+        placed = self._launch("linux", screens)
+
+        self.assertEqual(placed, [("playfield", screens[1])])
+
+    def test_on_a_mac_the_main_screen_is_the_first(self) -> None:
+        screens = [types.SimpleNamespace(x=0, y=0, width=100, height=100),
+                   types.SimpleNamespace(x=100, y=0, width=100, height=100)]
+
+        placed = self._launch("darwin", screens)
+
+        self.assertEqual(placed, [("playfield", screens[0])])
+
+    def test_another_window_whose_screen_is_gone_stays_closed(self) -> None:
+        screens = [types.SimpleNamespace(x=0, y=0, width=100, height=100, is_primary=True)]
+
+        placed = self._launch("darwin", screens)
+
+        self.assertEqual([name for name, _ in placed], ["playfield"])
+
+
 class LibraryEndpointTests(unittest.TestCase):
     """Reading `network.library_url` into the three values a window url carries."""
 
@@ -746,41 +802,6 @@ class WindowUrlTests(unittest.TestCase):
 
         self.assertTrue(url.startswith(
             "http://127.0.0.1:9000/core/index_topper.html?window=topper&wsPort="), url)
-
-
-def _ns_screen(x: float, y: float, width: float, height: float) -> types.SimpleNamespace:
-    """An NSScreen as AppKit hands it over: a frame whose origin is its bottom-left corner,
-    measured up from the bottom of the primary screen."""
-    frame = types.SimpleNamespace(origin=types.SimpleNamespace(x=x, y=y),
-                                  size=types.SimpleNamespace(width=width, height=height))
-    return types.SimpleNamespace(frame=lambda: frame)
-
-
-class MacScreenTests(unittest.TestCase):
-    def _placed(self, *screens: types.SimpleNamespace) -> list[tuple[int, int, int, int]]:
-        appkit = types.SimpleNamespace(
-            NSScreen=types.SimpleNamespace(screens=lambda: list(screens)))
-        with mock.patch.dict("sys.modules", {"AppKit": appkit}):
-            return [tuple(one) for one in chromium_manager.get_mac_screens()]
-
-    def test_a_screen_above_the_primary_is_placed_above_its_top(self) -> None:
-        self.assertEqual(self._placed(_ns_screen(0, 0, 1728, 1117),
-                                      _ns_screen(0, 1117, 2560, 1440)),
-                         [(0, 0, 1728, 1117), (0, -1440, 2560, 1440)])
-
-    def test_a_screen_beside_or_below_the_primary_is_placed_from_its_top(self) -> None:
-        self.assertEqual(self._placed(_ns_screen(0, 0, 1728, 1117),
-                                      _ns_screen(1728, 37, 1920, 1080),
-                                      _ns_screen(0, -1080, 1920, 1080)),
-                         [(0, 0, 1728, 1117), (1728, 0, 1920, 1080), (0, 1117, 1920, 1080)])
-
-    def test_the_primary_is_where_positions_start_whatever_else_is_connected(self) -> None:
-        self.assertEqual(self._placed(_ns_screen(0, 0, 1728, 1117),
-                                      _ns_screen(0, 1117, 2560, 1440),
-                                      _ns_screen(1728, 37, 1920, 1080),
-                                      _ns_screen(0, -1080, 1920, 1080)),
-                         [(0, 0, 1728, 1117), (0, -1440, 2560, 1440),
-                          (1728, 0, 1920, 1080), (0, 1117, 1920, 1080)])
 
 
 def _process_list_that_fails(*_args: Any, **_kwargs: Any) -> Any:

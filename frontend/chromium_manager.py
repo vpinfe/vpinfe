@@ -31,7 +31,7 @@ from common.config.config_access import DisplayConfig, NetworkConfig, SettingsCo
 from common.config.config_store import ConfigStore
 from common.config.paths import bundled
 from common.devices import serving
-from common.host import bundled_libraries
+from common.host import bundled_libraries, display_service
 from common.runtime.log_setup import include_thirdparty_logs
 from frontend import theme_api, theme_windows
 
@@ -431,38 +431,21 @@ def get_chromium_path(configured: str | None = None) -> ChromiumPath:
         raise RuntimeError(f"Unsupported OS: {system}")
 
 
-MonitorInfo = namedtuple("MonitorInfo", ["x", "y", "width", "height"])
-
-
-# MonitorInfo, which carries the same four fields as screeninfo's Monitor - see
-# common/host/display_service.py, where the two meet.
+# The four fields screeninfo's Monitor has, and on a Mac the display id and the physical size
+# the model name and size are matched by - see common/host/display_service.py, where the
+# two meet.
+MonitorInfo = namedtuple(
+    "MonitorInfo", ["x", "y", "width", "height", "id", "width_mm", "height_mm"],
+    defaults=(0, 0.0, 0.0))
 def get_mac_screens() -> list[MonitorInfo]:
-    """Get monitor info from NSScreen (macOS only).
+    """The screens a Mac has now, main one first, in the points and top-left origin
+    Chromium's --window-position takes. Read from Core Graphics, since AppKit's own list
+    stays as it was at startup - see common/host/mac_screens.py."""
+    from common.host import mac_screens
 
-    screeninfo.get_monitors() reports coordinates that can mismatch what
-    Chromium expects on macOS.  NSScreen uses Cocoa's bottom-left origin
-    coordinate system, so we convert to top-left origin for Chromium's
-    --window-position flag.
-    """
-    import AppKit
-
-    screens = AppKit.NSScreen.screens()
-    if not screens:
-        return []
-    # The primary screen's top, not the highest top of any screen.
-    primary = screens[0].frame()
-    top = primary.origin.y + primary.size.height
-    result = []
-    for s in screens:
-        frame = s.frame()
-        x = int(frame.origin.x)
-        y = int(top - frame.origin.y - frame.size.height)
-        result.append(
-            MonitorInfo(
-                x=x, y=y, width=int(frame.size.width), height=int(frame.size.height)
-            )
-        )
-    return result
+    return [MonitorInfo(x=one.x, y=one.y, width=one.width, height=one.height, id=one.id,
+                        width_mm=one.width_mm, height_mm=one.height_mm)
+            for one in mac_screens.active()]
 
 
 SCREEN_WAIT_S = 5.0
@@ -472,18 +455,22 @@ SCREEN_POLL_S = 0.2
 def _screens(wanted: int) -> list[Any]:
     if sys.platform == "darwin":
         monitors: list[Any] = get_mac_screens()
-        logger.info("Detected %s macOS screens (via NSScreen): %s", len(monitors), monitors)
+        logger.info("Detected %s macOS screens: %s", len(monitors), monitors)
         return monitors
 
-    from screeninfo import get_monitors
-
-    monitors = get_monitors()
+    monitors = display_service.read_screens()
     deadline = time.monotonic() + SCREEN_WAIT_S
     while len(monitors) < wanted and time.monotonic() < deadline:
         time.sleep(SCREEN_POLL_S)
-        monitors = get_monitors()
+        monitors = display_service.read_screens()
     logger.info("Detected %s monitors: %s", len(monitors), monitors)
     return monitors
+
+
+def _main_screen(monitors: list[Any]) -> int:
+    """The number of the screen the OS calls its main one: the first on a Mac, where the
+    list starts with it, else whichever screeninfo marks primary."""
+    return next((at for at, one in enumerate(monitors) if getattr(one, "is_primary", False)), 0)
 
 
 PROFILE_PREFIX = "vpinfe_chromium_"
@@ -681,13 +668,15 @@ class ChromiumManager:
 
             screen_id = int(screen_id_str)
             if screen_id >= len(monitors):
-                logger.warning(
-                    "%s=%s but only %s monitors found",
-                    config_key,
-                    screen_id,
-                    len(monitors),
-                )
-                continue
+                if theme_windows.canonical(window_name) != "playfield" or not monitors:
+                    logger.warning("%s=%s but only %s monitors found",
+                                   config_key, screen_id, len(monitors))
+                    continue
+                # The playfield always opens, or nothing is left to play on.
+                main_screen = _main_screen(monitors)
+                logger.warning("%s=%s but only %s monitors found, opening on the main screen (%s)",
+                               config_key, screen_id, len(monitors), main_screen)
+                screen_id = main_screen
 
             monitor = monitors[screen_id]
             url = _build_window_url(
