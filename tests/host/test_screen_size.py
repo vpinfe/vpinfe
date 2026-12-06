@@ -39,27 +39,27 @@ class ReportedTests(unittest.TestCase):
 
     def test_the_long_side_comes_first_whichever_way_the_screen_is_turned(self) -> None:
         with self._monitors((222, 344)):
-            self.assertEqual((344.0, 222.0), screen_size.reported_mm(0, "linux"))
+            self.assertEqual((344.0, 222.0), screen_size.reported_mm(0))
 
     def test_the_screen_asked_for_is_the_one_counted_from_zero(self) -> None:
         with self._monitors((1, 1), (527, 296)):
-            self.assertEqual((527.0, 296.0), screen_size.reported_mm(1, "linux"))
-            self.assertIsNone(screen_size.reported_mm(0, "linux"))
+            self.assertEqual((527.0, 296.0), screen_size.reported_mm(1))
+            self.assertIsNone(screen_size.reported_mm(0))
 
     def test_a_screen_that_is_not_there_has_no_size(self) -> None:
         with self._monitors((527, 296)):
-            self.assertIsNone(screen_size.reported_mm(3, "linux"))
-            self.assertIsNone(screen_size.reported_mm(-1, "linux"))
+            self.assertIsNone(screen_size.reported_mm(3))
+            self.assertIsNone(screen_size.reported_mm(-1))
 
     def test_an_implausible_report_is_no_size(self) -> None:
         with self._monitors((1, 1)):
-            self.assertIsNone(screen_size.reported_mm(0, "linux"))
+            self.assertIsNone(screen_size.reported_mm(0))
 
     def test_a_host_that_cannot_be_read_has_no_size(self) -> None:
         with mock.patch.object(screen_size.display_service, "get_display_monitors",
                                side_effect=RuntimeError("no display")), \
              self.assertLogs("vpinfe.common.host.screen_size", level="WARNING"):
-            self.assertIsNone(screen_size.reported_mm(0, "linux"))
+            self.assertIsNone(screen_size.reported_mm(0))
 
 
 if __name__ == "__main__":

@@ -46,6 +46,10 @@ if "--dof-pull" in sys.argv[1:]:
     runpy.run_path(_pull[0], run_name="__main__")
     raise SystemExit(0)
 
+if "--mac-screen-names" in sys.argv[1:]:
+    from common.host.mac_screens import main as _mac_screen_names_main
+    raise SystemExit(_mac_screen_names_main())
+
 if "--pinmame-helper" in sys.argv[1:]:
     from common.host.pinmame_worker import main as _pinmame_helper_main
     sys.argv.remove("--pinmame-helper")
@@ -86,7 +90,7 @@ from common.devices import (
     startup,
 )
 from common.games import launcher_migration, launchers, library_folders  # noqa: F401
-from common.host import system_actions, this_machine
+from common.host import display_service, system_actions, this_machine
 from common.host.dof_service import start_dof_service_if_enabled, stop_dof_service
 from common.host.libdmdutil_service import (
     stop_libdmdutil_service,
@@ -307,6 +311,7 @@ def _a_screen_can_show_a_code() -> bool:
 sign_in.instance().screen = _a_screen_can_show_a_code
 this_machine.warm()
 capture_adapters.warm()
+display_service.start_watching()
 
 # Register frontend theme assets before NiceGUI can start on the first-run path.
 mount_points = runtime.build_mount_points(base_path, config_dir, config_store)

@@ -280,7 +280,7 @@ def parse_args():
             })
         if sys.platform == "darwin":
             from frontend.chromium_manager import get_mac_screens
-            logger.info("NSScreen monitors (used for window positioning on macOS):")
+            logger.info("macOS screens (used for window positioning on macOS):")
             for i, s in enumerate(get_mac_screens()):
                 logger.info({
                     'ID': f'Screen {i}',

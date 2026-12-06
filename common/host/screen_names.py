@@ -1,9 +1,9 @@
 """Each screen's model name.
 
-macOS hands one over (`NSScreen.localizedName`). Windows keeps each monitor's EDID in the
-registry and Linux, X11 or Wayland alike, in `/sys/class/drm`. `screeninfo` names a screen
-by a device path or a connector, which is no model, so a name is looked up and matched to
-the screen it belongs to.
+macOS hands one over (`NSScreen.localizedName`, read in a process of its own). Windows
+keeps each monitor's EDID in the registry and Linux, X11 or Wayland alike, in
+`/sys/class/drm`. `screeninfo` names a screen by a device path or a connector, which is no
+model, so a name is looked up and matched to the screen it belongs to.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def model_names(monitors: Sequence[Any]) -> list[str]:
     """One name per monitor, in its order, and "" where none could be read."""
     try:
         if sys.platform == "darwin":
-            return mac_names(len(monitors))
+            return mac_names(monitors)
         if sys.platform == "win32":
             held = windows_names(windows_monitors(), windows_registry())
             return [held.get(str(getattr(monitor, "name", "") or ""), "")
@@ -51,12 +51,11 @@ def model_names(monitors: Sequence[Any]) -> list[str]:
     return [""] * len(monitors)
 
 
-def mac_names(count: int) -> list[str]:
-    """In the order `get_mac_screens` lists them, which is `NSScreen.screens()`'s."""
-    import AppKit
+def mac_names(monitors: Sequence[Any]) -> list[str]:
+    """One name per monitor, matched by the display id each carries."""
+    from common.host import mac_screens
 
-    names = [str(screen.localizedName() or "") for screen in AppKit.NSScreen.screens()]
-    return (names + [""] * count)[:count]
+    return mac_screens.names_of([int(getattr(one, "id", 0)) for one in monitors])
 
 
 def drm_sources(root: Path = DRM_ROOT) -> list[Source]:
