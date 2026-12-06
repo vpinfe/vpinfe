@@ -249,6 +249,26 @@ class DeviceSendPlan(ApiModel):
 
     device_id: str
     mobile_settings: list[str]
+    profile_name: str
+    word: str
+    profile: str
+
+
+class DeviceProfileReading(ApiModel):
+    """What a VPX Mobile device says about its own VPX, read from it and never written.
+
+    `version` and `profile_name` are blank where the device did not say; `settings_read`
+    is false where its settings file could not be read at all. `word` is the profile name
+    this install's mobile settings files are named for, blank while sending them is off,
+    and `profile` is `same`, `other` or `none` for how the device's name compares to it.
+    """
+
+    device_id: str
+    version: str
+    profile_name: str
+    settings_read: bool
+    word: str
+    profile: str
 
 
 class InputActionRequest(ApiModel):

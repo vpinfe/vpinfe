@@ -24,11 +24,11 @@ class _Ask:
     """`ask_where` run with the devices, their answers and each dialog stood in for."""
 
     def __init__(self, devices: list[dict[str, Any]], answers: dict[str, dict[str, Any]],
-                 picks: dict[str, Any] | None = None, *, plan: list[str] | None = None,
+                 picks: dict[str, Any] | None = None, *, plan: dict[str, Any] | None = None,
                  answer: confirm.Answer = confirm.Answer.CONFIRM) -> None:
         self.which = AsyncMock(return_value=picks)
         self.confirm = AsyncMock(return_value=answer)
-        self.plan = plan or []
+        self.plan = plan or {}
         self.send = AsyncMock()
         self.devices = devices
         self.answers = answers
@@ -105,14 +105,35 @@ class TheConfirm(unittest.IsolatedAsyncioTestCase):
         ask.send.assert_not_awaited()
 
     async def test_a_game_with_a_mobile_settings_file_is_named_in_the_confirm(self) -> None:
-        ask = _Ask([TABLET], {"m1": ANSWERING}, plan=["g2"])
+        ask = _Ask([TABLET], {"m1": ANSWERING}, plan={"mobile_settings": ["g2"]})
         await ask.run()
 
         assert ask.confirm.await_args is not None
         kwargs = ask.confirm.await_args.kwargs
         self.assertEqual(kwargs["lines"], ["Beta"])
-        self.assertEqual(len(kwargs["detail"]), 2)
+        self.assertEqual(len(kwargs["detail"]), 3)
         self.assertTrue(kwargs["detail"][1])
+        self.assertFalse(kwargs["detail"][2])
+
+    async def test_a_device_on_the_same_profile_is_told_the_files_go_as_its_profile(self) -> None:
+        same = {"mobile_settings": ["g2"], "profile": "same", "profile_name": ".mobile",
+                "word": ".mobile"}
+        other = {**same, "profile": "other", "profile_name": ".cab"}
+        said = []
+        for plan in (same, other):
+            ask = _Ask([TABLET], {"m1": ANSWERING}, plan=plan)
+            await ask.run()
+            assert ask.confirm.await_args is not None
+            said.append(ask.confirm.await_args.kwargs["detail"])
+
+        self.assertNotEqual(said[0][1], said[1][1])
+        none = _Ask([TABLET], {"m1": ANSWERING}, plan={**other, "mobile_settings": []})
+        await none.run()
+        assert none.confirm.await_args is not None
+        self.assertFalse(none.confirm.await_args.kwargs["detail"][2])
+        self.assertFalse(said[0][2])
+        self.assertIn(".cab", said[1][2])
+        self.assertIn(".mobile", said[1][2])
 
     async def test_with_none_the_confirm_does_not_mention_them(self) -> None:
         ask = _Ask([TABLET], {"m1": ANSWERING})

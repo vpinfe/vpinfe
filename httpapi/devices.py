@@ -111,12 +111,22 @@ def send_games(device_id: str, response: Response,
     return models.JobResource(**jobs_api.resource(job))
 
 
+@router.get("/{device_id}/vpx", summary="What a VPX Mobile device says about its VPX",
+            dependencies=[requires(scopes.DEVICES_READ)])
+async def device_vpx(device_id: str) -> models.DeviceProfileReading:
+    """Its version and the Profile Name its settings name, asked of the device each time.
+    Read only: nothing is written to the device."""
+    return models.DeviceProfileReading.model_validate(
+        await run_in_threadpool(mobile_ops.profile_reading, device_id))
+
+
 @router.post("/{device_id}/games/plan", summary="What sending these games would do",
              dependencies=[requires(scopes.DEVICES_READ)])
 async def plan_send(device_id: str,
                     payload: models.DeviceSendRequest = Body(...)) -> models.DeviceSendPlan:
     """A read, though it is a POST for the body: which of the games would send a mobile
-    settings file, so a client can say so before it asks for the send."""
+    settings file, and whether the device reads it as its profile, so a client can say so
+    before it asks for the send."""
     return models.DeviceSendPlan.model_validate(
         await run_in_threadpool(mobile_ops.plan, device_id, payload.games,
                                 payload.everything))

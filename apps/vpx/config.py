@@ -215,6 +215,18 @@ ASIDE_MARKER = ".vpinfe-"
 _VERSION_FOLDER = re.compile(r"(\d+)\.(\d+)")
 
 
+def version_folder_of(said: str) -> str:
+    """The `major.minor` that a program's version text begins with, as `v10.9.0 Beta (Rev. 1)`
+    gives `10.9`, or "" where it does not begin with one."""
+    found = re.match(r"\s*v?(\d+)\.(\d+)", str(said or ""), re.IGNORECASE)
+    return f"{found[1]}.{found[2]}" if found else ""
+
+
+def is_version_folder(name: str) -> bool:
+    """Whether `name` is a preferences folder's name, such as `10.9`."""
+    return bool(_VERSION_FOLDER.fullmatch(str(name or "")))
+
+
 def _aside_of(path: Path) -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     return path.with_name(f"{path.name}{ASIDE_MARKER}{stamp}")
@@ -343,6 +355,11 @@ def settings_file(settings: Mapping[str, Any]) -> Path | None:
     if named:
         return Path(named).expanduser()
     return own_file(str(settings.get("bin_path") or ""))
+
+
+def profile_name_in(text: str) -> str:
+    """The `Global.ProfileName` that a settings file's text names, as written, or ""."""
+    return (vini.parse(text).value(PROFILE_KEY) or "").strip()
 
 
 def profile_of(settings: Mapping[str, Any]) -> str:

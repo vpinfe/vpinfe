@@ -48,6 +48,7 @@ def send(device_id: str, game_ids: Iterable[str], everything: bool = False,
     if heard["state"] != device_client.ANSWERING:
         raise mobile_transfer.DeviceUnreachableError(heard["reason"])
     chunk_bytes, word = _sending()
+    as_profile = bool(word) and _reads_word(device, word)
 
     def work(job: job_registry.Job) -> None:
         reporter = job.reporter()
@@ -66,6 +67,7 @@ def send(device_id: str, game_ids: Iterable[str], everything: bool = False,
             mobile_transfer.send(folder, device.address, device.port,
                                  chunk_bytes=chunk_bytes, everything=everything,
                                  settings=settings, mobile_word=word,
+                                 mobile_as_profile=as_profile,
                                  on_progress=reporting(index))
         sent = t("said.send_result", count=len(folders),
                  device=device.display_name or device_id)
@@ -76,22 +78,52 @@ def send(device_id: str, game_ids: Iterable[str], everything: bool = False,
 
 
 def plan(device_id: str, game_ids: Iterable[str], everything: bool = False) -> dict[str, Any]:
-    """Which of these games would send a mobile settings file, for a confirm to say so.
+    """Which of these games would send a mobile settings file, for a confirm to say so,
+    and whether the device reads that file as its own profile.
 
     The Manager cannot read a game folder, and the folder is where the answer is.
     """
-    device_ops.mobile_or_refuse(device_id)
+    device = device_ops.mobile_or_refuse(device_id)
     _chunk, word = _sending()
     ids = list(game_ids)
     mobile = [] if everything else [
         game_id for game_id in ids
         if export_bundle.mobile_settings_file(_folder_or_refuse(game_id), word)]
-    return {"device_id": device_id, "mobile_settings": mobile}
+    facts = _profile_facts(device, word) if word else {
+        "profile_name": "", "word": "", "profile": "none"}
+    return {"device_id": device_id, "mobile_settings": mobile, **facts}
+
+
+def profile_reading(device_id: str) -> dict[str, Any]:
+    """What the device says its VPX is and which profile it reads, asked of the device."""
+    device = device_ops.mobile_or_refuse(device_id)
+    _chunk, word = _sending()
+    return {"device_id": device_id, **_profile_facts(device, word)}
 
 
 def remove(device_id: str, name: str) -> None:
     device = device_ops.mobile_or_refuse(device_id)
     mobile_transfer.remove(name, device.address, device.port)
+
+
+def _profile_facts(device: Any, word: str) -> dict[str, Any]:
+    """The device's reading beside what this install's files are named for.
+
+    `profile` is `same` where the device reads the profile the word names, `other` where
+    it names a different one, and `none` where nothing is known, or no word is set.
+    """
+    read = mobile_transfer.read_device(device.address, device.port)
+    wanted = f".{word}" if word else ""
+    if not wanted or not read.profile_name:
+        profile = "none"
+    else:
+        profile = "same" if read.profile_name == wanted else "other"
+    return {"version": read.version, "profile_name": read.profile_name,
+            "settings_read": read.settings_read, "word": wanted, "profile": profile}
+
+
+def _reads_word(device: Any, word: str) -> bool:
+    return mobile_transfer.read_device(device.address, device.port).profile_name == f".{word}"
 
 
 def _sending() -> tuple[int, str]:

@@ -131,16 +131,23 @@ def _script_dmd_folders(game_dir: Path, chosen: str | None, folders: list[str]) 
 
 
 def mobile_settings_file(game_dir: Path, word: str, table: str | None = None) -> Path | None:
-    """`<table>.<word>.ini` where the folder has one, matched the way VPX matches names."""
+    """`<table>.<word>.ini` where the folder has one, matched the way VPX matches names.
+
+    Found among the table's profile files, so a file named for another table of the folder
+    is never taken for this one's.
+    """
+    from common.games.game_service import settings_companions
+
     chosen = choose_table(game_dir, table)
     if not word or not chosen:
         return None
     wanted = f"{Path(chosen).stem}.{word}.ini".lower()
     try:
-        return next((entry for entry in sorted(game_dir.iterdir())
-                     if entry.is_file() and entry.name.lower() == wanted), None)
+        beside = [entry for entry in sorted(game_dir.iterdir()) if entry.is_file()]
     except OSError:
         return None
+    return next((one for one in settings_companions(game_dir / chosen, beside)
+                 if one.name.lower() == wanted), None)
 
 
 # A VPXZ is opened by Visual Pinball's standalone build, which has no B2S Pro Server to
@@ -149,14 +156,16 @@ _BUNDLED_KINDS = tuple(kind for kind in VPX_ASSET_KINDS if kind.key != "b2spro")
 
 
 def bundle_paths(game_dir: Path, *, everything: bool = False, table: str | None = None,
-                 settings: bool = True, mobile_word: str = "") -> Iterator[tuple[Path, str]]:
+                 settings: bool = True, mobile_word: str = "",
+                 mobile_as_profile: bool = False) -> Iterator[tuple[Path, str]]:
     """(absolute path, folder-relative arcname) for everything the export holds.
 
     The .info is included here by name; writers call prune_info on its content
     rather than copying the file raw.
 
     The settings file VPX would read goes unless `settings` is False. A mobile copy named
-    by `mobile_word` goes in its place as `<table>.ini` whichever way `settings` is set.
+    by `mobile_word` goes in its place whichever way `settings` is set: as `<table>.ini`, or
+    under its own name where the device reads that profile (`mobile_as_profile`).
     Neither applies to `everything`, which is the folder as it is.
     """
     if everything:
@@ -214,4 +223,5 @@ def bundle_paths(game_dir: Path, *, everything: bool = False, table: str | None 
                 continue
             yield entry, name
     if mobile and chosen:
-        yield mobile, f"{Path(chosen).stem}.ini"
+        stem = Path(chosen).stem
+        yield mobile, f"{stem}.{mobile_word}.ini" if mobile_as_profile else f"{stem}.ini"

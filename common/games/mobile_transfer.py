@@ -3,6 +3,8 @@
 A phone or tablet running VPX Mobile is not an install: it has no library, no API and
 nothing to announce. What it has is a small web server, and this speaks to it.
 
+    GET  /info                                     its VPX version
+    GET  /download?q=<major.minor>/<its settings file>   for the Profile Name
     GET  /files                                    what is on it, top level
     POST /folder?q=<dir>                           make a folder
     POST /upload?q=<dir>&file=<n>&offset=&length=  one chunk of one file
@@ -28,9 +30,11 @@ import logging
 import os
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
+from apps.vpx.config import SETTINGS_FILE, is_version_folder, profile_name_in, version_folder_of
 from common.devices.device_client import PROBE_SECONDS, why_not
 from common.games import info_files
 from common.games.export_bundle import bundle_paths, prune_info
@@ -56,11 +60,49 @@ class DeviceUnreachableError(BlockedError):
     """The device did not answer. Its own words where it gave any."""
 
 
+@dataclass(frozen=True)
+class DeviceReading:
+    """What the device says about its own VPX.
+
+    Blank where it did not say: an older build has no `/info`, and a build that will not
+    serve its settings file is not one with no Profile Name, so `settings_read` tells the
+    two apart.
+    """
+
+    version: str = ""
+    profile_name: str = ""
+    settings_read: bool = False
+
+
+def read_device(host: str, port: int, *, timeout: float = PROBE_SECONDS) -> DeviceReading:
+    """The device's VPX version and Profile Name. Read only, and never raises: a question
+    that goes unanswered is a blank, which a caller treats as not known."""
+    version = ""
+    try:
+        said = json.loads(_ask(host, port, "GET", "/info", timeout=timeout, tries=1)
+                          .decode("utf-8"))
+        version = str(said.get("version") or "").strip() if isinstance(said, dict) else ""
+    except Exception:  # noqa: BLE001 - an older build has no /info
+        logger.debug("%s did not give its version", host, exc_info=True)
+    folder = version_folder_of(version)
+    if not folder:
+        return DeviceReading(version=version)
+    try:
+        text = _ask(host, port, "GET", f"/download?q={quote(f'{folder}/{SETTINGS_FILE}', safe='')}",
+                    timeout=timeout, tries=1).decode("utf-8", errors="replace")
+    except Exception:  # noqa: BLE001 - a settings file not served is not one without a name
+        logger.debug("%s did not give its settings", host, exc_info=True)
+        return DeviceReading(version=version)
+    return DeviceReading(version=version, profile_name=profile_name_in(text),
+                         settings_read=True)
+
+
 def carried(host: str, port: int, *, timeout: float = PROBE_SECONDS) -> list[str]:
     """The folder names the device holds, sorted.
 
     Folders only: a file at the top level is not a game, and reporting one as though it
-    were would offer a delete that does nothing. Asked once: the retries in `_ask` are for
+    were would offer a delete that does nothing. The device's own preferences folder,
+    named for its version, is not a game either. Asked once: the retries in `_ask` are for
     a chunk dropped mid-transfer.
     """
     body = _ask(host, port, "GET", "/files", timeout=timeout, tries=1)
@@ -69,7 +111,8 @@ def carried(host: str, port: int, *, timeout: float = PROBE_SECONDS) -> list[str
     except ValueError as exc:
         raise DeviceUnreachableError(t("device.reason.unreadable")) from exc
     return sorted(str(one.get("name") or "") for one in found
-                  if isinstance(one, dict) and one.get("isDir") and one.get("name"))
+                  if isinstance(one, dict) and one.get("isDir") and one.get("name")
+                  and not is_version_folder(str(one["name"])))
 
 
 def send(game_dir: Path, host: str, port: int, *,
@@ -77,6 +120,7 @@ def send(game_dir: Path, host: str, port: int, *,
          everything: bool = False,
          settings: bool = False,
          mobile_word: str = "",
+         mobile_as_profile: bool = False,
          on_progress: Progress | None = None) -> int:
     """Put one game folder on the device, and say how many files it took.
 
@@ -85,7 +129,8 @@ def send(game_dir: Path, host: str, port: int, *,
     the top level where the device would try to read them.
     """
     contents = list(bundle_paths(game_dir, everything=everything, settings=settings,
-                                 mobile_word=mobile_word))
+                                 mobile_word=mobile_word,
+                                 mobile_as_profile=mobile_as_profile))
     if not contents:
         raise ValueError(t("error.devices.nothing_sendable", game=game_dir.name))
 
