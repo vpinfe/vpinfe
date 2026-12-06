@@ -27,6 +27,8 @@ class _Device(BaseHTTPRequestHandler):
     folders: dict[str, dict[str, bytearray]] = {}
     refreshed = 0
     refuse = ""
+    version: str | None = None
+    settings: str | None = None
 
     def log_message(self, *_args) -> None:
         pass
@@ -41,7 +43,13 @@ class _Device(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802 - the base class names it
-        if urlparse(self.path).path != "/files":
+        where = urlparse(self.path).path
+        if where == "/info" and _Device.version is not None:
+            return self._done(body=json.dumps({"version": _Device.version}).encode())
+        if (where == "/download" and self._query().get("q") == "10.9/VPinballX.ini"
+                and _Device.settings is not None):
+            return self._done(body=_Device.settings.encode())
+        if where != "/files":
             return self._done(404)
         listing = [{"name": name, "isDir": True} for name in _Device.folders]
         listing.append({"name": "notes.txt", "isDir": False})
@@ -79,6 +87,8 @@ class MobileTransferTests(unittest.TestCase):
         _Device.folders = {}
         _Device.refreshed = 0
         _Device.refuse = ""
+        _Device.version = None
+        _Device.settings = None
         self.server = HTTPServer(("127.0.0.1", 0), _Device)
         host, port = self.server.server_address[:2]
         self.host, self.port = str(host), int(port)
@@ -163,6 +173,13 @@ class MobileTransferTests(unittest.TestCase):
         self.assertEqual(mobile_transfer.carried(self.host, self.port),
                          ["Alpha (Bally 1991)"])
 
+    def test_the_devices_own_preferences_folder_is_not_a_game(self) -> None:
+        _Device.folders["10.9"] = {}
+        self._send()
+
+        self.assertEqual(mobile_transfer.carried(self.host, self.port),
+                         ["Alpha (Bally 1991)"])
+
     def test_removing_takes_it_off(self) -> None:
         self._send()
 
@@ -226,6 +243,48 @@ class MobileTransferTests(unittest.TestCase):
         held = _Device.folders["Alpha (Bally 1991)"]
         self.assertEqual(bytes(held["Alpha.ini"]), b"for mobile")
         self.assertNotIn("Alpha.mobile.ini", held)
+
+    def test_a_mobile_settings_file_keeps_its_name_on_a_device_reading_that_profile(self) -> None:
+        (self.game / "Alpha.ini").write_text("own", encoding="utf-8")
+        (self.game / "Alpha.mobile.ini").write_text("for mobile", encoding="utf-8")
+
+        self._send(mobile_word="mobile", mobile_as_profile=True)
+
+        held = _Device.folders["Alpha (Bally 1991)"]
+        self.assertEqual(bytes(held["Alpha.mobile.ini"]), b"for mobile")
+        self.assertNotIn("Alpha.ini", held)
+
+    def test_the_profile_name_is_read_from_the_devices_settings(self) -> None:
+        _Device.version = "v10.9.0 Beta (Rev. 7233, git 1a2b3c)"
+        _Device.settings = "[Version]\nVPinball=1\n\n[Global]\nProfileName=.mobile\n"
+
+        read = mobile_transfer.read_device(self.host, self.port)
+
+        self.assertEqual((read.version, read.profile_name, read.settings_read),
+                         ("v10.9.0 Beta (Rev. 7233, git 1a2b3c)", ".mobile", True))
+
+    def test_a_device_with_no_profile_name_is_read_as_having_none(self) -> None:
+        _Device.version = "v10.9.0 Beta (Rev. 7233, git 1a2b3c)"
+        _Device.settings = "[Global]\nProfileName=\n"
+
+        read = mobile_transfer.read_device(self.host, self.port)
+
+        self.assertEqual((read.profile_name, read.settings_read), ("", True))
+
+    def test_a_device_whose_version_cannot_be_read_is_not_asked_for_its_settings(self) -> None:
+        _Device.version = "unknown build"
+        _Device.settings = "[Global]\nProfileName=.mobile\n"
+
+        read = mobile_transfer.read_device(self.host, self.port)
+
+        self.assertEqual((read.profile_name, read.settings_read), ("", False))
+
+    def test_a_device_that_serves_neither_is_not_known_and_nothing_is_written(self) -> None:
+        read = mobile_transfer.read_device(self.host, self.port)
+
+        self.assertEqual((read.version, read.profile_name, read.settings_read),
+                         ("", "", False))
+        self.assertEqual(_Device.folders, {})
 
     def test_a_game_with_nothing_to_send_is_refused_before_anything_is_made(self) -> None:
         """Otherwise an empty folder appears on the device and reads as a broken game."""

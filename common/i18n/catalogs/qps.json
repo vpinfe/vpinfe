@@ -619,9 +619,9 @@
   "config.automatic.update_game_details.label": "Ûþđàţè Ĝàɱè Đèţàîŀš",
   "config.vpxmobile.chunk_size.description": "Ƒîŀèš ĝö àçřöšš îñ þîèçèš ţĥîš šîžè; ŀöŵèř îţ îƒ šèñđš ƒàîŀ öñ à ŵèàķ çöññèçţîöñ",
   "config.vpxmobile.chunk_size.label": "Çĥûñķ Šîžè",
-  "config.vpxmobile.config_mask.description": "Ţĥè ŵöřđ ţĥàţ ɱàřķš à šèţţîñĝš ƒîŀè ɱàđè ƒöř ţĥè đèṽîçè. Çöþý à ţàƀŀè'š šèţţîñĝš ƒîŀè, àđđ ţĥè ŵöřđ ƀèƒöřè .îñî, àñđ ţĥè đèṽîçè ĝèţš ţĥàţ çöþý.",
+  "config.vpxmobile.config_mask.description": "Ţĥè ŵöřđ ţĥàţ ɱàřķš à šèţţîñĝš ƒîŀè ɱàđè ƒöř ţĥè đèṽîçè, àđđèđ ƀèƒöřè .îñî öñ à çöþý öƒ à ţàƀŀè'š ƒîŀè. Öñ ṼÞẊ 10.9, à đöţ àñđ ţĥîš ŵöřđ îš ţĥè Þřöƒîŀè Ñàɱè.",
   "config.vpxmobile.config_mask.label": "Ḿöƀîŀè ÎÑÎ Ŵöřđ",
-  "config.vpxmobile.send_masked_config.description": "Ŵĥèřè à ĝàɱè ĥàš à šèţţîñĝš ƒîŀè ɱàđè ƒöř ɱöƀîŀè đèṽîçèš, ñàɱèđ ŵîţĥ ţĥè ŵöřđ ƀèŀöŵ, ţĥàţ ƒîŀè îš šèñţ ţö ţĥè đèṽîçè îñšţèàđ öƒ îţš öŵñ šèţţîñĝš",
+  "config.vpxmobile.send_masked_config.description": "Šèñđ à ĝàɱè'š ɱöƀîŀè šèţţîñĝš ƒîŀè. À đèṽîçè ŵĥöšè Þřöƒîŀè Ñàɱè îš à đöţ àñđ ţĥè ŵöřđ ƀèŀöŵ ĝèţš îţ àš ñàɱèđ, àñý öţĥèř îñ þŀàçè öƒ îţš šèţţîñĝš.",
   "config.vpxmobile.send_masked_config.label": "Šèñđ Ḿöƀîŀè Šèţţîñĝš",
   "config.windows.backglass.override.description": "Þöšîţîöñ àñđ šîžè ƒöř ţĥîš ŵîñđöŵ, àš ẋ,ý,ŵîđţĥ,ĥèîĝĥţ. Èɱþţý ɱèàñš ñö öṽèřřîđè.",
   "config.windows.backglass.override.label": "Ŵîñđöŵ Öṽèřřîđè",
@@ -2105,6 +2105,9 @@
   "manager.devices.update_staged": "Ûþđàţè šţàĝèđ. {name} îš řèšţàřţîñĝ ţö àþþŀý îţ.",
   "manager.devices.features.help": "Ŵĥàţ ţĥàţ đèṽîçè îš ƒöř",
   "manager.devices.features_note": "Ţûřñèđ öñ îñ ţĥîš đèṽîçè'š Šèţţîñĝš",
+  "manager.devices.version_of_vpx": "ṼÞẊ Ṽèřšîöñ",
+  "manager.devices.profile_name": "Þřöƒîŀè Ñàɱè",
+  "manager.devices.profile_differs": "Ţĥîš đèṽîçè řèàđš {device}, ñöţ {word}, šö ɱöƀîŀè ƒîŀèš řèþŀàçè îţš šèţţîñĝš",
   "manager.devices.answering_view.help": "Ŵĥàţ îš šŵîţçĥèđ öñ àñđ řèàçĥàƀŀè řîĝĥţ ñöŵ",
   "manager.devices.state.help": "Ŵĥèţĥèř îţ àñšŵèřèđ ŵĥèñ ţĥîš đèṽîçè ŀàšţ àšķèđ",
   "manager.devices.why_not.non_release": "Ţĥîš ṽèřšîöñ ŵàš ñöţ þûƀŀîšĥèđ àš à řèŀèàšè, šö ţĥèřè îš ñöţĥîñĝ ñèŵèř ţö ûþđàţè ţö.",
@@ -4378,6 +4381,11 @@
     "one": "Ţĥîš ĝàɱè'š ɱöƀîŀè šèţţîñĝš ƒîŀè řèþŀàçèš ţĥè đèṽîçè'š",
     "other": "{count:n} öƒ ţĥèɱ šèñđ à ɱöƀîŀè šèţţîñĝš ƒîŀè, řèþŀàçîñĝ ţĥè đèṽîçè'š"
   },
+  "manager.send_to_device.profile_settings": {
+    "one": "Ţĥîš ĝàɱè'š ɱöƀîŀè šèţţîñĝš ƒîŀè ĝöèš àçřöšš àš ţĥè þřöƒîŀè ţĥè đèṽîçè řèàđš",
+    "other": "{count:n} öƒ ţĥèɱ šèñđ à ɱöƀîŀè šèţţîñĝš ƒîŀè àš ţĥè þřöƒîŀè ţĥè đèṽîçè řèàđš"
+  },
+  "manager.send_to_device.profile_differs": "Ţĥîš đèṽîçè řèàđš {device}, ñöţ {word}, šö ɱöƀîŀè ƒîŀèš řèþŀàçè îţš šèţţîñĝš",
   "manager.send_to_device.send_detail": "Ţĥè ţàƀŀè, îţš ƀàçķĝŀàšš àñđ ŘÖḾ ĝö àçřöšš. Šèţţîñĝš àñđ ɱèđîà šţàý ĥèřè.",
   "manager.send_to_device.with_settings": "Šèñđ ŵîţĥ Šèţţîñĝš",
   "manager.settings.already_date": "Àŀřèàđý ûþ ţö đàţè",

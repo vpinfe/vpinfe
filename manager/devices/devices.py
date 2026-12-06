@@ -1403,6 +1403,32 @@ async def _identity_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
     rows_out.append((t("manager.devices.features"), _feature_chips(device.get("features"))))
     if device.get("features"):
         rows_out.append(panel.note(t("manager.devices.features_note")))
+    if is_phone(context):
+        rows_out += await _vpx_rows(context)
+    return rows_out
+
+
+async def _vpx_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
+    """What a VPX Mobile device says about its own VPX: its version and the Profile Name
+    in its settings, read from it each visit. A device that is not answering is not asked,
+    so the page does not wait out the request, and Try again asks it afresh."""
+    said: dict[str, Any] = {}
+    if not away(context):
+        try:
+            said = await offload.io(ApiClient().device_vpx,
+                                    str(_of(context).get("device_id") or ""))
+        except Exception:  # noqa: BLE001 - what is not known is shown as not reported
+            said = {}
+    name = str(said.get("profile_name") or "")
+    unread = not said.get("settings_read")
+    rows_out: list[tuple[Any, Any]] = [
+        (t("manager.devices.version_of_vpx"),
+         str(said.get("version") or "") or t("manager.devices.not_reported")),
+        (t("manager.devices.profile_name"),
+         name or t("manager.devices.not_reported" if unread else "word.none"))]
+    if said.get("profile") == "other":
+        rows_out.append(panel.note(t("manager.devices.profile_differs",
+                                     device=name, word=str(said.get("word") or ""))))
     return rows_out
 
 

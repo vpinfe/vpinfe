@@ -619,9 +619,9 @@
   "config.automatic.update_game_details.label": "Update Game Details",
   "config.vpxmobile.chunk_size.description": "Files go across in pieces this size; lower it if sends fail on a weak connection",
   "config.vpxmobile.chunk_size.label": "Chunk Size",
-  "config.vpxmobile.config_mask.description": "The word that marks a settings file made for the device. Copy a table's settings file, add the word before .ini, and the device gets that copy.",
+  "config.vpxmobile.config_mask.description": "The word that marks a settings file made for the device, added before .ini on a copy of a table's file. On VPX 10.9, a dot and this word is the Profile Name.",
   "config.vpxmobile.config_mask.label": "Mobile INI Word",
-  "config.vpxmobile.send_masked_config.description": "Where a game has a settings file made for mobile devices, named with the word below, that file is sent to the device instead of its own settings",
+  "config.vpxmobile.send_masked_config.description": "Send a game's mobile settings file. A device whose Profile Name is a dot and the word below gets it as named, any other in place of its settings.",
   "config.vpxmobile.send_masked_config.label": "Send Mobile Settings",
   "config.windows.backglass.override.description": "Position and size for this window, as x,y,width,height. Empty means no override.",
   "config.windows.backglass.override.label": "Window Override",
@@ -2105,6 +2105,9 @@
   "manager.devices.update_staged": "Update staged. {name} is restarting to apply it.",
   "manager.devices.features.help": "What that device is for",
   "manager.devices.features_note": "Turned on in this device's Settings",
+  "manager.devices.version_of_vpx": "VPX Version",
+  "manager.devices.profile_name": "Profile Name",
+  "manager.devices.profile_differs": "This device reads {device}, not {word}, so mobile files replace its settings",
   "manager.devices.answering_view.help": "What is switched on and reachable right now",
   "manager.devices.state.help": "Whether it answered when this device last asked",
   "manager.devices.why_not.non_release": "This version was not published as a release, so there is nothing newer to update to.",
@@ -4378,6 +4381,11 @@
     "one": "This game's mobile settings file replaces the device's",
     "other": "{count:n} of them send a mobile settings file, replacing the device's"
   },
+  "manager.send_to_device.profile_settings": {
+    "one": "This game's mobile settings file goes across as the profile the device reads",
+    "other": "{count:n} of them send a mobile settings file as the profile the device reads"
+  },
+  "manager.send_to_device.profile_differs": "This device reads {device}, not {word}, so mobile files replace its settings",
   "manager.send_to_device.send_detail": "The table, its backglass and ROM go across. Settings and media stay here.",
   "manager.send_to_device.with_settings": "Send with Settings",
   "manager.settings.already_date": "Already up to date",

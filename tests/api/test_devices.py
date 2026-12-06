@@ -346,6 +346,81 @@ class DeviceRegistryApiTests(TempTree):
         self.assertTrue(sent.call_args.kwargs["settings"])
         self.assertEqual(sent.call_args.kwargs["mobile_word"], "mobile")
 
+    def _reading(self, version: str, profile_name: str) -> Any:
+        return patch.object(
+            mobile_ops.mobile_transfer, "read_device",
+            return_value=mobile_ops.mobile_transfer.DeviceReading(
+                version=version, profile_name=profile_name, settings_read=True))
+
+    def test_the_vpx_route_gives_the_version_and_the_profile_beside_the_word(self) -> None:
+        added = self._list_mobile("iPad", "192.0.2.7")
+        for read, profile in ((".mobile", "same"), (".cab", "other"), ("", "none")):
+            with self._sending_config(send_masked_config="true", config_mask="mobile"), \
+                    self._reading("10.9.0", read):
+                body = self.client.get(f"/devices/{added['device_id']}/vpx").json()
+
+            self.assertEqual((body["version"], body["profile_name"], body["profile"]),
+                             ("10.9.0", read, profile), read)
+            self.assertEqual(body["word"], ".mobile")
+
+    def test_no_word_means_no_comparison(self) -> None:
+        added = self._list_mobile("iPad", "192.0.2.7")
+        with self._sending_config(config_mask="mobile"), self._reading("10.9.0", ".mobile"):
+            body = self.client.get(f"/devices/{added['device_id']}/vpx").json()
+
+        self.assertEqual((body["word"], body["profile"]), ("", "none"))
+
+    def test_the_plan_carries_the_comparison(self) -> None:
+        added = self._list_mobile("iPad", "192.0.2.7")
+        folder = self.root / "Alpha"
+        folder.mkdir()
+        (folder / "Alpha.vpx").write_bytes(b"vpx")
+        with self._sending_config(send_masked_config="true", config_mask="mobile"), \
+                self._reading("10.9.0", ".cab"), \
+                patch.object(mobile_ops.game_repository, "game_folder", return_value=folder):
+            body = self.client.post(f"/devices/{added['device_id']}/games/plan",
+                                    json={"games": ["g1"]}).json()
+
+        self.assertEqual((body["profile"], body["profile_name"], body["word"]),
+                         ("other", ".cab", ".mobile"))
+
+    def test_the_plan_does_not_ask_the_device_while_the_switch_is_off(self) -> None:
+        added = self._list_mobile("iPad", "192.0.2.7")
+        folder = self.root / "Alpha"
+        folder.mkdir()
+        (folder / "Alpha.vpx").write_bytes(b"vpx")
+        with self._sending_config(config_mask="mobile"), \
+                patch.object(mobile_ops.mobile_transfer, "read_device") as asked, \
+                patch.object(mobile_ops.game_repository, "game_folder", return_value=folder):
+            body = self.client.post(f"/devices/{added['device_id']}/games/plan",
+                                    json={"games": ["g1"]}).json()
+
+        asked.assert_not_called()
+        self.assertEqual(body["profile"], "none")
+
+    def _sent_as_profile(self, read: str) -> Any:
+        added = self._list_mobile("iPad", "192.0.2.7")
+        submit = Mock(return_value=jobs.Job(id="j1", kind="device_send"))
+        sent = Mock()
+        with self._sending_config(send_masked_config="true", config_mask="mobile"), \
+                self._reading("10.9.0", read), \
+                patch.object(device_client, "probe",
+                             return_value={"state": device_client.ANSWERING, "reason": ""}), \
+                patch.object(mobile_ops.game_repository, "game_folder",
+                             return_value=self.root / "Alpha"), \
+                patch.object(mobile_ops.job_registry, "submit", submit), \
+                patch.object(mobile_ops.mobile_transfer, "send", sent):
+            self.client.post(f"/devices/{added['device_id']}/games", json={"games": ["g1"]})
+            submit.call_args.args[1](Mock())
+        return sent.call_args.kwargs["mobile_as_profile"]
+
+    def test_a_device_on_the_same_profile_is_sent_the_file_under_its_own_name(self) -> None:
+        self.assertIs(self._sent_as_profile(".mobile"), True)
+
+    def test_every_other_reading_falls_back_to_the_swap(self) -> None:
+        for read in (".cab", ""):
+            self.assertIs(self._sent_as_profile(read), False, read)
+
     def test_what_a_device_carries_says_which_library_game_each_folder_is(self) -> None:
         added = self._list_mobile("iPad", "192.0.2.7")
         game = Mock(game_dir_name="Alpha (Bally 1991)")

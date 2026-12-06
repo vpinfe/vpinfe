@@ -131,6 +131,45 @@ class DetailGroupsTests(unittest.TestCase):
         self.assertEqual(rows["Name"], "basement cab")
 
 
+class PhoneVpxRowsTests(unittest.TestCase):
+    def _rows(self, said: object) -> list:
+        context = _context("m1", kind="vpx_mobile")
+        client = mock.MagicMock()
+        if isinstance(said, Exception):
+            client.device_vpx.side_effect = said
+        else:
+            client.device_vpx.return_value = said
+        with mock.patch.object(devices, "ApiClient", return_value=client):
+            return asyncio.run(devices._vpx_rows(context))
+
+    def test_the_version_and_the_profile_name_are_read_from_the_device(self) -> None:
+        rows = dict(self._rows({"version": "10.9.0", "profile_name": ".mobile",
+                                "settings_read": True, "profile": "same"}))
+
+        self.assertEqual(rows, {"VPX Version": "10.9.0", "Profile Name": ".mobile"})
+
+    def test_a_different_profile_adds_a_note_naming_both(self) -> None:
+        said = []
+        with mock.patch.object(panel, "note", side_effect=lambda text: said.append(text)):
+            self._rows({"version": "10.9.0", "profile_name": ".cab", "word": ".mobile",
+                        "settings_read": True, "profile": "other"})
+
+        self.assertEqual(len(said), 1)
+        self.assertIn(".cab", said[0])
+        self.assertIn(".mobile", said[0])
+
+    def test_a_device_with_no_profile_name_says_none(self) -> None:
+        rows = dict(self._rows({"version": "10.8", "profile_name": "",
+                                "settings_read": True, "profile": "none"}))
+
+        self.assertEqual(rows["Profile Name"], "None")
+
+    def test_a_device_that_cannot_be_asked_says_not_reported(self) -> None:
+        rows = dict(self._rows(RuntimeError("down")))
+
+        self.assertEqual(rows, {"VPX Version": "Not reported", "Profile Name": "Not reported"})
+
+
 class GridRowTests(unittest.TestCase):
     def test_a_row_holds_the_version_the_probe_reported(self) -> None:
         found = [{"device_id": OTHER, "kind": "vpinfe", "display_name": "cab"}]

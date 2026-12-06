@@ -143,6 +143,9 @@ BASELINE: dict[str, int] = {
     "manager/workbench/launcher.py": 7,
     "manager/workbench/selection_marks.py": 5,
     "common/games/marks_ops.py": 4,
+    # The device's own settings file is the one thing a send asks of it: its name and the
+    # reader of its Profile Name are one import.
+    "common/games/mobile_transfer.py": 1,
     # The score file a table's own script names: the table's script is the subject.
     "common/games/em_scores.py": 2,
     "httpapi/core_capabilities.py": 5,

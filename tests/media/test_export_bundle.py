@@ -301,6 +301,29 @@ class SettingsFileTests(unittest.TestCase):
                              "[Player]\nmobile=1")
         self.assertNotIn(f"{stem}.mobile.ini", sent, "the word is not part of the sent name")
 
+    def test_a_mobile_copy_keeps_its_own_name_for_a_device_that_reads_that_profile(self) -> None:
+        stem = Path(CHOSEN).stem
+        with TemporaryDirectory() as tmp:
+            root = self._with_mobile(tmp)
+            sent = {arcname: path for path, arcname in
+                    bundle_paths(root, settings=True, mobile_word="mobile",
+                                 mobile_as_profile=True)}
+
+            self.assertEqual(sent[f"{stem}.mobile.ini"].read_text(encoding="utf-8"),
+                             "[Player]\nmobile=1")
+        self.assertNotIn(f"{stem}.ini", sent, "the plain file would be read beside it")
+
+    def test_a_profile_file_of_another_table_in_the_folder_is_not_this_tables(self) -> None:
+        stem = Path(CHOSEN).stem
+        with TemporaryDirectory() as tmp:
+            root = _library(tmp)
+            (root / f"{stem}.mobile.vpx").write_bytes(b"another table")
+            (root / f"{stem}.mobile.ini").write_text("[Player]", encoding="utf-8")
+            names = self._names(root, settings=False, mobile_word="mobile",
+                                mobile_as_profile=True)
+
+        self.assertNotIn(f"{stem}.mobile.ini", names)
+
     def test_a_mobile_copy_wins_over_the_settings_file_even_when_that_is_asked_for(self) -> None:
         stem = Path(CHOSEN).stem
         with TemporaryDirectory() as tmp:
