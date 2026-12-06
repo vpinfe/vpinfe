@@ -17,3 +17,5 @@ zeroconf==0.151.3
 jeepney==0.9.0
 # FastAPI 0.165 calls opentelemetry-api 1.46 in a way it refuses, so every API request fails.
 opentelemetry-api==1.45.3
+pyobjc-framework-GameController==12.2.2; sys_platform == "darwin"
+pyobjc-framework-WebKit==12.2.2; sys_platform == "darwin"

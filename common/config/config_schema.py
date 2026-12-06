@@ -484,6 +484,19 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             legacy=(),
         ),
     ),
+    # Which engine draws the frontend's windows. Read only on a Mac; every other system
+    # draws them with Chrome.
+    *in_section(
+        "browser",
+        ConfigOption(
+            "engine",
+            applies=APPLIES_WINDOWS,
+            type="choice",
+            default="webkit",
+            choices=("webkit", "chromium"),
+            as_buttons=True,
+        ),
+    ),
     # The browser the frontend runs in.
     *in_section(
         "chromium",

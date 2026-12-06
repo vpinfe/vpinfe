@@ -21,6 +21,7 @@ from common.capture.adapters import output_of, wlr
 from common.config import paths
 from common.config.config_access import SettingsConfig, cfg_get
 from common.i18n import t
+from frontend import webkit_manager
 from frontend.chromium_manager import ChromiumManager
 
 logger = logging.getLogger("vpinfe.frontend.screen_numbers")
@@ -243,7 +244,7 @@ def show(screens: Sequence[Any], seconds: float = SECONDS,
     if not _showing.acquire(blocking=False):
         return
     try:
-        manager = ChromiumManager()
+        manager = webkit_manager.make_manager()
         compositor = window_commands()
         before = focused(compositor)
         try:

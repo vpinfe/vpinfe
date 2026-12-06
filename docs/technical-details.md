@@ -87,6 +87,12 @@ Runtime state written by VPinFE, not shown as a setting.
 | `on_exit` | text |  | Run after every table. They run whenever the ones above ran, even if the table never started. |
 | `start_required` | bool | `false` | On, a command that fails before a table starts stops it launching. Off, the failure is noted and the table starts anyway. |
 
+### `browser`
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `engine` | choice (webkit, chromium) | `webkit` | WebKit is the recommended engine for macOS |
+
 ### `chromium`
 
 | Key | Type | Default | Description |
@@ -94,7 +100,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `path` | string |  | The browser the frontend's windows open in |
 | `defaults` | bool | `true` | Full screen, autoplay, no Chrome prompts. Off leaves only what positions a window. |
 | `options_exclude` | text |  | Built-in options to drop, named without their value |
-| `options` | text |  | Added after the defaults. Where one sets the same option, yours is used. For example, --ozone-platform=x11. |
+| `options` | text |  | Added after the defaults. Where one sets the same option, yours is used. A wrong option can stop the browser starting. For example, --ozone-platform=x11. |
 
 ### `manager`
 

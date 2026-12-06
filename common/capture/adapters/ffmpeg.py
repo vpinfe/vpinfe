@@ -410,6 +410,9 @@ def screen_recording_allowed() -> bool:
 class MacAdapter(FfmpegAdapter):
     id = commands.AVFOUNDATION
 
+    # Two `avfoundation` screen grabs running together never return, so stills are taken in turn.
+    one_still_at_a_time = True
+
     def __init__(self, displays: Callable[[], Sequence[MacDisplay]] = mac_displays,
                  allowed: Callable[[], bool] = screen_recording_allowed) -> None:
         self._displays = displays

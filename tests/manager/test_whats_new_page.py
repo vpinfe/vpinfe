@@ -138,7 +138,7 @@ class FilesConvertIsForTests(unittest.TestCase):
                          wont_play.text)
         self.assertEqual(["Browser Settings", "Convert Videos"],
                          [label for label, _ in wont_play.actions])
-        self.assertEqual({"settings_page": "frontend.chromium"}, wont_play.actions[0][1].keys)
+        self.assertEqual({"settings_page": "frontend.browser"}, wont_play.actions[0][1].keys)
         self.assertEqual(needs.wont_play_opens(), wont_play.actions[1][1])
         self.assertEqual("3 files are in formats VPinFE can't use. Convert them.",
                          unsupported.text)

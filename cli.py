@@ -87,9 +87,9 @@ def gamepadtest():
     from common.config.config_access import NetworkConfig
     from frontend import lifecycle_host
     from frontend.api import API
-    from frontend.chromium_manager import ChromiumManager
     from frontend.device_channel import DeviceChannel
     from frontend.theme_routes import register
+    from frontend.webkit_manager import make_manager
 
     mount_points = {
         '/core/': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend', 'static'),
@@ -111,7 +111,7 @@ def gamepadtest():
 
     monitors = get_monitors()
     ws_bridge = DeviceChannel(port=ws_port)
-    chromium = ChromiumManager()
+    chromium = make_manager(config_store)
     api = API(
         ini_config=config_store,
         window_name="gamepad",

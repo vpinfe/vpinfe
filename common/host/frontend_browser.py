@@ -107,9 +107,18 @@ def _browser_name(brands: Any, user_agent: str) -> str:
         return f"{chosen[0]} {chosen[1]}".strip()
     found = re.search(r"(Edg|Chrome|Chromium)/(\d+)", user_agent or "")
     if not found:
-        return ""
+        return _webkit_name(user_agent or "")
     name = {"Edg": "Microsoft Edge"}.get(found.group(1), "Chromium")
     return f"{name} {found.group(2)}"
+
+
+def _webkit_name(user_agent: str) -> str:
+    """"WebKit, macOS 27.2" for the engine that comes with macOS. Named by the system's
+    version because the user agent of a web view carries a WebKit number that never moves."""
+    if "AppleWebKit/" not in user_agent:
+        return ""
+    version = ".".join(platform.mac_ver()[0].split(".")[:2])
+    return f"WebKit, macOS {version}" if version else "WebKit"
 
 
 RENDERER_CHARS = 120
@@ -199,6 +208,12 @@ def _google_chrome() -> str:
     return device_client.local().google_chrome_path() or ""
 
 
+def _webkit() -> bool:
+    from common.devices import browser_engine
+
+    return browser_engine.in_use() == browser_engine.WEBKIT
+
+
 def _read() -> dict[str, Any] | None:
     try:
         held = json.loads(paths.FRONTEND_BROWSER_PATH.read_text(encoding="utf-8"))
@@ -224,12 +239,13 @@ def state_of(formats: dict[str, bool | None]) -> str:
 
 
 def fix_for(state: str, *, system: str, bundled: bool, in_use: str,
-            chrome: str) -> Fix | None:
+            chrome: str, webkit: bool = False) -> Fix | None:
     """What to do about a state, on this OS, with this browser. Mirrors the order
-    `get_chromium_path` finds a browser in, so a change there changes this."""
+    `get_chromium_path` finds a browser in, so a change there changes this. WebKit has no
+    fix: installing Chrome would change nothing about the engine in use."""
     if state == NO_BROWSER:
         return Fix("frontend_browser.fix.no_browser")
-    if state not in (NO_H264, NO_VIDEO):
+    if state not in (NO_H264, NO_VIDEO) or webkit:
         return None
     if chrome and os.path.realpath(chrome) != os.path.realpath(in_use or "."):
         return Fix("frontend_browser.fix.use_chrome", USE_CHROME, chrome)
@@ -340,7 +356,7 @@ def current(held: dict[str, Any] | None = None) -> dict[str, Any]:
         state = state_of(held.get("formats") or {})
     formats = {one.id: (held or {}).get("formats", {}).get(one.id) for one in FORMATS}
     fix = fix_for(state, system=platform.system(), bundled=bundled, in_use=path,
-                  chrome=_google_chrome())
+                  chrome=_google_chrome(), webkit=_webkit())
     return {
         "state": state,
         "browser": str((held or {}).get("browser") or ""),
@@ -349,6 +365,7 @@ def current(held: dict[str, Any] | None = None) -> dict[str, Any]:
         "default_path": default_path,
         "default_bundled": default_bundled,
         "variant": _variant(),
+        "system": platform.system(),
         "formats": formats,
         "plays": [one.name for one in FORMATS if formats[one.id]],
         "does_not_play": [one.name for one in FORMATS if formats[one.id] is False],

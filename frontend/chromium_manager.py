@@ -781,6 +781,9 @@ class ChromiumManager:
         except Exception:
             logger.exception("macOS re-activation failed")
 
+    def table_started(self, pid: int) -> None:
+        """A table's process is up. Chromium's windows have nothing to do about it."""
+
     def give_controller_keyboard(self) -> bool:
         """Windows: after the table has gone, give the controller window the keyboard when
         some other window was next in line. Does nothing when the controller already has it."""

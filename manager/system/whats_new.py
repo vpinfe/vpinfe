@@ -76,7 +76,7 @@ def lines(found: overview_needs.Unplayable) -> list[Line]:
             t("manager.whats_new.wont_play", count=len(found.wont_play),
               devices=", ".join(found.devices)),
             (*(((t("manager.whats_new.browser_settings"),
-                 overview_needs.Opens("settings", keys={"settings_page": "frontend.chromium"})),)
+                 overview_needs.Opens("settings", keys={"settings_page": "frontend.browser"})),)
                if found.here else ()),
              (t("manager.whats_new.convert_videos"), overview_needs.wont_play_opens()))))
     if found.unsupported:

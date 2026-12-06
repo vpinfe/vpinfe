@@ -155,6 +155,21 @@ class LifecycleTests(LaunchTests):
 
         self.assertEqual(seen, ["launched"])
 
+    def test_the_table_running_names_the_program_that_runs_it(self) -> None:
+        """A Mac window host follows the table's windows by its process."""
+        seen = []
+        events.subscribe(events.TABLE_LAUNCHED, lambda **payload: seen.append(payload.get("pid")))
+
+        def watching(pid, *, on_window, **_kw):
+            on_window()
+            return mock.Mock()
+
+        with mock.patch.object(launch.front, "watch_launch", side_effect=watching), \
+                mock.patch.object(launch.front, "finish"):
+            self._run(popen=lambda cmd, **k: _FakePopen(["Startup done\n"]))
+
+        self.assertEqual(seen, [4242])
+
     def test_a_table_with_no_marker_is_still_said_once_when_its_window_appears(self) -> None:
         seen = []
         events.subscribe(events.TABLE_LAUNCHED, lambda **_: seen.append("launched"))

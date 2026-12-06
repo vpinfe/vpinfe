@@ -93,9 +93,14 @@ def on_launching(*, game: GameRecord | None = None, table_id: str = "",
     _broadcast(launching)
 
 
-def on_launched(**_payload: Any) -> None:
+def on_launched(*, pid: int = 0, **_payload: Any) -> None:
     """The table is actually up, not merely started."""
     _broadcast({"type": "TableRunning"})
+    if sys.platform == "darwin" and pid and _browser is not None:
+        try:
+            _browser.table_started(pid)
+        except Exception:
+            logger.exception("Could not tell the frontend windows a table is up")
 
 
 def on_exited(**_payload: Any) -> None:

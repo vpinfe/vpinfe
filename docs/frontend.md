@@ -11,6 +11,8 @@ The frontend starts at `main.py`, but most runtime responsibilities now live in 
 
 The windows come and go under the run. `run_frontend_loop` waits on the shutdown event, as a headless run does; `ChromiumManager.close_windows` closes the windows without ending it, and `reopen_windows` opens them again on the settings as they are now (screens, rotation, theme and Chromium options re-read from `vpinfe.json`, the theme's wheel set reapplied). A window closed by hand still sets the event and ends the run. A headless run opens windows the same way and closes any it opened when it quits; there, a window closed by hand and the theme's Exit (`close_app`) only close the windows and the run goes on, because `lifecycle_host.effective` reads the frontend's Quit VPinFE as Close the frontend windows (a quit from the Manager, the API or a signal still quits). The window set itself is fixed at boot, so adding or removing one needs a restart.
 
+On a Mac the windows are drawn by `frontend.webkit_host` unless `[browser] engine` is `chromium`: `webkit_manager.make_manager` returns a `WebKitManager`, a `ChromiumManager` whose windows are helper processes (`main.py --webkit-host` in a frozen build) that take JSON orders on stdin. `table_started(pid)` is sent when a launch is up and `activate_all_mac` when it exits.
+
 ## Core Modules
 
 - `common/config/paths.py`: shared config paths, `vpinfe.ini`, `collections.ini`, themes directory, and game root lookup.

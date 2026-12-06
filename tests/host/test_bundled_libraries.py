@@ -17,8 +17,8 @@ def _frozen_linux():
             mock.patch.object(sys, "frozen", True, create=True))
 
 
-def _launcher(launch_env: str = "") -> Launcher:
-    return Launcher(launcher_id="l1", app="vpx", settings={"launch_env": launch_env})
+def _launcher(launch_env: str = "", app: str = "vpx") -> Launcher:
+    return Launcher(launcher_id="l1", app=app, settings={"launch_env": launch_env})
 
 
 class ForChildTests(unittest.TestCase):
@@ -73,6 +73,34 @@ class LaunchEnvTests(unittest.TestCase):
         with linux, frozen, mock.patch.dict("os.environ", {"LD_LIBRARY_PATH": BUNDLE}):
             env = launch._launch_env(_launcher())
         self.assertNotIn("LD_LIBRARY_PATH", env)
+
+
+class MacSdlTests(unittest.TestCase):
+    """Visual Pinball's windows on a Mac take the SDL options only while WebKit draws the
+    frontend, and a value typed in the launcher still wins."""
+
+    def env(self, platform: str, engine: str, text: str = "", app: str = "vpx") -> dict:
+        with (mock.patch.object(launch.sys, "platform", platform),
+              mock.patch.object(launch.browser_engine, "in_use", return_value=engine)):
+            return launch._launch_env(_launcher(text, app))
+
+    def test_visual_pinball_gets_both_under_webkit_on_a_mac(self) -> None:
+        env = self.env("darwin", "webkit")
+        self.assertEqual(env["SDL_VIDEO_MAC_FULLSCREEN_SPACES"], "0")
+        self.assertEqual(env["SDL_WINDOW_ALLOW_TOPMOST"], "1")
+
+    def test_a_value_typed_in_the_launcher_wins(self) -> None:
+        env = self.env("darwin", "webkit", "SDL_WINDOW_ALLOW_TOPMOST=0")
+        self.assertEqual(env["SDL_WINDOW_ALLOW_TOPMOST"], "0")
+
+    def test_chrome_gets_neither(self) -> None:
+        self.assertNotIn("SDL_WINDOW_ALLOW_TOPMOST", self.env("darwin", "chromium"))
+
+    def test_another_system_gets_neither(self) -> None:
+        self.assertNotIn("SDL_WINDOW_ALLOW_TOPMOST", self.env("linux", "webkit"))
+
+    def test_another_app_gets_neither(self) -> None:
+        self.assertNotIn("SDL_WINDOW_ALLOW_TOPMOST", self.env("darwin", "webkit", app="other"))
 
 
 class ProbeTests(unittest.TestCase):

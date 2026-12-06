@@ -60,6 +60,19 @@ _PAD_WORDS = {
     _DPAD_LEFT: "input.pad.dpad_left", _DPAD_RIGHT: "input.pad.dpad_right",
 }
 
+# The buttons numbered after the standard layout's seventeen, in the order `system_pads.EXTRAS`
+# lists them; a numbered one is the word and which of its kind.
+_PAD_EXTRA_WORDS: tuple[tuple[str, int | None], ...] = (
+    ("input.pad.share", None), ("input.pad.touchpad", None),
+    ("input.pad.left_paddle", None), ("input.pad.right_paddle", None),
+    *(("input.pad.paddle", n) for n in range(1, 5)), ("input.pad.grip", None),
+    ("input.pad.left_side", None), ("input.pad.right_side", None),
+    ("input.pad.left_bumper", None), ("input.pad.right_bumper", None),
+    ("input.pad.center", None),
+    *(("input.pad.back_left", n) for n in range(1, 5)),
+    *(("input.pad.back_right", n) for n in range(1, 5)))
+_FIRST_EXTRA = 17
+
 
 @dataclass(frozen=True)
 class InputAction:
@@ -308,6 +321,18 @@ def from_legacy(action: InputAction, values: Iterable[tuple[str, str]],
     return out
 
 
+def own_pad_bindings(stored: Mapping[str, object] | None) -> bool:
+    """Whether any action holds a controller button the install did not ship for it."""
+    shipped = defaults()
+    for action, value in (stored or {}).items():
+        listed = value.split(",") if isinstance(value, str) else value
+        for item in listed if isinstance(listed, list | tuple) else ():
+            binding = str(item).strip()
+            if binding and is_pad(binding) and binding not in shipped.get(action, ()):
+                return True
+    return False
+
+
 def keys_in(bindings: Iterable[str] | None) -> list[str]:
     """The keyboard key names in a binding list - what the UI's keyboard field shows."""
     return [b[len(KEY_PREFIX):] for b in bindings or ()
@@ -395,7 +420,13 @@ def describe(binding: str) -> str:
 def pad_name(button: int) -> str:
     """A standard-layout button as a person reads it: its name, else its number."""
     word = _PAD_WORDS.get(button)
-    return t(word) if word else t("input.pad.button", button=button)
+    if word:
+        return t(word)
+    extra = button - _FIRST_EXTRA
+    if 0 <= extra < len(_PAD_EXTRA_WORDS):
+        key, number = _PAD_EXTRA_WORDS[extra]
+        return t(key) if number is None else t(key, number=number)
+    return t("input.pad.button", button=button)
 
 
 def is_pad(binding: str) -> bool:

@@ -156,6 +156,8 @@ NOT_READ = {
     "common/capture/pipeline.py": "hands FFmpeg its command lines",
     "common/online/update_scripts.py": "writes the scripts an update runs",
     "common/host/dof_service_worker.py": "answers the DOF service, which logs what it says",
+    "common/host/hid_pads.py": "builds the id a pad reports to a page, in the form Chrome "
+                               "gives it, which a binding then names",
     **{f"common/support/{name}.py": "writes the support package, a file the people helping "
                                     "read, so it is in English"
        for name in ("package", "sections", "session", "banner", "destinations", "draft",
@@ -263,7 +265,7 @@ SAID_TO_THE_LOG = {
 # Names a person reads the same in every language: products, the systems they run on, and
 # file formats.
 NAMES = frozenset({"VPinFE", "Python", "macOS", "Windows", "Quartz", "Wayland", "X11",
-                   "OGG", "PDF", "WEBM"})
+                   "OGG", "PDF", "WEBM", "WebKit"})
 
 
 def _logged_lines(name: str) -> set[int]:

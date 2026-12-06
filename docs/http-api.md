@@ -1000,7 +1000,8 @@ that lets a network caller act *as the player*, which is neither reading nor lau
 {"press": {"available": true, "via": "wtype", "reason": null},
  "hear": {"available": false, "via": "",
           "reason": {"key": "keys.hear.no_input_group", "params": {}, "fix": "user",
-                     "remedy": {"key": "keys.hear.join_input_group", "params": {}}}}}
+                     "remedy": {"key": "keys.hear.join_input_group", "params": {}}}},
+ "pause_keys": ["KeyP"]}
 ```
 
 `press` is whether VPinFE can press a key into the running table, as Take Picture presses
@@ -1010,8 +1011,10 @@ macOS for when it starts. `hear`
 is whether it can hear the keyboard from outside the frontend's page, which a key bound to
 Take Picture needs during play: `evdev` on Wayland, where the device's user has to be in the
 `input` group, and `pynput` elsewhere, which on macOS needs Input Monitoring. Where one
-can't, `reason` says why as a catalog key, with a `remedy` where a person can fix it. It
-carries `play:read`.
+can't, `reason` says why as a catalog key, with a `remedy` where a person can fix it.
+`pause_keys` lists the keys the enabled launchers' tables pause on (`["KeyP"]`), named as a
+binding names a key, so a client can warn that Take Picture is bound to one: the table hears
+it too and resumes before the picture is taken. It carries `play:read`.
 
 Two producers at once isn't decided. A mobile device and a cabinet flipper holding opposite
 directions is last-press-wins because that's what the dispatch already does, not because

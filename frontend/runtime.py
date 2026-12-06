@@ -20,7 +20,7 @@ from common.config.config_store import ConfigStore
 from common.config.paths import THEMES_FOLDER
 from common.devices import browser_opener, discovery, install_setup, serving
 from common.games import remote_library
-from common.host import key_reader, metrics, system_actions
+from common.host import key_reader, metrics, pad_reader, system_actions
 from common.host.display_service import get_display_monitors
 from common.i18n import t_source
 from common.players import player_pictures
@@ -36,6 +36,7 @@ from frontend import (
     preview,
     showing,
     sign_in_prompt,
+    webkit_manager,
 )
 from frontend.api import API
 from frontend.chromium_manager import BrowserNotFoundError, ChromiumManager
@@ -107,7 +108,7 @@ def create_api_instances(iniconfig: ConfigStore,
     network = NetworkConfig.from_config(iniconfig)
     ws_bridge = DeviceChannel(port=network.ws_port)
     serving.bound("ws_port", network.ws_port)
-    frontend_browser = ChromiumManager()
+    frontend_browser = webkit_manager.make_manager(iniconfig)
 
     # One view, however many windows. They show the same library and the same selection,
     # and only the controller window takes input - so three copies were three derivations
@@ -131,6 +132,7 @@ def create_api_instances(iniconfig: ConfigStore,
     input_events.register(ws_bridge)
     input_capture.register(ws_bridge)
     key_reader.register()
+    pad_reader.register()
     metrics.register()
     freeze.register()
     showing.register(ws_bridge, shared_library)

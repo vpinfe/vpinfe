@@ -273,10 +273,10 @@ class HelpLineTests(unittest.TestCase):
 
     def test_a_page_head_carries_only_what_the_page_is_for(self) -> None:
         with mock.patch.object(panel, "header") as header:
-            settings_page.page_head("frontend.chromium")
+            settings_page.page_head("frontend.themes")
             settings_page.page_head("vpinfe.network")
 
-        self.assertEqual(header.call_args_list[0].args[1], t("manager.settings.note_chromium"))
+        self.assertEqual(header.call_args_list[0].args[1], t("manager.settings.note_themes"))
         self.assertEqual(header.call_args_list[1].args[1], "")
 
     def test_the_chip_words_are_the_two_things_a_change_can_wait_for(self) -> None:

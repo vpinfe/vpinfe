@@ -17,6 +17,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -28,6 +29,7 @@ from common import apps, events, service_errors
 from common.config import path_state
 from common.config.config_store import ConfigStore
 from common.config.paths import CAPTURE_DIR, PLUGIN_PROFILES_DIR
+from common.devices import browser_engine
 from common.failures import why
 from common.games import (
     em_scores,
@@ -260,8 +262,19 @@ def _path_of(game: Game, entry: dict) -> str:
     return os.path.join(game_dir, filename)
 
 
+# Visual Pinball's windows on a Mac while the frontend is drawn by WebKit: full screen
+# without a Space of its own, and above the menu bar.
+VPX_MAC_SDL = {"SDL_VIDEO_MAC_FULLSCREEN_SPACES": "0", "SDL_WINDOW_ALLOW_TOPMOST": "1"}
+
+
 def _launch_env(launcher: launchers.Launcher) -> dict:
+    """The environment the app runs in. These options come before the launcher's own, so a
+    value typed there wins, and are set only under WebKit: with Chrome, which keeps a Space
+    of its own, they hide the table behind the frontend."""
     env = bundled_libraries.for_child()
+    if (launcher.app == "vpx" and sys.platform == "darwin"
+            and browser_engine.in_use() == browser_engine.WEBKIT):
+        env.update(VPX_MAC_SDL)
     env.update(parse_launch_env_overrides(str(launcher.value("launch_env") or "")))
     return env
 
@@ -326,6 +339,22 @@ def _pause_of(launcher: launchers.Launcher, binary: str,
         return key_simulator.press_code(code)
 
     return pause, press
+
+
+def pause_keys() -> list[str]:
+    """The keys the enabled launchers' apps pause on, each once, so a binding can be told
+    from one the table would also act on."""
+    found: list[str] = []
+    for one in launchers.get_launcher_store().launchers():
+        app = apps.get(getattr(one, "app", ""))
+        if not one.enabled or app is None or app.pause is None:
+            continue
+        configured = str(one.value("bin_path") or "").strip()
+        binary = str(resolve_launcher_path(configured)) if configured else ""
+        code = app.pause.key(_settings(one, binary))
+        if code and code not in found:
+            found.append(code)
+    return found
 
 
 def _log_files_of(launcher: launchers.Launcher, binary: str) -> tuple[str, ...]:
@@ -663,6 +692,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
             )
             pause, press = (None, None) if capturing else _pause_of(launcher, binary)
             launch_state.attach(process, press)
+            launched["pid"] = process.pid
             started_at = time.time()
             if not capturing:
                 if _counts_in_the_library(up):

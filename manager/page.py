@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl
 import requests
 from nicegui import background_tasks, run, ui
 
-from common import icons
+from common import events, icons
 from common.devices import device_client, install_identity, install_setup
 from common.failures import why
 from common.games.collection_store import BUILTIN_ALL
@@ -2135,6 +2135,34 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                          refresh_rail)
 
     state["redraw"] = redraw
+
+    async def _show_new_picture(game_id: str) -> None:
+        """A picture was taken at the cabinet. It appears where this page lists pictures,
+        in place: the grid gains the row, and a game's own section is rebuilt unless the
+        viewer is open, since a rebuild would close it."""
+        with here:
+            if state.get("view") == "pictures":
+                arrived = state.get("pictures_arrived")
+                if callable(arrived):
+                    await arrived()
+                return
+            shown = state.get("panel_rebuild")
+            if state.get("game") != game_id or state.get("section") != "pictures" \
+                    or not callable(shown):
+                return
+            if await ui.run_javascript("!!document.querySelector('.manager-viewer-stage')"):
+                return
+            await shown()
+
+    def _picture_taken(**payload: Any) -> None:
+        """Runs on the thread the picture was filed on."""
+        game_id = str(payload.get("game_id") or "")
+        loop.call_soon_threadsafe(
+            lambda: background_tasks.create(_show_new_picture(game_id),
+                                            name="manager-new-picture"))
+
+    events.subscribe(events.TABLE_PICTURE_TAKEN, _picture_taken)
+    here.on_delete(lambda: events.unsubscribe(events.TABLE_PICTURE_TAKEN, _picture_taken))
     state["took_a_drop"] = lambda drop: _took_a_drop(library, state, redraw, drop, added=True)
 
     uploads.install()
