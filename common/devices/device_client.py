@@ -118,6 +118,10 @@ class LocalDevice:
         copy. ("", False) on an install with no frontend. `configured` stands in for the
         Browser Program setting; "" asks what it would be with none set."""
         try:
+            from common.devices import browser_engine
+
+            if browser_engine.in_use() == browser_engine.WEBKIT:
+                return browser_engine.WEBKIT_FRAMEWORK, False
             from frontend.chromium_manager import get_chromium_path
 
             found = get_chromium_path(configured)

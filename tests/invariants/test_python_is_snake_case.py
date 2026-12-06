@@ -42,6 +42,12 @@ BORROWED = {
     # http.server dispatches to `do_` plus the request's method, so the name is its own.
     "do_GET",
     "do_POST",
+    # AppKit and WebKit look these up by name on the window and its delegates.
+    "canBecomeKeyWindow",
+    "canBecomeMainWindow",
+    "userContentController_didReceiveScriptMessage_",
+    "webViewWebContentProcessDidTerminate_",
+    "webView_didFinishNavigation_",
 }
 
 

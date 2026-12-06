@@ -38,15 +38,32 @@ class FindingTests(unittest.TestCase):
         self.assertEqual(said, [(served()["keys.send.not_sent"],
                                  served()["keys.send.no_session"])])
 
+    def test_a_key_the_table_pauses_on_is_flagged_where_it_is_bound(self) -> None:
+        found = {"press": ABLE, "hear": ABLE, "pause_keys": ["KeyP"]}
+
+        said = settings.play_findings(found, BOUND)
+
+        self.assertEqual([text for text, _ in said],
+                         [served()["keys.pause.shared"].format(key="P")])
+        self.assertEqual(said[0][1], served()["keys.pause.shared_fix"])
+        self.assertEqual(settings.play_findings(found, PADS_ONLY), [])
+        self.assertEqual(settings.play_findings(found, {}), [])
+        self.assertEqual(settings.play_findings(
+            found, {"input": {"take_picture": "key:KeyO"}}), [])
+
     def test_the_findings_go_on_take_picture_and_nowhere_else(self) -> None:
-        schema = [{"name": "input", "options": [{"key": "back"}, {"key": "take_picture"}]},
-                  {"name": "tools", "options": [{"key": "take_picture"}]}]
+        drawn = settings.input_findings_for({"press": MUTE, "hear": ABLE})({})
 
-        drawn = settings.with_play_input(schema, {"press": MUTE, "hear": ABLE}, {})
+        self.assertEqual(list(drawn), ["take_picture"])
+        self.assertEqual(len(drawn["take_picture"]), 1)
 
-        self.assertNotIn("findings", drawn[0]["options"][0])
-        self.assertEqual(len(drawn[0]["options"][1]["findings"]), 1)
-        self.assertNotIn("findings", drawn[1]["options"][0])
+    def test_a_finding_follows_what_is_mapped_now(self) -> None:
+        for_play = settings.input_findings_for(
+            {"press": ABLE, "hear": ABLE, "pause_keys": ["KeyP"]})
+
+        self.assertEqual(len(for_play({"take_picture": ["key:KeyP"]})["take_picture"]), 1)
+        self.assertEqual(for_play({"take_picture": ["pad:0/button:7"]})["take_picture"], ())
+        self.assertEqual(for_play({"take_picture": []})["take_picture"], ())
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ import asyncio
 import logging
 import math
 import os
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
 from typing import Any
 
@@ -1135,7 +1135,6 @@ PAGE_NOTES: dict[str, str] = {
     "vpinfe.manager": "manager.settings.note_manager",
     "vpinfe.logger": "manager.settings.note_logger",
     "frontend.themes": "manager.settings.note_themes",
-    "frontend.chromium": "manager.settings.note_chromium",
     "hardware.output": "manager.settings.note_output",
     "frontend.presentation": "manager.settings.note_presentation",
     "vpinfe.tools": "manager.settings.note_tools",
@@ -1347,6 +1346,8 @@ SECTION_LABELS: dict[str, str] = {
     "windows.backglass": "manager.settings.section_backglass",
     "windows.scoreview": "manager.settings.section_scoreview",
     "windows.topper": "manager.settings.section_topper",
+    "browser": "manager.settings.section_browser",
+    "chromium": "manager.settings.section_chromium",
 }
 
 
@@ -1436,8 +1437,8 @@ DEVICE_INDEX: tuple[tuple[str, tuple[DevicePage, ...]], ...] = (
         ("frontend.themes", "manager.settings.page_themes", SCHEMA_PAGE, ("themes",), "frontend"),
         ("frontend.table_commands", "manager.settings.page_table_commands", SCHEMA_PAGE,
                 ("table_commands",), "frontend"),
-        ("frontend.chromium", "manager.settings.page_chromium", SCHEMA_PAGE, ("chromium",),
-                "frontend"),
+        ("frontend.browser", "manager.settings.page_browser", SCHEMA_PAGE,
+                ("browser", "chromium"), "frontend"),
     )),
 )
 
@@ -1637,6 +1638,51 @@ def with_browser_found(schema: list[dict], found: dict[str, Any]) -> list[dict]:
             for block in schema]
 
 
+def with_engine(schema: list[dict], found: dict[str, Any], values: dict) -> list[dict]:
+    """The Engine setting only on a Mac, which is the one system that has a choice, and
+    under WebKit without the Chrome settings, which it does not read."""
+    mac = found.get("system") == "Darwin"
+    said = str((values.get("browser") or {}).get("engine")
+               or config_schema.default_of("browser", "engine"))
+    webkit = mac and said != "chromium"
+    pads = mac and input_registry.own_pad_bindings(values.get(input_registry.SECTION))
+    return [{**block, "options": [{**option, "pads_bound": True}
+                                  if pads and option.get("key") == "engine" else option
+                                  for option in block.get("options") or []]}
+            if pads and block.get("name") == "browser" else block
+            for block in schema
+            if not (block.get("name") == "browser" and not mac)
+            and not (block.get("name") == "chromium" and webkit)]
+
+
+def _asked_about_pads(option: dict, current: Any, save: Callable[[Any], Any],
+                      refill: Callable[[], None]) -> Callable[[Any], Any]:
+    """`save`, once a player with controller buttons of their own has been told another
+    engine may number them differently. Cancel puts the choice back."""
+    named = option.get("choice_labels") or {}
+
+    async def asked(value: Any) -> bool:
+        if str(value) == str(current):
+            return bool(await save(value))
+        answer = await confirm.ask(
+            t("manager.settings.engine_pads_title"),
+            detail=(t("manager.settings.engine_pads_detail",
+                      engine=named.get(str(value), value)),
+                    t("manager.settings.engine_pads_keep",
+                      current=named.get(str(current), current))),
+            confirm=t("manager.settings.engine_pads_switch"), icon=verbs.SAVE, danger=False,
+            second=(t("manager.settings.engine_pads_rebind"), verbs.GO))
+        if answer == confirm.Answer.CANCEL:
+            refill()
+            return False
+        done = bool(await save(value))
+        if done and answer == confirm.Answer.SECOND:
+            ui.navigate.to(address_for(input_registry.SECTION))
+        return done
+
+    return asked
+
+
 def _browser_left_empty(found: dict[str, Any]) -> dict[str, str]:
     if (found.get("state") == frontend_browser.NO_BROWSER
             and found.get("path") == found.get("default_path")):
@@ -1689,26 +1735,23 @@ def play_findings(found: dict, values: dict) -> list[tuple[str, str]]:
     bindings = held.split(",") if isinstance(held, str) else list(held)
     if hear and not hear.get("available") and input_registry.keys_in(bindings):
         out.append((t("keys.hear.not_heard"), key_reader.words(hear.get("reason") or {})))
+    pauses = {str(code) for code in found.get("pause_keys") or ()}
+    out.extend((t("keys.pause.shared", key=input_registry.describe(f"key:{name}")),
+                t("keys.pause.shared_fix"))
+               for name in input_registry.keys_in(bindings) if name in pauses)
     return out
 
 
-def with_play_input(schema: list[dict], found: dict, values: dict) -> list[dict]:
-    """The Take Picture row carrying what stops it here, where something does."""
-    findings = play_findings(found, values)
-    if not findings:
-        return schema
-    return [{**block, "options": [{**option, "findings": findings}
-                                  if option.get("key") == TAKE_PICTURE else option
-                                  for option in block.get("options") or []]}
-            if block.get("name") == INPUT else block for block in schema]
+def input_findings_for(play: dict) -> Callable[
+        [Mapping[str, Sequence[str]]], dict[str, tuple[Callable[[], None], ...]]]:
+    """What stops or spoils Take Picture here, worked out from what is mapped to it at the
+    moment the table is drawn, so a finding appears and clears as the mapping changes."""
+    def found(bound: Mapping[str, Sequence[str]]) -> dict[str, tuple[Callable[[], None], ...]]:
+        values = {INPUT: {TAKE_PICTURE: list(bound.get(TAKE_PICTURE) or ())}}
+        return {TAKE_PICTURE: tuple(_finding(text, fix)[1]
+                                    for text, fix in play_findings(play, values))}
 
-
-def _input_findings(schema: list[dict]) -> dict[str, tuple[Callable[[], None], ...]]:
-    """What stops each input on this device, drawn under its row."""
-    return {str(option["key"]): tuple(_finding(text, fix)[1]
-                                      for text, fix in option.get("findings") or ())
-            for block in schema if block.get("name") == INPUT
-            for option in block.get("options") or []}
+    return found
 
 
 def _finding(text: str, fix: str) -> tuple[Any, Callable[[], None]]:
@@ -1945,6 +1988,10 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
             save = one.saves(option["key"], save)
         if option.get("cuts_off_manager") and from_elsewhere:
             save = _asked_first(option, save, refill)
+        if section == "browser" and option["key"] == "engine":
+            save = _redrawn_after(save, refill)
+        if option.get("pads_bound"):
+            save = _asked_about_pads(option, value, save, refill)
         if option.get("moves_with") == config_schema.MOVES_BACKUPS and isinstance(
                 source, Library):
             save = backups_move.asked_first(source, save, refill)
@@ -2059,8 +2106,7 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
     entries: list[tuple[Any, Any]] = []
     for block in drawn:
         name = str(block.get("name"))
-        if len(drawn) > 1:
-            entries.append((panel.HEADING, _section_label(name)))
+        heading = (panel.HEADING, _section_label(name)) if len(drawn) > 1 else None
         # A page may carry a head or a foot for what on it is a reading or an act rather
         # than a value. Only where this install's own client is what serves the page: these
         # reach for the library, which another machine's client cannot answer for.
@@ -2096,6 +2142,8 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
         follow = UNDER_FIRST_GROUP.get(name)
         if follow is not None and source is context.get("library"):
             own = _after_first_group(own, await follow(source, read))
+        if heading and not under:
+            entries.append(heading)
         entries += own
         if preview is not None:
             entries.append(preview.row())
@@ -2305,14 +2353,15 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
     browser = await _browser_found(library) if "chromium" in sections else None
     if browser:
         schema = with_browser_found(schema, browser)
-    if play := await _play_input(library, sections):
-        schema = with_play_input(schema, play, values)
+    if "browser" in sections:
+        schema = with_engine(schema, browser or {}, values)
+    play = await _play_input(library, sections)
     blocks = []
     if key == input_page.KEY:
         sections = tuple(name for name in sections if name != INPUT)
         blocks.append(("", input_page.rows(
             schema, values, lambda changes: _write_many(library, changes),
-            findings=_input_findings(schema))))
+            findings_for=input_findings_for(play) if play else None)))
     reads_kinds = config_schema.EDITOR_THUMBNAIL in offered
     for registry, heading, above in PAGE_KINDS.get(key, ()):
         rows = await _kind_rows(

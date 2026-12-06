@@ -75,16 +75,6 @@ class RowsTests(unittest.TestCase):
         self.assertEqual(notes["take_picture"], "Pauses the game.")
         self.assertEqual(notes["previous"], "")
 
-    def test_a_finding_goes_on_the_row_it_was_found_for(self) -> None:
-        def finding() -> None:
-            return None
-
-        rows = {row.name: row for row in input_page.table_rows(
-            OPTIONS, {"take_picture": [finding]})}
-
-        self.assertEqual(rows["take_picture"].findings, (finding,))
-        self.assertEqual(rows["previous"].findings, ())
-
 
 class MountedTests(unittest.TestCase):
     def _block(self, **more: Any) -> list[dict]:
@@ -200,22 +190,6 @@ class WiredIntoSettingsTests(unittest.TestCase):
 
     def test_the_input_detector_is_gone_from_the_page_s_foot(self) -> None:
         self.assertNotIn("input", settings.FOOTERS)
-
-    def test_a_finding_is_drawn_for_the_row_it_names(self) -> None:
-        schema = [{"name": "input", "options": [
-            {"key": "back"}, {"key": "take_picture", "findings": [("It cannot", "Do this")]}]}]
-
-        drawn = settings._input_findings(schema)
-
-        self.assertEqual(list(drawn), ["back", "take_picture"])
-        self.assertEqual(drawn["back"], ())
-        self.assertEqual(len(drawn["take_picture"]), 1)
-
-    def test_a_finding_on_another_section_is_not_the_input_page_s(self) -> None:
-        schema = [{"name": "tools", "options": [{"key": "take_picture",
-                                                  "findings": [("x", "y")]}]}]
-
-        self.assertEqual(settings._input_findings(schema), {})
 
 
 class DrawnOnTheInputPageTests(unittest.IsolatedAsyncioTestCase):

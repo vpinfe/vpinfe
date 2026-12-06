@@ -628,6 +628,9 @@ class FrontendBrowser(ApiModel):
     default_bundled: bool = False
     # `full` where this build ships a browser of its own, `slim` where it does not.
     variant: str = ""
+    # The operating system the report was made on (`Darwin`, `Linux`, `Windows`). The
+    # Manager draws the Engine setting only where this is `Darwin`; empty from an older device.
+    system: str = ""
     formats: dict[str, bool | None]
     plays: list[str]
     does_not_play: list[str]
@@ -1082,10 +1085,12 @@ class PlayInputAbility(ApiModel):
 class PlayInput(ApiModel):
     """What this device can do with keys while a table runs: `press` them into it, as
     Take Picture presses the table's own Pause, and `hear` them from outside the
-    frontend's page, as a key bound to Take Picture needs."""
+    frontend's page, as a key bound to Take Picture needs. `pause_keys` are the keys the
+    enabled launchers' tables pause on, named as a binding names a key (`KeyP`)."""
 
     press: PlayInputAbility
     hear: PlayInputAbility
+    pause_keys: list[str] = []
 
 
 class ConfigTool(ApiModel):

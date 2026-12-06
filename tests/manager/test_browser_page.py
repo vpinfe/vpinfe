@@ -25,7 +25,7 @@ from tests.support.regions import Immediate
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 BROWSER = next(page for _group, pages in settings.DEVICE_INDEX for page in pages
-               if page[0] == "frontend.chromium")
+               if page[0] == "frontend.browser")
 NO_H264 = {"h264": False, "hevc": False, "vp9": True, "av1": True, "aac": False,
            "mp3": True, "vorbis": True, "opus": True}
 PLAYS_ALL = dict.fromkeys(NO_H264, True)
@@ -85,6 +85,9 @@ class BrowserPageTests(unittest.IsolatedAsyncioTestCase):
             side_effect=lambda: (str(self.unset or self.in_use), self.bundled)))
         self.enterContext(patch.object(frontend_browser, "_google_chrome",
                                        side_effect=lambda: self.chrome))
+        self.enterContext(patch.object(frontend_browser, "_webkit", return_value=False))
+        self.enterContext(patch.object(frontend_browser.platform, "system",
+                                       return_value="Linux"))
         self.client = TestClient(httpapi.create_api_app(), raise_server_exceptions=False)
         self.served = Served(self.client)
         self.library = Library(self.served)  # type: ignore[arg-type]
@@ -312,6 +315,23 @@ class BrowserPageTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(set(self._levels(entries, t("manager.settings.browser_audio")).values()),
                          {"unknown"})
+
+    async def test_the_page_learns_from_the_api_which_system_it_is_drawn_for(self) -> None:
+        for system in ("Darwin", "Linux"):
+            with self.subTest(system=system), \
+                    patch.object(frontend_browser.platform, "system", return_value=system), \
+                    patch.object(settings, "with_engine", wraps=settings.with_engine) as spy:
+                await self._heads()
+
+            self.assertEqual(spy.call_args.args[1]["system"], system)
+
+    async def test_choosing_an_engine_draws_the_page_again_so_the_chrome_settings_follow(
+            self) -> None:
+        with patch.object(frontend_browser.platform, "system", return_value="Darwin"), \
+                patch.object(settings, "_redrawn_after", wraps=settings._redrawn_after) as spy:
+            await self._heads()
+
+        self.assertEqual(spy.call_count, 1)
 
     async def test_an_install_too_old_to_say_draws_its_settings_alone(self) -> None:
         with patch.object(self.served, "frontend_browser", return_value={}):

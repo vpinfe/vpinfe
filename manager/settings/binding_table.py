@@ -34,6 +34,9 @@ from manager.settings import binding_editor, input_relay
 logger = logging.getLogger("vpinfe.manager.settings.binding_table")
 
 Write = Callable[[dict[str, list[str]]], Awaitable[bool]]
+# What is wrong under each row, worked out from what every row is mapped to now, so a finding
+# appears and clears as the mapping changes.
+Findings = Callable[[Mapping[str, Sequence[str]]], Mapping[str, Sequence[Callable[[], None]]]]
 
 # How long the page holds the cabinet's buttons with nothing pressed or touched on it, and how
 # long it waits for the frontend windows it asked to open.
@@ -89,8 +92,8 @@ _LIVE_JS = """(() => {
   };
   const relayed = new Set();
   live.relayed = report;
-  live.relay = (token, isDown) => {
-    if (live.noPads && token.startsWith('pad:')) return;
+  live.relay = (token, isDown, fromHost) => {
+    if (live.noPads && !fromHost && token.startsWith('pad:')) return;
     const listen = window.__bindingListen;
     if (listen && listen.relay) listen.relay(token, isDown);
     else if (isDown) report(token);
@@ -153,7 +156,7 @@ _LIVE_JS = """(() => {
 
 _DROP_RELAYED_JS = "window.__bindingLive && window.__bindingLive.dropRelayed()"
 _RELAY_JS = ("((batch) => { const l = window.__bindingLive;"
-             " if (l) batch.forEach(([token, down]) => l.relay(token, down)); })(%s)")
+             " if (l) batch.forEach(([token, down]) => l.relay(token, down, true)); })(%s)")
 
 
 @dataclass(frozen=True)
@@ -171,8 +174,7 @@ class Row:
     """One action: what it is called, where it is listed and what it ships mapped to.
 
     `holds` is False where a hold means nothing. `kept` are mappings drawn after the
-    others with no way to remove or move them. `note` and `findings` are drawn under the
-    row.
+    others with no way to remove or move them. `note` is drawn under the row.
     """
 
     name: str
@@ -182,7 +184,6 @@ class Row:
     holds: bool = True
     kept: tuple[Kept, ...] = ()
     note: str = ""
-    findings: tuple[Callable[[], None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -405,7 +406,10 @@ class Table:
                  source: str, writable: bool = True, shares: bool = False,
                  refuses: Callable[[str], str] | None = None,
                  pads_when_heard: bool = False, how_open: bool | None = None,
-                 words: Words = VPINFE_WORDS, host: Host | None = None) -> None:
+                 words: Words = VPINFE_WORDS, host: Host | None = None,
+                 findings_for: Findings | None = None) -> None:
+        self.findings_for = findings_for
+        self._found: Mapping[str, Sequence[Callable[[], None]]] = {}
         self.words = words
         self.host = host
         self._hosted = host is not None and host.is_open()
@@ -449,7 +453,7 @@ class Table:
                 .classes("manager-fact-heading manager-binding-tester")
             if how_open is not None:
                 self._where = ui.label().classes("manager-help manager-binding-where")
-            self.line = ui.element("div")
+            self.line = ui.element("div").classes("manager-binding-line")
             self.send = ui.element("div").classes("manager-binding-send")
             if how_open is not None and self.elsewhere:
                 self._draw_relay_words()
@@ -518,6 +522,7 @@ class Table:
         self._labels.clear()
         self._chips.clear()
         clashes = input_registry.holders(self.bound)
+        self._found = self.findings_for(self.bound) if self.findings_for else {}
         heading = ""
         with self.grid:
             for row in self.rows:
@@ -550,7 +555,7 @@ class Table:
         if row.note:
             with ui.element("div").classes("manager-binding-aside"):
                 ui.label(row.note).classes("manager-help")
-        for finding in row.findings:
+        for finding in self._found.get(row.name, ()):
             with ui.element("div").classes("manager-binding-aside"):
                 finding()
 
@@ -698,11 +703,11 @@ class Table:
             return
         self.send.clear()
         if not self.elsewhere:
-            if self.listening:
-                with self.send:
-                    ui.label(t("manager.binding_table.click_away")) \
-                        .classes("manager-help manager-binding-send-words")
-            self.send.set_visibility(bool(self.listening))
+            with self.send:
+                line = ui.label(t("manager.binding_table.click_away")) \
+                    .classes("manager-help manager-binding-send-words")
+                if not self.listening:
+                    line.classes("manager-binding-send-words--idle")
             self._say_where()
             return
         words = ""

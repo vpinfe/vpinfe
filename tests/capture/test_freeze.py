@@ -5,6 +5,8 @@ picture of this machine."""
 from __future__ import annotations
 
 import tempfile
+import threading
+import time
 import types
 import unittest
 from datetime import datetime
@@ -144,6 +146,19 @@ class FreezeLookTakeTests(_Flow):
 
         self.assertFalse(self.table.state.paused)
         self.assertEqual(self.kept, [])
+
+    def test_a_table_closed_while_the_screens_are_taken_still_keeps_the_picture(self) -> None:
+        self._press()
+
+        def closed_while_grabbing(aimed: Any) -> freeze.Shot:
+            self.flow.exited()
+            return self.shot
+
+        self.flow.kit.grab = closed_while_grabbing
+
+        self.assertEqual(self._press(), freeze.TAKEN)
+
+        self.assertEqual(self.kept, [self.shot])
 
 
 class PictureTakenEventTests(_Flow):
@@ -383,6 +398,30 @@ class AimAndGrabTests(unittest.TestCase):
 
         self.assertEqual(sorted(shot.stills), ["backglass", "playfield"])
         self.assertEqual(len(ran), 3)
+
+    def test_an_adapter_that_cannot_grab_two_at_once_takes_the_screens_in_turn(self) -> None:
+        aimed, adapter = self._aim()
+        adapter.one_still_at_a_time = True  # type: ignore[attr-defined]
+        running = 0
+        most = 0
+        lock = threading.Lock()
+
+        def runner(argv, **_kwargs):
+            nonlocal running, most
+            with lock:
+                running += 1
+                most = max(most, running)
+            time.sleep(0.05)
+            Path(argv[2]).write_bytes(b"png")
+            with lock:
+                running -= 1
+
+        with tempfile.TemporaryDirectory() as held, \
+                mock.patch.object(freeze, "_work", return_value=Path(held)):
+            shot = freeze.grab(aimed, runner)
+
+        self.assertEqual(sorted(shot.stills), ["backglass", "playfield", "scoreview"])
+        self.assertEqual(most, 1)
 
     def test_a_screen_the_desktop_does_not_hand_over_is_left_out_and_each_has_its_own(
             self) -> None:

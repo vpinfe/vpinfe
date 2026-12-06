@@ -27,6 +27,9 @@
     "splashscreen": "false",
     "startup_collection": ""
   },
+  "browser": {
+    "engine": "webkit"
+  },
   "capture": {
     "encode_command": "",
     "fps": "30",

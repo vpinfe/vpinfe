@@ -134,6 +134,7 @@ def game_address(row: dict[str, Any]) -> str:
 def build(library: Library, state: dict[str, Any], on_select: Callable[[Any], Any],
           rerender: Callable[[], None]) -> None:
     body = ui.column().classes("w-full grow min-h-0 gap-0")
+    state["pictures_arrived"] = None
     busy.fill(body, lambda: _fill(library, body, state, on_select, rerender))
 
 
@@ -199,6 +200,11 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
                     lambda: table.run_grid_method("deselectAll"))
         if not built:
             _empty()
+
+            async def first() -> None:
+                rerender()
+
+            state["pictures_arrived"] = first
             return
 
         def counted_text() -> str:
@@ -273,8 +279,24 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
     def shown_rows() -> list[dict[str, Any]]:
         return [by_id[one] for one in on_screen["ids"] if one in by_id]
 
+    async def arrived() -> None:
+        """Pictures taken since the grid was read join it, without redrawing the page."""
+        try:
+            found_now = await offload.io(library.library_pictures)
+            fresh = [shot for shot in found_now
+                     if row_id(str(shot["game_id"]), str(shot["name"])) not in by_id]
+            added = rows(fresh, await offload.io(table_names, library, fresh))
+        except Exception:  # noqa: BLE001 - the page already on screen stays as it is
+            logger.warning("manager: could not read the pictures taken since", exc_info=True)
+            return
+        if added:
+            grid_module.transact(table, built, {"add": added, "addIndex": 0}, by_id)
+            on_screen["ids"] = [row["id"] for row in added] + on_screen["ids"]
+            count.text = counted_text()
+
     state["open_picture"] = lambda wanted: _look(library, shown_rows, wanted, changes)
     state["picture_changes"] = changes
+    state["pictures_arrived"] = arrived
 
 
 def acts(library: Library, rows_on: list[dict[str, Any]], changes: Changes,

@@ -29,7 +29,7 @@ from typing import Any
 
 from common.i18n import language, t
 from common.values import quarter_turn
-from frontend import screen_numbers
+from frontend import screen_numbers, webkit_manager
 from frontend.chromium_manager import ChromiumManager
 
 logger = logging.getLogger("vpinfe.frontend.screen_card")
@@ -220,7 +220,7 @@ def show(screen: Any, rotation: Any) -> None:
         threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05},
                          daemon=True).start()
         try:
-            manager = ChromiumManager()
+            manager = webkit_manager.make_manager()
             compositor = screen_numbers.window_commands()
             held = _card = _Open(server, manager, compositor,
                                  screen_numbers.focused(compositor), [])

@@ -872,11 +872,18 @@ body::before {
   border-top: 1px solid var(--line-soft); margin-top: 14px; padding-top: 12px;
 }
 
-/* The last thing pressed on this device, and what it does. */
+/* The last thing pressed on this device, and what it does. The holder keeps the line's room
+   while the line is drawn again, so the page below does not move. */
+.manager-binding-line { min-height: 40px; margin: 10px 0 8px; }
 .manager-binding-live {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px;
-  padding: 6px 12px; margin: 10px 0 8px; border-radius: 6px; border: 1px solid var(--line-soft);
-  background: var(--surface-work); font-size: var(--fs-body);
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; height: 40px;
+  padding: 0 12px; margin: 0; border-radius: 6px; border: 1px solid var(--line-soft);
+  background: var(--surface-work); font-size: var(--fs-body); overflow: hidden;
+}
+.manager-binding-live > * { white-space: nowrap; }
+.manager-binding-live > .q-icon { flex: none; }
+.manager-binding-live-name, .manager-binding-live-does, .manager-binding-live-key {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
 }
 .manager-binding-live > .q-icon { font-size: var(--icon-mark); color: var(--ink-3); }
 .manager-binding-live--idle { color: var(--ink-3); }
@@ -892,6 +899,8 @@ body::before {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px;
 }
 .manager-binding-send-words { margin: 0; }
+/* Kept in the page, only unseen, so listening does not move what is below it. */
+.manager-binding-send-words--idle { visibility: hidden; }
 .manager-binding-how { margin-bottom: 12px; }
 .manager-binding-steps { margin: 6px 0; padding-left: 20px; list-style: decimal; }
 .manager-binding-where { margin: 0; }

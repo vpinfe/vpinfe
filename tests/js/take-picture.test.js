@@ -72,7 +72,7 @@ async function playing({ answers = {} } = {}) {
     await vpin.handleEvent({ type: "TableLaunching" });
     await ticks();
   };
-  return { vpin, asked, reports, seen, played, press, remote, launch };
+  return { vpin, browser, asked, reports, seen, played, press, remote, launch };
 }
 
 describe("during play the page hears Take Picture and Back, and hands them to core", () => {
@@ -191,5 +191,28 @@ describe("a pad press during play is reported to core for extensions", () => {
     await remote("take_picture");
 
     assert.deepEqual(reports, []);
+  });
+});
+
+describe("a window host that reads the pads during play leaves them to it", () => {
+  test("the page answers and reports nothing, so a press is not answered twice", async () => {
+    const { browser, asked, reports, press, launch } = await playing();
+    browser.window.__vpinfeHostReadsPads = true;
+    await launch();
+
+    await press(0);
+    await press(1);
+
+    assert.deepEqual(asked, []);
+    assert.deepEqual(reports, []);
+  });
+
+  test("outside play the page is unchanged", async () => {
+    const { browser, seen, press } = await playing();
+    browser.window.__vpinfeHostReadsPads = true;
+
+    await press(1);
+
+    assert.deepEqual(seen, ["back", "select"]);
   });
 });

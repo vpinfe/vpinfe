@@ -265,8 +265,8 @@ class DrawnTests(unittest.TestCase):
         def finding() -> None:
             ui.label("It cannot be heard")
 
-        rows = (Row("a", "A", note="What it does", findings=(finding,)),)
-        _, body = _drawn({"a": []}, rows=rows)
+        rows = (Row("a", "A", note="What it does"),)
+        _, body = _drawn({"a": []}, rows=rows, findings_for=lambda bound: {"a": (finding,)})
 
         self.assertIn("What it does", _labels(body))
         self.assertIn("It cannot be heard", _labels(body))
@@ -450,6 +450,21 @@ class AnActedOnTable(unittest.IsolatedAsyncioTestCase):
 
     def asking(self, *answers: bool) -> Any:
         return patch("manager.kit.confirm.ask", new=AsyncMock(side_effect=answers))
+
+    async def test_a_finding_is_worked_out_again_when_the_mapping_changes(self) -> None:
+        def finding() -> None:
+            ui.label("Shares a key")
+
+        control = self.drawn(
+            {"a": []}, rows=(Row("a", "A"),),
+            findings_for=lambda bound: {"a": (finding,)} if bound["a"] else {})
+        self.assertNotIn("Shares a key", _labels(self.body))
+
+        await control._apply({"a": ["key:KeyP"]})
+        self.assertIn("Shares a key", _labels(self.body))
+
+        await control._apply({"a": []})
+        self.assertNotIn("Shares a key", _labels(self.body))
 
     async def test_a_press_nobody_holds_is_added_without_a_question(self) -> None:
         control = self.drawn()
@@ -761,6 +776,16 @@ class AnActedOnTable(unittest.IsolatedAsyncioTestCase):
                           if "manager-binding-row--listening" in cells.classes])
         self.assertEqual(self._line(control),
                          ["Press anything to see what it does"])
+
+    async def test_the_line_on_clicking_away_keeps_its_place_while_not_listening(self) -> None:
+        """The line stays in the page, hidden, so the rows under it never move."""
+        control = self.drawn()
+
+        [words] = [one for one in control.send.descendants() if isinstance(one, ui.label)]
+        self.assertIn("manager-binding-send-words--idle", words.classes)
+        said(control.line, "listen", "back")
+        [words] = [one for one in control.send.descendants() if isinstance(one, ui.label)]
+        self.assertNotIn("manager-binding-send-words--idle", words.classes)
 
     async def test_listening_puts_out_what_the_last_press_lit(self) -> None:
         control = self.drawn()

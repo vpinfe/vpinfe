@@ -99,6 +99,8 @@ These are what each action starts as:
 
 To see which number a gamepad button has, run `./vpinfe --gamepadtest`.  It opens a window that lights up each button as you press it, and lets you assign a button to an action.  Press Escape to close it.
 
+On a Mac drawn with WebKit, the page cannot read a gamepad while a table has the screen.  While a table runs, and only when a gamepad button is bound to Take Picture, VPinFE reads the gamepads itself and answers Take Picture and Back: USB gamepads directly, and the ones macOS handles itself (Xbox, PlayStation, Switch) through the system's game controller support.
+
 ## DOF and real DMDs
 
 Release builds include two integrations, packaged under `third_party/dof` and `third_party/libdmdutil`:

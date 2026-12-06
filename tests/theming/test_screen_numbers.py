@@ -62,7 +62,8 @@ def _output(name: str, x: int, y: int, width: int = 1920, height: int = 1080) ->
 
 class ShowTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.manager = self.enterContext(mock.patch.object(screen_numbers, "ChromiumManager"))
+        self.manager = self.enterContext(
+            mock.patch.object(screen_numbers.webkit_manager, "make_manager"))
         self.enterContext(mock.patch.object(screen_numbers.paths, "get_ini_config"))
         self.enterContext(mock.patch.object(
             screen_numbers.SettingsConfig, "from_config",
@@ -165,7 +166,8 @@ class PlacementTests(unittest.TestCase):
     """On Sway and Hyprland the compositor, not Chromium, puts a window on its output."""
 
     def setUp(self) -> None:
-        self.manager = self.enterContext(mock.patch.object(screen_numbers, "ChromiumManager"))
+        self.manager = self.enterContext(
+            mock.patch.object(screen_numbers.webkit_manager, "make_manager"))
         self.enterContext(mock.patch.object(screen_numbers.paths, "get_ini_config"))
         self.enterContext(mock.patch.object(
             screen_numbers.SettingsConfig, "from_config",

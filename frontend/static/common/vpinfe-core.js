@@ -4367,6 +4367,9 @@ class VPinFECore {
   async #onButtonPressed(buttonIndex, gamepadIndex, standard = false) {
     const presses = this.#padPresses(buttonIndex, standard);
     if (!this.frontendInputEnabled) {
+      // The window host reads the pads itself while a table runs, so answering here too
+      // would answer each press twice.
+      if (window.__vpinfeHostReadsPads) return;
       // The table has the keys, so core hears these presses from nobody else.
       for (const action of presses) {
         if (PLAY_ACTIONS.has(action)) this.#announce(action);

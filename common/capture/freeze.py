@@ -132,7 +132,8 @@ def aim(playing: Playing | None = None, config: Any = None) -> Aim | None:
 
 
 def grab(aimed: Aim, runner: Callable[..., Any] = subprocess.run) -> Shot:
-    """Every screen at once: each is taken when asked, so none waits on another."""
+    """Every screen at once, each taken when asked, so none waits on another. An adapter that
+    cannot grab two at once takes them in turn."""
     work = _work() / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     work.mkdir(parents=True, exist_ok=True)
     shot = Shot(turns=dict(aimed.turns), work=work)
@@ -160,7 +161,8 @@ def grab(aimed: Aim, runner: Callable[..., Any] = subprocess.run) -> Shot:
                 continue
             reached[window] = aimed.adapter.lend(screen.output)
         if reached:
-            with ThreadPoolExecutor(max_workers=len(reached)) as pool:
+            together = not getattr(aimed.adapter, "one_still_at_a_time", False)
+            with ThreadPoolExecutor(max_workers=len(reached) if together else 1) as pool:
                 for window, path in pool.map(one, list(reached), list(reached.values())):
                     if path is not None:
                         shot.stills[window] = path
@@ -299,13 +301,13 @@ class Flow:
         return said(FROZEN)
 
     def _take(self) -> dict[str, Any]:
-        aimed = self._aimed or self.kit.aim(self.playing)
+        playing = self.playing
+        aimed = self._aimed or self.kit.aim(playing)
         self._aimed = None
         shot = self.kit.grab(aimed) if aimed is not None else Shot()
         if shot.stills:
             logger.info("Take Picture: took %s", ", ".join(sorted(shot.stills)))
         resumed = self.kit.toggle()
-        playing = self.playing
 
         def finish() -> None:
             if resumed and not self.kit.wait(False, RESUME_SECONDS):

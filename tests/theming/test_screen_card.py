@@ -169,7 +169,8 @@ class ServerTests(unittest.TestCase):
 
 class ShowTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.manager = self.enterContext(mock.patch.object(screen_card, "ChromiumManager"))
+        self.manager = self.enterContext(
+            mock.patch.object(screen_card.webkit_manager, "make_manager"))
         self.launch = self.enterContext(mock.patch.object(screen_card.screen_numbers, "launch"))
         self.place = self.enterContext(mock.patch.object(screen_card.screen_numbers, "place_all"))
         self.report = self.enterContext(mock.patch.object(screen_card.screen_numbers, "report"))
@@ -367,7 +368,8 @@ class ShowTests(unittest.TestCase):
 
 class HoldTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.manager = self.enterContext(mock.patch.object(screen_card, "ChromiumManager"))
+        self.manager = self.enterContext(
+            mock.patch.object(screen_card.webkit_manager, "make_manager"))
         self.enterContext(mock.patch.object(screen_card.screen_numbers, "launch",
                                             side_effect=self._launch))
         self.enterContext(mock.patch.object(screen_card.screen_numbers, "window_commands",

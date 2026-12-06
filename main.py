@@ -50,6 +50,18 @@ if "--mac-screen-names" in sys.argv[1:]:
     from common.host.mac_screens import main as _mac_screen_names_main
     raise SystemExit(_mac_screen_names_main())
 
+if "--webkit-host" in sys.argv[1:]:
+    # One frontend window on a Mac, drawn with WebKit; see frontend/webkit_host.py.
+    from frontend.webkit_host import run as _webkit_host_run
+    sys.argv.remove("--webkit-host")
+    raise SystemExit(_webkit_host_run())
+
+if "--system-pads" in sys.argv[1:]:
+    # The pads macOS handles itself, heard during play; see common/host/system_pads.py.
+    from common.host.system_pads import run as _system_pads_run
+    sys.argv.remove("--system-pads")
+    raise SystemExit(_system_pads_run())
+
 if "--pinmame-helper" in sys.argv[1:]:
     from common.host.pinmame_worker import main as _pinmame_helper_main
     sys.argv.remove("--pinmame-helper")

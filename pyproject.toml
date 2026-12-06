@@ -15,6 +15,8 @@ select = ["E", "W", "F", "I", "N", "UP", "B"]
 # each of those grammars, so a wrapped line is a different script. The file holds no
 # Python but the f-string wrappers, so the lifted rule cannot hide one.
 "common/online/update_scripts.py" = ["E501"]
+# Cocoa and WebKit call these methods by name, so they cannot be renamed.
+"frontend/webkit_host.py" = ["N802"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's DI is calls in argument defaults, which B008 is right to flag anywhere else.

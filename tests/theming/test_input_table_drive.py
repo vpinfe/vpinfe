@@ -94,6 +94,9 @@ PAD = """(() => {
 })()"""
 
 
+ON_CHROME = {("browser", "engine"): "chromium"}
+
+
 def _held(button: int, down: bool) -> str:
     return f"window.__pad.buttons[{button}] = {{pressed: {json.dumps(down)}}}"
 
@@ -107,7 +110,7 @@ class InputTableDrive(unittest.TestCase):
             raise unittest.SkipTest("no Chromium on this machine")
         with TemporaryDirectory() as tmp:
             write_game(Path(tmp), "Alpha", info=game_info("Alpha", vps_id="", game_id="alpha"))
-            with LiveInstance(Path(tmp)) as instance:
+            with LiveInstance(Path(tmp), extra_settings=ON_CHROME) as instance:
                 cls.seen = asyncio.run(cls._drive(instance))
 
     @classmethod

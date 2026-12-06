@@ -33,6 +33,10 @@ PLATFORM_ONLY = {
     "AppKit",     # PyObjC, macOS window geometry
     "Quartz",     # PyObjC, macOS key codes
     "CoreFoundation",  # PyObjC, the macOS keyboard-shortcut preferences
+    "Foundation",  # PyObjC, the run loop the Mac pad reader and WebKit host run on
+    "GameController",  # PyObjC, the pads macOS itself reads
+    "WebKit",     # PyObjC, the Mac frontend's windows
+    "PyObjCTools",  # PyObjC, the Mac frontend's event loop hand-off
     "objc",
     "Xlib",       # python-xlib, which pynput brings on Linux: X11 window hand-over
     "win32api", "win32con", "win32gui", "winreg",

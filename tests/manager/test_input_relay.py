@@ -765,8 +765,8 @@ class ATableOnTheServingDevice(_TableCase):
                 control = self.drawn()
 
                 self.assertIsNone(self._switch(control))
-                self.assertEqual(self._words(control), [])
-                self.assertFalse(control.send.visible)
+                [line] = [one for one in control.send.descendants() if isinstance(one, ui.label)]
+                self.assertIn("manager-binding-send-words--idle", line.classes)
 
     async def test_it_asks_for_the_buttons_too_and_names_no_device(self) -> None:
         with patch.object(table, "holder_of", return_value=("Chrome on Linux", "")):

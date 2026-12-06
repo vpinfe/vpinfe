@@ -12,15 +12,15 @@ from typing import Any
 from common.config import input_registry, setting_groups
 from common.i18n import t
 from manager.kit import panel
-from manager.settings.binding_table import Row, Table, selectors
+from manager.settings import pad_host
+from manager.settings.binding_table import Findings, Row, Table, opened_elsewhere, selectors
 
 KEY = "hardware.input"
 
 Write = Callable[[dict[str, dict[str, Any]]], Awaitable[bool]]
 
 
-def table_rows(options: Sequence[dict],
-               findings: Mapping[str, Sequence[Callable[[], None]]] | None = None) -> list[Row]:
+def table_rows(options: Sequence[dict]) -> list[Row]:
     """A row per input setting, gathered under its heading in the order headings first appear."""
     groups: dict[str, list[dict]] = {}
     for option in options:
@@ -30,13 +30,12 @@ def table_rows(options: Sequence[dict],
                 group=str(option.get("group_label") or ""),
                 defaults=tuple(selectors(option.get("default"))),
                 holds=option.get("group") != setting_groups.DURING_PLAY,
-                note=str(option.get("description") or ""),
-                findings=tuple((findings or {}).get(str(option["key"]), ())))
+                note=str(option.get("description") or ""))
             for group in groups.values() for option in group]
 
 
 def rows(schema: Sequence[dict], values: Mapping[str, Any], write: Write, *,
-         findings: Mapping[str, Sequence[Callable[[], None]]] | None = None,
+         findings_for: Findings | None = None,
          pads_when_heard: bool = False,
          keep_intro_open: bool = False) -> list[tuple[Any, Any]]:
     """The table as one row spanning the page, for a block to place. How Mapping Works is
@@ -57,9 +56,11 @@ def rows(schema: Sequence[dict], values: Mapping[str, Any], write: Write, *,
         mapped = any(not input_registry.same_bindings(selectors(bound[str(one["key"])]),
                                                       selectors(one.get("default")))
                      for one in options)
-        Table(table_rows(options, findings), bound, write=put, writable=writable,
+        Table(table_rows(options), bound, write=put, writable=writable,
+              findings_for=findings_for,
               source=t("manager.binding_table.vpinfe_defaults"),
-              pads_when_heard=pads_when_heard, how_open=keep_intro_open or not mapped)
+              pads_when_heard=pads_when_heard, how_open=keep_intro_open or not mapped,
+              host=None if opened_elsewhere() else pad_host.here())
 
     return [*([] if writable else [panel.intro(t("manager.settings.not_writable"))]),
             (panel.FULL, draw)]

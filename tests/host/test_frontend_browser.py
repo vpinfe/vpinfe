@@ -51,6 +51,7 @@ class _Isolated(unittest.TestCase):
         for patch in (mock.patch.object(fb.paths, "FRONTEND_BROWSER_PATH", self.store),
                       mock.patch.object(fb, "_in_use", return_value=(str(self.browser), True)),
                       mock.patch.object(fb, "_google_chrome", return_value=""),
+                      mock.patch.object(fb, "_webkit", return_value=False),
                       mock.patch.object(fb.platform, "system", return_value="Linux")):
             patch.start()
             self.addCleanup(patch.stop)
@@ -329,6 +330,14 @@ class ServedTests(_Isolated):
         self.assertTrue(found_here["default_path"])
         self.assertEqual((body["default_path"], body["default_bundled"]),
                          (found_here["default_path"], found_here["default_bundled"]))
+
+    def test_the_route_names_the_system_so_the_manager_can_offer_the_engine(self) -> None:
+        client = TestClient(httpapi.create_api_app(), raise_server_exceptions=False)
+
+        for system in ("Darwin", "Linux"):
+            with self.subTest(system=system), \
+                    mock.patch.object(fb.platform, "system", return_value=system):
+                self.assertEqual(client.get("/frontend/browser").json()["system"], system)
 
     def test_capability_is_unavailable_only_where_nothing_plays(self) -> None:
         self.assertIs(fb.available(), True)

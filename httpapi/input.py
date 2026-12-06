@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from common.host import input_actions, key_reader, key_simulator
+from common.host import input_actions, key_reader, key_simulator, launch
 
 from . import models, scopes
 from .auth import require, requires
@@ -40,7 +40,8 @@ def act(payload: models.InputActionRequest, request: Request) -> models.InputAct
             dependencies=[requires(scopes.PLAY_READ)])
 def get_play_input() -> models.PlayInput:
     return models.PlayInput.model_validate({"press": key_simulator.sender().as_dict(),
-                                            "hear": key_reader.hearing().as_dict()})
+                                            "hear": key_reader.hearing().as_dict(),
+                                            "pause_keys": launch.pause_keys()})
 
 
 def source_of(said: str, request: Request) -> str:

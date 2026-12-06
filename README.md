@@ -61,6 +61,8 @@ cd vpinfe
 ### Mac
 Apple has not notarized the app, so the first start takes a few steps.  Until you allow it, macOS holds it for about a minute and then stops it, which can look like it never finishes.  Open System Settings > Privacy & Security, press **Open Anyway** beside VPinFE, then sign in.  After that it starts in about a second.  If another VPinFE is already running, close it first: macOS opens the app again once you approve it, and a second copy quietly exits.
 
+VPinFE draws its windows with WebKit, which macOS already has, so a table starts and closes without the full screen switching Spaces.  To use Chrome instead, open **Settings > Frontend > Browser** and change **Engine**.  If you have set your own game pad buttons, you are asked before the change, because the two engines can number a pad's buttons differently.  While a table is running, Take Picture and Back answer from a USB game pad as well as the keyboard.
+
 @MajorFrenchy has put together an excellent [video](https://www.youtube.com/watch?v=YD4eZIqHypw) on setting this up for the Mac, and a written tutorial: [Major Frenchy's VPinFE on MacOS](https://www.majorfrenchy.com/blog/2026/03/05/vpinfe-macos/).  If you are a Mac user this is the best route.
 
 ### Windows
