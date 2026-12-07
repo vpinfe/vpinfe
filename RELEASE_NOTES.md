@@ -1,5 +1,56 @@
 ## VPinFE Release Notes
 
+### New in beta.6
+
+#### Highlights
+- **Manager** - Visual Pinball 10.9 table profiles: Table Settings shows a table's Profile and File, and Create Profile File and Delete Profile File manage the table's own.
+- **Manager** - Keep, download or delete a game's pictures, and have old ones cleared out for you.
+- **Manager** - Tables that name DMD, music or PUP folders in their script get them: VPinFE reads the script, carries it on import, and adds the folders. (#134)
+- **Frontend** - On a Mac, full screen is clean when a table starts and closes: the frontend now uses the WebKit that comes with macOS. (#138)
+- **Core** - Choose what VPinFE does at start and when the frontend quits, including running in the background. (#139)
+
+#### New
+- **Core** - VPinFE reads game pads itself, so every button after the standard 17 (Share, Capture and the rest) can be mapped, and the Manager hears pads with no frontend window open. (#138)
+- **Core** - On a Mac, `[browser] engine = chromium` goes back to Chrome.
+- **Manager** - A game's panel has a Pictures section, and Library > Pictures lists every game's pictures.
+- **Manager** - Settings > Library > Automatic can delete pictures after a month to a year, and keep the last few per game. Both are off.
+- **Manager** - The Overview says "N pictures from this play" and opens that game's Pictures.
+- **Manager** - Add a DMD folder to a table from its panel.
+- **Manager** - A table bundle's PinMAME data files are placed where PinMAME reads them, and replacing one keeps a copy in Backups.
+- **Manager** - An import's report lists the DMD and music folders it could not settle under Needs Review.
+
+#### Improved
+- **Manager** - A PUP pack or music added as a folder keeps its folder, so it plays.
+- **Manager** - New score view pictures and videos are named (ScoreView), as Visual Pinball's own frontend names that screen. Files named (DMD) still show.
+- **Manager** - Rebuilding metadata skips a table whose .info can't be saved, carries on, and lists it at the end. (#142)
+- **Manager** - Sending to a mobile device on Visual Pinball 10.9 uses the profile the device is set to. (#144)
+- **Manager** - A mobile device's page shows its Visual Pinball version and Profile Name, and the send confirmation says when it reads a different profile. (#144)
+- **Extensions** - Library Importer 1.1.0 imports the DMD, music and PUP folders a table's script names. (#134)
+- **Core** - On Windows and Linux, starting VPinFE again opens the running copy instead of a second one.
+- **Manager** - The Input page warns, live, when Take Picture is bound to a key the table also pauses on, and its Live Input line no longer moves the page.
+
+#### Fixed
+- **Core** - Mac: Take Picture works with two screens, and a picture is kept even if the table closes during the grab.
+- **Manager** - New pictures appear in Library > Pictures and a game's Pictures section without a page refresh.
+- **Core** - A 2.x library's release ids move onto their tables, so media downloads for them. (#141)
+- **Extensions** - VPinPlay 1.0.1 sends a table's release id again, where 1.0.0 sent it empty and cleared the stored one. It needs beta.6. (#143)
+- **Manager** - A launcher whose Settings File is a folder is refused with a message, and Create Settings File repairs it.
+- **Core** - VPinFE follows screens being docked and undocked, on every system, with no restart.
+- **Core** - The playfield always opens: if its screen is gone, it opens on the main one.
+- **Core** - Linux: Record Media works when VPinFE starts beside Hyprland, as on VPinOS.
+- **Core** - With no Chrome installed, first run Setup says so and keeps running. (#140)
+- **Core** - The debug log no longer fills with "No value for" lines. (#147)
+- **Core** - Windows: a file on another drive is refused cleanly instead of failing the request.
+- **Core** - A new install no longer answers every API request with an error.
+
+#### For theme and API authors
+- **Extensions** - A game's description carries `discovered_vps_id`, and list columns can use the key `vps_base`.
+- **Extensions** - `ctx.games.script_reads_of` answers a table's ROM, names and folders from its script alone.
+- **Core** - The table API's `flexdmd.declared` lists the DMD names a script gives.
+- **Core** - New API for a game's pictures, `GET /pictures`, `POST /pictures/archive` and `/pictures/delete`.
+- **Core** - New `GET /api/v1/devices/{id}/vpx` returns a mobile device's version and Profile Name, and the send plan reports how the device's profile compares to yours.
+- **Core** - New `POST /api/v1/launchers/{id}/config/profile-file` and `.../profile-file/delete`.
+
 ### New in beta.5
 
 #### Highlights
