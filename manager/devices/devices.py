@@ -1426,9 +1426,8 @@ async def _vpx_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
          str(said.get("version") or "") or t("manager.devices.not_reported")),
         (t("manager.devices.profile_name"),
          name or t("manager.devices.not_reported" if unread else "word.none"))]
-    if said.get("profile") == "other":
-        rows_out.append(panel.note(t("manager.devices.profile_differs",
-                                     device=name, word=str(said.get("word") or ""))))
+    if said.get("profiles") and not unread and not name:
+        rows_out.append(panel.note(t("manager.devices.profile_needed")))
     return rows_out
 
 

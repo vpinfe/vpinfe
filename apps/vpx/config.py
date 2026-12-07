@@ -222,6 +222,19 @@ def version_folder_of(said: str) -> str:
     return f"{found[1]}.{found[2]}" if found else ""
 
 
+def has_profiles(said: str) -> bool:
+    """Whether the program that gave this version text reads `Global.ProfileName`.
+
+    Needs 10.9 or later, and a Rev that declares the key where the text gives one. A text
+    that gives no version is a program not known to have profiles.
+    """
+    folder = version_folder_of(said)
+    if not folder or tuple(int(part) for part in folder.split(".")) < (10, 9):
+        return False
+    rev = re.search(r"\bRev\.?\s*(\d+)", str(said or ""), re.IGNORECASE)
+    return build.declares(PROFILE_KEY, int(rev[1])) if rev else True
+
+
 def is_version_folder(name: str) -> bool:
     """Whether `name` is a preferences folder's name, such as `10.9`."""
     return bool(_VERSION_FOLDER.fullmatch(str(name or "")))
@@ -1015,10 +1028,12 @@ class VPXConfig:
                      path_for(SCOPE_FOLDER, target, settings))
 
     def settings_companions(self, table: Path, beside: Iterable[Path],
-                            launchers: Iterable[Mapping[str, Any]] = ()) -> list[Path]:
+                            launchers: Iterable[Mapping[str, Any]] = (),
+                            words: Iterable[str] = ()) -> list[Path]:
         """The files among `beside` that hold this table's settings under a profile.
-        `launchers` is each launcher's settings, whose profile names count as well."""
-        return profile_files(table, beside, [profile_of(one) for one in launchers])
+        `launchers` is each launcher's settings, whose profile names count as well, and
+        `words` are profile names given as they are."""
+        return profile_files(table, beside, [*(profile_of(one) for one in launchers), *words])
 
     def profile_split(self, ini_stem: str, tables: Iterable[str],
                       launchers: Iterable[Mapping[str, Any]] = ()) -> tuple[str, str]:

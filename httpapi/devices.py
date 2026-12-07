@@ -125,8 +125,8 @@ async def device_vpx(device_id: str) -> models.DeviceProfileReading:
 async def plan_send(device_id: str,
                     payload: models.DeviceSendRequest = Body(...)) -> models.DeviceSendPlan:
     """A read, though it is a POST for the body: which of the games would send a mobile
-    settings file, and whether the device reads it as its profile, so a client can say so
-    before it asks for the send."""
+    settings file in place of the device's, and whether the device has profiles (and so gets
+    none), so a client can say so before it asks for the send."""
     return models.DeviceSendPlan.model_validate(
         await run_in_threadpool(mobile_ops.plan, device_id, payload.games,
                                 payload.everything))

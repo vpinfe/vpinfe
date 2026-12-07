@@ -287,8 +287,8 @@ Runtime state written by VPinFE, not shown as a setting.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `chunk_size` | int | `1048576` | Files go across in pieces this size; lower it if sends fail on a weak connection |
-| `send_masked_config` | bool | `false` | Send a game's mobile settings file. A device whose Profile Name is a dot and the word below gets it as named, any other in place of its settings. |
-| `config_mask` | string | `mobile` | The word that marks a settings file made for the device, added before .ini on a copy of a table's file. On VPX 10.9, a dot and this word is the Profile Name. |
+| `send_masked_config` | bool | `false` | With Send with Settings, a device on a VPX before 10.9 gets a game's mobile settings file in place of its own. VPX 10.9 and later get the files as they are. |
+| `config_mask` | string | `mobile` | The word that marks a settings file made for a device, added before .ini on a copy of a table's file |
 
 ### `vpinplay`
 

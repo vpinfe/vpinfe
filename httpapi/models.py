@@ -245,30 +245,30 @@ class DeviceSendRequest(ApiModel):
 
 
 class DeviceSendPlan(ApiModel):
-    """What a send of these games would do that a person would want to know first."""
+    """What a send of these games would do that a person would want to know first.
+
+    `mobile_settings` are the games whose mobile settings file would replace the device's
+    own, which a device with profiles never gets: `profiles` says whether it has them.
+    """
 
     device_id: str
     mobile_settings: list[str]
-    profile_name: str
-    word: str
-    profile: str
+    profiles: bool
 
 
 class DeviceProfileReading(ApiModel):
     """What a VPX Mobile device says about its own VPX, read from it and never written.
 
     `version` and `profile_name` are blank where the device did not say; `settings_read`
-    is false where its settings file could not be read at all. `word` is the profile name
-    this install's mobile settings files are named for, blank while sending them is off,
-    and `profile` is `same`, `other` or `none` for how the device's name compares to it.
+    is false where its settings file could not be read at all, and `profiles` is whether its
+    VPX reads a Profile Name.
     """
 
     device_id: str
     version: str
     profile_name: str
     settings_read: bool
-    word: str
-    profile: str
+    profiles: bool
 
 
 class InputActionRequest(ApiModel):

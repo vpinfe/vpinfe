@@ -157,15 +157,16 @@ _BUNDLED_KINDS = tuple(kind for kind in VPX_ASSET_KINDS if kind.key != "b2spro")
 
 def bundle_paths(game_dir: Path, *, everything: bool = False, table: str | None = None,
                  settings: bool = True, mobile_word: str = "",
-                 mobile_as_profile: bool = False) -> Iterator[tuple[Path, str]]:
+                 profiles: bool = False, profile_name: str = "") -> Iterator[tuple[Path, str]]:
     """(absolute path, folder-relative arcname) for everything the export holds.
 
     The .info is included here by name; writers call prune_info on its content
     rather than copying the file raw.
 
-    The settings file VPX would read goes unless `settings` is False. A mobile copy named
-    by `mobile_word` goes in its place whichever way `settings` is set: as `<table>.ini`, or
-    under its own name where the device reads that profile (`mobile_as_profile`).
+    The settings file VPX would read goes only when `settings` is set. For a program that
+    has profiles (`profiles`) the table's profile files go with it unchanged, including any
+    named by `profile_name`, and the program picks one. For one that has none, a mobile copy
+    named by `mobile_word` goes in place of the settings file, as `<table>.ini`.
     Neither applies to `everything`, which is the folder as it is.
     """
     if everything:
@@ -195,7 +196,7 @@ def bundle_paths(game_dir: Path, *, everything: bool = False, table: str | None 
                                  _BUNDLED_KINDS)
     resolved_companions = {str(picked["file"]).lower()
                            for picked in resolved.values() if picked.get("file")}
-    mobile = mobile_settings_file(game_dir, mobile_word, table)
+    swap = mobile_settings_file(game_dir, mobile_word, table) if settings and not profiles else None
     dmd_folders = {name.lower() for name in _script_dmd_folders(
         game_dir, chosen, [entry.name for entry in entries if entry.is_dir()])}
     settings_file = str((resolved.get("ini") or {}).get("file") or "").lower()
@@ -219,9 +220,14 @@ def bundle_paths(game_dir: Path, *, everything: bool = False, table: str | None 
         elif is_readme(name):
             yield entry, name
         elif lower in resolved_companions:
-            if lower == settings_file and (mobile or not settings):
+            if lower == settings_file and (swap or not settings):
                 continue
             yield entry, name
-    if mobile and chosen:
-        stem = Path(chosen).stem
-        yield mobile, f"{stem}.{mobile_word}.ini" if mobile_as_profile else f"{stem}.ini"
+    if swap and chosen:
+        yield swap, f"{Path(chosen).stem}.ini"
+    if profiles and settings and chosen:
+        from common.games.game_service import settings_companions
+
+        beside = [entry for entry in entries if entry.is_file()]
+        for one in settings_companions(game_dir / chosen, beside, words=[profile_name]):
+            yield one, one.name

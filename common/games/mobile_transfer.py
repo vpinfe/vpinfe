@@ -34,7 +34,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
-from apps.vpx.config import SETTINGS_FILE, is_version_folder, profile_name_in, version_folder_of
+from apps.vpx.config import (
+    SETTINGS_FILE,
+    has_profiles,
+    is_version_folder,
+    profile_name_in,
+    version_folder_of,
+)
 from common.devices.device_client import PROBE_SECONDS, why_not
 from common.games import info_files
 from common.games.export_bundle import bundle_paths, prune_info
@@ -72,6 +78,12 @@ class DeviceReading:
     version: str = ""
     profile_name: str = ""
     settings_read: bool = False
+
+    @property
+    def profiles(self) -> bool:
+        """Whether the device's VPX reads a Profile Name. A device that did not give its
+        version is taken to have none."""
+        return has_profiles(self.version)
 
 
 def read_device(host: str, port: int, *, timeout: float = PROBE_SECONDS) -> DeviceReading:
@@ -120,7 +132,8 @@ def send(game_dir: Path, host: str, port: int, *,
          everything: bool = False,
          settings: bool = False,
          mobile_word: str = "",
-         mobile_as_profile: bool = False,
+         profiles: bool = False,
+         profile_name: str = "",
          on_progress: Progress | None = None) -> int:
     """Put one game folder on the device, and say how many files it took.
 
@@ -129,8 +142,8 @@ def send(game_dir: Path, host: str, port: int, *,
     the top level where the device would try to read them.
     """
     contents = list(bundle_paths(game_dir, everything=everything, settings=settings,
-                                 mobile_word=mobile_word,
-                                 mobile_as_profile=mobile_as_profile))
+                                 mobile_word=mobile_word, profiles=profiles,
+                                 profile_name=profile_name))
     if not contents:
         raise ValueError(t("error.devices.nothing_sendable", game=game_dir.name))
 

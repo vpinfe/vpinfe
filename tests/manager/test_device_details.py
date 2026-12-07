@@ -144,23 +144,34 @@ class PhoneVpxRowsTests(unittest.TestCase):
 
     def test_the_version_and_the_profile_name_are_read_from_the_device(self) -> None:
         rows = dict(self._rows({"version": "10.9.0", "profile_name": ".mobile",
-                                "settings_read": True, "profile": "same"}))
+                                "settings_read": True, "profiles": True}))
 
         self.assertEqual(rows, {"VPX Version": "10.9.0", "Profile Name": ".mobile"})
 
-    def test_a_different_profile_adds_a_note_naming_both(self) -> None:
+    def test_a_device_with_profiles_and_no_profile_name_says_one_is_needed(self) -> None:
         said = []
         with mock.patch.object(panel, "note", side_effect=lambda text: said.append(text)):
-            self._rows({"version": "10.9.0", "profile_name": ".cab", "word": ".mobile",
-                        "settings_read": True, "profile": "other"})
+            self._rows({"version": "10.9.0", "profile_name": "", "settings_read": True,
+                        "profiles": True})
 
         self.assertEqual(len(said), 1)
-        self.assertIn(".cab", said[0])
-        self.assertIn(".mobile", said[0])
+        self.assertIn("Profile Name", said[0])
+
+    def test_no_note_where_there_is_a_profile_name_or_no_profiles(self) -> None:
+        said = []
+        with mock.patch.object(panel, "note", side_effect=lambda text: said.append(text)):
+            self._rows({"version": "10.9.0", "profile_name": ".cab", "settings_read": True,
+                        "profiles": True})
+            self._rows({"version": "10.8", "profile_name": "", "settings_read": True,
+                        "profiles": False})
+            self._rows({"version": "", "profile_name": "", "settings_read": False,
+                        "profiles": True})
+
+        self.assertEqual(said, [])
 
     def test_a_device_with_no_profile_name_says_none(self) -> None:
         rows = dict(self._rows({"version": "10.8", "profile_name": "",
-                                "settings_read": True, "profile": "none"}))
+                                "settings_read": True, "profiles": False}))
 
         self.assertEqual(rows["Profile Name"], "None")
 
