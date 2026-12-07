@@ -238,21 +238,39 @@ class MobileTransferTests(unittest.TestCase):
         (self.game / "Alpha.ini").write_text("own", encoding="utf-8")
         (self.game / "Alpha.mobile.ini").write_text("for mobile", encoding="utf-8")
 
-        self._send(mobile_word="mobile")
+        self._send(settings=True, mobile_word="mobile")
 
         held = _Device.folders["Alpha (Bally 1991)"]
         self.assertEqual(bytes(held["Alpha.ini"]), b"for mobile")
         self.assertNotIn("Alpha.mobile.ini", held)
 
-    def test_a_mobile_settings_file_keeps_its_name_on_a_device_reading_that_profile(self) -> None:
+    def test_a_device_with_profiles_gets_its_settings_files_as_they_are(self) -> None:
         (self.game / "Alpha.ini").write_text("own", encoding="utf-8")
         (self.game / "Alpha.mobile.ini").write_text("for mobile", encoding="utf-8")
 
-        self._send(mobile_word="mobile", mobile_as_profile=True)
+        self._send(settings=True, mobile_word="mobile", profiles=True)
 
         held = _Device.folders["Alpha (Bally 1991)"]
         self.assertEqual(bytes(held["Alpha.mobile.ini"]), b"for mobile")
-        self.assertNotIn("Alpha.ini", held)
+        self.assertEqual(bytes(held["Alpha.ini"]), b"own")
+
+    def test_a_plain_send_to_a_device_with_profiles_sends_no_settings_file(self) -> None:
+        (self.game / "Alpha.ini").write_text("own", encoding="utf-8")
+        (self.game / "Alpha.mobile.ini").write_text("for mobile", encoding="utf-8")
+
+        self._send(mobile_word="mobile", profiles=True)
+
+        held = _Device.folders["Alpha (Bally 1991)"]
+        self.assertFalse({"Alpha.ini", "Alpha.mobile.ini"} & set(held))
+
+    def test_a_version_from_10_9_has_profiles_and_an_older_or_silent_one_has_none(self) -> None:
+        for said, expected in (("v10.9.0 Beta (Rev. 7233, git 1a2b3c)", True),
+                               ("v10.9.0 (Rev. 6000, git 1a2b3c)", False),
+                               ("v10.8.1 (Rev. 7000, git 1a2b3c)", False),
+                               ("v10.9.0", True), ("", False)):
+            with self.subTest(said=said):
+                self.assertEqual(
+                    mobile_transfer.DeviceReading(said, "", True).profiles, expected)
 
     def test_the_profile_name_is_read_from_the_devices_settings(self) -> None:
         _Device.version = "v10.9.0 Beta (Rev. 7233, git 1a2b3c)"

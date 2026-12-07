@@ -802,12 +802,14 @@ def files_in(folder: Path) -> tuple[Path, ...]:
 
 
 def settings_companions(source: Path, beside: Iterable[Path] | None = None, *,
-                        launchers: bool = False) -> list[Path]:
+                        launchers: bool = False,
+                        words: Iterable[str] = ()) -> list[Path]:
     """The files that hold this table's settings under a profile, where its app has them.
 
     Those named with a dot after the table's name are found from the files alone. With
     `launchers` the profile names the install's launchers hold count as well, which reads
-    each launcher's settings file: for one table, not for a whole library.
+    each launcher's settings file: for one table, not for a whole library. `words` are
+    profile names given as they are, such as one a device reads.
     """
     from common import apps
 
@@ -821,7 +823,8 @@ def settings_companions(source: Path, beside: Iterable[Path] | None = None, *,
 
         held = [one.all_values() for one in launcher_store.get_launcher_store().launchers()
                 if one.app == app.id]
-    return list(find(source, files_in(source.parent) if beside is None else beside, held))
+    return list(find(source, files_in(source.parent) if beside is None else beside, held,
+                     list(words)))
 
 
 def profile_split(table_name: str, ini_stem: str, tables: Iterable[str]) -> tuple[str, str]:

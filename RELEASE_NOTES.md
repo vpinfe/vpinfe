@@ -23,8 +23,7 @@
 - **Manager** - A PUP pack or music added as a folder keeps its folder, so it plays.
 - **Manager** - New score view pictures and videos are named (ScoreView), as Visual Pinball's own frontend names that screen. Files named (DMD) still show.
 - **Manager** - Rebuilding metadata skips a table whose .info can't be saved, carries on, and lists it at the end. (#142)
-- **Manager** - Sending to a mobile device on Visual Pinball 10.9 uses the profile the device is set to. (#144)
-- **Manager** - A mobile device's page shows its Visual Pinball version and Profile Name, and the send confirmation says when it reads a different profile. (#144)
+- **Manager** - Send with Settings gives a mobile device on Visual Pinball 10.9 or later its settings files as they are, and its Profile Name picks the one it reads; older devices still get the mobile copy in place of theirs. The device's page shows its Visual Pinball version and Profile Name. (#144)
 - **Extensions** - Library Importer 1.1.0 imports the DMD, music and PUP folders a table's script names. (#134)
 - **Core** - On Windows and Linux, starting VPinFE again opens the running copy instead of a second one.
 - **Manager** - The Input page warns, live, when Take Picture is bound to a key the table also pauses on, and its Live Input line no longer moves the page.

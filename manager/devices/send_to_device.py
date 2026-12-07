@@ -86,9 +86,7 @@ async def ask_where(games: list[dict[str, Any]],
     answer = await confirm.ask(
         t("manager.send_to_device.send_games", count=len(games), device=name_of(picked)),
         detail=[t("manager.send_to_device.send_detail"),
-                _mobile_said(plan, len(mobile)),
-                t("manager.send_to_device.profile_differs", device=plan["profile_name"],
-                  word=plan["word"]) if mobile and plan["profile"] == "other" else ""],
+                _mobile_said(plan, len(mobile))],
         lines=await _called(mobile, games),
         confirm=t("manager.send_to_device.send"), icon=verbs.SEND, danger=False,
         second=(t("manager.send_to_device.with_settings"), verbs.SEND))
@@ -99,8 +97,8 @@ async def ask_where(games: list[dict[str, Any]],
 
 
 async def _planned(games: list[dict[str, Any]], device: dict[str, Any]) -> dict[str, Any]:
-    """The ids that would send a mobile settings file, and how the device's profile
-    compares. A plan that cannot be read says nothing rather than stopping the send: it
+    """The ids that would swap in a mobile settings file, and whether the device has
+    profiles. A plan that cannot be read says nothing rather than stopping the send: it
     only decides what the confirm mentions."""
     try:
         found = await offload.io(ApiClient().plan_send_to_device, _id(device),
@@ -108,17 +106,15 @@ async def _planned(games: list[dict[str, Any]], device: dict[str, Any]) -> dict[
     except Exception:  # noqa: BLE001 - the send itself is the thing that must work
         found = {}
     return {"mobile": [str(one) for one in found.get("mobile_settings") or []],
-            "profile": str(found.get("profile") or "none"),
-            "profile_name": str(found.get("profile_name") or ""),
-            "word": str(found.get("word") or "")}
+            "profiles": bool(found.get("profiles"))}
 
 
 def _mobile_said(plan: dict[str, Any], count: int) -> str:
-    """What the mobile settings files do: stand in for the device's, or go as its profile."""
+    if plan["profiles"]:
+        return t("manager.send_to_device.profile_files")
     if not count:
         return ""
-    key = "profile_settings" if plan["profile"] == "same" else "mobile_settings"
-    return t(f"manager.send_to_device.{key}", count=count)
+    return t("manager.send_to_device.mobile_settings", count=count)
 
 
 async def _called(ids: list[str], games: list[dict[str, Any]]) -> list[str]:

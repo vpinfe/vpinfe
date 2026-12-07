@@ -2098,7 +2098,7 @@ class ApiClient:
 
     def plan_send_to_device(self, device_id: str, game_ids: list[str]) -> dict:
         """What a send would do: `mobile_settings`, the ids of these games that would send
-        a mobile settings file, and how the device's profile compares (`profile`)."""
+        swap in a mobile settings file, and whether the device has `profiles`."""
         return self._post(f"/devices/{quote(device_id)}/games/plan", {"games": game_ids})
 
     def device_vpx(self, device_id: str) -> dict:
