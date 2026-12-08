@@ -31,6 +31,7 @@ from common.games.score_parser import ParsedEntry, result_to_jsonable
 from common.players import players
 
 score_parser.USER_ROMS_PATH = paths.USER_ROMS_PATH
+VPREG_WITH_SCORES = "[agent777]\nHighScore1=1000\nHighScore1Name=ABC\n"
 
 
 @contextlib.contextmanager
@@ -212,7 +213,7 @@ class TestScoreParser(unittest.TestCase):
             nvram_path.parent.mkdir(parents=True)
             vpreg_path.parent.mkdir(parents=True)
             nvram_path.write_bytes(b"nv")
-            vpreg_path.write_text("[Dummy]\n", encoding="utf-8")
+            vpreg_path.write_text(VPREG_WITH_SCORES, encoding="utf-8")
 
             resolved = score_parser.resolve_score_input_path("agent777", str(game_dir))
 
@@ -223,7 +224,7 @@ class TestScoreParser(unittest.TestCase):
             game_dir = Path(temp_dir)
             vpreg_path = game_dir / "user" / "VPReg.ini"
             vpreg_path.parent.mkdir(parents=True)
-            vpreg_path.write_text("[Dummy]\n", encoding="utf-8")
+            vpreg_path.write_text(VPREG_WITH_SCORES, encoding="utf-8")
 
             resolved = score_parser.resolve_score_input_path("agent777", str(game_dir))
 
