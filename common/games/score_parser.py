@@ -383,7 +383,7 @@ def resolve_score_input_path(rom_name: str, source_path: str) -> str:
         if candidate.exists():
             return str(candidate)
 
-    if fallback_score_path.exists():
+    if fallback_score_path.exists() and _holds_scores(fallback_score_path):
         return str(fallback_score_path)
 
     if uses_special_text_score_file(rom_name):
@@ -397,6 +397,15 @@ def resolve_score_input_path(rom_name: str, source_path: str) -> str:
         f"Could not find score file for ROM '{rom_name}'. Checked: "
         + ", ".join(str(path) for path in checked_paths)
     )
+
+
+def _holds_scores(vpreg: Path) -> bool:
+    """Whether a `VPReg.ini` has scores in it. One that cannot be read counts, so the read
+    reports why."""
+    try:
+        return bool(decode_ini_file(str(vpreg)))
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        return True
 
 
 def is_multi_digit_integer(value: str) -> bool:
