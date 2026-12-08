@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from nicegui import ui
+from nicegui import run, ui
 
 from common.config.paths import get_ini_config
 from common.devices.install_identity import display_name
@@ -47,8 +47,8 @@ async def pair(client: Any, device_name: str) -> bool:
     @on_page
     async def send() -> None:
         try:
-            await offload.io(client.pair, request_id, str(code.value or "").strip(),
-                             display_name(get_ini_config()))
+            await run.io_bound(client.pair, request_id, str(code.value or "").strip(),
+                           display_name(get_ini_config()))
         except Exception as exc:  # noqa: BLE001 - a wrong code is said, not raised
             problem.text = _refusal(exc)
             code.value = ""
@@ -91,7 +91,7 @@ async def paste(client: Any, device_name: str) -> bool:
     if not given:
         return False
     try:
-        await offload.io(client.pair_with_token, str(given))
+        await run.io_bound(client.pair_with_token, str(given))
     except Exception as exc:  # noqa: BLE001 - an https install that does not answer says so
         logger.info("Could not read the certificate of %s", device_name, exc_info=True)
         ui.notify(t("manager.pairing.not_checked"), caption=why(exc), type="negative")
