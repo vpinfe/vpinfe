@@ -595,6 +595,20 @@ def _new_games_under(location_id: str = "") -> str:
     return found.path
 
 
+def existing_game_for(analysis: AnalysisResult) -> tuple[str, Path] | None:
+    """The game, in any library folder, whose folder is named as a new game for the table
+    in this drop would be, as its id and folder. None where there is no such game or where
+    two folders carry the name, since neither is the one meant."""
+    table = next((one for one in analysis.assets if one.kind == "table"), None)
+    if table is None or not analysis.has_game:
+        return None
+    name = _safe_upload_name(Path(_basename(table.entries[0].arcname)).stem).casefold()
+    named = [(game_id, Path(str(game.full_path_game)))
+             for game_id, game in game_repository.catalog().items()
+             if Path(str(game.full_path_game)).name.casefold() == name]
+    return named[0] if len(named) == 1 else None
+
+
 class SwapKeptError(ValueError):
     """An item failed after the table swap ran. `replaced` is what the swap did."""
 
@@ -678,12 +692,15 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
                       location_id: str = "", add_table: bool = False,
                       replace_table: str = "", carry: Iterable[str] | None = None,
                       instead: bool = False, table_id: str = "",
-                      scope: str = "", picked_folder: str = "") -> ImportPlan:
+                      scope: str = "", picked_folder: str = "",
+                      join_named: bool = True) -> ImportPlan:
     """Route detected assets to destinations for an existing game or a new game bundle.
 
     For an existing game, a table in the drop takes the place of `replace_table`, or of the
     game's default when none is named, or with `add_table` joins the game's tables as one
-    more. `carry` is the kinds of file named for the replaced table that follow it to the
+    more. A new game that `existing_game_for` finds is planned as a drop on that game, unless
+    `join_named` is false because the caller names the new game's folder itself.
+    `carry` is the kinds of file named for the replaced table that follow it to the
     new one; none given takes the defaults for an update, or for another release with
     `instead`. A game the library does not hold has no table to replace, so its drop joins.
 
@@ -697,6 +714,13 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
     items: list[PlannedItem] = []
     blocked: list[BlockedItem] = []
     new_bundle = analysis.has_game and allow_new_game
+
+    if new_bundle and join_named and (held := existing_game_for(analysis)) is not None:
+        return build_import_plan(
+            analysis, game_dir=held[1], rom_name=rom_name,
+            add_table=add_table or not replace_table, replace_table=replace_table,
+            carry=carry, instead=instead, table_id=table_id, scope=scope,
+            picked_folder=picked_folder)
 
     if new_bundle:
         game_asset = next(a for a in analysis.assets if a.kind == "table")

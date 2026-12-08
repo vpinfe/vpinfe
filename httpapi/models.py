@@ -4182,7 +4182,8 @@ class Analysis(ApiModel):
     """`files` lists every file the source holds as a source-relative path, whether or not
     a rule claimed it; `unrecognized` lists the ones none did and `placeable` those of them
     that are pictures, sounds or videos, which an import still offers places to;
-    `bundle_info` is the parsed .info when the upload carried one."""
+    `bundle_info` is the parsed .info when the upload carried one; `names_game` is the id of
+    the game whose folder the table's file name gives, which a new-game import adds to."""
 
     source_kind: str
     source_name: str
@@ -4194,6 +4195,7 @@ class Analysis(ApiModel):
     unrecognized: list[str]
     placeable: list[str]
     bundle_info: dict | None
+    names_game: str
 
 
 class BlockedAsset(ApiModel):
@@ -4503,6 +4505,8 @@ class PlanRequest(ApiModel):
     vps_id: str = ""
     game_dir: str = ""
     rom_name: str = ""
+    # A table named for a game already in the library goes into that game, unless `vps_id`
+    # or `new_game_dir_name` is sent.
     allow_new_game: bool = False
     # Set where the drop named a slot rather than a game. The slot decides the media
     # key, so nothing is read off the filename: any file of the slot's family fits and is

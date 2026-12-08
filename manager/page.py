@@ -552,6 +552,13 @@ async def _took_a_drop(
     # A drop with no game named is a new game if it brought a table. Without one it is for
     # a game that is already there, which only the person who dropped it can say.
     new_game = not game_dir and not media_kind
+    if new_game and analysis.get("names_game"):
+        named = await offload.io(drop_target.resolve, library, "games",
+                                 drop_target.Where(row_id=str(analysis["names_game"])))
+        if isinstance(named, drop_target.Refusal):
+            await _turned_away(library, drop, named.text())
+            return
+        game_id, game_dir, new_game = named.game, named.folder, False
     if new_game and not analysis.get("has_game"):
         picked = await _which_game(library, drop, analysis, added=added)
         if picked is None:
