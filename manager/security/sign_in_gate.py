@@ -2,7 +2,8 @@
 
 This device is never asked. Another one is sent to `/signin`, a page served here by
 hand: it must work with none of the Manager's scripts, because those are behind this gate.
-The API passes through untouched and answers by scope.
+The API passes through untouched and answers by scope, and so does a device paired with
+this library asking for its art.
 
 A phone that scanned the Remote Code arrives at `/remote?pass=...` and is signed in at
 Play. That sign-in reaches the Remote and what the Remote loads, and nothing else.
@@ -29,7 +30,7 @@ from common.devices.install_identity import display_name
 from common.i18n import t
 from common.players import players
 from common.security import accepted, access_keys, authenticator, sign_in
-from httpapi import API_PREFIX, auth
+from httpapi import API_PREFIX, auth, scopes
 from manager.kit import appearance
 
 PAGE = "/signin"
@@ -41,6 +42,8 @@ PICTURE_SIZE = 96
 # A Play sign-in is held to these.
 REMOTE_REACHES = ("/_nicegui/", "/_nicegui_ws/", appearance.BASE_MOUNT + "/")
 REMOTE_FILES = frozenset({REMOTE_PAGE, REMOTE_MANIFEST, "/favicon.ico"})
+# The art routes outside the API that a paired device's /library forward reaches.
+ART_ROUTES = ("/media/", "/manufacturers/", "/tables/")
 
 
 def next_page(raw: str) -> str:
@@ -63,6 +66,13 @@ def theme_served(path: str) -> bool:
 
 def admitted(connection: HTTPConnection) -> bool:
     return auth.caller_is_local(connection) or auth.session_for(connection) is not None
+
+
+def paired_art(connection: HTTPConnection, path: str) -> bool:
+    """Whether a paired device's token is asking for library art. The routes check the
+    caller's scope again; this only lets the token reach them."""
+    return path.startswith(ART_ROUTES) and bool(auth.bearer_token(connection)) \
+        and auth.current_policy().identify(Request(connection.scope)).can(scopes.GAMES_READ)
 
 
 def remote_reaches(path: str) -> bool:
@@ -126,6 +136,9 @@ class SignInGate:
             if scope["type"] == "http" and not theme_served(path):
                 await PlainTextResponse("", status_code=404)(scope, receive, send)
                 return
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "http" and paired_art(connection, path):
             await self.app(scope, receive, send)
             return
         if scope["type"] == "websocket":

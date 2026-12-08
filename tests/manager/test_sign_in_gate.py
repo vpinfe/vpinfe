@@ -18,7 +18,7 @@ from starlette.websockets import WebSocketDisconnect
 
 import httpapi
 from common.config import paths
-from common.security import accepted, authenticator, sign_in
+from common.security import accepted, api_tokens, authenticator, sign_in
 from httpapi import auth
 from manager.security import sign_in_gate
 from tests.support.accepted import isolated
@@ -46,6 +46,8 @@ def _app() -> Starlette:
         Route("/api/v1/health", _page),
         Route("/api/v1", _page), Route(sign_in_gate.PAGE, sign_in_gate.sign_in_page),
         Route("/media_games/x.png", _page, methods=["GET", "POST"]),
+        Route("/media/game1/backglass", _page), Route("/manufacturers/williams/logo", _page),
+        Route("/tables/Some Table/media/wheel.png", _page),
         WebSocketRoute("/_nicegui_ws/ws", _socket),
         Mount(sign_in_gate.API_PREFIX, httpapi.create_api_app())])
     app.add_middleware(sign_in_gate.SignInGate)
@@ -132,6 +134,53 @@ class WhoIsKeptOut(Gate):
     def test_the_live_connection_opens_for_this_machine(self) -> None:
         with self.machine.websocket_connect("/_nicegui_ws/ws") as socket:
             self.assertEqual(socket.receive_text(), "hello")
+
+
+class APairedDevice(Gate):
+    """A device paired with this library reads its art through its own forward, which
+    carries the pairing token and no sign-in."""
+
+    ART = ("/media/game1/backglass", "/manufacturers/williams/logo",
+           "/tables/Some%20Table/media/wheel.png")
+
+    def setUp(self) -> None:
+        super().setUp()
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.tokens = api_tokens.Tokens(Path(holder.name) / "tokens.json")
+        self.addCleanup(api_tokens.use, api_tokens.instance())
+        api_tokens.use(self.tokens)
+
+    def holding(self, secret: str) -> dict[str, str]:
+        return {"Authorization": "bearer " + secret}
+
+    def test_its_token_reads_the_art(self) -> None:
+        for access in (api_tokens.FULL, api_tokens.PLAY):
+            secret, _ = self.tokens.make("pinball", access)
+            for path in self.ART:
+                with self.subTest(access=access, path=path):
+                    self.assertEqual(
+                        self.computer.get(path, headers=self.holding(secret)).text, "manager")
+
+    def test_its_token_opens_no_page(self) -> None:
+        secret, _ = self.tokens.make("pinball", api_tokens.FULL)
+        for path in ("/manager", "/media_games/x.png", "/remote"):
+            with self.subTest(path=path):
+                answer = self.computer.get(path, headers=self.holding(secret))
+                self.assertIn(answer.status_code, (303, 401))
+
+    def test_a_token_it_does_not_hold_reads_nothing(self) -> None:
+        for path in self.ART:
+            with self.subTest(path=path):
+                answer = self.computer.get(path, headers=self.holding("not-a-token"))
+                self.assertEqual(answer.status_code, 401)
+
+    def test_the_live_connection_stays_closed_to_it(self) -> None:
+        secret, _ = self.tokens.make("pinball", api_tokens.FULL)
+        with self.assertRaises(WebSocketDisconnect):
+            with self.computer.websocket_connect("/_nicegui_ws/ws",
+                                                 headers=self.holding(secret)) as socket:
+                socket.receive_text()
 
 
 class ARemoteSignIn(Gate):
