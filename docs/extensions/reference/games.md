@@ -465,7 +465,7 @@ list of ints.
 |---|---|
 | `vps_id` | The catalog entry the files are for.  A new game takes it; `execute` refuses it for a game that already exists, since that game's entry is its own |
 | `game_id` | The game they belong to.  Left out, the files make a new game, if `allow_new_game` is true |
-| `allow_new_game` | Make a new game of a source that holds a table.  Not with a `game_id`, which is refused: the new game would be made and the named one left alone |
+| `allow_new_game` | Make a new game of a source that holds a table.  Not with a `game_id`, which is refused: the new game would be made and the named one left alone.  A table whose file name is the folder of a game already in the library goes into that game instead, as one more of its tables, unless the request sends `vps_id` or `new_game_dir_name` |
 | `add_table` | With `game_id`: the table is one more for that game rather than its replacement.  A file name the game already has comes back blocked |
 | `media_kind` | With `game_id`: the source is for one picture or video slot, such as `wheel`, and any image will do.  A slot holds one thing, so a source with more is refused |
 | `asset_kind` | Import one kind of asset only.  Everything else the source holds is listed as blocked |
@@ -484,8 +484,10 @@ What the source holds, as the import would read it.  It answers `source_kind` an
 `size` and `detail`), `files` (every file the source holds, as a path inside it), `notes`,
 `unrecognized` (the paths no rule claimed), `placeable` (those of them that are pictures,
 sounds or videos, which an import still offers places to), `bundle_info` (the
-`.info` the source carried, if it did) and `error`, which is empty unless the source could not be
-read.
+`.info` the source carried, if it did), `names_game` (the id of the game already in the library
+whose folder the table's file name gives, which an import that allows a new game adds the table to
+instead of making one; empty where there is none) and `error`, which is empty unless the source
+could not be read.
 
 ```python
 found = ctx.uploads.analyze("/data/incoming/Taxi")

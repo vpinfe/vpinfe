@@ -49,6 +49,7 @@ from common.uploads.asset_import_service import (
     PlannedItem,
     SwapKeptError,
     execute_import_plan,
+    existing_game_for,
     find_vps_entry,
     first_mode,
     require_plain_rom,
@@ -113,6 +114,7 @@ def _analysis_to_dict(analysis: AnalysisResult) -> dict:
         "unrecognized": list(analysis.unrecognized),
         "placeable": [one for one in analysis.unrecognized if arrival.offers_places(one)],
         "bundle_info": analysis.bundle_info,
+        "names_game": (existing_game_for(analysis) or ("",))[0],
     }
 
 
@@ -560,6 +562,7 @@ def _built_plan(found: arrival.Arrival, request: dict[str, Any], *,
             found, picks=request.get("picks"), require_picks=require_picks,
             converting=drop.conversion_for if drop else None,
             allow_new_game=request.get("allow_new_game", False),
+            join_named=not (request.get("vps_id") or request.get("new_game_dir_name")),
             location_id=request.get("location_id") or "",
             add_table=bool(request.get("add_table")),
             replace_table=request.get("replace_table") or "",
