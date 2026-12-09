@@ -1108,6 +1108,7 @@ def persist_game_meta(game: Game, config: dict[str, Any]) -> None:
     meta_file.data = config
     meta_file.write_config()
     game.meta_config = config
+    game.info_stamp = info_files.stamp_of(game)
     # Both flags were read during the scan, and this write is what makes them wrong.
     # Nothing is pending once the file is on disk, and an upgrade has just left a
     # restore point behind it. Without this the id backfill upgrades the whole library

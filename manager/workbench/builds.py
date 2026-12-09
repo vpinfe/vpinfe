@@ -80,6 +80,7 @@ async def _draw(container: ui.column, title: ui.column, library: Library,
     # And read *before* clearing. Clearing first leaves the panel empty for the whole
     # round trip, which after a write reads as the panel flashing black - the write,
     # the reread and the redraw are one act to the person who asked for it.
+    game = await offload.io(library.game_as_it_stands, game_id)
     tables = await offload.io(library.tables_for, game_id)
     # Off the loop and once, beside the tables: every table row offers the same list, so
     # asking per row would be one blocking HTTP call per table - and the Manager consumes

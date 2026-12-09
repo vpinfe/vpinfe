@@ -16,7 +16,7 @@ from typing import Any
 from common import events
 from common.config import path_state
 from common.config.paths import COLLECTIONS_PATH, get_ini_config
-from common.games import derived_tags, library_folders, unwritten
+from common.games import derived_tags, info_files, library_folders, unwritten
 from common.games.collection_store import CollectionStore
 from common.games.game import Game
 from common.games.game_identity import ensure_unique_ids, in_priority
@@ -321,6 +321,7 @@ def reread_game(game: Any) -> Any:
     found = refresh_game(Path(str(game.full_path_game or "")))
     if found:
         return found[0]
+    game.info_stamp = info_files.stamp_of(game)
     game.meta_config = load_game_meta(game)
     return game
 

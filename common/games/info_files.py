@@ -32,6 +32,16 @@ def info_path_of(game: Any) -> Path:
     return Path(str(game.full_path_game)) / info_name(game.game_dir_name)
 
 
+def stamp_of(game: Any) -> tuple[int, int] | None:
+    """A loaded game's record as it stands on disk, by modification time and size, or None
+    where it has none."""
+    try:
+        stat = os.stat(info_path_of(game))
+    except OSError:
+        return None
+    return (stat.st_mtime_ns, stat.st_size)
+
+
 def is_game_info(path: str | os.PathLike[str]) -> bool:
     """True for the file that is the record of the game folder it sits in."""
     file = Path(path)

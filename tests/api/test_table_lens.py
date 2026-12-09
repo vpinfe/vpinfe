@@ -46,6 +46,11 @@ class _Lens(TempTree):
 
     def setUp(self) -> None:
         super().setUp()
+        # A listing is held for a minute, so one an earlier test left in this process is
+        # rebuilt behind this test's own and reads the launchers a second time.
+        table_lens._rows_held.clear()
+        table_lens._rebuilding.clear()
+        self.addCleanup(table_lens._rows_held.clear)
         self.folder = write_game(self.root, FOLDER, info=self.info, vpx=False,
                                  files={DESKTOP: b"vpx", VR: b"vpx"})
         game = fake_game(self.folder, FOLDER, meta=self.info)
