@@ -142,6 +142,12 @@ def _replaced(rows: list[dict[str, Any]], game_id: str,
     return others[:at] + fresh + others[at:]
 
 
+def _without_assets(game: dict[str, Any] | None) -> dict[str, Any]:
+    """A game with its asset counts left out: the list's are the scan's, and a read of the
+    one game counts its folder again, so they differ when nothing has changed."""
+    return {key: value for key, value in (game or {}).items() if key != "assets"}
+
+
 def _kept_of(policy: dict) -> dict[str, set[str]]:
     return library_policy.kept_kinds(policy)
 
@@ -651,7 +657,7 @@ class Library:
         else:
             self._forget_game(game_id)
 
-    def _forget_game(self, game_id: str) -> None:
+    def _forget_game(self, game_id: str) -> dict[str, Any]:
         """Re-read one game in place. The list is held for the page's life, so a write
         that changed a game and left the copy alone would report the old answer until
         something else refreshed it."""
@@ -659,7 +665,18 @@ class Library:
         for index, game in enumerate(self.games):
             if game.get("id") == game_id:
                 self.games[index] = fresh
-                return
+                break
+        return fresh
+
+    def game_as_it_stands(self, game_id: str) -> dict[str, Any]:
+        """One game read again for a panel about to show it, its tables too where its record
+        moved. Another device playing from a shared library writes the record, and nothing
+        here hears of it. Off the event loop."""
+        held = next((one for one in self.games if one.get("id") == game_id), None)
+        fresh = self._forget_game(game_id)
+        if _without_assets(fresh) != _without_assets(held):
+            self.tables.pop(game_id, None)
+        return fresh
 
     def set_default_table(self, game_id: str, table_id: str) -> dict:
         result = self._client.set_default_table(game_id, table_id)

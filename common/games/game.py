@@ -118,6 +118,8 @@ class Game:
     media_pages_by_table: dict[str, dict[str, list[str]]] | None = None
 
     meta_config: dict[str, Any] | None = None
+    # The .info as it stood when `meta_config` was read from it or written to it.
+    info_stamp: tuple[int, int] | None = None
 
     # Read during the scan, which already has both. info_restorable means a backup this
     # build can read, not merely a backup - after a restore the unusable copies remain.

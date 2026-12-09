@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from common import service_errors
-from common.games import asset_resolver, game_repository, library_folders
+from common.games import asset_resolver, game_repository, info_files, library_folders
 from common.games.asset_registry import altsound_folder, is_readme
 from common.games.game_repository import catalog, collections_by_game_id, game_to_row
 from common.games.tables import table_names
@@ -153,8 +153,11 @@ def game_for_writing(game_id: str) -> Any:
 
 
 def resource_of(game_id: str) -> dict[str, Any]:
-    """One game, with the assets the last scan counted."""
+    """One game, with the assets the last scan counted, read again where its .info has
+    changed since: on a shared library another device's play writes there."""
     game = game_or_refuse(game_id)
+    if info_files.stamp_of(game) != getattr(game, "info_stamp", None):
+        game = game_repository.reread_game(game)
     return game_resource(game_to_row(game, collections_by_game_id()), game_id)
 
 

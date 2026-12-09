@@ -15,7 +15,7 @@ from time import perf_counter
 from common.config.config_access import MediaConfig
 from common.config.config_store import ConfigStore
 from common.failures import why
-from common.games import file_listing
+from common.games import file_listing, info_files
 from common.games import unreadable as unread_files
 from common.games.game import Game
 from common.games.game_metadata import vpinfe_section
@@ -361,6 +361,8 @@ class GameParser:
 
     def load_metadata(self, game: Game) -> None:
         meta_path = Path(str(game.full_path_game)) / f"{game.game_dir_name}.info"
+        # Taken before the read, so a write made during it is seen next time.
+        game.info_stamp = info_files.stamp_of(game)
         try:
             meta = MetaConfig(str(meta_path))
         except InvalidMetaConfigError as exc:
