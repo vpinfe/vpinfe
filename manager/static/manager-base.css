@@ -1295,6 +1295,11 @@ body::before {
   width: calc(100% + var(--target-inline) + 4px);
 }
 .manager-field-line > .manager-field-row:has(input.manager-path-input) { flex: 1 1 auto; }
+/* A path in a waiting row keeps the row's width, with the chip taking none while it is empty. */
+.manager-waiting-row > .manager-field-line:has(input.manager-path-input):has(> .manager-row-action) {
+  width: auto; flex: 1 1 auto;
+}
+.manager-waiting-row > .manager-tier:empty { display: none; }
 .manager-field-line > .manager-row-action:empty { display: none; }
 .manager-field-line:has(input.manager-path-input) > .manager-row-action:empty {
   display: flex; visibility: hidden;

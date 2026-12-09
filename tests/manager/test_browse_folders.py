@@ -72,7 +72,8 @@ class PageTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_logos_setting_is_under_a_heading_of_its_own(self) -> None:
         found = await self._below()
 
-        self.assertEqual([one[1] for one in found if one[0] is panel.HEADING], ["Logos"])
+        self.assertEqual([one[1] for one in found if one[0] is panel.HEADING],
+                         ["Logos", "PinMAME"])
 
     async def test_a_settings_read_that_fails_says_so_in_place_of_them(self) -> None:
         self.library.config_values.side_effect = OSError("disk")

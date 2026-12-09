@@ -1244,6 +1244,42 @@ ARRANGED: dict[str, Callable[[list[KindSwitch]], list[tuple[Any, Any]]]] = {
 BESIDE: dict[str, Aside] = {"media_kinds": _media_names}
 
 
+async def _pinmame_folder_rows(library: Library, redraw: Callable[[], None],
+                               values: dict) -> list[tuple[Any, Any]]:
+    """Under the PinMAME Folder field: how many ROMs it holds, or where one could be had
+    from while it is empty - the folder VPX already reads, or the path this device has to
+    the library's."""
+    try:
+        found = await offload.io(library.pinmame_folder)
+    except Exception as exc:  # noqa: BLE001 - the field stays on the page without its extras
+        return [panel.note(t("manager.folders.pinmame_unread"), hint=why(exc))]
+
+    def offered(path: str, said: str, label: str) -> list[tuple[Any, Any]]:
+        @on_page
+        async def use() -> None:
+            if await _write(library, "library", "pinmame_folder", path):
+                redraw()
+
+        return [panel.note(said),
+                (panel.SUB, panel.action(label, use, icon=verbs.CHOOSE, hint=panel.NO_HINT))]
+
+    if found.get("path"):
+        if (count := int(found.get("roms") or 0)):
+            return [panel.note(t("manager.folders.pinmame_roms", count=count))]
+        return []
+    entries: list[tuple[Any, Any]] = []
+    if (mine := found.get("suggest")):
+        entries += offered(str(mine["path"]),
+                           t("manager.folders.pinmame_suggest", path=mine["path"]),
+                           t("manager.folders.pinmame_use_suggested"))
+    if (there := found.get("offer")):
+        entries += offered(str(there["path"]),
+                           t("manager.folders.pinmame_offer", path=there["path"],
+                             count=there["roms"]),
+                           t("manager.folders.pinmame_use_offered"))
+    return entries
+
+
 async def _folders_page(library: Library, redraw: Callable[[], None],
                         state: dict[str, Any]) -> Callable[[], None]:
     """The library's folders, with the settings that name a folder and have this page as
@@ -1255,14 +1291,24 @@ async def _folders_page(library: Library, redraw: Callable[[], None],
             checks = await offload.io(library.config_path_checks)
         except Exception as exc:  # noqa: BLE001 - the library folders stay on the page
             return [panel.intro(t("manager.folders.read_failed"), hint=why(exc))]
-        media = next((one for one in with_default_paths(schema, checks)
-                      if one.get("name") == "media"), {})
-        options = [one for one in media.get("options") or []
-                   if one.get("home") == folders.KEY]
-        return section_rows(library, "media", options, values,
-                            bool(media.get("writable")), redraw,
-                            field_marks([], checks), browse=library.folders,
-                            waiting=Waiting(library, await _waiting(library)))
+        blocks = {str(one.get("name")): one for one in with_default_paths(schema, checks)}
+        waiting = Waiting(library, await _waiting(library))
+        entries: list[tuple[Any, Any]] = []
+        for name in ("media", "library"):
+            block = blocks.get(name, {})
+            options = [one for one in block.get("options") or []
+                       if one.get("home") == folders.KEY]
+            async def counted() -> None:
+                redraw()
+
+            rows = section_rows(library, name, options, values,
+                                bool(block.get("writable")), redraw,
+                                field_marks([], checks), browse=library.folders,
+                                waiting=waiting, after={"pinmame_folder": counted})
+            entries += rows
+            if name == "library":
+                entries += await _pinmame_folder_rows(library, redraw, values)
+        return entries
 
     return await folders.page(library, redraw, state, below)
 

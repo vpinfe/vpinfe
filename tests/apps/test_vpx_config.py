@@ -670,7 +670,8 @@ class InstalledPluginTests(_Case):
         self.assertEqual(fields["Plugin.PinMAME.Sound"].path, "")
 
     def test_every_folder_setting_is_one_a_plugin_has(self) -> None:
-        self.assertEqual({areas.plugin_of(key) for key in areas.FOLDERS},
+        self.assertEqual({areas.plugin_of(key) for key in areas.FOLDERS
+                          if not key.startswith("Standalone.")},
                          {"ScoreView", "Nixie", "PinMAME", "AltSound", "Serum", "VNI", "PUP"})
 
     def test_an_image_setting_is_declared_a_picture_file_so_it_can_be_browsed_for(self) -> None:

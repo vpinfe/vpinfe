@@ -1684,6 +1684,12 @@ class ApiClient:
         """
         return dict(self._get("/locations", _LIBRARY_TIMEOUT) or {})
 
+    def pinmame_folder(self) -> dict:
+        """The library's PinMAME Folder as this install has it, with the folder VPX
+        already reads and this device's way to the library's where it is empty. Read
+        fresh: it is an answer about the disk."""
+        return dict(self._get("/locations/pinmame-folder", _LIBRARY_TIMEOUT) or {})
+
     def put_location(self, location_id: str, body: dict) -> dict:
         return dict(self._put(f"/config/locations/{location_id}", body) or {})
 

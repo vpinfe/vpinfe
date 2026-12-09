@@ -43,6 +43,8 @@ from common.apps.contract import (
 
 from . import areas, bindings, build, displays, leftovers, plugins, program, screens
 from . import ini as vini
+from .pinmame import PATH_KEYS
+from .pinmame import read_by as pinmame_read_by
 from .setting_declarations import DECLARED, Declaration
 from .setting_types import CONTEXTUAL, LABELS, REGISTERED, TYPES
 
@@ -746,7 +748,7 @@ class VPXConfig:
                 if (area == areas.PLUGINS and installed is not None
                         and areas.plugin_of(one.qualified) not in installed):
                     area = REST
-                by_area.setdefault(area, []).append(_field(one))
+                by_area.setdefault(area, []).append(_field(one, settings))
         offered = {f.key for held in by_area.values() for f in held}
         by_area.get(areas.PLUGINS, []).sort(
             key=lambda f: areas.plugin_order(areas.plugin_of(f.key), installed))
@@ -940,6 +942,12 @@ class VPXConfig:
         if named := str(settings.get("ini_path") or "").strip():
             command += ["-ini", str(Path(named).expanduser())]
         return [*command, "-v"]
+
+    def pinmame_folder(self, settings: Mapping[str, Any]) -> str:
+        """The folder this launcher's program reads PinMAME's files from, or "" where VPinFE
+        cannot see one."""
+        return pinmame_read_by(read_file(settings_file(settings)),
+                               str(settings.get("bin_path") or ""))
 
     def files(self, settings: Mapping[str, Any]) -> dict[str, str]:
         """The files this launcher's settings live in.
@@ -1307,9 +1315,10 @@ def _without_set_word(key: str, label: str) -> str:
     return label
 
 
-def _field(one: vini.Setting) -> Field:
+def _field(one: vini.Setting, settings: Mapping[str, Any] | None = None) -> Field:
     """One setting as the control grammar wants it. The key is qualified, because a key
     is only unique inside its section - `Width` is in eight of them."""
+    followed = bool((settings or {}).get("pinmame_folder")) and one.qualified in PATH_KEYS
     return Field(
         key=one.qualified,
         # The file gives the key where it has no label. A plugin's declaration may have
@@ -1324,7 +1333,9 @@ def _field(one: vini.Setting) -> Field:
                  else _default_color(one.default) if _type_of(one) == vini.KIND_COLOR
                  else _shortest(one.default) if _type_of(one) == vini.KIND_NUMBER
                  else one.default),
-        description="" if areas.is_plugin_switch(one.qualified) else one.description,
+        description="" if followed or areas.is_plugin_switch(one.qualified)
+        else one.description,
+        description_word="pinmame_follows" if followed else "",
         choices=tuple((value, value) for value in areas.CHOICES[one.qualified])
         if one.qualified in areas.CHOICES else one.choices,
         minimum=one.minimum,

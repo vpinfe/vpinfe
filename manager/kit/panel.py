@@ -673,6 +673,7 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
     held["was"] = value or ""
     path = browse is not None
     marks = path and bool(default)
+    slotted = marks and marked
     tip = PathTip()
     parts: dict[str, Any] = {}
 
@@ -680,13 +681,14 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
         """The dot, Reset, the quiet ink and the hover for what the field holds."""
         current = str(control.value or "")
         changed = marks and bool(current) and current != default
-        if marked:
+        if slotted:
             parts["dot"].set_visibility(changed)
-        parts["row"].classes(
-            add="manager-field-row--held" if changed else "manager-field-row--default",
-            remove="manager-field-row--default" if changed else "manager-field-row--held")
+        if marks:
+            parts["row"].classes(
+                add="manager-field-row--held" if changed else "manager-field-row--default",
+                remove="manager-field-row--default" if changed else "manager-field-row--held")
         tip.say("" if changed and marked else whose)
-        if not marked or parts.get("changed") is changed:
+        if not slotted or parts.get("changed") is changed:
             return
         parts["changed"] = changed
         parts["end"].clear()
@@ -724,18 +726,21 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
             control.update()
 
     def draw() -> None:
-        if not marks:
+        if not path:
             draw_control()
             return
         with ui.row().classes("items-center gap-1 no-wrap manager-field-line"):
             with ui.row().classes("items-center gap-1 no-wrap manager-field-row") as row:
                 parts["row"] = row
-                if marked:
+                if slotted:
                     parts["dot"] = ui.element("span").classes(
                         "manager-mark manager-mark--full manager-named-mark")
                 control = draw_control()
-            if marked:
+            if slotted:
                 parts["end"] = ui.element("div").classes("manager-row-action")
+            elif not marks:
+                # Empty, so a path with no default is as wide as one that has a Reset.
+                ui.element("div").classes("manager-row-action")
         show(control)
 
     def draw_control() -> Any:

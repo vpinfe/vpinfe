@@ -1098,6 +1098,9 @@ class Library:
         self._collections = None
         return self._client.move_backups_folder(folder)
 
+    def pinmame_folder(self) -> dict:
+        return self._client.pinmame_folder()
+
     def config_path_checks(self) -> list[dict]:
         """Never cached: it is re-read after a write to say whether the new value is any
         good, and a cached answer would be about the value it replaced."""

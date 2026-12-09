@@ -288,6 +288,7 @@
   "match_the_display": "Match the Display",
   "no_limit": "No Limit",
   "no_plugins": "This build has no plugins beside it.",
+  "pinmame_follows": "Follows the library's PinMAME Folder, set under Library > Folders",
   "system_default": "System default",
   "system_default.help": "Plays on the system's default output",
   "from_the_table": "As the author set it"

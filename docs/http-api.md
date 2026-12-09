@@ -391,6 +391,7 @@ the documented entry point is a plain 200. Both spellings work.
 | PUT | `/api/v1/preferences/{scope}` | Store one. The body is the whole value |
 | GET | `/api/v1/locations` | Every location this install looks in, in order, each with what the disk says about it now and how many game folders it holds (`games`). `write_to` is the one a new game goes to, even while it is away |
 | GET | `/api/v1/locations/destination` | Where a new game would be created, or why it could not, and where else it could go |
+| GET | `/api/v1/locations/pinmame-folder` | The library's PinMAME Folder as this install has it: `path`, its `state` and `reason`, `roms` (how many ROM sets it holds) and, for a folder on a network share, `origin` and `under` so another device can find its own path to it. While none is set, `offer` is the folder VPX already reads, with its `roms`, and `suggest` is where this device reaches the library's folder |
 | GET | `/api/v1/locations/{id}/shadowed` | Game folders here whose id another folder answers for, with both sides |
 | POST | `/api/v1/locations/{id}/shadowed/adopt` | Give one of them, `{"path"}`, an id of its own |
 | GET | `/api/v1/folders?path=` | This device's folders under a path, for a folder field's Browse button. Unbounded, unlike `/filesystem` - empty `path` starts at the home folder, `roots` names where else browsing can start (home, drives, `/`, `Volumes` on macOS), each once - places of one name are named by their path, with `~` for home where the system has one. `config:write`, since picking where a library folder should be is itself a config-writing act. Answers only this device's own Manager - a caller reaching the API from elsewhere is refused - and never lists a folder that is private (`.ssh`, browser profiles, keychains, and their platform equivalents), nor shows one as a child of its parent - `withheld` is true when the listing left one out |
@@ -591,8 +592,9 @@ satisfies, which is a different mechanism from an asset found by naming rule:
   `description` (the version label), and `audit` — `ok` upgrades `installed` to true with
   chip-level certainty, `missing` finally makes `installed: false` sayable,
   `unknown_set` means the name isn't in this PinMAME's catalog (an alias may be needed,
-  or the set is newer than the shipped library), and `unavailable` leaves the name-match
-  conclusion standing. The library is borrowed from the configured launcher's install,
+  or the set is newer than the shipped library), `unreachable` means the library's PinMAME
+  Folder could not be read, so `installed` stays null rather than becoming a miss, and
+  `unavailable` leaves the name-match conclusion standing. The library is borrowed from the configured launcher's install,
   never bundled — a device that can't launch has no use for the audit.
   `installed` is true or null, never false: the name may be a DOF key on a ROM-less EM
   game, an unmerged set may need a parent zip, and global ROM locations aren't searched —
@@ -611,6 +613,12 @@ Each table answers for itself. One nothing has read yet reports `null` throughou
 `rom` on the game resource is the recorded table's **declared** ROM name kept as plain
 metadata; the full chain (alias, effective, installed, nvram) lives on the table's
 `dependencies.pinmame`.
+
+PinMAME reads one folder per game, all or nothing. `dependencies.pinmame.where` says which:
+`game` for the game's own `pinmame` folder, `shared` for the library's PinMAME Folder, which a
+game reads when it has no `pinmame/roms` of its own. For `shared`, `folder` carries its `path`
+on the install answering, its `state` (the `path_state` vocabulary of the config API) and a
+`reason` when it cannot be read. `folder` is `null` for `game`.
 
 ## Errors
 

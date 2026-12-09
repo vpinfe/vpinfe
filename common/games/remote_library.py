@@ -207,3 +207,14 @@ def glance(entries: list[Entry]) -> dict[str, Any]:
     """How many `entries` that install sent, and addresses of the first few wheels."""
     return {"table_count": len(entries),
             "game_wheel_urls": [art_url(path) for path in wheel_paths(entries)]}
+
+
+def fetch_pinmame_folder(library_url: str, *,
+                         timeout: int = http_client.DEFAULT_TIMEOUT) -> dict[str, Any]:
+    """Where another install keeps its PinMAME Folder, as its API says. Raises when it
+    cannot be asked, like `fetch_entries`."""
+    asked = _on(library_url, "api/v1/locations/pinmame-folder")
+    payload = http_client.get_json(asked, timeout=timeout, headers=_paired(asked))
+    if not isinstance(payload, dict):
+        raise ValueError(f"{library_url} did not return a PinMAME Folder")
+    return payload

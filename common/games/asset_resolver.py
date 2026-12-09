@@ -14,6 +14,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from common.games import pinmame_folder
 from common.games.asset_registry import spec_for
 from common.games.formats import script_folders
 
@@ -252,12 +253,14 @@ def apply_audit(chain: dict, entry: dict | None) -> dict:
     return chain
 
 
-def read_alias_map(game_dir: str) -> dict[str, str]:
-    """The per-game alias file, when there is one. Standalone reads
-    pinmame/alias.txt; the global VPMAlias.txt is a Windows VPinMAME concern."""
-    path = os.path.join(game_dir, "pinmame", "alias.txt")
+def read_alias_map(place: pinmame_folder.Place) -> dict[str, str]:
+    """The alias file of the folder PinMAME reads for the game, when there is one. The
+    global VPMAlias.txt is a Windows VPinMAME concern. Nothing is read from a folder that
+    cannot be reached: a read on a dead share can wait on the mount."""
+    if not place.reachable:
+        return {}
     try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
+        with open(place.alias_file, encoding="utf-8", errors="replace") as handle:
             return parse_alias_file(handle.read())
     except OSError:
         return {}
@@ -275,18 +278,28 @@ def list_rom_files(game_dir: str) -> list[str]:
         return []
 
 
-def nvram_state(game_dir: str, effective_rom: str | None) -> dict:
+def read_rom_files(place: pinmame_folder.Place) -> list[str]:
+    """The files in the ROM folder PinMAME reads for the game."""
+    if not place.reachable:
+        return []
+    try:
+        return os.listdir(place.roms)
+    except OSError:
+        return []
+
+
+def nvram_state(place: pinmame_folder.Place, effective_rom: str | None) -> dict:
     """Play state keyed by the effective rom, computed per request so
     modified_at is live - a tournament harvester's question is "is there a score
     newer than my last visit", which a scan-time answer cannot serve."""
-    if not effective_rom:
+    if not effective_rom or not place.reachable:
         return {"present": False}
-    path = os.path.join(game_dir, "pinmame", "nvram", f"{effective_rom}.nv")
+    path = place.nvram / f"{effective_rom}.nv"
     try:
         stat = os.stat(path)
     except OSError:
         return {"present": False}
-    return {"present": True, "file": os.path.basename(path),
+    return {"present": True, "file": path.name,
             "modified_at": int(stat.st_mtime)}
 
 

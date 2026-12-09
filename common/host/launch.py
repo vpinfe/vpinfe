@@ -41,6 +41,7 @@ from common.games import (
     info_file,
     launchers,
     library_folders,
+    pinmame_folder,
     player_records,
     score_parser,
     tables,
@@ -327,7 +328,9 @@ def _prepare(launcher: launchers.Launcher, binary: str) -> None:
     if app.prepare is None:
         return
     try:
-        app.prepare.before_launch(_settings(launcher, binary))
+        settings = _settings(launcher, binary)
+        app.prepare.before_launch(settings)
+        pinmame_folder.remember_written(settings["pinmame_folder"])
     except Exception:
         logger.exception("Could not prepare %s's settings for the launch", apps.app_name(app.id))
 
@@ -336,6 +339,7 @@ def _settings(launcher: launchers.Launcher, binary: str) -> dict[str, Any]:
     settings = {declared.key: launcher.value(declared.key)
                 for declared in launcher.fields()}
     settings["bin_path"] = binary
+    settings.update(pinmame_folder.launch_settings())
     return settings
 
 
@@ -568,6 +572,7 @@ def check_launchable(game: Game, ini_config: ConfigStore,
     table_id, entry = _resolve_entry(game, table)
     _location_is_reachable(game)
     _reference_is_reachable(game, entry)
+    _pinmame_folder_is_reachable(game, entry)
     if launch_state.current().launching:
         raise LaunchBusyError(t("error.launch.already_launching"))
     launcher = _launcher_for(table_id, entry)[0]
@@ -594,6 +599,19 @@ def _location_is_reachable(game: Game) -> None:
         location.location_id]
     if not state.reachable:
         raise ReferenceUnreachableError(path_state.refusal(location.name, state))
+
+
+def _pinmame_folder_is_reachable(game: Game, entry: dict) -> None:
+    """A table that names a ROM and reads it from the library's PinMAME Folder cannot
+    start while that folder cannot be read. A name the script reader found no PinMAME use
+    for is a DOF key, and is not held up."""
+    if not entry.get("rom") or not game.full_path_game:
+        return
+    if str(entry.get("detect_pinmame", "")).strip().lower() in ("false", "0"):
+        return
+    place = pinmame_folder.place(game.full_path_game)
+    if not place.reachable:
+        raise ReferenceUnreachableError(pinmame_folder.refusal())
 
 
 def _reference_is_reachable(game: Game, entry: dict) -> None:

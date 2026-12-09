@@ -314,12 +314,13 @@ class ScoreAndSavedPlaceTests(PutAssetCase):
         self.assertTrue((self.game / "Taxi.UltraDMD" / "a.png").is_file())
 
     def test_a_name_map_line_is_where_the_alias_reader_looks(self) -> None:
+        from common.games import pinmame_folder
         from common.games.asset_resolver import read_alias_map
 
         where = self.games.put_rom_alias("g1", "taxi_l1", "taxi_l4")
 
         self.assertEqual(where, "pinmame/alias.txt")
-        self.assertEqual(read_alias_map(str(self.game)).get("taxi_l1"), "taxi_l4")
+        self.assertEqual(read_alias_map(pinmame_folder.place(self.game)).get("taxi_l1"), "taxi_l4")
 
     def test_a_name_map_the_game_already_holds_is_not_written_over(self) -> None:
         self.games.put_rom_alias("g1", "taxi_l1", "taxi_l4")
