@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO
 
 from common.config.paths import USER_ROMS_PATH
-from common.games import high_scores
+from common.games import high_scores, pinmame_folder
 from common.players.players import get_roster
 
 if TYPE_CHECKING:
@@ -365,7 +365,8 @@ def resolve_score_input_path(rom_name: str, source_path: str) -> str:
 
     game_dir = source if source.is_dir() else source.parent
 
-    nvram_dir = game_dir / "pinmame" / "nvram"
+    place = pinmame_folder.place(game_dir)
+    nvram_dir = place.nvram
     # Check the resolved (canonical-cased) ROM name before the raw input. On a
     # case-insensitive filesystem (macOS/APFS) a probe for "matrix.nv" matches a
     # "Matrix.nv" file, so checking the raw name first would return the wrong
@@ -380,7 +381,7 @@ def resolve_score_input_path(rom_name: str, source_path: str) -> str:
     checked_paths.append(fallback_score_path)
 
     for candidate in score_candidates:
-        if candidate.exists():
+        if place.reachable and candidate.exists():
             return str(candidate)
 
     if fallback_score_path.exists() and _holds_scores(fallback_score_path):

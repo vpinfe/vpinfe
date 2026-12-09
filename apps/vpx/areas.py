@@ -123,7 +123,7 @@ PLUGIN_ROWS: dict[str, tuple[str, ...]] = {
 # Settings that name a folder, so the manager offers Browse beside the typed path.
 FOLDERS = frozenset({
     "Plugin.ScoreView.LayoutFolder", "Plugin.Nixie.LayoutFolder",
-    "Plugin.PinMAME.PinMAMEPath", "Plugin.AltSound.Folder",
+    "Plugin.PinMAME.PinMAMEPath", "Standalone.PinMAMEPath", "Plugin.AltSound.Folder",
     "Plugin.Serum.SerumPath", "Plugin.VNI.VniPath", "Plugin.PUP.PUPFolder",
 })
 

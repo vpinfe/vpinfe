@@ -1730,6 +1730,14 @@ class NvramState(ApiModel):
     modified_at: int | None = None
 
 
+class PinmameFolder(ApiModel):
+    """The library's PinMAME Folder as the install holding the library finds it."""
+
+    path: str
+    state: str
+    reason: str
+
+
 class PinmameChain(ApiModel):
     """declared -> alias -> effective -> required -> catalog/audit -> installed.
     Every unknown is null, never a guess."""
@@ -1744,6 +1752,10 @@ class PinmameChain(ApiModel):
     audit: str | None
     installed: bool | None
     nvram: NvramState
+    # `game` when PinMAME reads the game's own `pinmame` folder, `shared` when it reads the
+    # library's PinMAME Folder, which `folder` then describes.
+    where: str = "game"
+    folder: PinmameFolder | None = None
 
 
 class FlexDmdState(ApiModel):

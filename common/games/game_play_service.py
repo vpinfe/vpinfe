@@ -9,9 +9,8 @@ from __future__ import annotations
 import logging
 import time
 from copy import deepcopy
-from pathlib import Path
 
-from common.games import high_scores
+from common.games import high_scores, pinmame_folder
 from common.games.game import Game
 from common.games.game_metadata import (
     get_or_create_table_user,
@@ -173,8 +172,9 @@ def delete_nvram_if_configured(game: Game, entry: dict) -> None:
         logger.warning("No ROM name found for table, skipping NVRAM deletion")
         return
 
-    nvram_path = Path(str(game.full_path_game)) / "pinmame" / "nvram" / f"{rom}.nv"
-    if nvram_path.exists():
+    place = pinmame_folder.place(str(game.full_path_game))
+    nvram_path = place.nvram / f"{rom}.nv"
+    if place.reachable and nvram_path.exists():
         nvram_path.unlink()
         logger.info("Deleted NVRAM file: %s", nvram_path)
     else:

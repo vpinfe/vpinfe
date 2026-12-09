@@ -43,6 +43,7 @@ KNOWN_UNDECLARED = frozenset({
     "Player.NudgeOrientation0", "Player.NudgeOrientation1",
     "Player.PlumbInertia", "Player.PlungerLinearSensor",
     "Player.VisualLatencyCorrection",
+    "Standalone.PinMAMEPath",
 })
 
 

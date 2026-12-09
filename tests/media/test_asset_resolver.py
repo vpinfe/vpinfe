@@ -10,6 +10,7 @@ from __future__ import annotations
 import unittest
 
 from common.games import asset_resolver as res
+from common.games import pinmame_folder
 
 FOLDER = "Attack from Mars (Bally 1995)"
 BIGUS = "Attack from Mars (Bally 1995) - bigus1 (1) - VPF_14317.vpx"
@@ -284,7 +285,8 @@ class FlexDmdTests(unittest.TestCase):
 
 class NvramTests(unittest.TestCase):
     def test_no_effective_rom_means_no_nvram_question(self) -> None:
-        self.assertEqual(res.nvram_state("/nowhere", None), {"present": False})
+        place = pinmame_folder.place("/nowhere")
+        self.assertEqual(res.nvram_state(place, None), {"present": False})
 
     def test_present_nvram_reports_live_modification_time(self) -> None:
         import tempfile
@@ -294,7 +296,7 @@ class NvramTests(unittest.TestCase):
             nvdir.mkdir(parents=True)
             (nvdir / "afm_113b.nv").write_bytes(b"scores")
 
-            state = res.nvram_state(tmp, "afm_113b")
+            state = res.nvram_state(pinmame_folder.place(tmp), "afm_113b")
 
         self.assertTrue(state["present"])
         self.assertEqual(state["file"], "afm_113b.nv")

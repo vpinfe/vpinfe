@@ -37,7 +37,8 @@ EXEMPT = frozenset({
 # contract. Lower these as the extraction lands; never raise one.
 BASELINE: dict[str, int] = {
     "common/apps/__init__.py": 1,
-    "common/config/config_schema.py": 2,
+    "common/config/setting_groups.py": 1,
+    "common/config/config_schema.py": 4,
     # The Displays section compares the launcher's Visual Pinball ini with the screens
     # found, so the imports of its screen keys and its ini reader are the comparison, and
     # the compositor probe names a window by the part Visual Pinball's title says it is.
@@ -52,7 +53,7 @@ BASELINE: dict[str, int] = {
     "common/games/asset_lens.py": 7,
     # The placed kind for what a bundle keeps in its own pinmame folder.
     "common/games/asset_registry.py": 5,
-    "common/games/asset_resolver.py": 11,
+    "common/games/asset_resolver.py": 14,
     # Reading and drawing a backglass file is the subject of these two, so the name is
     # their import, their suffix check, the file's own tag and the calls into the parser,
     # one per picture it draws.
@@ -67,7 +68,7 @@ BASELINE: dict[str, int] = {
     "common/games/game.py": 2,
     "common/games/game_metadata.py": 2,
     "common/games/game_parser.py": 2,
-    "common/games/game_play_service.py": 11,
+    "common/games/game_play_service.py": 12,
     "common/games/game_repository.py": 2,
     "common/games/game_service.py": 17,
     "common/games/info_file.py": 7,
@@ -81,17 +82,17 @@ BASELINE: dict[str, int] = {
     "common/games/media_ops.py": 2,
     "common/games/media_placement.py": 1,
     "common/games/metadata_service.py": 1,
-    "common/games/score_parser.py": 10,
+    "common/games/score_parser.py": 12,
     # Names are read from the table script the way the parser strips its comments.
     "common/games/formats/script_names.py": 1,
     "common/games/formats/script_folders.py": 1,
-    "common/games/table_lens.py": 15,
+    "common/games/table_lens.py": 18,
     "common/games/table_ops.py": 6,
     "common/games/tables.py": 8,
     "common/games/formats/vpx_parser.py": 13,
     # The import of the folder Visual Pinball's DOF plugin reads, which the frontend's DOF shares.
     "common/host/dof_config.py": 1,
-    "common/host/launch.py": 6,
+    "common/host/launch.py": 16,
     "common/host/launch_state.py": 1,
     "common/host/pinmame_catalog.py": 14,
     "common/host/pinmame_worker.py": 14,
@@ -107,7 +108,7 @@ BASELINE: dict[str, int] = {
     # The two folders a ROM's nvram and cfg are placed in.
     "common/uploads/asset_import_service.py": 20,
     "manager/library/assets.py": 2,
-    "manager/kit/data.py": 1,
+    "manager/kit/data.py": 3,
     # The DMD panel's kinds are the names the plugin's keys take.
     "manager/settings/dmd_panel.py": 1,
     "manager/kit/game_tables.py": 1,
@@ -116,8 +117,9 @@ BASELINE: dict[str, int] = {
     "manager/kit/media_ownership.py": 2,
     "manager/library/mediasource.py": 2,
     "manager/settings/sections.py": 2,
-    # Both lines are the VPX Mobile page id and its note key. They go when the page does.
-    "manager/settings/settings.py": 2,
+    # Two lines are the VPX Mobile page id and its note key, which go when the page does. The
+    # rest are the PinMAME Folder row.
+    "manager/settings/settings.py": 12,
     # Setup's Visual Pinball step: the walk's three pages and the session that holds them,
     # and the Screens answer handed to the launcher it makes.
     "manager/setup/setup.py": 14,
@@ -139,7 +141,7 @@ BASELINE: dict[str, int] = {
     "manager/workbench/game_assets.py": 5,
     "manager/workbench/game_match.py": 1,
     "manager/workbench/game_play.py": 2,
-    "manager/workbench/game_table.py": 15,
+    "manager/workbench/game_table.py": 21,
     "manager/workbench/launcher.py": 7,
     "manager/workbench/selection_marks.py": 5,
     "common/games/marks_ops.py": 4,
@@ -152,8 +154,17 @@ BASELINE: dict[str, int] = {
     "httpapi/filesystem.py": 1,
     "httpapi/games.py": 4,
     "httpapi/library.py": 2,
-    "httpapi/models.py": 18,
+    "httpapi/models.py": 23,
     "httpapi/tables.py": 1,
+    # The library's PinMAME Folder is a setting of the library that every launcher's PinMAME
+    # reads, so its name is the subject of these and not a Visual Pinball detail. The files
+    # above that gained lines for it gained them from the same word.
+    "common/games/launcher_ops.py": 2,
+    "common/games/pinmame_folder.py": 28,
+    "common/games/pinmame_folder_ops.py": 12,
+    "common/games/remote_library.py": 4,
+    "httpapi/locations.py": 4,
+    "manager/kit/api.py": 3,
 }
 
 

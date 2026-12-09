@@ -110,7 +110,8 @@
     "hidden_checks": "",
     "hidden_media_kinds": "",
     "hidden_sources": "",
-    "instruction_card_name": "visual_pinball"
+    "instruction_card_name": "visual_pinball",
+    "pinmame_folder": ""
   },
   "logger": {
     "level": "debug",

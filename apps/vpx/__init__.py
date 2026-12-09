@@ -16,6 +16,7 @@ from .controls import VPXControls
 from .launch import VPXLaunch
 from .pause import VPXPause
 from .plays import VPXPlays
+from .prepare import VPXPrepare
 
 # What sits beside a table and belongs to it: its settings, a script, its
 # backglass and its B2S Pro backglass, a point of view, a saved camera. Here rather
@@ -55,4 +56,5 @@ VPX = App(
     buttons=VPXButtons(),
     controls=VPXControls(),
     plays=VPXPlays(),
+    prepare=VPXPrepare(),
 )

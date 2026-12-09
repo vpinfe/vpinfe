@@ -28,6 +28,7 @@ from common.games import (
     library_discovery,
     media_service,
     mods,
+    pinmame_folder,
     tables,
     ties,
 )
@@ -289,8 +290,9 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
 
     # Dependency context, once per request: the alias map and the rom listing are
     # shared by every table in the folder.
-    aliases = asset_resolver.read_alias_map(str(game_dir))
-    rom_files = asset_resolver.list_rom_files(str(game_dir))
+    place = pinmame_folder.place(game_dir)
+    aliases = asset_resolver.read_alias_map(place)
+    rom_files = asset_resolver.read_rom_files(place)
 
     # 2.x wrote these three at the folder, when a folder was one file. They are the
     # table's now; a folder value is still read as the fallback, so a library written
@@ -437,12 +439,14 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
             chain = asset_resolver.resolve_rom_chain(
                 described_entry.get("rom", ""), aliases, rom_files,
                 _tristate(described_entry.get("detect_pinmame")))
-            if chain["effective"]:
+            if chain["effective"] and not place.reachable:
+                # A folder nobody can read has no ROMs to miss: `installed` stays null.
+                chain["audit"] = "unreachable"
+            elif chain["effective"]:
                 # PinMAME's own audit, from the library the configured VPX ships.
                 # No answer leaves the name-match conclusion standing.
                 audit = pinmame_catalog.lookup(
-                    launcher_view.bin_path(),
-                    str(game_dir / "pinmame" / "roms"), chain["effective"])
+                    launcher_view.bin_path(), str(place.roms), chain["effective"])
                 asset_resolver.apply_audit(chain, audit)
             folders = described_entry.get(SCRIPT_FOLDERS_KEY)
             flex = asset_resolver.flexdmd_state(
@@ -459,8 +463,9 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
         if chain is None:
             entry["dependencies"] = None
         else:
-            chain["nvram"] = asset_resolver.nvram_state(str(game_dir),
-                                                        chain["effective"])
+            chain["nvram"] = asset_resolver.nvram_state(place, chain["effective"])
+            chain["where"] = place.where
+            chain["folder"] = _folder_of(place)
             entry["dependencies"] = {"pinmame": chain, "flexdmd": flex}
         # One answer to "will this run", from the kinds declared required rather than
         # from the two a client happens to be shown.
@@ -470,6 +475,15 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
         entries.append(entry)
     _name_bases(entries)
     return entries
+
+
+def _folder_of(place: pinmame_folder.Place) -> dict[str, str] | None:
+    """The library's PinMAME Folder and what the disk says of it, for a game that reads
+    it; None for a game that reads its own."""
+    if place.state is None:
+        return None
+    return {"path": str(place.base), "state": place.state.state,
+            "reason": place.state.reason}
 
 
 def _name_bases(entries: list[dict]) -> None:

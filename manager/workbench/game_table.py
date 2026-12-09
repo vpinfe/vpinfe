@@ -901,10 +901,12 @@ def _rom_state(pinmame: dict[str, Any], rom: str,
     if installed is None:
         unknown = next(one for one in game_states.rom().states
                        if one.token == game_states.UNKNOWN)
-        return _state(unknown.word, "unknown", beside=rom, hint=unknown.line())
+        return _state(unknown.word, "unknown", beside=rom,
+                      hint=_rom_folder_said(pinmame) or unknown.line())
     chip = _state(t("word.installed") if installed
             else t("manager.workbench.not_installed"),
-                  "on" if installed else "warn", beside=rom)
+                  "on" if installed else "warn", beside=rom,
+                  hint=_rom_folder_said(pinmame))
     if installed or context is None:
         return chip
 
@@ -916,6 +918,18 @@ def _rom_state(pinmame: dict[str, Any], rom: str,
             .classes("manager-action manager-action--inline")
 
     return draw
+
+
+def _rom_folder_said(pinmame: dict[str, Any]) -> str:
+    """Where a game with no ROMs of its own reads them from, and why that cannot be told
+    when the folder is out of reach; "" for a game that reads its own folder."""
+    folder = pinmame.get("folder") or {}
+    if pinmame.get("where") != "shared" or not folder.get("path"):
+        return ""
+    if pinmame.get("audit") == "unreachable":
+        return t("manager.workbench.rom_folder_unreachable", folder=folder["path"],
+                 reason=folder.get("reason") or "")
+    return t("manager.workbench.rom_read_from", folder=folder["path"])
 
 
 def _dmd_state(context: dict[str, Any], table: dict[str, Any]) -> Any:

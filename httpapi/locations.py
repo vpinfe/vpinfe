@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body
 
-from common.games import library_folder_ops
+from common.games import library_folder_ops, pinmame_folder_ops
 
 from . import scopes
 from .auth import requires
@@ -26,6 +26,15 @@ router = APIRouter(prefix="/locations", tags=["locations"])
 def list_locations() -> dict[str, Any]:
     """The locations in order, each with what the disk says about it right now."""
     return library_folder_ops.listing()
+
+
+@router.get("/pinmame-folder", summary="The library's PinMAME Folder as this install has it",
+            dependencies=[requires(scopes.CONFIG_READ)])
+def pinmame_folder() -> dict[str, Any]:
+    """Its path here, what the disk says about it, and the share it is on where it is on
+    one. Where it is empty, the folder VPX already reads and where this device reaches the
+    library's. Declared above `/{location_id}`."""
+    return pinmame_folder_ops.describe()
 
 
 @router.get("/destination", summary="Where a new game would be created",

@@ -412,6 +412,16 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
         ),
         ConfigOption("hidden_sources", type="list", default=""),
         ConfigOption("hidden_checks", type="list", default=""),
+        # This install's path to the folder PinMAME reads for a game that carries no
+        # `pinmame/roms` of its own. Empty means game folders only.
+        ConfigOption(
+            "pinmame_folder",
+            group=setting_groups.PINMAME,
+            home="library.folders",
+            type="string",
+            path="dir",
+            default="",
+        ),
         # The name a new flyer or instruction card is given: Visual Pinball's, which
         # other frontends read, or VPinFE's own. Only the first file at a place takes it.
         ConfigOption(

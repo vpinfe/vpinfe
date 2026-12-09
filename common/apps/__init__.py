@@ -187,7 +187,9 @@ def field_words(app_id: str, field: Field) -> dict[str, str]:
         label, label_key = i18n.t("launcher.label_in_set", label=label,
                                   set_name=named_set), ""
     return {"label": label, "label_key": label_key,
-            "description": leaf("description", field.description, "")[0]}
+            "description": leaf("description", field.description, "",
+                                *([f"app.{app_id}.{field.description_word}"]
+                                  if field.description_word else []))[0]}
 
 
 def taken_word(word: str) -> str:

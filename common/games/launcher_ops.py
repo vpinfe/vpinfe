@@ -32,7 +32,7 @@ from common.apps.contract import (
     TableOrder,
 )
 from common.config import config_schema, path_state
-from common.games import game_repository, launchers, library_folders, tables
+from common.games import game_repository, launchers, library_folders, pinmame_folder, tables
 from common.games.table_identity import find_table_by_id, table_label
 from common.host import bundled_libraries, command_line, hidden_process, launch_state
 from common.i18n import t
@@ -81,7 +81,7 @@ def _described(launcher: launchers.Launcher) -> dict[str, Any]:
         "settings_file_not_made": _asked_without_result(launcher),
         "can_make_settings_file": _can_run_for_file(launcher)
                                   and not _asked_without_result(launcher),
-        "settings": settings,
+        "settings": launcher.all_values(),
         # `lines`, `choices` and the bounds travel with the field because the control a
         # surface draws is decided from them - a field declared over three lines that
         # arrives without them renders as a one-line box.
@@ -264,7 +264,7 @@ def _app_settings_surface(launcher: launchers.Launcher) -> Any:
 
 
 def _launcher_settings(launcher: launchers.Launcher) -> dict[str, Any]:
-    return launcher.all_values()
+    return {**launcher.all_values(), **pinmame_folder.library_settings()}
 
 
 def _game_file(table_id: str) -> str:

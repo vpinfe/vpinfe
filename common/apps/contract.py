@@ -45,6 +45,10 @@ class Field:
     type: str = "string"
     default: str = ""
     description: str = ""
+    # A word in the app's own catalog to describe the field with where it has no
+    # `description` of its own: for a field that reads differently depending on a setting
+    # outside the app.
+    description_word: str = ""
     # `(value, label)` where the answers are a closed set. Stored value first.
     choices: tuple[tuple[str, str], ...] = ()
     # How many rows a `text` field gets; one line otherwise.
