@@ -1752,3 +1752,19 @@ had collected six unrelated subjects on one page. A settings page draws a whole 
 section and `_page_holding` answers with the first page holding one, so a section on six
 pages puts a failing check's badge on the wrong page five times out of six. Covered by
 `tests/invariants/test_config_conventions.py` and `tests/manager/test_system.py`.
+
+**PAR-116 - A theme asking for the score view gets what the screen shows, and VPinMediaDB's DMD arrives as Full DMD.**
+A new setting, `presentation.scoreview_shows` (Score View Shows), is `full_dmd` by default.
+Under it, `scoreview` and `scoreview_video` answer with the table's Full DMD file where it has
+one and its DMD file otherwise; under `scoreview` (DMD) they answer with the DMD file alone, and under `nothing` with no file.
+The contract 1 `DMDImagePath` and `DMDVideoPath`, the contract 2 `media` list and
+`/media/<table id>/<kind>` follow the same rule, and `full_dmd` asked for by name is always
+that file. VPinMediaDB's `dmd` and `dmd_video` now download as `full_dmd` and
+`full_dmd_video`; the first time a library's sources are checked, a `dmd.*` VPinFE downloaded
+and the person never changed moves to `fulldmd.*`, and a file the person added or changed
+stays.
+*Why:* VPinMediaDB's `dmd` is the whole score area with its art, not the dots, and a theme
+that plays the score view should play it. The DMD slot stays for the dots alone, which is what
+a real DMD or a Record Media recording of the DMD produces. Covered by
+`tests/games/test_score_view_shows.py`, `tests/games/test_full_dmd_migration.py` and
+`tests/media/test_vpsdb_media.py`.

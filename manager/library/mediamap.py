@@ -45,7 +45,7 @@ TILE_MAX_HEIGHT = 120
 TILE_AR = {
     "topper": 5.0, "topper_video": 5.0,
     "backglass": 1.9, "backglass_video": 1.9,
-    "scoreview": 3.0, "scoreview_video": 3.0,
+    "scoreview": 4.0, "scoreview_video": 4.0,
     "real_dmd": 4.0, "real_dmd_color": 4.0,
     "real_dmd_video": 4.0, "real_dmd_color_video": 4.0,
     "full_dmd": 1.78, "full_dmd_video": 1.78,

@@ -177,6 +177,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `playfield_media_priority` | choice (video, image) | `video` | Playfield Media Priority |
 | `backglass_media_priority` | choice (video, image) | `video` | Backglass Media Priority |
 | `scoreview_media_priority` | choice (video, image) | `video` | Score View Media Priority |
+| `scoreview_shows` | choice (full_dmd, scoreview, nothing) | `full_dmd` | What the score view plays and what Record Media saves for it. DMD is the dots alone, Full DMD the score area with its art, Nothing leaves the screen alone. |
 | `real_dmd_media_priority` | choice (color, standard) | `color` | Real DMD Media Priority |
 | `play_numbers` | choice (game, table, launcher) | `game` | Whose play numbers the wheel, sorting and themes use |
 

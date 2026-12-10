@@ -481,10 +481,13 @@ class Capture(Protocol):
 
     `placed_by` answers what the app reads to decide which windows it shows for the entry,
     as one string that stays the same until any of it changes, or "" where it cannot say.
+
+    `dots` asks that the score view screen show the live DMD's dots alone, which an app
+    that cannot do so leaves as it is.
     """
 
     def command(self, entry: Entry, settings: Mapping[str, Any], *, sound: bool,
-                view: str, folder: str) -> list[str]: ...
+                view: str, folder: str, dots: bool = False) -> list[str]: ...
 
     def views(self, entry: Entry, settings: Mapping[str, Any]) -> frozenset[str]: ...
 

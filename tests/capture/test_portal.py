@@ -613,6 +613,7 @@ class RecordingTests(_Kept):
         outputs = {one.name: one for one in adapter.outputs()}
         config = configparser.ConfigParser()
         config["windows.playfield"] = {"rotation": "0"}
+        config["presentation"] = {"scoreview_shows": "scoreview"}
         target = session.Target("game1", object(), "", None,
                                 ("playfield_video", "backglass_video", "scoreview_video"))
         return session.Session(

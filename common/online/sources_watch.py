@@ -213,6 +213,14 @@ def watch_once(config: ConfigStore) -> None:
         picture_cleanup.run_if_due(config)
     except Exception:
         logger.warning("Cleaning up pictures failed; will try again", exc_info=True)
+    try:
+        from common.games import full_dmd_migration
+        from common.games.collections_service import get_collections_manager
+        from common.online import vpinmediadb
+
+        full_dmd_migration.run_if_due(get_collections_manager(), vpinmediadb.held())
+    except Exception:
+        logger.warning("Moving downloaded DMD art failed; will try again", exc_info=True)
     compare_if_owed()
 
 

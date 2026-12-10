@@ -20,7 +20,7 @@ from common.games import asset_origin
 from common.host import launch_state
 from common.i18n import t
 from common.runtime import jobs
-from tests.capture.test_preflight import MONITORS, FakeAdapter, found, report
+from tests.capture.test_preflight import MONITORS, FakeAdapter, config, found, report
 from tests.support.library import TempTree, fake_game, write_game
 
 GAME_ID = "Record001"
@@ -57,6 +57,9 @@ class _Library(TempTree):
                 else patch(target, side_effect=value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        patcher = patch("common.capture.run.get_ini_config", return_value=config())
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.report = report()
 
     def plan(self, **kwargs) -> dict:

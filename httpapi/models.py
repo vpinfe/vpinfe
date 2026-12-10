@@ -44,6 +44,8 @@ class CapabilityInfo(ApiModel):
     description: str
     available: bool
     reason: str | None
+    # `capture` only: the picture and video kinds each window records on this device.
+    kinds: dict[str, list[str]] | None = None
 
 
 class DiscoveryLinks(ApiModel):

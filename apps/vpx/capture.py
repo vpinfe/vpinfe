@@ -16,8 +16,9 @@ from typing import Any
 
 from common.apps.contract import VIEW_FSS, Entry
 
+from . import build
 from . import ini as vini
-from .config import profile_of, read_at_table, read_file, settings_file, table_layer
+from .config import VPXConfig, profile_of, read_at_table, read_file, settings_file, table_layer
 from .launch import VPXLaunch
 from .tablefile import fss_enabled
 
@@ -28,6 +29,9 @@ MUTED = {"Player.PlaySound": "0", "Player.PlayMusic": "0",
 # Player.BGSet 0 is the view the table is built for: Full Single Screen where it enables
 # that, else Desktop.
 FSS_VIEW = {"Player.BGSet": "0"}
+
+# The score view drawn by Nixie, the live DMD, and ranked above everything else on it.
+DOTS = {"Plugin.Nixie.Enable": "1", "ScoreView.Priority.Nixie": "100"}
 
 SETTINGS_COPY = "VPinballX.ini"
 TABLE_COPY = "table.ini"
@@ -56,9 +60,13 @@ _DIGESTS: dict[str, tuple[int, int, str]] = {}
 _DIGESTS_LOCK = threading.Lock()
 
 
-def recording_values(sound: bool, view: str = "") -> dict[str, str]:
+def recording_values(sound: bool, view: str = "", dots: bool = False) -> dict[str, str]:
     values = dict(PACING) if sound else {**PACING, **MUTED}
-    return {**values, **FSS_VIEW} if view == VIEW_FSS else values
+    if view == VIEW_FSS:
+        values.update(FSS_VIEW)
+    if dots:
+        values.update(DOTS)
+    return values
 
 
 def _stamp(path: Path) -> str:
@@ -105,11 +113,11 @@ def connector(display: str) -> str:
 
 class VPXCapture:
     def command(self, entry: Entry, settings: Mapping[str, Any], *, sound: bool,
-                view: str, folder: str) -> list[str]:
+                view: str, folder: str, dots: bool = False) -> list[str]:
         """The launch command with `-ini` naming a copy of the Settings File, and
         `-tableini` a copy of the table's own file where that sets one of the recording's
         values, since the table's would win over the Settings File's."""
-        values = recording_values(sound, view)
+        values = recording_values(sound, view, dots and self.dots(settings))
         copy = Path(folder) / SETTINGS_COPY
         copy.write_text(vini.written(read_file(settings_file(settings)), values),
                         encoding="utf-8")
@@ -121,6 +129,15 @@ class VPXCapture:
             table_copy.write_text(vini.written(table, values), encoding="utf-8")
             cmd[-2:-2] = ["-tableini", str(table_copy)]
         return cmd
+
+    def dots(self, settings: Mapping[str, Any]) -> bool:
+        """Whether the installed build can show the score view's dots alone: one with the
+        Nixie plugin. Where the plugins cannot be read, a build whose Rev is known to
+        have it; a build of unknown Rev is taken not to."""
+        program = VPXConfig().program(settings)
+        if program.plugins is not None:
+            return "Nixie" in program.plugins
+        return program.build is not None and build.declares("Plugin.Nixie.Enable", program.build)
 
     def views(self, entry: Entry, settings: Mapping[str, Any]) -> frozenset[str]:
         return frozenset({VIEW_FSS}) if entry.table and fss_enabled(entry.table) else frozenset()

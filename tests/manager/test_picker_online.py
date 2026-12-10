@@ -139,13 +139,14 @@ class WhatEachKindOffers(unittest.TestCase):
     MEDIA = {
         "wheel": ("wheelArtFiles", "wheel"), "playfield": ("", "playfield"),
         "topper": ("topperFiles", ""), "rule_sheet": ("ruleFiles", ""),
-        "backglass": ("", "backglass"), "scoreview": ("", "scoreview"),
+        "backglass": ("", "backglass"), "full_dmd": ("", "full_dmd"),
+        "full_dmd_video": ("", "full_dmd_video"),
         "flyer": ("", "flyer"), "cab": ("", "cab"), "audio": ("", "audio"),
         "real_dmd": ("", "real_dmd"), "playfield_video": ("", "playfield_video"),
     }
     NOTHING_ONLINE = ("logo", "instruction_card", "loading", "audio_launch",
                       "backglass_video", "real_dmd_video", "real_dmd_color_video",
-                      "full_dmd", "full_dmd_video")
+                      "scoreview", "scoreview_video")
 
     def test_each_file_kind_is_listed_where_the_catalogs_list_it(self) -> None:
         for kind, (listed, manifest) in self.FILES.items():

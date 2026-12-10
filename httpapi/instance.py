@@ -84,6 +84,9 @@ def build_router(prefix: str, api_version: str) -> APIRouter:
         body = document.model_dump(mode="json", by_alias=True)
         if not document.setup_pending:
             del body["setup_pending"]
+        for one in body["capabilities"]:
+            if one["kinds"] is None:
+                del one["kinds"]
         return JSONResponse(body)
 
     @router.get("/health", summary="Liveness check", dependencies=[requires(scopes.INSTANCE_READ)])

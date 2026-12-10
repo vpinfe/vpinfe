@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from starlette.staticfiles import StaticFiles
 
 from common.media import sized_media
+from common.media.media_specs import canonical_kind
 from common.security.http_client import get_text
 from frontend.theme_windows import window_title
 from httpapi import auth, scopes
@@ -63,10 +64,14 @@ def register(app: FastAPI, mount_points: dict[str, str]) -> None:
     def game_media(request: Request, table_id: str, kind: str) -> Response:
         if not _may_read(request):
             return _forbidden()
+        from common.config.paths import get_ini_config
         from common.games import game_repository, media_lookup
+        from frontend.config_api import get_scoreview_shows
         try:
+            shows = (get_scoreview_shows(get_ini_config())
+                     if canonical_kind(kind) in media_lookup.SCORE_VIEW_FULL_KIND else None)
             path = media_lookup.media_path(game_repository.all_games(), table_id, kind,
-                                           _requested_page(request))
+                                           _requested_page(request), shows)
         except Exception:
             logger.exception("Media lookup failed for %s/%s", table_id, kind)
             return PlainTextResponse("Media lookup failed", status_code=500)

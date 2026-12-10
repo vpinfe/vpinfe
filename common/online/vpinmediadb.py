@@ -45,6 +45,12 @@ def refresh_manifest(fetched: dict | None = None) -> None:
         _MANIFEST = fresh
 
 
+def held() -> dict:
+    """The index this process holds, which is empty until the sources watch has loaded it.
+    Never fetches."""
+    return _MANIFEST or {}
+
+
 def warm(config: object) -> bool:
     """Load the index if this process holds none, for the sources watch to call. Pages read
     the index as held and never fetch it, so this is what puts it there. An offline or failed

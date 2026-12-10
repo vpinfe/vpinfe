@@ -28,13 +28,13 @@ MANIFEST_URL = "https://github.com/superhac/vpinmediadb/raw/refs/heads/main/vpin
 
 # Our media kinds against vpinmediadb's, and whether the entry files it under a
 # resolution. This is the manifest's vocabulary, not ours: it calls the backglass "bg"
-# and the score view "dmd", so a rename of our own windows sweeps these in with them if
+# and the Full DMD "dmd", so a rename of our own windows sweeps these in with them if
 # they are read as ours. Nothing complains - `download_media` returns None for a key an
 # entry does not carry - and the only symptom is art that never arrives.
 MANIFEST_KINDS: dict[str, tuple[str, bool]] = {
     "backglass": ("bg", True),
-    "scoreview": ("dmd", True),
-    "scoreview_video": ("dmd_video", True),
+    "full_dmd": ("dmd", True),
+    "full_dmd_video": ("dmd_video", True),
     "playfield": ("table", True),
     "playfield_fss": ("fss", True),
     "playfield_video": ("table_video", True),
@@ -253,8 +253,8 @@ class VPSMediaDownloader:
 
         process("backglass", game_media.get("1k"), REMOTE_KEYS["backglass"],
                 game.bg_image_path)
-        process("scoreview", game_media.get("1k"), REMOTE_KEYS["scoreview"],
-                game.dmd_image_path)
+        process("full_dmd", game_media.get("1k"), REMOTE_KEYS["full_dmd"],
+                game.full_dmd_image_path)
         process("wheel", game_media, "wheel", game.wheel_image_path)
         process("cab", game_media, "cab", game.cab_image_path)
         process("real_dmd", game_media, "realdmd", game.real_dmd_image_path)
@@ -267,8 +267,8 @@ class VPSMediaDownloader:
         # a bg_video at any resolution, so the backglass video is yours to supply.
         # Nor is there an fss_video: under table type fss the playfield video is
         # simply not offered, and asking would quietly fetch nothing.
-        process("scoreview_video", game_media.get(self.playfieldvideoresolution),
-                REMOTE_KEYS["scoreview_video"], game.dmd_video_path)
+        process("full_dmd_video", game_media.get(self.playfieldvideoresolution),
+                REMOTE_KEYS["full_dmd_video"], game.full_dmd_video_path)
         if self.playfieldvariant == "table":
             process("playfield_video", game_media.get(self.playfieldvideoresolution),
                     "table_video", game.playfield_video_path)

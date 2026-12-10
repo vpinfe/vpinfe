@@ -18,6 +18,15 @@ from common.media.media_specs import MEDIA_SPECS, canonical_kind
 
 _ATTR_BY_KIND = {spec.kind: spec.attr for spec in MEDIA_SPECS}
 _PAGED = {spec.kind: spec.pages for spec in MEDIA_SPECS}
+_PAYLOAD_KEY = {spec.kind: spec.payload_key for spec in MEDIA_SPECS}
+
+# What a theme asking for the score view's media gets under Full DMD: the Full DMD kind
+# of the same medium first, then the DMD one. Under DMD it gets the DMD kind alone, and
+# under Nothing no file.
+SCORE_VIEW_FULL_KIND = {"scoreview": "full_dmd", "scoreview_video": "full_dmd_video"}
+DMD = "scoreview"
+FULL_DMD = "full_dmd"
+NOTHING = "nothing"
 
 
 def _resolved(game: GameRecord, table_id: str, kind: str) -> str:
@@ -30,6 +39,26 @@ def _resolved(game: GameRecord, table_id: str, kind: str) -> str:
         return str(by_table[filename].get(kind, "") or "").strip()
     # Nothing per-table to consult, so the default table's answer is the honest one.
     return str(getattr(game, _ATTR_BY_KIND[kind], "") or "").strip()
+
+
+def screen_file(game: GameRecord, table_id: str, kind: str, shows: str) -> str:
+    """The file a theme gets for `kind` when the score view screen shows `shows`.
+
+    The one place the choice is decided. A kind that is not the score view's is its own
+    file.
+    """
+    full = SCORE_VIEW_FULL_KIND.get(kind)
+    if full and shows == NOTHING:
+        return ""
+    if full and shows != DMD:
+        return _resolved(game, table_id, full) or _resolved(game, table_id, kind)
+    return _resolved(game, table_id, kind)
+
+
+def screen_payload(game: GameRecord, shows: str) -> dict[str, str | None]:
+    """The score view's two fields of a contract 1 row, for the table the row stands for."""
+    return {_PAYLOAD_KEY[kind]: screen_file(game, "", kind, shows) or None
+            for kind in SCORE_VIEW_FULL_KIND}
 
 
 def _resolved_pages(game: GameRecord, table_id: str, kind: str) -> list[str]:
@@ -49,9 +78,14 @@ def _resolved_pages(game: GameRecord, table_id: str, kind: str) -> list[str]:
     return [first] if first else []
 
 
-def resolved_kinds(game: GameRecord, table_id: str = "") -> list[str]:
-    """The kinds a table has a file for, in spec order. Names, never paths."""
-    return [kind for kind in _ATTR_BY_KIND if _resolved(game, table_id, kind)]
+def resolved_kinds(game: GameRecord, table_id: str = "", shows: str | None = None) -> list[str]:
+    """The kinds a table has a file for, in spec order. Names, never paths.
+
+    With `shows`, the score view's kinds are listed by what the screen would play.
+    """
+    if shows is None:
+        return [kind for kind in _ATTR_BY_KIND if _resolved(game, table_id, kind)]
+    return [kind for kind in _ATTR_BY_KIND if screen_file(game, table_id, kind, shows)]
 
 
 def page_counts(game: GameRecord, table_id: str = "") -> dict[str, int]:
@@ -81,11 +115,13 @@ def table_filename(game: GameRecord, table_id: str) -> str:
     return entry_filename(entries.get(str(table_id or "").strip()))
 
 
-def media_path(games: Sequence[Any], table_id: str, kind: str, page: int = 1) -> Path | None:
+def media_path(games: Sequence[Any], table_id: str, kind: str, page: int = 1,
+               shows: str | None = None) -> Path | None:
     """The file behind /media/<table_id>/<kind>, or None if there is not one.
 
     `page` counts from 1 and means something only for a paged kind; page 1 is the file
-    the kind has always answered with.
+    the kind has always answered with. `shows` is what the score view screen shows, for a
+    caller that is a theme; without it every kind is its own file.
     """
     # A theme built against an older kind name still addresses media by it.
     kind = canonical_kind(kind)
@@ -96,7 +132,8 @@ def media_path(games: Sequence[Any], table_id: str, kind: str, page: int = 1) ->
         return None
 
     if page == 1:
-        resolved = _resolved(game, table_id, kind)
+        resolved = (_resolved(game, table_id, kind) if shows is None
+                    else screen_file(game, table_id, kind, shows))
     else:
         pages = _resolved_pages(game, table_id, kind) if _PAGED.get(kind) else []
         resolved = pages[page - 1] if 1 <= page <= len(pages) else ""

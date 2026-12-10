@@ -97,14 +97,14 @@ def _launch_key(game: Any, table_id: str) -> str | None:
 
 def _kinds(request: Request, report: Mapping[str, Any], chosen: settings.Settings) -> list[str]:
     if request.kinds:
-        unknown = sorted(set(request.kinds) - session.RECORDABLE)
+        unknown = sorted(set(request.kinds) - session.recordable(get_ini_config()))
         if unknown:
             raise service_errors.RefusedError(t("error.capture.not_recordable",
                                                 kinds=", ".join(unknown)))
         return list(dict.fromkeys(request.kinds))
     found = []
     for screen in report["screens"]:
-        picture, video = session.KINDS[screen["window"]]
+        picture, video = screen["kinds"]
         found += [kind for kind, ability in ((picture, "picture"), (video, "video"))
                   if screen[ability]["available"]]
     sound = chosen.sound if request.sound is None else request.sound
@@ -119,7 +119,7 @@ def _blocked(kind: str, report: Mapping[str, Any]) -> dict[str, Any] | None:
     if kind == session.FSS:
         kind = session.KINDS[adapters.PLAYFIELD][0]
     for screen in report["screens"]:
-        picture, video = session.KINDS[screen["window"]]
+        picture, video = screen["kinds"]
         if kind in (picture, video):
             return screen["picture" if kind == picture else "video"]["reason"]
     return report["reason"]
@@ -150,9 +150,8 @@ def _estimate(kinds: Sequence[str], at_once: bool, chosen: settings.Settings) ->
     own = [kind for kind in kinds if kind != session.FSS]
     seconds = 0
     if own:
-        screens = {window for window, pair in session.KINDS.items()
-                   if pair[1] in own or pair[0] in own}
-        videos = sum(1 for pair in session.KINDS.values() if pair[1] in own)
+        screens = {_WINDOW_OF[kind] for kind in own if kind in _WINDOW_OF}
+        videos = sum(1 for kind in own if kind.endswith("_video"))
         recording = chosen.length * (1 if at_once else max(1, videos))
         seconds = (START_SECONDS + chosen.wait + recording + CLOSE_SECONDS
                    + ENCODE_SECONDS * len(screens))
@@ -163,6 +162,7 @@ def _estimate(kinds: Sequence[str], at_once: bool, chosen: settings.Settings) ->
 
 
 _WINDOW_OF = {kind: window for window, pair in session.KINDS.items() for kind in pair}
+_WINDOW_OF.update({kind: adapters.SCOREVIEW for kind in session.FULL_DMD})
 _WINDOW_OF[session.FSS] = adapters.PLAYFIELD
 
 
