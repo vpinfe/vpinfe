@@ -1167,7 +1167,12 @@ is asked of that device.
   `screen_id`, by the output's name, then by where it is and its size. `size` is the output
   as the desktop lays it out. A window the app shows on no screen of its own - Visual
   Pinball's with its Output set to Disabled, or embedded in the playfield - is
-  `capture.screen.not_shown`, with the app's name in `app`.
+  `capture.screen.not_shown`, with the app's name in `app`. Each row's `kinds` lists the
+  media kinds the window records, its picture then its video; the score view's follow
+  **Score View Shows**, so they are `full_dmd` and `full_dmd_video` under Full DMD and
+  `scoreview` and `scoreview_video` under DMD; under Nothing there is no score view row. A score view row carries a `note`, a catalog
+  key and its values, where the setting is DMD and the app cannot draw the dots alone
+  (Visual Pinball 10.8), because the recording is then everything on the screen.
 - Every `reason` is a catalog key and its values, rendered where it is read. `fix` is
   `user` where a person must act, and then `remedy` says how, in the shape of the Tools'
   remedy; `auto` where VPinFE can do it once a person agrees - a missing FFmpeg on Windows
@@ -1181,7 +1186,8 @@ is asked of that device.
 - `at_once` is whether every screen records in the same moment, which takes a hardware
   encoder; without one they record one after another in the same launch.
 - The `capture` capability is this report reduced to one answer, whether anything can be
-  recorded, with the first reason nothing can, remedy included.
+  recorded, with the first reason nothing can, remedy included. Its `kinds` maps each
+  window to the media kinds it records, the same lists as the rows'.
 - `commands` are VPinFE's own Record and Encode Commands on this device, their tokens
   unexpanded; `record` is empty where it has none.
 
@@ -1253,10 +1259,11 @@ order named, and answers `202` with the job (`Location` is where to watch it).
  "confirmed": {"count": 1}}
 ```
 
-- `kinds` are media kinds: a window's picture (`playfield`, `backglass`, `scoreview`,
-  `topper`), its video (`playfield_video` and the rest) and `audio`. Left out, it is every
-  kind this device can record, with `audio` where `sound` - or where that is left out too,
-  the Sound setting - says so.
+- `kinds` are media kinds: a window's picture (`playfield`, `backglass`, `scoreview` or
+  `full_dmd`, `topper`), its video (`playfield_video` and the rest) and `audio`. The score
+  view records as the DMD or as Full DMD by Score View Shows, and the kind of the other is
+  not recordable, nor either of them under Nothing. Left out, it is every kind this device can record, with `audio` where
+  `sound` - or where that is left out too, the Sound setting - says so.
 - `existing` is what happens to a slot that already has a file: `fill` (the default)
   records only what nothing serves; `replace_downloaded` also replaces a catalog's files;
   `replace_all` replaces whatever is there; `choose` records it and keeps the recording as

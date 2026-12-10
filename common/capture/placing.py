@@ -39,6 +39,8 @@ class Shown:
     outputs: Mapping[str, str] = field(default_factory=dict)
     window: Callable[[str, str], str] = _nothing
     placer: Placer | None = None
+    # Whether the app can show the score view's dots alone for a recording.
+    dots: bool = True
 
 
 def _asked(game: Any, table: str | None) -> tuple[Any, apps.Entry, dict[str, Any]] | None:
@@ -65,8 +67,10 @@ def shown(game: Any = None, table: str | None = None) -> Shown | None:
     if found is None:
         return None
     app, entry, settings = found
+    can_dots = getattr(app.capture, "dots", None)
     return Shown(apps.app_name(app.id), dict(app.capture.outputs(entry, settings)),
-                 app.capture.window, _placer(app, entry, settings))
+                 app.capture.window, _placer(app, entry, settings),
+                 True if can_dots is None else bool(can_dots(settings)))
 
 
 def views(game: Any, table: str | None = None) -> frozenset[str]:

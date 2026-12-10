@@ -308,6 +308,16 @@ class SizedMediaTests(unittest.TestCase):
     def test_a_size_nobody_draws_is_refused(self) -> None:
         self.assertEqual(self.client.get("/media/t1/wheel?size=300").status_code, 400)
 
+    def test_the_score_view_is_asked_for_what_the_screen_shows_and_other_kinds_for_themselves(
+            self) -> None:
+        with mock.patch("frontend.config_api.get_scoreview_shows", return_value="scoreview"), \
+                mock.patch("common.games.media_lookup.media_path",
+                           return_value=self.wheel) as lookup:
+            self.client.get("/media/t1/scoreview")
+            self.client.get("/media/t1/wheel")
+
+        self.assertEqual([call.args[-1] for call in lookup.call_args_list], ["scoreview", None])
+
 
 if __name__ == "__main__":
     unittest.main()

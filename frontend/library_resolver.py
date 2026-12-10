@@ -48,6 +48,7 @@ from common.i18n import t
 from common.service_errors import BlockedError, NotFoundError, ServiceError
 from common.values import is_truthy
 from frontend import game_state
+from frontend.config_api import get_scoreview_shows
 
 logger = logging.getLogger("vpinfe.frontend.library_resolver")
 
@@ -425,12 +426,13 @@ class LibraryResolver:
         """The theme payload, built once however many windows ask. Cleared by
         `rebuild_entries`, which every change to the list goes through."""
         # The order is in the key because it decides the groups stamped on each entry.
-        key = (contract, collection, self.current_sort)
+        shows = get_scoreview_shows(self._ini_config)
+        key = (contract, collection, self.current_sort, shows)
         with self.lock:
             if self._payload is None or self._payload_key != key:
                 self._payload = game_state.games_json(
                     self.entries, contract, collection=collection,
-                    order_by=self.current_sort)
+                    order_by=self.current_sort, shows=shows)
                 self._payload_key = key
             return self._payload
 

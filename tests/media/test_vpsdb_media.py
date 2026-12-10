@@ -229,11 +229,11 @@ class RemoteVocabularyTests(unittest.TestCase):
 
     def _fetched(self, kinds: set[str] | None = None) -> set[str]:
         with TemporaryDirectory() as tmp:
-            game = fake_game(tmp, bg_image_path=None, dmd_image_path=None,
+            game = fake_game(tmp, bg_image_path=None, full_dmd_image_path=None,
                              wheel_image_path=None, cab_image_path=None,
                              real_dmd_image_path=None, real_dmd_color_image_path=None,
                              flyer_image_path=None, playfield_image_path=None,
-                             playfield_video_path=None, dmd_video_path=None,
+                             playfield_video_path=None, full_dmd_video_path=None,
                              audio_path=None)
             dl = VPSMediaDownloader({"vps-1": self.ENTRY}, playfieldvariant="table",
                                     playfieldresolution="1k",
@@ -247,9 +247,9 @@ class RemoteVocabularyTests(unittest.TestCase):
     def test_every_kind_the_manifest_offers_is_fetched(self) -> None:
         self.assertEqual(
             self._fetched(),
-            {"(Backglass).png", "(ScoreView).png", "(Wheel).png", "(Cabinet).png", "(GameInfo).png",
+            {"(Backglass).png", "(FullDMD).png", "(Wheel).png", "(Cabinet).png", "(GameInfo).png",
              "(Audio).mp3", "(RealDMD).png", "(RealColorDMD).png", "(Playfield).png",
-             "(ScoreView).mp4", "(Playfield).mp4"},
+             "(FullDMD).mp4", "(Playfield).mp4"},
         )
 
     def test_new_art_takes_the_names_the_library_chose(self) -> None:
@@ -312,7 +312,7 @@ class RemoteVocabularyTests(unittest.TestCase):
         """The whole mapping, so changing one of our kind names fails here and says
         why rather than quietly asking vpinmediadb for a key it has never had."""
         self.assertEqual(REMOTE_KEYS, {
-            "backglass": "bg", "scoreview": "dmd", "scoreview_video": "dmd_video",
+            "backglass": "bg", "full_dmd": "dmd", "full_dmd_video": "dmd_video",
             "playfield": "table", "playfield_fss": "fss",
             "playfield_video": "table_video", "wheel": "wheel", "cab": "cab",
             "flyer": "flyer", "audio": "audio", "real_dmd": "realdmd",
@@ -338,12 +338,12 @@ class RemoteVocabularyTests(unittest.TestCase):
 def _game_at(root: Path):
     """Enough of a Game for download_media_for_game. Every media path points at the
     canonical name; only the wheel exists on disk in these tests."""
-    paths = {"bg_image_path": "bg.png", "dmd_image_path": "dmd.png",
+    paths = {"bg_image_path": "bg.png", "full_dmd_image_path": "fulldmd.png",
              "wheel_image_path": "wheel.png", "cab_image_path": "cab.png",
              "real_dmd_image_path": "realdmd.png",
              "real_dmd_color_image_path": "realdmd-color.png",
              "flyer_image_path": "flyer.png", "playfield_image_path": "table.png",
-             "dmd_video_path": "dmd.mp4", "playfield_video_path": "table.mp4",
+             "full_dmd_video_path": "fulldmd.mp4", "playfield_video_path": "table.mp4",
              "audio_path": "audio.mp3"}
     game = fake_game(root, root.name)
     for attr, name in paths.items():

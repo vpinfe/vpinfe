@@ -126,6 +126,7 @@ def declare_core() -> None:
         feature=capabilities.install_identity.FRONTEND,
         description="Recording this device's own screens into its tables' media",
         is_available=lambda: preflight.available(),
+        detail=preflight.detail,
     ))
     capabilities.declare(capabilities.Capability(
         name="launchers",

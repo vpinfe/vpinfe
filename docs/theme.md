@@ -1615,7 +1615,7 @@ Returns an HTTP URL for a table's video. `kind` can be `"playfield"`, `"backglas
 Returns the URL of `getImageURL(index, kind)` at 256 pixels on its longest side, as a WebP the server makes once and keeps. Use it where a picture is drawn small, such as a wheel card. A contract 1 theme's pictures are file paths the server cannot resize, so it gets the whole picture back. Returns the same fallback as `getImageURL` when there is no picture.
 
 #### getMediaURL(index, kind)
-Returns an HTTP URL using the user's configured media priority from Settings > Frontend > Presentation in the Manager (Playfield, Backglass, Score View and Real DMD Media Priority). For `"playfield"`, `"backglass"`, and `"scoreview"`, VPinFE chooses image or video first based on the setting and falls back to the alternate when the preferred file is missing. So `getMediaURL(i, "playfield")` returns the video when the game has one and the priority is video, which is the default, and `getImageURL(i, "playfield")` returns the still. A `<img>` given the first of those shows nothing for a game with a video; ask `getMedia` which it got, or use `getImageURL` for an `<img>`. For `"real_dmd"`, VPinFE chooses `realdmd-color.png` or `realdmd.png` first based on the setting and falls back to the other frame. It answers with a picture; a theme that wants the video asks for `"real_dmd_video"` or `"real_dmd_color_video"` by their own names. Returns `/core/images/file_missing.png` when neither exists or `index` is outside the list, never `null`.
+Returns an HTTP URL using the user's configured media priority from Settings > Frontend > Presentation in the Manager (Playfield, Backglass, Score View and Real DMD Media Priority). For `"playfield"`, `"backglass"`, and `"scoreview"`, VPinFE chooses image or video first based on the setting and falls back to the alternate when the preferred file is missing. For `"scoreview"` the file is also the one Score View Shows names: the Full DMD file where the setting is Full DMD and the table has one, else the DMD file. So `getMediaURL(i, "playfield")` returns the video when the game has one and the priority is video, which is the default, and `getImageURL(i, "playfield")` returns the still. A `<img>` given the first of those shows nothing for a game with a video; ask `getMedia` which it got, or use `getImageURL` for an `<img>`. For `"real_dmd"`, VPinFE chooses `realdmd-color.png` or `realdmd.png` first based on the setting and falls back to the other frame. It answers with a picture; a theme that wants the video asks for `"real_dmd_video"` or `"real_dmd_color_video"` by their own names. Returns `/core/images/file_missing.png` when neither exists or `index` is outside the list, never `null`.
 
 Kind names are snake_case, the same strings the payload and `/api/v1` use, and at contract 2 they are the only names that answer. A contract 1 theme can still use the spellings earlier builds accepted: `bg`, `bg_video`, `dmd`, `dmd_video`, `table`, `table_video`, `fss`, `realdmd`, `realdmd-color`, `rulecard`, `audiolaunch` and `rulesheet`.
 
@@ -1858,6 +1858,18 @@ name does not.
 
 A video kind's file may be `.mp4` or `.webm`: `table.mp4` in the table is the default name,
 and `table.webm` fills the same kind. `/media/<table id>/<kind>` serves whichever is there.
+
+`scoreview` is the DMD: the dots alone. `full_dmd` is the score area with its art, which is
+what VPinMediaDB's DMD picture and DMD video download as. Both are kept as themselves in the
+Manager and in the HTTP API. What a theme is handed for the score view follows
+**Score View Shows** in Settings > Frontend > Presentation: under *Full DMD*, the default,
+`scoreview` and `scoreview_video` answer with the table's Full DMD file where it has one and
+its DMD file otherwise; under *DMD* they answer with the DMD file alone, so a table with only
+a Full DMD answers nothing, and under *Nothing* neither kind answers anything. A theme asks for `scoreview` and draws what it gets. The rule is
+the same for pictures and videos, in the contract 1 `DMDImagePath` and `DMDVideoPath`, in the
+contract 2 `media` list, and in `/media/<table id>/<kind>`, and a theme that asks for
+`full_dmd` by name always gets that file. A device that reads another install's library is
+answered by that install, so it is the library's Score View Shows that applies there.
 
 ### How a file is chosen
 

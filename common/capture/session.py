@@ -14,7 +14,7 @@ from typing import Any
 
 from common import events, service_errors
 from common.apps.contract import VIEW_FSS
-from common.config.config_access import cfg_get
+from common.config.config_access import MediaConfig, cfg_get
 from common.failures import why
 from common.games import asset_origin
 from common.host import launch, launch_state, tools
@@ -40,7 +40,30 @@ AUDIO = "audio"
 # The playfield window with the table started in Full Single Screen. A picture only, and a
 # launch of its own, since the other kinds are the table's own view.
 FSS = "playfield_fss"
-RECORDABLE = frozenset({kind for pair in KINDS.values() for kind in pair} | {AUDIO, FSS})
+FULL_DMD = ("full_dmd", "full_dmd_video")
+
+
+def kinds_for(config: Any) -> dict[str, tuple[str, str]]:
+    """Each window's picture and video kinds. The score view's follow Score View Shows, and
+    under Nothing it has none."""
+    shows = MediaConfig.from_config(config).scoreview_shows
+    if shows == "nothing":
+        return {window: pair for window, pair in KINDS.items() if window != adapters.SCOREVIEW}
+    if shows_dots(config):
+        return dict(KINDS)
+    return {window: FULL_DMD if window == adapters.SCOREVIEW else pair
+            for window, pair in KINDS.items()}
+
+
+def shows_dots(config: Any) -> bool:
+    """Whether Score View Shows is DMD: the score view's recording is the dots alone."""
+    return MediaConfig.from_config(config).scoreview_shows == "scoreview"
+
+
+def recordable(config: Any) -> frozenset[str]:
+    return frozenset({kind for pair in kinds_for(config).values() for kind in pair}
+                     | {AUDIO, FSS})
+
 
 RECORDED = "recorded"
 FAILED = "failed"
@@ -141,7 +164,9 @@ class Session:
         self.halt = halt or threading.Event()
         self.hardware = adapter.hardware(found[tools.FFMPEG.id]) if at_once else ""
         self.wanted = set(target.kinds)
-        self.kinds = {adapters.PLAYFIELD: (FSS, "")} if target.view == VIEW_FSS else KINDS
+        self.kinds = {adapters.PLAYFIELD: (FSS, "")} if target.view == VIEW_FSS \
+            else kinds_for(config)
+        self.dots = shows_dots(config) and bool(self.wanted & set(KINDS[adapters.SCOREVIEW]))
         self.screens = dict(screens)
         self.dropped: set[str] = set()
         self.sound = AUDIO in self.wanted
@@ -217,7 +242,8 @@ class Session:
             try:
                 self.kit.launch(self.target.game, self.config,
                                 source=launch_state.SOURCE_CAPTURE, table=self.target.table,
-                                record_sound=self.sound, record_view=self.target.view)
+                                record_sound=self.sound, record_view=self.target.view,
+                                record_dots=self.dots)
             except BaseException as exc:  # noqa: BLE001 - said as the table's outcome
                 self.failure.append(exc)
             finally:
@@ -383,7 +409,7 @@ class Session:
         for window, one in recordings.items():
             if self.halt.is_set():
                 return made
-            picture, video = KINDS[window]
+            picture, video = self.kinds[window]
             skip = max(0.0, first - one.started) if self.result.at_once else 0.0
             if not one.path.is_file() or not self._frames(one):
                 for kind in (picture, video):

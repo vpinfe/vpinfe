@@ -22,6 +22,7 @@ ALLOWED = {
     "manager.backglass.dmd_fit.none": THE_BACKGLASS_PICTURE,
     "manager.backglass.preview.fit": THE_BACKGLASS_PICTURE,
     "manager.backglass.score_art": THE_BACKGLASS_PICTURE,
+    "config.presentation.scoreview_shows.description": THE_BACKGLASS_PICTURE,
     "error.backglass.scoreview_absent": THE_BACKGLASS_PICTURE,
     **{f"app.vpx.field.Plugin.{plugin}.{field}.help": THE_BACKGLASS_PICTURE
        for plugin in ("B2S", "B2SLegacy")

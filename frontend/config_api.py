@@ -187,6 +187,10 @@ def get_media_priorities(config: ConfigSource) -> dict[str, str]:
     return MediaConfig.from_config(config).priority_payload()
 
 
+def get_scoreview_shows(config: ConfigSource) -> str:
+    return MediaConfig.from_config(config).scoreview_shows
+
+
 def get_playfield_orientation(config: ConfigSource) -> str:
     return DisplayConfig.from_config(config).playfield_orientation
 

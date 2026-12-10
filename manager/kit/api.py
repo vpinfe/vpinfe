@@ -1885,6 +1885,8 @@ class ApiClient:
 
     def put_config(self, changes: dict) -> dict:
         """A patch, section then key. Refused whole if any key is unknown."""
+        with self._discovery_lock:
+            self._discovery = None
         return dict(self._put("/config", {"settings": changes}).get("settings") or {})
 
     def set_game_overrides(self, game_id: str, changes: dict) -> dict:

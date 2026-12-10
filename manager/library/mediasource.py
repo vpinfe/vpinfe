@@ -29,7 +29,7 @@ from nicegui import background_tasks, run, ui
 from common import apps, i18n, icons
 from common.backups import media as backup_media
 from common.capture.run import FILL
-from common.capture.session import RECORDABLE
+from common.capture.session import AUDIO, FSS
 from common.failures import why
 from common.games.asset_registry import ARCHIVE_EXTENSIONS, ASSET_SPECS, spec_for, specs_named
 from common.i18n import t
@@ -1098,6 +1098,8 @@ class _Slot(_OnlineTab, _OneFile):
                     if now["plan"].get("recording"):
                         ui.label(record.about(int(now["plan"].get("estimate_seconds") or 0))) \
                             .classes("manager-help")
+                if note := record.notes_of(report).get(self.kind):
+                    ui.label(note).classes("manager-help")
 
         async def replan() -> None:
             now["asked"] += 1
@@ -2120,10 +2122,9 @@ def _start_name(root: dict[str, Any]) -> str:
 def records(library: Any, kind: str) -> dict[str, Any] | None:
     """The `capture` capability where this install records and `kind` is a recording's;
     None where it does not."""
-    if canonical_kind(kind) not in RECORDABLE:
-        return None
-    return next((one for one in library.discovery().get("capabilities") or []
-                 if one.get("name") == "capture"), None)
+    able = record.capability(library)
+    recorded = {one for pair in record.windows_of(library).values() for one in pair}
+    return able if canonical_kind(kind) in recorded | {AUDIO, FSS} else None
 
 
 def backglass_files(detail: dict[str, Any]) -> list[dict[str, Any]]:

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from common.capture import adapters, commands, placing, preflight, settings
+from common.capture import adapters, commands, placing, preflight, session, settings
 from common.capture.adapters import ffmpeg, portal, wlr
 from common.host import frontend_browser, tools
 from common.i18n import t
@@ -66,6 +66,7 @@ def config(**values: str) -> configparser.ConfigParser:
     held["windows.backglass"] = {"screen_id": "1"}
     held["windows.scoreview"] = {"screen_id": "2"}
     held["capture"] = values
+    held["presentation"] = {"scoreview_shows": "scoreview"}
     return held
 
 
@@ -108,6 +109,49 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(said["at_once"])
         self.assertEqual([row["id"] for row in said["tools"]],
                          ["ffmpeg", "grim", "wf_recorder"])
+
+    def test_the_score_view_records_what_score_view_shows_says(self) -> None:
+        for shows, kinds in (("scoreview", ["scoreview", "scoreview_video"]),
+                             ("full_dmd", ["full_dmd", "full_dmd_video"])):
+            with self.subTest(shows):
+                held = config()
+                held["presentation"] = {"scoreview_shows": shows}
+
+                screens = _by_window(report(held=held))
+
+                self.assertEqual(screens["scoreview"]["kinds"], kinds)
+                self.assertEqual(screens["playfield"]["kinds"],
+                                 ["playfield", "playfield_video"])
+                self.assertLessEqual(set(kinds), session.recordable(held))
+                left_out = ({"scoreview", "full_dmd"} - set(kinds))
+                self.assertFalse(left_out & session.recordable(held))
+
+    def test_under_nothing_the_score_view_is_not_offered_and_the_rest_is(self) -> None:
+        held = config()
+        held["presentation"] = {"scoreview_shows": "nothing"}
+
+        screens = _by_window(report(held=held))
+
+        self.assertNotIn("scoreview", screens)
+        self.assertEqual(screens["playfield"]["kinds"], ["playfield", "playfield_video"])
+        self.assertFalse({"scoreview", "scoreview_video", "full_dmd", "full_dmd_video"}
+                         & session.recordable(held))
+
+    def test_an_app_that_cannot_show_the_dots_alone_says_so_on_the_score_view_only(self) -> None:
+        said = _by_window(report(shown=placing.Shown("Visual Pinball X", dots=False)))
+
+        self.assertEqual(said["scoreview"]["note"],
+                         {"key": preflight.EVERYTHING_ON_SCREEN, "params": {}})
+        self.assertNotIn("note", said["playfield"])
+        self.assertNotIn("note", _by_window(report())["scoreview"])
+
+    def test_the_note_is_not_made_where_the_screen_shows_full_dmd(self) -> None:
+        held = config()
+        held["presentation"] = {"scoreview_shows": "full_dmd"}
+
+        said = _by_window(report(held=held, shown=placing.Shown("Visual Pinball X", dots=False)))
+
+        self.assertNotIn("note", said["scoreview"])
 
     def test_the_topper_has_no_screen_to_record(self) -> None:
         topper = _by_window(report())["topper"]

@@ -73,7 +73,7 @@ class MediaSpec:
     payload_key: str
     filename_template: str
     # Which VPinMediaDB resolution bucket this kind is published under - "1k" for the
-    # backglass and scoreview, the configured playfield resolution for the playfield.
+    # backglass and Full DMD, the configured playfield resolution for the playfield.
     #
     # Read by the automatic art fill. `vpsdb_media.py`'s downloader hardcodes the same
     # answers at its own call sites, so a change here has to be made there too.
@@ -121,7 +121,6 @@ MEDIA_SPECS = (
         attr="dmd_image_path",
         payload_key="DMDImagePath",
         filename_template="dmd.png",
-        asset_group="1k",
         token="(ScoreView)",
         alt_tokens=("(DMD)",),
     ),
@@ -195,6 +194,7 @@ MEDIA_SPECS = (
         attr="full_dmd_image_path",
         payload_key="fullDMDImagePath",
         filename_template="fulldmd.png",
+        asset_group="1k",
         token="(FullDMD)",
     ),
     MediaSpec(
@@ -202,6 +202,7 @@ MEDIA_SPECS = (
         attr="full_dmd_video_path",
         payload_key="fullDMDVideoPath",
         filename_template="fulldmd.mp4",
+        asset_group="table_video_resolution",
         token="(FullDMD)",
         family=VIDEO_FAMILY,
     ),
@@ -237,7 +238,6 @@ MEDIA_SPECS = (
         attr="dmd_video_path",
         payload_key="DMDVideoPath",
         filename_template="dmd.mp4",
-        asset_group="table_video_resolution",
         token="(ScoreView)",
         alt_tokens=("(DMD)",),
         family=VIDEO_FAMILY,

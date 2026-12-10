@@ -51,7 +51,7 @@ SIZE_NAMES = {"4k": "config.media.playfield_resolution.choice.4k",
 FULL = panel.FULL
 
 # The kinds whose resolution the Playfield Video setting decides, not the picture's.
-_VIDEOS = frozenset({"playfield_video", "scoreview_video"})
+_VIDEOS = frozenset({"playfield_video", "full_dmd_video"})
 
 
 @dataclass(frozen=True)

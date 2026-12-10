@@ -51,7 +51,7 @@ def stored(kinds: Iterable[str], length: int) -> int:
 def raw(kinds: Iterable[str], length: int) -> int:
     """Bytes one game's recordings take while it is encoded."""
     kinds = set(kinds)
-    screens = sum(1 for _, video in session.KINDS.values() if video in kinds)
+    screens = sum(1 for kind in kinds if kind.endswith("_video"))
     return (RAW_PER_SECOND * screens
             + (RAW_SOUND_PER_SECOND if session.AUDIO in kinds else 0)) * length
 

@@ -139,7 +139,8 @@
     "playfield_media_priority": "video",
     "playfield_media_rotation": "auto",
     "real_dmd_media_priority": "color",
-    "scoreview_media_priority": "video"
+    "scoreview_media_priority": "video",
+    "scoreview_shows": "full_dmd"
   },
   "real_dmd": {
     "enabled": "false",

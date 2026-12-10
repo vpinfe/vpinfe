@@ -33,6 +33,8 @@ class Capability:
     feature: str | None = None
     description: str = ""
     is_available: Callable[[], bool | tuple[bool, str]] | None = None
+    # Further keys this capability's entry carries, read per request like `is_available`.
+    detail: Callable[[], dict[str, Any]] | None = None
 
     def __post_init__(self) -> None:
         if self.feature is not None and self.feature not in FEATURES:
@@ -52,12 +54,19 @@ class Capability:
                     available, reason = result[0], result[1]
                 else:
                     available = bool(result)
+        extra: dict[str, Any] = {}
+        if self.detail is not None:
+            try:
+                extra = self.detail()
+            except Exception:  # a broken probe must not break discovery
+                logger.exception("Reading the detail of %s failed", self.name)
         return {
             "name": self.name,
             "feature": self.feature,
             "description": self.description,
             "available": available,
             "reason": reason,
+            **extra,
         }
 
 

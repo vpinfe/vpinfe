@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from apps.vpx import ini as vini
 from apps.vpx.capture import VPXCapture, connector
-from common.apps.contract import VIEW_FSS, Entry
+from apps.vpx.config import VPXConfig
+from common.apps.contract import VIEW_FSS, Entry, Program
 
 SETTINGS = """[Player]
 ; Synchronization:  [Default: 3, 0='No Sync', 1='Vertical Sync', 3='Frame Pacing']:
@@ -122,6 +123,44 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(cmd[-2:], ["-play", str(self.table)])
         self.assertEqual(cmd.count("-ini"), 1)
         self.assertEqual((self.game / "Example.ini").read_text(encoding="utf-8"), own)
+
+    def _dots_command(self, can: bool, asked: bool = True) -> list[str]:
+        settings = {"bin_path": "/opt/vpinball/VPinballX", "ini_path": str(self.settings_file)}
+        with patch.object(VPXCapture, "dots", return_value=can):
+            return VPXCapture().command(Entry(table=str(self.table)), settings, sound=False,
+                                        view="", folder=str(self.folder), dots=asked)
+
+    def test_a_dmd_recording_on_a_build_with_nixie_draws_the_dots_alone(self) -> None:
+        copy = self._passed(self._dots_command(True), "-ini")
+
+        self.assertEqual((copy.value("Plugin.Nixie.Enable"),
+                          copy.value("ScoreView.Priority.Nixie")), ("1", "100"))
+
+    def test_a_table_setting_either_gets_the_dots_in_its_own_copy_too(self) -> None:
+        (self.game / "Example.ini").write_text("[ScoreView]\nPriority.Nixie = 5\n",
+                                               encoding="utf-8")
+
+        table = self._passed(self._dots_command(True), "-tableini")
+
+        self.assertEqual(table.value("ScoreView.Priority.Nixie"), "100")
+
+    def test_a_build_without_nixie_or_a_recording_of_everything_is_left_as_it_is(self) -> None:
+        for can, asked in ((False, True), (True, False)):
+            with self.subTest(can=can, asked=asked):
+                copy = self._passed(self._dots_command(can, asked), "-ini")
+
+                self.assertIsNone(copy.value("Plugin.Nixie.Enable"))
+                self.assertIsNone(copy.value("ScoreView.Priority.Nixie"))
+
+    def test_only_a_build_proven_to_have_nixie_can_draw_the_dots_alone(self) -> None:
+        for program, can in ((Program(frozenset({"Nixie", "ScoreView"}), build=6300), True),
+                             (Program(frozenset(), build=None), False),
+                             (Program(frozenset({"B2SLegacy"}), build=5500), False),
+                             (Program(None, build=None), False),
+                             (Program(None, build=6300), True)):
+            with self.subTest(program=program):
+                with patch.object(VPXConfig, "program", return_value=program):
+                    self.assertIs(VPXCapture().dots({}), can)
 
     def test_the_table_s_file_is_the_one_visual_pinball_would_read(self) -> None:
         """No `<table>.ini`, so the folder's."""

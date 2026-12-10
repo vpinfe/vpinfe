@@ -43,7 +43,7 @@ from common.games.game_metadata import (
     vpinfe_section,
     whole_stars,
 )
-from common.games.media_lookup import page_counts, resolved_kinds
+from common.games.media_lookup import FULL_DMD, page_counts, resolved_kinds, screen_payload
 from common.games.play_numbers import PlayNumbers
 from common.games.tables import entry_file
 from common.i18n import t
@@ -80,7 +80,8 @@ def default_filter_state() -> dict[str, Any]:
     }
 
 
-def _legacy_row(game: Game, logo_cache: dict[str, str | None]) -> dict:
+def _legacy_row(game: Game, logo_cache: dict[str, str | None],
+                shows: str = FULL_DMD) -> dict:
     """One row in the shape every published theme reads.
 
     Built from the game exactly as it always was. Contract 2 is assembled separately
@@ -129,6 +130,7 @@ def _legacy_row(game: Game, logo_cache: dict[str, str | None]) -> dict:
         "meta": meta,
     }
     row.update(game_media_payload(game))
+    row.update(screen_payload(game, shows))
     maker = game_manufacturer(game)
     if maker not in logo_cache:
         logo_cache[maker] = manufacturer_logo_url(maker)
@@ -145,7 +147,7 @@ def _default_id(game: ScannedGame) -> str:
 
 def _entry_row(entry: Entry, logo_cache: dict[str, str | None],
                group: Callable[[GameRecord], Any] | None = None,
-               plays: PlayNumbers | None = None) -> dict:
+               plays: PlayNumbers | None = None, shows: str = FULL_DMD) -> dict:
     """One entry in contract 2: the game, the table it is, and what resolved for it."""
     plays = plays or PlayNumbers()
     game = entry.game
@@ -196,7 +198,7 @@ def _entry_row(entry: Entry, logo_cache: dict[str, str | None],
         # Which art exists, not where it lives. The URL is /media/<table id>/<kind> and the
         # bytes are fetched when something is shown - naming the files here would put a
         # filesystem path in a web page and several hundred kilobytes on the wire.
-        "media": resolved_kinds(game, entry.table_id),
+        "media": resolved_kinds(game, entry.table_id, shows),
         "pages": page_counts(game, entry.table_id),
         # None when the order has no groups; `group_by` on the payload says which.
         "group": group,
@@ -209,7 +211,8 @@ def _entry_row(entry: Entry, logo_cache: dict[str, str | None],
 
 
 def games_json(entries: Sequence[Entry], contract: int = CURRENT_CONTRACT, *,
-               collection: str = "", order_by: str = DEFAULT_ORDER_BY) -> str:
+               collection: str = "", order_by: str = DEFAULT_ORDER_BY,
+               shows: str = FULL_DMD) -> str:
     """The theme payload, at the contract the theme asked for.
 
     Contract 1 is a bare array of rows, one per game - what every published theme
@@ -217,7 +220,7 @@ def games_json(entries: Sequence[Entry], contract: int = CURRENT_CONTRACT, *,
     """
     logo_cache: dict[str, str | None] = {}
     if contract < CURRENT_CONTRACT:
-        return json.dumps([project(_legacy_row(e.game, logo_cache), contract)
+        return json.dumps([project(_legacy_row(e.game, logo_cache, shows), contract)
                            for e in entries])
     # The group comes from the order the list is built with, so it is correct for as long
     # as the list is and a wheel step costs no round trip to know where it sits.
@@ -229,7 +232,7 @@ def games_json(entries: Sequence[Entry], contract: int = CURRENT_CONTRACT, *,
         # Empty when the order has no groups, so a theme can tell "no grouping here"
         # from "the group happens to be empty".
         "group_by": group_kind(order_by) if key is not None else "",
-        "entries": [_entry_row(e, logo_cache, key(e.game) if key else None, plays)
+        "entries": [_entry_row(e, logo_cache, key(e.game) if key else None, plays, shows)
                     for e in entries],
     })
 

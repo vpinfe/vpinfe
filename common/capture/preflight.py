@@ -10,10 +10,11 @@ from common.host import display_service, tools
 from common.i18n import t
 from common.timestamps import utc_now_iso
 
-from . import adapters, commands, placing, settings
+from . import adapters, commands, placing, session, settings
 
 NEEDS_TOOL = "capture.tool.needed"
 NO_ENCODER = "capture.encoder.missing"
+EVERYTHING_ON_SCREEN = "capture.note.records_everything"
 UNREADABLE = "capture.screen.unreadable"
 NO_SOUND_INPUT = "capture.sound.no_input"
 NO_SOUND_SERVER = "capture.sound.no_server"
@@ -127,7 +128,7 @@ def _sound(adapter: adapters.Adapter, found: Mapping[str, tools.Found],
 
 def _screen(screen: adapters.Screen, adapter: adapters.Adapter,
             found: Mapping[str, tools.Found], codec: str,
-            unreadable: str) -> dict[str, Any]:
+            unreadable: str, kinds: Sequence[str]) -> dict[str, Any]:
     output = screen.output
     where = None
     if output is None:
@@ -145,6 +146,7 @@ def _screen(screen: adapters.Screen, adapter: adapters.Adapter,
             "output": output.name if output else None,
             "size": [output.width, output.height] if output else None,
             "surface": output.surface if output else None,
+            "kinds": list(kinds),
             "picture": _able(picture), "video": _able(video)}
 
 
@@ -180,10 +182,15 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
     except (OSError, ValueError):
         outputs, unreadable = [], UNREADABLE
     monitors = display_service.get_display_monitors() if monitors is None else monitors
-    placed = placing.Placing(outputs, config, monitors,
-                             placing.shown() if shown is None else shown)
-    screens = [_screen(screen, adapter, found, codec, unreadable)
-               for screen in placed.screens().values()]
+    shown = placing.shown() if shown is None else shown
+    placed = placing.Placing(outputs, config, monitors, shown)
+    kinds = session.kinds_for(config)
+    screens = [_screen(screen, adapter, found, codec, unreadable, kinds[screen.window])
+               for screen in placed.screens().values() if screen.window in kinds]
+    if shown is not None and not shown.dots and session.shows_dots(config):
+        for one in screens:
+            if one["window"] == adapters.SCOREVIEW:
+                one["note"] = {"key": EVERYTHING_ON_SCREEN, "params": {}}
     ffmpeg = found[tools.FFMPEG.id]
     hardware = adapter.hardware(ffmpeg) if probe_hardware else ""
     able = [one for one in screens if one["picture"]["available"]
@@ -198,6 +205,15 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
             "at_once": bool(probe_hardware and adapter.at_once(ffmpeg)),
             "tools": [tools.row(found[tool.id]) for tool in adapter.requirements()],
             "commands": commands.own(adapter.id, found, hardware)}
+
+
+def detail() -> dict[str, Any]:
+    """For the `capture` capability: the picture and video kinds each window records,
+    which follow this device's Score View Shows."""
+    from common.config.paths import get_ini_config
+
+    return {"kinds": {window: list(pair)
+                      for window, pair in session.kinds_for(get_ini_config()).items()}}
 
 
 def available() -> bool | tuple[bool, str]:

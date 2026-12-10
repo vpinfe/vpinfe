@@ -48,21 +48,33 @@ _RUN_POLLS = 43200
 UNTICKED = frozenset({FSS})
 
 
-def _rows() -> list[tuple[str, ...]]:
+def windows_of(library: Any, report: dict[str, Any] | None = None) -> dict[str, tuple[str, ...]]:
+    """The picture and video kinds each window records on the device, which the device's
+    Score View Shows decides: from `report` where there is one, else from discovery. A
+    device that does not say records the DMD's."""
+    said = {str(one["window"]): one["kinds"] for one in (report or {}).get("screens") or []
+            if one.get("kinds")} or (capability(library) or {}).get("kinds")
+    if not said:
+        return dict(KINDS)
+    return {str(window): tuple(pair) for window, pair in said.items()}
+
+
+def _rows(windows: dict[str, tuple[str, ...]] | None = None) -> list[tuple[str, ...]]:
     """What the Record dialog lists: each window's kinds, the Playfield's Full Single Screen
     picture after the Playfield's own, then Audio."""
     rows: list[tuple[str, ...]] = []
-    for window, pair in KINDS.items():
+    for window, pair in (windows or KINDS).items():
         rows.append(pair)
         if window == PLAYFIELD:
             rows.append((FSS,))
     return [*rows, (AUDIO,)]
 
 
-def order(kept: set[str] | None = None) -> list[str]:
+def order(kept: set[str] | None = None,
+          windows: dict[str, tuple[str, ...]] | None = None) -> list[str]:
     """Every kind this dialog lists, window by window, then Audio; only the kinds the
     library keeps, where it says."""
-    kinds = [kind for pair in _rows() for kind in pair]
+    kinds = [kind for pair in _rows(windows) for kind in pair]
     return [kind for kind in kinds if not kept or kind in kept]
 
 
@@ -99,18 +111,27 @@ def confirmed(body: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
     return {**body, "confirmed": {"count": replacing}} if replacing else body
 
 
+def notes_of(report: dict[str, Any]) -> dict[str, str]:
+    """What the device says of each kind's screen besides whether it can record: by kind,
+    the words of a screen's note."""
+    return {kind: preflight.words(one["note"])
+            for one in report.get("screens") or [] if one.get("note")
+            for kind in one.get("kinds") or []}
+
+
 def blocked(row: dict[str, Any] | None) -> str:
     """Why the device cannot record a plan row's kind, in words; "" where it can."""
     reason = (row or {}).get("reason")
     return preflight.words(reason) if reason else ""
 
 
-def rows_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]]
+def rows_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]],
+            windows: dict[str, tuple[str, ...]] | None = None
             ) -> list[tuple[tuple[str, ...], str]]:
     """The Media rows: each one's kinds and why they cannot be recorded. A window whose
     picture and video are stopped by the same thing is one row."""
     rows: list[tuple[tuple[str, ...], str]] = []
-    for pair in _rows():
+    for pair in _rows(windows):
         here = [kind for kind in pair if kind in kinds]
         said = [blocked(slots.get(kind)) for kind in here]
         if len(here) == 2 and said[0] and said[0] == said[1]:
@@ -330,11 +351,12 @@ async def ask(library: Any, named: Sequence[Target], title: str,
               only: Sequence[str] | None = None) -> None:
     """The Record dialog for these games or tables, then the recording. `only` ticks
     those kinds and no others, leaving what this browser keeps for the rest alone."""
-    kinds = order(set(library.kept_kinds().get("media") or ()) or None)
     try:
         report, schema, values, playing = await asyncio.gather(
             offload.io(library.capture_report), offload.io(library.config_schema),
             offload.io(library.config_values), offload.io(library.play_state))
+        kinds = order(set(library.kept_kinds().get("media") or ()) or None,
+                      windows_of(library, report))
         whole = await offload.io(library.plan_capture, {**targets(named), "kinds": kinds})
     except Exception as exc:  # noqa: BLE001 - said, and nothing was recorded
         ui.notify(t("manager.record.could_not_read"), caption=why(exc), type="warning")
@@ -411,7 +433,8 @@ async def _dialog(library: Any, named: list[Target], title: str,
         existing = {choice: t(f"manager.record.existing.{choice}") for choice in EXISTING}
         entries: list[tuple[Any, Any]] = [
             (panel.HEADING, t("manager.record.media")),
-            (panel.FULL, lambda: _what(kinds, slots, chosen, labels, tick, many)),
+            (panel.FULL, lambda: _what(kinds, slots, chosen, labels, tick, many,
+                                       windows_of(library, report), notes_of(report))),
             (t("manager.record.existing"),
              panel.select(existing, now["existing"], pick,
                           describes={existing[choice]:
@@ -471,12 +494,13 @@ async def _dialog(library: Any, named: list[Target], title: str,
 
 
 def _what(kinds: list[str], slots: dict[str, dict[str, Any]], chosen: dict[str, bool],
-          labels: dict[str, str], tick: Callable[[str, bool], Any], many: bool) -> None:
+          labels: dict[str, str], tick: Callable[[str, bool], Any], many: bool,
+          windows: dict[str, tuple[str, ...]], notes: dict[str, str]) -> None:
     """A tick per kind with what its slot holds now, or over many how many have none; a
     row the device cannot record, dimmed with why."""
     with ui.grid(columns="max-content minmax(0, 1fr)") \
             .classes("w-full items-center gap-x-4 gap-y-1"):
-        for row_kinds, why_not in rows_of(kinds, slots):
+        for row_kinds, why_not in rows_of(kinds, slots, windows):
             kind = row_kinds[0]
             box = ui.checkbox(labels.get(kind, kind), value=chosen.get(kind, False)) \
                 .props("dense")
@@ -487,6 +511,9 @@ def _what(kinds: list[str], slots: dict[str, dict[str, Any]], chosen: dict[str, 
             box.on_value_change(lambda event, kind=kind: tick(kind, bool(event.value)))
             ui.label(counted(slots.get(kind)) if many else holds(slots.get(kind))) \
                 .classes("manager-member-qualifier")
+            if any(one in notes for one in row_kinds):
+                ui.label(next(notes[one] for one in row_kinds if one in notes)) \
+                    .classes("manager-help col-span-2")
 
 
 def capability(library: Any) -> dict[str, Any] | None:

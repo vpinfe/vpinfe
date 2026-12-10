@@ -857,6 +857,13 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             legacy=(("Media", "dmdmediapriority"),),
         ),
         ConfigOption(
+            "scoreview_shows",
+            applies=APPLIES_WINDOWS,
+            type="choice",
+            default="full_dmd",
+            choices=("full_dmd", "scoreview", "nothing"),
+        ),
+        ConfigOption(
             "real_dmd_media_priority",
             type="choice",
             default="color",
