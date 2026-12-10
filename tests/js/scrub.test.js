@@ -190,7 +190,7 @@ describe("the marker drawn while the wheel travels", () => {
   test("shows the group and the place, on the marked card when there is one, and goes at the settle", async () => {
     const { vpin, browser, down, up } = await started();
     vpin.tableData = vpin.tableData.map((_, i) => ({ group: String.fromCharCode(65 + (i % 26)) }));
-    browser.document._query["[data-vpinfe-scrub-anchor]"] = {
+    browser.document._query['[data-vpin-scrub="anchor"]'] = {
       getBoundingClientRect: () => ({ left: 100, top: 300, width: 200, height: 100 }),
     };
 
@@ -221,8 +221,8 @@ describe("the marker drawn while the wheel travels", () => {
     await pause(180);
   });
 
-  test("with no marked card it is left to the middle of the window, and scrub_marker off draws nothing", async () => {
-    const { vpin, browser, down, up } = await started();
+  test("with no marked card it is left to the middle of the window", async () => {
+    const { browser, down, up } = await started();
 
     await down();
     await pause(360);
@@ -230,11 +230,97 @@ describe("the marker drawn while the wheel travels", () => {
     assert.equal(marker(browser)[0].attributes.style, "");
     await up();
     await pause(180);
+  });
 
-    vpin._capabilities.core_scrub_marker = false;
+  test("a part turned off is left out of the box, and with both off nothing is drawn", async () => {
+    const { vpin, browser, down, up } = await started();
+    vpin.tableData = vpin.tableData.map((_, i) => ({ group: String.fromCharCode(65 + (i % 26)) }));
+
+    vpin._capabilities.core_scrub_letter = false;
+    await down();
+    await pause(360);
+    const [alone] = marker(browser);
+    assert.equal(alone.children[0].textContent, "", "no letter");
+    assert.match(alone.children[1].textContent, /of 400$/);
+    await up();
+    await pause(180);
+
+    vpin._capabilities.core_scrub_place = false;
     await down();
     await pause(360);
     assert.equal(marker(browser).length, 0);
     await up();
+    await pause(180);
+  });
+});
+
+describe("a theme that takes a part of the marker into its own page", () => {
+  const marker = (browser) => browser.document.body.children.filter(
+    (one) => one.className === "vpinfe-scrub");
+
+  // An element of the theme's, as the page would hold it: text and attributes core writes.
+  function slot() {
+    const element = { textContent: "", attributes: {} };
+    element.setAttribute = (name, value) => { element.attributes[name] = value; };
+    element.removeAttribute = (name) => { delete element.attributes[name]; };
+    return element;
+  }
+
+  async function withSlots(names) {
+    const run = await started();
+    run.vpin.tableData = run.vpin.tableData.map((_, i) => ({ group: String.fromCharCode(65 + (i % 26)) }));
+    const slots = {};
+    for (const name of names) {
+      slots[name] = slot();
+      run.browser.document._query[`[data-vpin-scrub="${name}"]`] = slots[name];
+    }
+    return { ...run, slots };
+  }
+
+  test("has the letter, with its value, and the place written into its elements, and emptied at the settle", async () => {
+    const { vpin, browser, slots, down, up } = await withSlots(["letter", "place"]);
+
+    await down();
+    await pause(360);
+
+    const at = vpin.getCurrentTableIndex();
+    const letter = String.fromCharCode(65 + (at % 26));
+    assert.equal(slots.letter.textContent, letter);
+    assert.equal(slots.letter.attributes["data-value"], letter);
+    assert.match(slots.place.textContent, /^\d+ of 400$/);
+    assert.equal(marker(browser).length, 0, "core's own box is not drawn");
+
+    await up();
+    await pause(180);
+    assert.equal(slots.letter.textContent, "");
+    assert.equal(slots.letter.attributes["data-value"], undefined);
+    assert.equal(slots.place.textContent, "");
+  });
+
+  test("takes one part and leaves the other in core's box", async () => {
+    const { vpin, browser, slots, down, up } = await withSlots(["place"]);
+
+    await down();
+    await pause(360);
+
+    assert.match(slots.place.textContent, /^\d+ of 400$/);
+    const [box] = marker(browser);
+    assert.equal(box.children[0].textContent, String.fromCharCode(65 + (vpin.getCurrentTableIndex() % 26)));
+    assert.equal(box.children[1].textContent, "", "the place is not drawn twice");
+    await up();
+    await pause(180);
+  });
+
+  test("leaves a marked element alone when its capability is off", async () => {
+    const { vpin, slots, down, up } = await withSlots(["letter"]);
+    vpin._capabilities.core_scrub_letter = false;
+
+    await down();
+    await pause(360);
+
+    assert.equal(slots.letter.textContent, "");
+    assert.equal(slots.letter.attributes["data-value"], undefined);
+    await up();
+    await pause(180);
   });
 });

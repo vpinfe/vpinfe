@@ -601,9 +601,10 @@ html[data-vpinfe-waiting-turn="270"]::after { transform: translate(-50%, -50%) r
    Core's, in the window being held, from the first step past the hold's threshold until
    the wheel settles: the letter, year or rating it is passing, and how far along the
    list it is. Centered unless the theme marks its selected card with
-   data-vpinfe-scrub-anchor, and then core puts it over that card. A theme restyles
-   .vpinfe-scrub (and -group, -place inside it), or turns it off with scrub_marker.enabled
-   and draws its own.
+   data-vpin-scrub="anchor", and then core puts it over that card. A theme restyles
+   .vpinfe-scrub (and -group, -place inside it), or takes either part over with
+   data-vpin-scrub="letter" / "place" on an element of its own, or turns one off with
+   scrub_letter.enabled / scrub_place.enabled and draws it alone.
    --------------------------------------------------------------------------- */
 
 .vpinfe-scrub {
@@ -646,6 +647,10 @@ html[data-vpinfe-waiting-turn="270"]::after { transform: translate(-50%, -50%) r
 }
 
 .vpinfe-scrub-group:empty {
+  display: none;
+}
+
+.vpinfe-scrub-place:empty {
   display: none;
 }
 
