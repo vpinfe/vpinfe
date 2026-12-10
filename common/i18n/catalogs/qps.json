@@ -6741,6 +6741,7 @@
   "frontend.recording.line": "Řèçöřđîñĝ “{game}”",
   "frontend.recording.line_of": "Řèçöřđîñĝ ɱèđîà - {at} öƒ {of}",
   "frontend.recording.stop": "Šţöþ řèçöřđîñĝ",
+  "frontend.scrub.place": "{n:n} öƒ {count:n}",
   "frontend.signin.expires": {
     "one": "Èẋþîřèš îñ {count:n} ɱîñûţè",
     "other": "Èẋþîřèš îñ {count:n} ɱîñûţèš"

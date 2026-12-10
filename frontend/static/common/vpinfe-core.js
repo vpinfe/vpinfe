@@ -189,6 +189,14 @@ const CAPABILITIES = {
     describe: "After about a second of holding, core leaves every screen and side effect "
             + "alone, and brings them up to date once the wheel has stopped.",
   },
+  core_scrub_marker: {
+    // On by default, and a theme that draws its own position during a hold must turn it
+    // off, or both show. Styled by `.vpinfe-scrub`, placed by `data-vpinfe-scrub-anchor`.
+    default: true,
+    config: ["scrub_marker.enabled"],
+    describe: "While the wheel travels on a long hold, core draws the letter, year or "
+            + "rating it is passing and how far along the list it is.",
+  },
 };
 
 // Read a possibly-dotted key out of a theme's config.
@@ -3701,6 +3709,7 @@ class VPinFECore {
   // the other windows and everything that follows the selection wait for the settle.
   #scrubTo(at, { previous, direction, reason, source }) {
     this._scrub.source = source;
+    this.#showScrubMarker(at);
     if (!this.scrubAware) return;
     this.#announceIndex(at, { previous, direction, reason, source, scrubbing: true });
   }
@@ -3719,9 +3728,51 @@ class VPinFECore {
     if (!scrub) return;
     clearTimeout(scrub.timer);
     this._scrub = null;
+    this.#hideScrubMarker();
     if (!this.atRoot) return;
     this.#announceIndex(this._currentTableIndex,
       { previous: scrub.from, reason: "settle", source: scrub.source });
+  }
+
+  // The letter, year or rating the wheel is passing and how far along it is, drawn by
+  // core so every theme has one. A theme restyles `.vpinfe-scrub`; one that marks its
+  // selected card with `data-vpinfe-scrub-anchor` has it drawn on that card, anywhere
+  // else it sits in the middle; `scrub_marker.enabled` false is for one that draws its
+  // own. Measured on every step, because a theme may move the card between them.
+  #showScrubMarker(at) {
+    if (!this.enabled("core_scrub_marker")) return;
+    const list = this.activeList();
+    let marker = this._scrubMarker;
+    if (!marker) {
+      const root = document.createElement("div");
+      root.className = "vpinfe-scrub";
+      root.setAttribute("aria-hidden", "true");
+      const group = document.createElement("div");
+      group.className = "vpinfe-scrub-group";
+      const place = document.createElement("div");
+      place.className = "vpinfe-scrub-place";
+      root.appendChild(group);
+      root.appendChild(place);
+      document.body.appendChild(root);
+      marker = this._scrubMarker = { root, group, place };
+    }
+    marker.group.textContent = this.tableData[at]?.group || "";
+    marker.place.textContent = this.t("frontend.scrub.place", "{n:n} of {count:n}",
+      { n: at + 1, count: list.length });
+    const anchor = document.querySelector("[data-vpinfe-scrub-anchor]");
+    const box = anchor?.getBoundingClientRect?.();
+    if (!box?.width) return marker.root.setAttribute("style", "");
+    const halfWide = (marker.root.offsetWidth || 0) / 2;
+    const halfHigh = (marker.root.offsetHeight || 0) / 2;
+    const x = Math.min(Math.max(box.left + box.width / 2, halfWide), window.innerWidth - halfWide);
+    const y = Math.min(Math.max(box.top + box.height / 2, halfHigh), window.innerHeight - halfHigh);
+    marker.root.setAttribute("style", `--vpinfe-scrub-x: ${x}px; --vpinfe-scrub-y: ${y}px`);
+  }
+
+  #hideScrubMarker() {
+    if (!this._scrubMarker) return;
+    this._scrubMarker.root.remove();
+    this._scrubMarker = null;
   }
 
   // One shape for every index message, whichever list moved.

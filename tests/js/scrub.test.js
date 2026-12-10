@@ -182,3 +182,47 @@ describe("a long hold", () => {
     assert.ok(everyone.every((message) => message.reason !== "settle"));
   });
 });
+
+describe("the marker drawn while the wheel travels", () => {
+  const marker = (browser) => browser.document.body.children.filter(
+    (one) => one.className === "vpinfe-scrub");
+
+  test("shows the group and the place, on the marked card when there is one, and goes at the settle", async () => {
+    const { vpin, browser, down, up } = await started();
+    vpin.tableData = vpin.tableData.map((_, i) => ({ group: String.fromCharCode(65 + (i % 26)) }));
+    browser.document._query["[data-vpinfe-scrub-anchor]"] = {
+      getBoundingClientRect: () => ({ left: 100, top: 300, width: 200, height: 100 }),
+    };
+
+    await down();
+    await pause(360);
+
+    assert.equal(marker(browser).length, 1, "one marker, however many steps");
+    const [shown] = marker(browser);
+    const at = vpin.getCurrentTableIndex();
+    assert.equal(shown.children[0].textContent, String.fromCharCode(65 + (at % 26)));
+    assert.match(shown.children[1].textContent, /^\d+ of 400$/);
+    assert.match(shown.attributes.style, /--vpinfe-scrub-x: 200px; --vpinfe-scrub-y: 350px/);
+
+    await up();
+    await pause(180);
+    assert.equal(marker(browser).length, 0, "it goes once the wheel has settled");
+  });
+
+  test("with no marked card it is left to the middle of the window, and scrub_marker off draws nothing", async () => {
+    const { vpin, browser, down, up } = await started();
+
+    await down();
+    await pause(360);
+    assert.equal(marker(browser).length, 1);
+    assert.equal(marker(browser)[0].attributes.style, "");
+    await up();
+    await pause(180);
+
+    vpin._capabilities.core_scrub_marker = false;
+    await down();
+    await pause(360);
+    assert.equal(marker(browser).length, 0);
+    await up();
+  });
+});

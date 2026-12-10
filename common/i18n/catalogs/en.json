@@ -6741,6 +6741,7 @@
   "frontend.recording.line": "Recording “{game}”",
   "frontend.recording.line_of": "Recording media - {at} of {of}",
   "frontend.recording.stop": "Stop recording",
+  "frontend.scrub.place": "{n:n} of {count:n}",
   "frontend.signin.expires": {
     "one": "Expires in {count:n} minute",
     "other": "Expires in {count:n} minutes"
