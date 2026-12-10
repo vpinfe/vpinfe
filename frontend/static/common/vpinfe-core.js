@@ -2069,6 +2069,7 @@ class VPinFECore {
     if (!root) {
       root = document.createElement("div");
       root.id = "overlay-root";
+      this.#faceThePlayer(root);
       document.body.appendChild(root);
     }
     return root;
@@ -2172,6 +2173,7 @@ class VPinFECore {
     card.appendChild(question);
     card.appendChild(hint);
     root.appendChild(card);
+    this.#faceThePlayer(root);
     document.body.appendChild(root);
 
     const releaseMode = this.pushInputMode("modal");
@@ -2202,8 +2204,15 @@ class VPinFECore {
     text.className = "vpinfe-notice-text";
     text.textContent = message.description || "";
     root.appendChild(text);
+    this.#faceThePlayer(root);
     document.body.appendChild(root);
     this.#lifecycleNotice = root;
+  }
+
+  // Core draws on the page itself, outside whatever the theme turned, so each thing it
+  // draws carries the playfield's turn and the stylesheet lays it out for that turn.
+  #faceThePlayer(element) {
+    element.setAttribute("data-upright", String(this.layout.uprightRotation || 0));
   }
 
 
@@ -2373,8 +2382,10 @@ class VPinFECore {
     if (this.enabled("core_waiting") && this.libraryWaiting.length) {
       root.dataset.vpinfeWaiting = `${this.t("frontend.theme.waiting_for_tables",
         "Waiting for your tables")}\n${this.libraryWaiting.join(" · ")}`;
+      root.dataset.vpinfeWaitingTurn = String(this.layout.uprightRotation || 0);
     } else {
       delete root.dataset.vpinfeWaiting;
+      delete root.dataset.vpinfeWaitingTurn;
     }
   }
 
@@ -2507,9 +2518,10 @@ class VPinFECore {
 
   // A file a theme's own screen shows is drawn for a landscape screen, so on a cabinet it
   // turns the way the rest of core's overlays do. A table's own art is turned by its kind.
+  // Whether the device is a cabinet is context, not geometry: only the playfield's turn counts.
   #turnForCabinet(node) {
     const degrees = this.layout?.uprightRotation || 0;
-    if (!this.layout?.cabinet || !degrees) return;
+    if (!degrees) return;
     node.style.transform = `rotate(${degrees}deg)`;
     if (degrees === 90 || degrees === 270) {
       node.style.width = "100vh";
@@ -3759,11 +3771,16 @@ class VPinFECore {
     marker.group.textContent = this.tableData[at]?.group || "";
     marker.place.textContent = this.t("frontend.scrub.place", "{n:n} of {count:n}",
       { n: at + 1, count: list.length });
+    const turn = this.layout.uprightRotation || 0;
+    this.#faceThePlayer(marker.root);
     const anchor = document.querySelector("[data-vpinfe-scrub-anchor]");
     const box = anchor?.getBoundingClientRect?.();
     if (!box?.width) return marker.root.setAttribute("style", "");
-    const halfWide = (marker.root.offsetWidth || 0) / 2;
-    const halfHigh = (marker.root.offsetHeight || 0) / 2;
+    // offsetWidth and offsetHeight are the marker's own, before the turn; a quarter turn
+    // swaps the room it takes up in the window.
+    const sideways = turn === 90 || turn === 270;
+    const halfWide = ((sideways ? marker.root.offsetHeight : marker.root.offsetWidth) || 0) / 2;
+    const halfHigh = ((sideways ? marker.root.offsetWidth : marker.root.offsetHeight) || 0) / 2;
     const x = Math.min(Math.max(box.left + box.width / 2, halfWide), window.innerWidth - halfWide);
     const y = Math.min(Math.max(box.top + box.height / 2, halfHigh), window.innerHeight - halfHigh);
     marker.root.setAttribute("style", `--vpinfe-scrub-x: ${x}px; --vpinfe-scrub-y: ${y}px`);
@@ -3957,6 +3974,7 @@ class VPinFECore {
       svg.appendChild(circle);
     }
     ring.appendChild(svg);
+    this.#faceThePlayer(ring);
     document.body.appendChild(ring);
     this._holdRing = ring;
   }

@@ -209,6 +209,18 @@ describe("the marker drawn while the wheel travels", () => {
     assert.equal(marker(browser).length, 0, "it goes once the wheel has settled");
   });
 
+  test("it carries the turn of a rotated playfield, so it faces the player", async () => {
+    const { vpin, browser, down, up } = await started();
+    vpin.layout = { cabinet: true, uprightRotation: 270, surface: "portrait" };
+
+    await down();
+    await pause(360);
+
+    assert.equal(marker(browser)[0].attributes["data-upright"], "270");
+    await up();
+    await pause(180);
+  });
+
   test("with no marked card it is left to the middle of the window, and scrub_marker off draws nothing", async () => {
     const { vpin, browser, down, up } = await started();
 

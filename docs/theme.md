@@ -584,6 +584,13 @@ and, with `layout.enabled`, turns with the page: the same turn as `vpinfe-uprigh
 menus sized for the turned screen. Put it beside the upright element, not inside it, or it
 is turned twice. A theme that does its own layout turns it itself.
 
+These core draws over the page, with no element of the theme's to sit in, and turn with the
+page whether or not the theme opted in: the quit question, the notice that another
+window is quitting, the hold ring, the hold marker, the recording and capture lines, the
+preview of a recording, the words shown while the library's folders are waiting, the menus'
+mount when the page has no `#overlay-root` of its own, and a loading screen file the theme names.
+Each faces the player on its own, so a theme restyles them and never turns them.
+
 Art the theme draws itself takes the class and one call instead, as in
 [Letting core do it](#letting-core-do-it).
 
@@ -892,7 +899,8 @@ repeat, at the same pace.
 While a hold travels, core draws what the wheel is passing: the group (`"T"`, `"1985"`) large,
 and `n of count` beneath it. It is a `div.vpinfe-scrub` added to `<body>` on the first step past
 `vpin.scrubAfterMs` and removed when the wheel settles. It needs nothing from a theme, so a
-theme that has not said anything still shows where the wheel is.
+theme that has not said anything still shows where the wheel is. On a rotated playfield it
+turns with the page, whether or not the theme opted into core's layout.
 
 By default it sits in the middle of the window. A theme that wants it on its selected card marks
 that element:
@@ -1089,7 +1097,7 @@ inside the theme's own folder:
 ```
 
 Each key is optional, and a name that is not a file of the right type in your folder, or that
-leaves it, is ignored. On a cabinet that turns the playfield, core turns your files with it;
+leaves it, is ignored. When core turns the playfield, it turns your files with it;
 the table's own files and the person's are shown as they are.
 
 The screen is a `div.vpinfe-loading-screen` holding a `video` or an `img`, added to `<html>` and

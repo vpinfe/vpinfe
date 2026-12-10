@@ -67,6 +67,28 @@ describe("with the setting on, the user answers first", () => {
     await pending;
   });
 
+  test("it carries the playfield's turn, so it faces the player", async () => {
+    const { vpin, press, settle, dialog } = controller({ confirm: true });
+    vpin.layout = { cabinet: true, uprightRotation: 270, surface: "portrait" };
+
+    const pending = vpin.requestLifecycle("vpinfe", "stop");
+    await settle();
+
+    assert.equal(dialog().attributes["data-upright"], "270");
+    await press("Escape");
+    await pending;
+  });
+
+  test("the notice another window gets carries the turn too", async () => {
+    const { vpin, browser } = controller();
+    vpin.layout = { cabinet: true, uprightRotation: 90, surface: "portrait" };
+
+    await vpin.handleEvent({ type: "LifecycleActing", description: "Restarting VPinFE" });
+
+    const notice = browser.document.body.children.find(el => el.className === "vpinfe-notice");
+    assert.equal(notice.attributes["data-upright"], "90");
+  });
+
   test("select confirms it", async () => {
     const { vpin, press, settle, methods, asked, dialog } = controller({ confirm: true });
 

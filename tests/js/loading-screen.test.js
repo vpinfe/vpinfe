@@ -127,6 +127,14 @@ describe("the controller window", () => {
     assert.ok(!screen().children[0].style.transform);
   });
 
+  test("turns a theme's own file wherever the playfield is turned, cabinet or not", async () => {
+    const { vpin, screen } = await window_();
+    vpin.layout = { cabinet: false, uprightRotation: 270, surface: "portrait" };
+    const theirs = { url: "/themes/T/loading.mp4", kind: "video", turn: true };
+    await launch(vpin, "nothing", SCREEN({ rungs: [theirs] }));
+    assert.equal(screen().children[0].style.transform, "rotate(270deg)");
+  });
+
   test("Spinner shows only the spinner, and Off shows only the dim", async () => {
     for (const [mode, spinner] of [["spinner", true], ["off", false]]) {
       const { vpin, screen, kinds, root } = await window_();
