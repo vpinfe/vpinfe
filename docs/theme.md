@@ -579,8 +579,9 @@ html, body { margin: 0; background: black; }
 - **Design for `vpin.layout.surface`** for anything that depends on shape, as above.
 
 Core's own menus are mounted in `#overlay-root`, which core creates when the page has none
-and does not turn. A theme whose page turns and whose menus must turn with it turns that
-element itself.
+and, with `layout.enabled`, turns with the page: the same turn as `vpinfe-upright`, with the
+menus sized for the turned screen. Put it beside the upright element, not inside it, or it
+is turned twice. A theme that does its own layout turns it itself.
 
 Art the theme draws itself takes the class and one call instead, as in
 [Letting core do it](#letting-core-do-it).
