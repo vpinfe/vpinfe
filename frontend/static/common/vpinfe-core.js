@@ -189,13 +189,19 @@ const CAPABILITIES = {
     describe: "After about a second of holding, core leaves every screen and side effect "
             + "alone, and brings them up to date once the wheel has stopped.",
   },
-  core_scrub_marker: {
-    // On by default, and a theme that draws its own position during a hold must turn it
-    // off, or both show. Styled by `.vpinfe-scrub`, placed by `data-vpinfe-scrub-anchor`.
+  core_scrub_letter: {
+    // On by default. A theme that draws the letter itself turns it off so only its own
+    // shows, or marks an element `data-vpin-scrub="letter"` for core to fill.
     default: true,
-    config: ["scrub_marker.enabled"],
+    config: ["scrub_letter.enabled"],
     describe: "While the wheel travels on a long hold, core draws the letter, year or "
-            + "rating it is passing and how far along the list it is.",
+            + "rating it is passing.",
+  },
+  core_scrub_place: {
+    default: true,
+    config: ["scrub_place.enabled"],
+    describe: "While the wheel travels on a long hold, core draws how far along the list "
+            + "the wheel is, such as \"212 of 540\".",
   },
 };
 
@@ -3746,14 +3752,36 @@ class VPinFECore {
       { previous: scrub.from, reason: "settle", source: scrub.source });
   }
 
-  // The letter, year or rating the wheel is passing and how far along it is, drawn by
-  // core so every theme has one. A theme restyles `.vpinfe-scrub`; one that marks its
-  // selected card with `data-vpinfe-scrub-anchor` has it drawn on that card, anywhere
-  // else it sits in the middle; `scrub_marker.enabled` false is for one that draws its
-  // own. Measured on every step, because a theme may move the card between them.
+  // The letter, year or rating the wheel is passing, and how far along the list it is: two
+  // parts a theme takes over separately. Each is in core's own box unless the theme marks an
+  // element `data-vpin-scrub="letter"` or `"place"`, which has that part written into it, or
+  // turns the part's capability off and draws it alone. The box sits on the
+  // `data-vpin-scrub="anchor"` element, anywhere else in the middle. Measured on every
+  // step, because a theme may move the card between them.
   #showScrubMarker(at) {
-    if (!this.enabled("core_scrub_marker")) return;
     const list = this.activeList();
+    const parts = {
+      letter: this.tableData[at]?.group || "",
+      place: this.t("frontend.scrub.place", "{n:n} of {count:n}",
+        { n: at + 1, count: list.length }),
+    };
+    const own = {};
+    for (const [name, text] of Object.entries(parts)) {
+      if (!this.enabled(`core_scrub_${name}`)) continue;
+      const slot = document.querySelector(`[data-vpin-scrub="${name}"]`);
+      if (!slot) {
+        own[name] = text;
+        continue;
+      }
+      slot.textContent = text;
+      // Gone with the text at the settle, so a selector on it only matches while the wheel
+      // travels. A theme that draws the letter as a picture needs nothing else.
+      if (name === "letter" && text) slot.setAttribute("data-value", text);
+      else slot.removeAttribute("data-value");
+      (this._scrubSlots ||= new Set()).add(slot);
+    }
+    if (!own.letter && !own.place) return this.#removeScrubBox();
+
     let marker = this._scrubMarker;
     if (!marker) {
       const root = document.createElement("div");
@@ -3768,12 +3796,11 @@ class VPinFECore {
       document.body.appendChild(root);
       marker = this._scrubMarker = { root, group, place };
     }
-    marker.group.textContent = this.tableData[at]?.group || "";
-    marker.place.textContent = this.t("frontend.scrub.place", "{n:n} of {count:n}",
-      { n: at + 1, count: list.length });
+    marker.group.textContent = own.letter || "";
+    marker.place.textContent = own.place || "";
     const turn = this.layout.uprightRotation || 0;
     this.#faceThePlayer(marker.root);
-    const anchor = document.querySelector("[data-vpinfe-scrub-anchor]");
+    const anchor = document.querySelector('[data-vpin-scrub="anchor"]');
     const box = anchor?.getBoundingClientRect?.();
     if (!box?.width) return marker.root.setAttribute("style", "");
     // offsetWidth and offsetHeight are the marker's own, before the turn; a quarter turn
@@ -3786,10 +3813,19 @@ class VPinFECore {
     marker.root.setAttribute("style", `--vpinfe-scrub-x: ${x}px; --vpinfe-scrub-y: ${y}px`);
   }
 
-  #hideScrubMarker() {
+  #removeScrubBox() {
     if (!this._scrubMarker) return;
     this._scrubMarker.root.remove();
     this._scrubMarker = null;
+  }
+
+  #hideScrubMarker() {
+    this.#removeScrubBox();
+    for (const slot of this._scrubSlots || []) {
+      slot.textContent = "";
+      slot.removeAttribute("data-value");
+    }
+    this._scrubSlots = null;
   }
 
   // One shape for every index message, whichever list moved.

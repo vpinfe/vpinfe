@@ -179,7 +179,8 @@ it itself.
 | `core_waiting` | `waiting.enabled` | on | on | Covers each window with what an empty library is waiting for. | You read `vpin.libraryWaiting` and draw it. |
 | `core_hold_ring` | `hold_ring.enabled` | on | on | Draws a ring while a key with a hold is kept down. | You draw your own from `vpin.enabled("core_hold_ring")`. |
 | `core_scrub` | `scrub.enabled` | on | on | After about a second of holding a movement key, leaves every other window, the audio and the backend alone until the wheel settles. | Every step of a hold is announced to every window, as before. See [Holding the wheel](#holding-the-wheel). |
-| `core_scrub_marker` | `scrub_marker.enabled` | on | on | While the wheel travels on a long hold, draws the letter, year or rating it is passing and how far along the list it is. | You draw your own from `vpin.enabled("core_scrub_marker")`. See [The marker](#the-marker). |
+| `core_scrub_letter` | `scrub_letter.enabled` | on | on | While the wheel travels on a long hold, draws the letter, year or rating it is passing. | You draw your own from `vpin.enabled("core_scrub_letter")`, or mark an element for core to fill. See [The marker](#the-marker). |
+| `core_scrub_place` | `scrub_place.enabled` | on | on | While the wheel travels on a long hold, draws how far along the list it is, such as "212 of 540". | You draw your own from `vpin.enabled("core_scrub_place")`, or mark an element for core to fill. See [The marker](#the-marker). |
 
 Every key is an `enabled` flag in a block named after the capability, in `config.json`:
 
@@ -906,7 +907,7 @@ By default it sits in the middle of the window. A theme that wants it on its sel
 that element:
 
 ```html
-<div class="wheel-card selected" data-vpinfe-scrub-anchor>...</div>
+<div class="wheel-card selected" data-vpin-scrub="anchor">...</div>
 ```
 
 Core finds the element on every step, so the attribute can move with the selection, and centers
@@ -919,9 +920,31 @@ centered in the window.
 .vpinfe-scrub-group { font-size: 7em; }
 ```
 
-A theme that sets `vpin.scrubAware` and draws its own position sets `scrub_marker.enabled` to
-`false` in its `config.json`, or both are on screen. `vpin.enabled("core_scrub_marker")` says
-which it has.
+The two parts, the letter (`core_scrub_letter`) and the place (`core_scrub_place`), are taken
+over separately, together or one without the other. A theme that wants a part somewhere of its
+own marks an element for it, anywhere in its page:
+
+```html
+<div class="my-letter" data-vpin-scrub="letter"></div>
+<div class="my-count" data-vpin-scrub="place"></div>
+```
+
+Core writes the text into the first such element on every step and empties it at the settle, and leaves
+that part out of its own box; when both parts are marked, the box is not drawn at all. The
+element is the theme's, so it is placed, sized, styled and animated from the theme's own CSS,
+and it turns with the theme's page. The place is translated. The letter element also carries
+the letter as `data-value`, removed at the settle, so a theme can draw it as a picture from CSS
+alone, with no script:
+
+```css
+[data-vpin-scrub="letter"] { font-size: 0; width: 12rem; height: 12rem; background-size: contain; }
+[data-vpin-scrub="letter"][data-value="T"] { background-image: url("img/letters/T.png"); }
+```
+
+A part the theme draws entirely itself, such as one that sets `vpin.scrubAware` and builds its
+own from each step, sets `scrub_letter.enabled` or `scrub_place.enabled` to `false` in its
+`config.json`, or both are on screen. The capability off also leaves a marked element alone.
+`vpin.enabled("core_scrub_letter")` and `vpin.enabled("core_scrub_place")` say which it has.
 
 ### Lists core holds
 
