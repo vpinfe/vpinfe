@@ -500,6 +500,64 @@ class Capture(Protocol):
     def placed_by(self, entry: Entry, settings: Mapping[str, Any]) -> str: ...
 
 
+@dataclass(frozen=True)
+class Drawing:
+    """What an app that records its entry itself is asked to draw: each window in `sizes`,
+    at that width and height, written into `folder` under names of the app's choosing,
+    which its `done` event gives back. `picture` asks for one still of each window, where
+    otherwise it is a video of `length` seconds at `fps`. `wait` is the seconds of the
+    entry's start-up the app steps through without drawing, `still_at` the seconds after
+    that a picture is taken at, `crf` the quality of a video as H.264 reads it, and `view`
+    "" for the view the entry is played in or one of `Capture.views`."""
+
+    folder: str
+    sizes: Mapping[str, tuple[int, int]]
+    picture: bool = False
+    length: int = 0
+    wait: int = 0
+    still_at: int = 0
+    fps: int = 30
+    crf: int = 23
+    view: str = ""
+
+
+DRAW_PROGRESS = "progress"
+DRAW_DONE = "done"
+DRAW_FAILED = "failed"
+
+
+@dataclass(frozen=True)
+class DrawEvent:
+    """One thing a drawing app said: how far it is (`phase`, `frame` of `total`), the
+    files it wrote by window (`done`), or why it could not (`failed`)."""
+
+    kind: str
+    phase: str = ""
+    frame: int = 0
+    total: int = 0
+    files: Mapping[str, str] = field(default_factory=dict)
+    message: str = ""
+
+
+@runtime_checkable
+class Draws(Protocol):
+    """An app's own way of recording its entry, in place of having its screens filmed:
+    it draws each window itself, at the size asked, and writes the files.
+
+    `draw_needs` answers "" where the installed program can, else the key in its own
+    catalog of what it needs, in words for a person. `draw_command` is the launch command
+    for a `Drawing`; `folder` is `Capture`'s.
+    `draw_heard` reads one line the program printed and answers what it said, or None.
+    """
+
+    def draw_needs(self, settings: Mapping[str, Any]) -> str: ...
+
+    def draw_command(self, entry: Entry, settings: Mapping[str, Any], drawing: Drawing, *,
+                     folder: str, dots: bool = False) -> list[str]: ...
+
+    def draw_heard(self, line: str) -> DrawEvent | None: ...
+
+
 # --- pausing ----------------------------------------------------------------------
 
 

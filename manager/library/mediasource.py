@@ -28,6 +28,7 @@ from nicegui import background_tasks, run, ui
 
 from common import apps, i18n, icons
 from common.backups import media as backup_media
+from common.capture import preflight
 from common.capture.run import FILL
 from common.capture.session import AUDIO, FSS
 from common.failures import why
@@ -1124,7 +1125,7 @@ class _Slot(_OnlineTab, _OneFile):
             """Screens are read as the tab opens; one woken since is seen on the next
             read. A failed read leaves the old answer standing."""
             nonlocal report
-            if report.get("available") or now["looking"] or now["busy"] or not self.shown():
+            if preflight.offered(report) or now["looking"] or now["busy"] or not self.shown():
                 return
             now["looking"] = True
             try:
@@ -1133,7 +1134,7 @@ class _Slot(_OnlineTab, _OneFile):
                 return
             finally:
                 now["looking"] = False
-            if report.get("available"):
+            if preflight.offered(report):
                 draw_tuning()
             await replan()
 
@@ -1202,7 +1203,7 @@ class _Slot(_OnlineTab, _OneFile):
 
         draw_tuning()
         await replan()
-        if not report.get("available"):
+        if not preflight.offered(report):
             with body:
                 ui.timer(_RECHECK_S, look_again)
 

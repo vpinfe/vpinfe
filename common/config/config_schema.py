@@ -702,6 +702,8 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
     # Recording this cabinet's own screens into its tables' media.
     *in_section(
         "capture",
+        ConfigOption("recorder", type="choice", default="screen", choices=("screen", "vpx"),
+                     group=setting_groups.RECORDER, default_is=DEFAULT_VPINFE, legacy=()),
         ConfigOption("length", type="int", default="20", group=setting_groups.TIMING,
                      default_is=DEFAULT_COMMUNITY, unit=UNIT_SECONDS, legacy=()),
         ConfigOption("wait", type="int", default="15", group=setting_groups.TIMING,

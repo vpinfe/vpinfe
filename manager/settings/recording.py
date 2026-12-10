@@ -12,9 +12,11 @@ from collections.abc import Callable
 from typing import Any
 
 from nicegui import run, ui
+from nicegui.elements.mixins.disableable_element import DisableableElement
 
 from common import tokens
 from common.capture import adapters, commands, preflight, trial
+from common.capture import settings as capture_settings
 from common.config import config_schema
 from common.failures import why
 from common.i18n import size, t
@@ -28,6 +30,16 @@ SECTION = "capture"
 REPORT = config_schema.EDITOR_CAPTURE_COMMAND
 H264 = "h264"
 
+RECORDER = "recorder"
+# What Visual Pinball does without, by setting, and why on screen.
+DRAWN_LEAVES_OUT = {
+    "sound": "capture.recorder.no_sound",
+    "sound_source": "capture.recorder.no_sound",
+    "record_command": "manager.recording.drawn_no_commands",
+    "encode_command": "manager.recording.drawn_no_commands",
+    "video_codec": "manager.recording.drawn_h264",
+    "playfield_orientation": "manager.recording.drawn_as_played",
+}
 # How many waiting recordings Settings names before it counts the rest.
 SHOWN = 5
 # The names whose meaning differs between the two commands.
@@ -334,3 +346,80 @@ def _waiting(library: Any, refill: Callable[[], None],
                     .classes("manager-help")
 
     return (t("manager.recording.waiting"), draw)
+
+
+class Recorder:
+    """Record With and the rows it makes idle. Visual Pinball records what its own windows
+    show, so the rows that shape a screen recording are dimmed, each with why. Where the
+    device has no Visual Pinball that records, Record With stays on Screen Recording and
+    says what is missing."""
+
+    def __init__(self, report: dict[str, Any], chosen: Any) -> None:
+        self.drawn = dict((report.get("recorders") or {}).get(capture_settings.DRAWN) or {})
+        self.chosen = str(chosen or capture_settings.SCREEN)
+        self.held: dict[str, Any] = {}
+        self.lines: dict[str, Any] = {}
+
+    def missing(self) -> str:
+        reason = self.drawn.get("reason")
+        return preflight.words(reason) if reason else ""
+
+    def locked(self, key: str) -> bool:
+        if key == RECORDER:
+            return bool(self.missing()) and self.chosen != capture_settings.DRAWN
+        return self.chosen == capture_settings.DRAWN and key in DRAWN_LEAVES_OUT
+
+    def says(self, key: str) -> str:
+        if key == RECORDER:
+            return self.missing()
+        return t(DRAWN_LEAVES_OUT[key]) if self.locked(key) else ""
+
+    def under_heading(self, group: str) -> list[tuple[Any, Any]]:
+        return []
+
+    def saves(self, key: str, save: Callable[[Any], Any]) -> Callable[[Any], Any]:
+        if key != RECORDER:
+            return save
+
+        async def saved(now: Any) -> bool:
+            done = bool(await save(now))
+            if done:
+                self.chosen = str(now)
+                self.relock()
+            return done
+
+        return saved
+
+    def draws(self, key: str, control: Callable[[], None]) -> Callable[[], None]:
+        if key != RECORDER and key not in DRAWN_LEAVES_OUT:
+            return control
+
+        def draw() -> None:
+            with ui.element("div").classes("manager-fact-edit") as holder:
+                control()
+            self.held[key] = holder
+            self.relock(key)
+
+        return draw
+
+    def under(self, key: str) -> list[tuple[Any, Any]]:
+        if key != RECORDER and key not in DRAWN_LEAVES_OUT:
+            return []
+
+        def draw() -> None:
+            self.lines[key] = panel.line(self.says(key))
+            self.lines[key].set_visibility(bool(self.says(key)))
+
+        return [(panel.ASIDE, draw)]
+
+    def relock(self, *keys: str) -> None:
+        for key in keys or tuple(self.held):
+            holder = self.held.get(key)
+            if holder is not None:
+                for one in holder.descendants(include_self=True):
+                    if isinstance(one, DisableableElement):
+                        (one.disable if self.locked(key) else one.enable)()
+            line = self.lines.get(key)
+            if line is not None and not line.is_deleted:
+                line.set_text(self.says(key))
+                line.set_visibility(bool(self.says(key)))

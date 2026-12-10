@@ -10,6 +10,7 @@
 - **Core** - Choose what VPinFE does at start and when the frontend quits, including running in the background. (#139)
 
 #### New
+- **Manager** - Record Media can have Visual Pinball 10.9 draw each screen itself, so a recording matches how the table plays on the device. Pick it with Record With in Settings > Hardware > Recording or in the Record Media dialog; Screen Recording stays the default.
 - **Core** - VPinFE reads game pads itself, so every button after the standard 17 (Share, Capture and the rest) can be mapped, and the Manager hears pads with no frontend window open. (#138)
 - **Core** - On a Mac, `[browser] engine = chromium` goes back to Chrome.
 - **Manager** - A game's panel has a Pictures section, and Library > Pictures lists every game's pictures.

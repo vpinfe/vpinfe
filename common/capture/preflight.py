@@ -10,7 +10,7 @@ from common.host import display_service, tools
 from common.i18n import t
 from common.timestamps import utc_now_iso
 
-from . import adapters, commands, placing, session, settings
+from . import adapters, commands, placing, recorders, session, settings
 
 NEEDS_TOOL = "capture.tool.needed"
 NO_ENCODER = "capture.encoder.missing"
@@ -42,6 +42,11 @@ REASONS = {
     adapters.NOT_CHOSEN: tools.FIX_AUTO,
     adapters.SOUND_NOT_YET: tools.FIX_NONE,
     adapters.SOUND_LOOPBACK: tools.FIX_NONE,
+    recorders.NO_LAUNCHER: tools.FIX_NONE,
+    recorders.NOT_DRAWN: tools.FIX_NONE,
+    recorders.TOO_OLD: tools.FIX_NONE,
+    recorders.NO_SOUND: tools.FIX_NONE,
+    recorders.TOPPER_NEEDS_IT: tools.FIX_NONE,
 }
 
 # A remedy that is no Tool's, by the reason it answers.
@@ -134,6 +139,8 @@ def _screen(screen: adapters.Screen, adapter: adapters.Adapter,
     if output is None:
         key = unreadable if unreadable and screen.reason == adapters.NOT_FOUND \
             else screen.reason
+        if key == adapters.NO_SCREEN and screen.window == adapters.TOPPER:
+            key = recorders.TOPPER_NEEDS_IT
         where = reason(key, {"window": screen.window, **screen.params})
     refused = adapter.refused()
     where = where or (reason(*refused) if refused else None)
@@ -150,6 +157,42 @@ def _screen(screen: adapters.Screen, adapter: adapters.Adapter,
             "picture": _able(picture), "video": _able(video)}
 
 
+def _recorders(screen_blocked: dict[str, Any] | None, able: Sequence[Any],
+               config: Any, monitors: Sequence[Any]) -> dict[str, Any]:
+    """Each recorder and whether this device has it. The app's own draws every window
+    itself: what it records follows Score View Shows, and a window with no screen in the
+    Settings is drawn at the app's own size for it."""
+    said = recorders.unable()
+    sizes = recorders.sizes(config, monitors)
+    screens = [{"window": window, "kinds": list(pair),
+                "size": list(size) if (size := sizes.get(window)) else None}
+               for window, pair in session.kinds_for(config).items()]
+    return {settings.SCREEN: {**_able(screen_blocked if not able else None)},
+            settings.DRAWN: {**_able(reason(said[0], said[1]) if said else None),
+                           "screens": screens,
+                           "sound": _able(reason(recorders.NO_SOUND))}}
+
+
+def for_recorder(found: Mapping[str, Any], recorder: str, *,
+                 launcher_draws: bool = False) -> dict[str, Any]:
+    """`found` as the recorder chosen sees this device: for Visual Pinball every window
+    the Recording settings keep is there to record, and no sound is. `launcher_draws`
+    is a table's own launcher having been asked, in place of the default launcher."""
+    if recorder != settings.DRAWN:
+        return dict(found)
+    ours = found["recorders"][settings.DRAWN]
+    blocked = None if launcher_draws else ours["reason"]
+    return {**found,
+            "available": blocked is None,
+            "reason": blocked,
+            "screens": [{"window": one["window"], "output": None, "size": one["size"],
+                         "surface": None, "kinds": list(one["kinds"]),
+                         "picture": _able(blocked), "video": _able(blocked)}
+                        for one in ours["screens"]],
+            "sound": ours["sound"],
+            "at_once": True}
+
+
 def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
            config: Any = None, monitors: Sequence[Any] | None = None,
            found: Mapping[str, tools.Found] | None = None,
@@ -164,13 +207,15 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
     if config is None:
         from common.config.paths import get_ini_config
         config = get_ini_config()
+    monitors = display_service.get_display_monitors() if monitors is None else monitors
     codec = settings.video_codec(settings.read(config).video_codec, browser_state)
     head = {"observed_at": utc_now_iso(), "adapter": adapter.id, "video_codec": codec}
     if isinstance(adapter, adapters.Unsupported):
         why = reason(adapter.reason, adapter.params)
         return {**head, "available": False, "reason": why, "screens": [],
                 "sound": _able(why), "at_once": False, "tools": [],
-                "commands": commands.own(adapter.id, {}, "")}
+                "commands": commands.own(adapter.id, {}, ""),
+                "recorders": _recorders(why, [], config, monitors)}
 
     found = {tool.id: tools.resolve(tool) for tool in adapter.requirements()} \
         if found is None else found
@@ -181,7 +226,6 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
         outputs, unreadable = [], adapters.ASLEEP
     except (OSError, ValueError):
         outputs, unreadable = [], UNREADABLE
-    monitors = display_service.get_display_monitors() if monitors is None else monitors
     shown = placing.shown() if shown is None else shown
     placed = placing.Placing(outputs, config, monitors, shown)
     kinds = session.kinds_for(config)
@@ -198,6 +242,7 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
     first = next((one[kind]["reason"] for one in screens
                   for kind in ("video", "picture") if one[kind]["reason"]), None)
     return {**head,
+            "recorders": _recorders(None if able else first, able, config, monitors),
             "available": bool(able),
             "reason": None if able else first,
             "screens": screens,
@@ -212,13 +257,21 @@ def detail() -> dict[str, Any]:
     which follow this device's Score View Shows."""
     from common.config.paths import get_ini_config
 
+    ours = report(probe_hardware=False)["recorders"]
     return {"kinds": {window: list(pair)
-                      for window, pair in session.kinds_for(get_ini_config()).items()}}
+                      for window, pair in session.kinds_for(get_ini_config()).items()},
+            "recorders": [name for name, one in ours.items() if one["available"]]}
+
+
+def offered(found: Mapping[str, Any]) -> bool:
+    """That some recorder works on this device, so Record is worth offering."""
+    return bool(found.get("available")) or any(
+        one.get("available") for one in (found.get("recorders") or {}).values())
 
 
 def available() -> bool | tuple[bool, str]:
     """For the `capture` capability."""
     found = report(probe_hardware=False)
-    if found["available"]:
+    if offered(found):
         return True
     return False, words(found["reason"])

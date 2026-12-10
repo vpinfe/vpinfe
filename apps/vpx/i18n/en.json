@@ -19,6 +19,7 @@
   "anaglyph_glasses.red_cyan": "Anaglyph Red/Cyan",
   "default_camera.desktop": "Default Camera: Desktop",
   "default_camera.fss": "Default Camera: Full Single Screen",
+  "capture.needs": "Visual Pinball 10.9 build 7215",
   "dmd_profile.generic_led": "DMD: Generic LED",
   "dmd_profile.generic_plasma": "DMD: Generic Plasma",
   "dmd_profile.green_led": "DMD: Green LED",

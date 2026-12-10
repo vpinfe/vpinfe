@@ -1160,6 +1160,24 @@ class CaptureScreen(ApiModel):
     video: CaptureAbility
 
 
+class CaptureRecorderScreen(ApiModel):
+    """A window a recorder records and the kinds of media it makes of it."""
+
+    window: str
+    kinds: list[str]
+    size: list[int] | None = None
+
+
+class CaptureRecorder(ApiModel):
+    """Whether a recorder works on this device. `screens` is present for a recorder that
+    draws the table's windows itself, which does not wait on any screen being shown."""
+
+    available: bool
+    reason: CaptureReason | None = None
+    screens: list[CaptureRecorderScreen] = []
+    sound: CaptureAbility | None = None
+
+
 class CaptureCommands(ApiModel):
     """VPinFE's own Record and Encode Commands on this device, tokens unexpanded. `record`
     is empty where this device has none."""
@@ -1172,7 +1190,8 @@ class CaptureReport(ApiModel):
     """What this device can record, computed when asked. `adapter` is how it reaches its
     screens; `reason` is the first thing stopping it where nothing can be recorded;
     `video_codec` is what Automatic records here; `at_once` says every screen records in
-    the same moment rather than one after another."""
+    the same moment rather than one after another. `recorders` is each way of recording
+    this device has, by the id `capture.recorder` takes."""
 
     observed_at: str
     adapter: str
@@ -1184,6 +1203,7 @@ class CaptureReport(ApiModel):
     at_once: bool
     tools: list[ConfigTool]
     commands: CaptureCommands
+    recorders: dict[str, CaptureRecorder]
 
 
 class CaptureTestRequest(ApiModel):
@@ -1312,6 +1332,8 @@ class CapturePlanTarget(ApiModel):
     name: str
     kinds: list[CapturePlanKind]
     recording: list[str]
+    recorder: str
+    fell_back: bool
     replacing: int
     replacing_by_source: dict[str, int]
     estimate_seconds: int
@@ -1329,7 +1351,9 @@ class CapturePlanTotal(ApiModel):
 
 class CapturePlan(ApiModel):
     """`fills` counts slots a recording is placed in without deleting anything, `asks`
-    those kept for a decision; `launches` the tables that will be started."""
+    those kept for a decision; `launches` the tables that will be started. Each target's
+    `recorder` is `screen` or `vpx`, and `fell_back` is that it is `screen` where `vpx` was
+    chosen, because its launcher cannot draw the table; `fell_back` here counts them."""
 
     games: int
     targets: list[CapturePlanTarget]
@@ -1340,6 +1364,7 @@ class CapturePlan(ApiModel):
     replacing: int
     replacing_by_source: dict[str, int]
     launches: int
+    fell_back: int
     at_once: bool
     estimate_seconds: int
 

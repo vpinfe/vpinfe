@@ -469,25 +469,7 @@ class Session:
                    dest, made)
 
     def _land(self, made: dict[str, Path]) -> None:
-        place = self.kit.place or _place
-        propose = self.kit.propose or proposals.keep
-        game_id, table_id = self.target.game_id, self.target.table_id
-        for kind, path in made.items():
-            try:
-                if kind in self.target.propose:
-                    kept = propose(game_id, table_id, kind, path)
-                    self.result.proposed.append({"kind": kind, "id": str(kept["id"])})
-                    continue
-                row = slots.serving(game_id, table_id, kind) \
-                    if kind in self.target.replace else None
-                slots.can_keep(game_id, row, table_id)
-                written = place(game_id, kind, table_id, path, asset_origin.RECORDED, "")
-                slots.remove(game_id, row, table_id,
-                             str((written or {}).get("written") or ""))
-            except (OSError, service_errors.ServiceError) as exc:
-                self._fail(kind, {"key": NOT_WRITTEN, "params": {}, "detail": why(exc)})
-                continue
-            self.result.placed.append({"kind": kind})
+        land(self.target, self.kit, self.result, made)
 
     # --- the whole of it ------------------------------------------------------------
 
@@ -567,9 +549,36 @@ class Session:
         return self.result
 
     def _refresh(self) -> None:
-        from common.games import game_repository, media_service
+        refresh(self.target)
 
-        media_service.invalidate_media_cache()
-        folder = getattr(self.target.game, "full_path_game", None)
-        if folder:
-            game_repository.refresh_game(Path(str(folder)))
+
+def land(target: Target, kit: Kit, result: Result, made: dict[str, Path]) -> None:
+    """Each file in `made`, by kind, into the table's media, or kept as a proposal, as
+    `target` says, with what became of it in `result`."""
+    place = kit.place or _place
+    propose = kit.propose or proposals.keep
+    game_id, table_id = target.game_id, target.table_id
+    for kind, path in made.items():
+        try:
+            if kind in target.propose:
+                kept = propose(game_id, table_id, kind, path)
+                result.proposed.append({"kind": kind, "id": str(kept["id"])})
+                continue
+            row = slots.serving(game_id, table_id, kind) if kind in target.replace else None
+            slots.can_keep(game_id, row, table_id)
+            written = place(game_id, kind, table_id, path, asset_origin.RECORDED, "")
+            slots.remove(game_id, row, table_id, str((written or {}).get("written") or ""))
+        except (OSError, service_errors.ServiceError) as exc:
+            result.failed.append({"kind": kind, "reason": {
+                "key": NOT_WRITTEN, "params": {}, "detail": why(exc)}})
+            continue
+        result.placed.append({"kind": kind})
+
+
+def refresh(target: Target) -> None:
+    from common.games import game_repository, media_service
+
+    media_service.invalidate_media_cache()
+    folder = getattr(target.game, "full_path_game", None)
+    if folder:
+        game_repository.refresh_game(Path(str(folder)))

@@ -24,6 +24,8 @@ VP9 = "vp9"
 STANDARD = "standard"
 HIGH = "high"
 SCREENS_OWN = "screen"
+SCREEN = "screen"
+DRAWN = "vpx"
 
 _PLAYS_NO_H264 = (frontend_browser.NO_H264, frontend_browser.NO_VIDEO,
                   frontend_browser.NO_BROWSER)
@@ -44,6 +46,7 @@ class Settings:
     # Empty is VPinFE's own.
     record_command: str = ""
     encode_command: str = ""
+    recorder: str = SCREEN
 
 
 def _options() -> dict[str, config_schema.ConfigOption]:

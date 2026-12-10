@@ -40,6 +40,7 @@ MACHINE: dict[str, str] = {
 
 BUILD = {
     "about.fact.build": "this VPinFE build",
+    "app.vpx.capture.needs": "the VPX build",
     "app.vpx.no_plugins": "the VPX build beside the plugins",
     "manager.devices.newer_build": "a VPinFE build",
     "manager.devices.published_build": "a VPinFE build",

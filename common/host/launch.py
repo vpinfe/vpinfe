@@ -21,11 +21,12 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from common import apps, events, service_errors
+from common.apps.contract import Drawing, Draws
 from common.config import path_state
 from common.config.config_store import ConfigStore
 from common.config.paths import CAPTURE_DIR, PLUGIN_PROFILES_DIR
@@ -70,6 +71,18 @@ from common.players import players
 from common.timestamps import utc_now_iso
 
 logger = logging.getLogger("vpinfe.common.host.launch")
+
+
+@dataclass
+class Drawn:
+    """A recording the app makes itself: what it is asked to draw, what to do with each
+    line it prints, and its exit code once it has ended. `on_line` runs on the launching
+    thread for every line the app prints, whichever way the app says it is running."""
+
+    drawing: Drawing
+    on_line: Callable[[str], None]
+    exit_code: int | None = None
+
 
 # Where a capture launch's app writes what the table is launched with, while it runs.
 CAPTURE_LAUNCH_DIR = CAPTURE_DIR / "launch"
@@ -281,13 +294,15 @@ def _launch_env(launcher: launchers.Launcher) -> dict:
 
 def _plan(entry: apps.Entry, binary: str, launcher: launchers.Launcher, *,
           capture: Path | None = None, record_sound: bool = False,
-          record_view: str = "", record_dots: bool = False) -> tuple[list[str], str]:
+          record_view: str = "", record_dots: bool = False,
+          drawn: Drawn | None = None) -> tuple[list[str], str]:
     """What to run, and what the app writes once it is actually up.
 
     Both come from the app the launcher wraps. `bin_path` is overwritten with the
     resolved executable, because what a person picked may be a macOS bundle and the app
     is handed something it can spawn. With `capture`, the folder for a recording, the
-    app's capture hook answers the command where it has one.
+    app's capture hook answers the command where it has one, and with `drawn` its way of
+    drawing the entry itself does.
     """
     app = apps.get(getattr(launcher, "app", "")) or apps.default_app()
     if app.launch is None:
@@ -296,6 +311,9 @@ def _plan(entry: apps.Entry, binary: str, launcher: launchers.Launcher, *,
 
     settings = _settings(launcher, binary)
     marker = app.launch.session(settings).readiness_marker
+    if capture is not None and drawn is not None and isinstance(app.capture, Draws):
+        return (app.capture.draw_command(entry, settings, drawn.drawing, folder=str(capture),
+                                         dots=record_dots), marker)
     if capture is not None and app.capture is not None:
         return (app.capture.command(entry, settings, sound=record_sound,
                                     view=record_view, folder=str(capture),
@@ -595,7 +613,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
                 table: str | None = None,
                 popen: Callable[..., subprocess.Popen[Any]] | None = None,
                 record_sound: bool = False, record_view: str = "",
-                record_dots: bool = False) -> None:
+                record_dots: bool = False, drawn: Drawn | None = None) -> None:
     """Launch a game and stay with it until it exits. Blocking.
 
     Callers that must not block run this on a thread; the API and the Remote page
@@ -606,7 +624,8 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
     data, and `table.play_recorded` is not announced. Its app's capture hook says how it
     is launched, told by `record_sound` whether the table's sound is recorded too and by
     `record_view` which view it starts in ("" for the app's own) and by `record_dots`
-    whether its score view shows the DMD's dots alone.
+    whether its score view shows the DMD's dots alone. With `drawn`, an app that draws its
+    recording itself is launched for it, and told what it printed and how it ended.
     """
     # Looked up here rather than in the signature so a test can patch it.
     popen = popen or subprocess.Popen
@@ -670,7 +689,8 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
             folder = _capture_folder() if capturing else None
             cmd, marker = _plan(replace(playing, names=dict(around.values)), binary,
                                 launcher, capture=folder, record_sound=record_sound,
-                                record_view=record_view, record_dots=record_dots)
+                                record_view=record_view, record_dots=record_dots,
+                                drawn=drawn if capturing else None)
             if not capturing:
                 _prepare(launcher, binary)
                 before, _ = game_play_service.parse_score_from_nvram(
@@ -734,6 +754,8 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
                 # Draining stdout is not optional: the pipe fills and the child blocks on
                 # a write if nobody reads it.
                 for line in process.stdout or ():
+                    if drawn is not None:
+                        drawn.on_line(line)
                     if following is None:
                         heard(line)
                 process.wait()
@@ -747,6 +769,8 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
                         logger.warning("No line in the app's log files said the table was "
                                        "running (looked for %r) in %d seconds", marker,
                                        time.time() - started_at)
+            if drawn is not None:
+                drawn.exit_code = process.returncode
             around.values["exit_code"] = str(process.returncode)
         finally:
             # Before the play data below, so the peripherals come back promptly rather

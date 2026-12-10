@@ -122,7 +122,8 @@ class PlanTests(_Library):
         planned = self.plan(kinds=["topper"])
 
         self.assertEqual(planned["targets"][0]["kinds"][0]["does"], "leave")
-        self.assertEqual(planned["kinds"][0]["reason"]["key"], "capture.screen.none")
+        self.assertEqual(planned["kinds"][0]["reason"]["key"],
+                         "capture.screen.topper_needs_recorder")
         self.assertEqual(planned["launches"], 0)
 
     def test_a_device_that_records_nothing_says_why_for_every_kind_named(self) -> None:

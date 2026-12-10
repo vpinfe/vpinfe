@@ -220,7 +220,9 @@ to 2.x still finds them.
 - `preflight.py`: what this device can record and why not, the report `GET /capture` serves.
 - `pipeline.py`: the FFmpeg command lines from a recording to the stored file - turn, constant rate, size, format, pictures, sound.
 - `session.py`: one table - launched, waited for, recorded, closed, then encoded and placed.
-- `run.py`: what a recording would fill and replace, and starting one as a job.
+- `recorders.py`: which recorders a device has, and why the app that plays a table cannot draw it itself.
+- `drawn_session.py`: one table drawn by the app that plays it (`Draws` in `common/apps/contract.py`, implemented in `apps/vpx/capture.py`), in a launch for the videos and one for the pictures, then placed as written.
+- `run.py`: what a recording would fill and replace, which recorder each table gets, and starting one as a job.
 - `freeze.py`: Take Picture during play - the table paused with its own key, every screen taken at once, the table resumed - and `compose.py`, the screens as one picture laid out as the cabinet is. The picture goes to the game's `pictures/` folder (`common/games/pictures.py`).
 
 Depends on `common/host/`, whose Tools it runs.

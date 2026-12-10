@@ -38,6 +38,13 @@ origin `capture` in the `.info` ledger. Recorded videos are silent `.mp4`, H.264
 the device's browser plays no H.264, VP9; the playfield is stored with its bottom at the
 right unless Playfield Orientation says otherwise.
 
+With **Record With** set to Visual Pinball (`capture.recorder = vpx`, on 10.9 build 7215
+or later), the app that plays the table draws each window itself, as the table plays on
+the device, and its files are kept as it wrote them: `.f4v` videos (H.264, sent as
+`video/mp4`) and `.webp` pictures, with no sound. Nothing is turned afterwards, so
+Playfield Orientation does not apply. A table whose launcher cannot do this is recorded
+by Screen Recording in the same run, and the run says how many were.
+
 Each kind also accepts the rest of its extension family (for images: `.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.gif`, `.apng`), and spec-named files outrank the fixed names: `(Wheel) <table name>.png` beats `(Wheel) <folder name>.png` beats `wheel.png`. The full precedence rules live in `common/media/media_specs.py`.
 
 ### Media tokens
