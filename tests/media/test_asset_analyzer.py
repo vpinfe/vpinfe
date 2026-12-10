@@ -103,6 +103,20 @@ class AssetAnalyzerTests(unittest.TestCase):
             result = analyze_path(zip_path)
             self.assertEqual(kinds(result), ["rom", "table"])
 
+    def test_a_zip_that_is_not_a_rom_is_not_placed_in_pinmame_roms(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "table.zip"
+            make_zip(zip_path, ["Foo.vpx", "pinmame/roms/freddy.zip",
+                                "pinmame/roms/Custom POV for Legends Cabinet.zip",
+                                "pinmame/roms/Custom settings for VR.zip"])
+            result = analyze_path(zip_path)
+            roms = [asset for asset in result.assets if asset.kind == "rom"]
+            self.assertEqual([asset.entries[0].arcname for asset in roms],
+                             ["pinmame/roms/freddy.zip"])
+            self.assertIn("pinmame/roms/Custom POV for Legends Cabinet.zip", result.unrecognized)
+
     def test_music_folder(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

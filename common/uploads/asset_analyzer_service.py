@@ -66,6 +66,7 @@ _PINMAME_FOLDERS = frozenset({"nvram", "cfg", "memmaps", "gamedefs"})
 _PINMAME_FILES = frozenset({"alias.txt"})
 # A name Windows reads as a drive or a stream, which would place the file elsewhere.
 _UNSAFE_NAME = re.compile(r'[<>:"|?*]')
+_ROM_SET_NAME = re.compile(r"[\w-]+")
 
 
 
@@ -570,7 +571,7 @@ def _analyze_entries(
             size=sum(e.size for e in remaining), detail=t("asset.analysis.whole_archive")))
     else:
         for e in list(unclaimed()):
-            if _suffix(e.arcname) == ".zip":
+            if _suffix(e.arcname) == ".zip" and _is_rom_set_name(e.arcname):
                 claimed.add(e.path)
                 assets.append(DetectedAsset("rom", spec_for("rom").label, (e,),
                                             size=e.size, detail=_basename(e.arcname)))
@@ -685,6 +686,11 @@ def _find_music_roots(entries: list[SourceEntry]) -> list[str]:
         if has_audio and not has_video and suffixes <= _AUDIO_SUFFIXES:
             roots.append(root)
     return roots
+
+
+def _is_rom_set_name(arcname: str) -> bool:
+    """A ROM set's name has no spaces or brackets, unlike "Custom POV for Cabinet.zip"."""
+    return _ROM_SET_NAME.fullmatch(PurePosixPath(arcname).stem) is not None
 
 
 def _is_rom_suffix(arcname: str) -> bool:
