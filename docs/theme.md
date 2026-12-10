@@ -179,6 +179,7 @@ it itself.
 | `core_waiting` | `waiting.enabled` | on | on | Covers each window with what an empty library is waiting for. | You read `vpin.libraryWaiting` and draw it. |
 | `core_hold_ring` | `hold_ring.enabled` | on | on | Draws a ring while a key with a hold is kept down. | You draw your own from `vpin.enabled("core_hold_ring")`. |
 | `core_scrub` | `scrub.enabled` | on | on | After about a second of holding a movement key, leaves every other window, the audio and the backend alone until the wheel settles. | Every step of a hold is announced to every window, as before. See [Holding the wheel](#holding-the-wheel). |
+| `core_scrub_marker` | `scrub_marker.enabled` | on | on | While the wheel travels on a long hold, draws the letter, year or rating it is passing and how far along the list it is. | You draw your own from `vpin.enabled("core_scrub_marker")`. See [The marker](#the-marker). |
 
 Every key is an `enabled` flag in a block named after the capability, in `config.json`:
 
@@ -885,6 +886,34 @@ A held page button does not speed up the way a held step button does. After the 
 repeats at one steady pace, `vpin.pageRepeatMs` (350), so each group stays up long enough to
 read. Once the hold passes `vpin.scrubAfterMs` it travels as described above, a group per
 repeat, at the same pace.
+
+#### The marker
+
+While a hold travels, core draws what the wheel is passing: the group (`"T"`, `"1985"`) large,
+and `n of count` beneath it. It is a `div.vpinfe-scrub` added to `<body>` on the first step past
+`vpin.scrubAfterMs` and removed when the wheel settles. It needs nothing from a theme, so a
+theme that has not said anything still shows where the wheel is.
+
+By default it sits in the middle of the window. A theme that wants it on its selected card marks
+that element:
+
+```html
+<div class="wheel-card selected" data-vpinfe-scrub-anchor>...</div>
+```
+
+Core finds the element on every step, so the attribute can move with the selection, and centers
+the marker on it, kept inside the window. With no marked element, or one with no size, it is
+centered in the window.
+
+```css
+/* .vpinfe-scrub-group is the letter or year; it is absent when the list has no grouping. */
+.vpinfe-scrub { background: #102030; }
+.vpinfe-scrub-group { font-size: 7em; }
+```
+
+A theme that sets `vpin.scrubAware` and draws its own position sets `scrub_marker.enabled` to
+`false` in its `config.json`, or both are on screen. `vpin.enabled("core_scrub_marker")` says
+which it has.
 
 ### Lists core holds
 
