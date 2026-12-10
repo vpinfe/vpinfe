@@ -2035,7 +2035,7 @@ class VPinFECore {
     signIn: {
       frameId: "signin-frame",
       src: "/core/signin/signin.html",
-      size: ["100vw", "100vh"],
+      size: ["calc(100 * var(--vpinfe-overlay-vw, 1vw))", "calc(100 * var(--vpinfe-overlay-vh, 1vh))"],
       prepare: (core) => core.#signInToDraw(),
     },
     tutorial: {

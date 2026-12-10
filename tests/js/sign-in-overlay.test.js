@@ -63,7 +63,7 @@ describe("a request is drawn on the controller window", () => {
     assert.equal(opened.overlay, "signIn");
     assert.equal(opened.context.id, "r1");
     assert.equal(opened.context.address, "192.168.1.20");
-    assert.equal(frame().style.width, "100vw");
+    assert.equal(frame().style.width, "calc(100 * var(--vpinfe-overlay-vw, 1vw))");
   });
 
   test("a window that is not the controller draws nothing", async () => {

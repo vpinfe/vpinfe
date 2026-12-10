@@ -1,3 +1,10 @@
+/* The overlay frames are sized in these two units, not vw and vh: a turned overlay layer
+   is the viewport on its side, so its width is the viewport's height. */
+:root {
+  --vpinfe-overlay-vw: 1vw;
+  --vpinfe-overlay-vh: 1vh;
+}
+
 #overlay-root {
   position: fixed;
   top: 0;
@@ -20,20 +27,20 @@
 }
 
 #menu-frame {
-  width: min(88vw, calc(88vh * 1.5), 1800px);
+  width: min(calc(88 * var(--vpinfe-overlay-vw)), calc(88 * var(--vpinfe-overlay-vh) * 1.5), 1800px);
   height: auto;
   aspect-ratio: 3 / 2;
 }
 
 #collection-menu-frame {
-  width: min(82vw, calc(88vh * 1.5), 1400px);
+  width: min(calc(82 * var(--vpinfe-overlay-vw)), calc(88 * var(--vpinfe-overlay-vh) * 1.5), 1400px);
   height: auto;
   aspect-ratio: 3 / 2;
 }
 
 #tutorial-frame {
-  width: 94vw;
-  height: 94vh;
+  width: calc(94 * var(--vpinfe-overlay-vw));
+  height: calc(94 * var(--vpinfe-overlay-vh));
 }
 
 #overlay-root {
@@ -85,6 +92,25 @@
 [data-vpinfe-upright="180"] .vpinfe-upright {
   width: 100vw;
   height: 100vh;
+}
+
+/* The menus turn with the page. Core mounts them in #overlay-root, which a theme places
+   beside its .vpinfe-upright element, so the page's turn never reaches them. */
+[data-vpinfe-upright="90"] #overlay-root,
+[data-vpinfe-upright="180"] #overlay-root,
+[data-vpinfe-upright="270"] #overlay-root {
+  top: 50%;
+  left: 50%;
+  transform-origin: center center;
+  transform: translate(-50%, -50%) rotate(var(--vpinfe-upright-rotation));
+}
+
+[data-vpinfe-upright="90"] #overlay-root,
+[data-vpinfe-upright="270"] #overlay-root {
+  width: 100vh;
+  height: 100vw;
+  --vpinfe-overlay-vw: 1vh;
+  --vpinfe-overlay-vh: 1vw;
 }
 
 /* Playfield art, turned to fill the surface. Sized from the viewport and never from

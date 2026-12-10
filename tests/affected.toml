@@ -279,6 +279,7 @@ tests = [
   "tests/theming/test_attract_drive.py",
   "tests/theming/test_browser_probe_drive.py",
   "tests/theming/test_core_defaults_drive.py",
+  "tests/theming/test_core_overlay_turn_drive.py",
   "tests/theming/test_core_playfield_media_drive.py",
   "tests/theming/test_core_topper_drive.py",
   "tests/theming/test_frontend_reports_drive.py",
