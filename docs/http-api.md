@@ -1146,6 +1146,15 @@ is asked of that device.
               "encode": "{ffmpeg} -hide_banner ... {input} -map 0:v:0 -an {video_filters} ..."}}
 ```
 
+- `recorders` says which of the two ways of recording this device has, `screen` and `vpx`,
+  each with `available` and a `reason`. `vpx` is the app that plays the table drawing its
+  own screens, as it plays: its `screens` are the windows it records, each with the `size`
+  of the screen the Settings give it (`null` where it has none, and the app then draws it
+  at its own size), and its `sound` is never available. The top-level `available`,
+  `screens` and `sound` are Screen Recording's. The `capture` capability's `recorders`
+  lists the ids this device has. `capture.recorder` in the settings picks one for a run;
+  `POST /api/v1/capture/plan` and a run's result say `recorder` for each table, and
+  `fell_back` where a table the app cannot draw was recorded by Screen Recording.
 - `adapter` is how this session's screens are reached, read off its variables: `wlr` for
   sway and Hyprland, through grim and wf-recorder; FFmpeg's own input everywhere else -
   `x11grab` on X11, `ddagrab` on Windows (`gdigrab` where the FFmpeg has no `ddagrab`) and

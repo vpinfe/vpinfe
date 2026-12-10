@@ -11,7 +11,15 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from common.capture import adapters, commands, placing, preflight, session, settings
+from common.capture import (
+    adapters,
+    commands,
+    placing,
+    preflight,
+    recorders,
+    session,
+    settings,
+)
 from common.capture.adapters import ffmpeg, portal, wlr
 from common.host import frontend_browser, tools
 from common.i18n import t
@@ -81,7 +89,9 @@ def report(adapter: Any = None, held: Any = None, **kwargs: Any) -> dict[str, An
     kwargs.setdefault("browser_state", frontend_browser.PLAYS)
     # An app that says nothing, so no test reads this machine's own settings.
     kwargs.setdefault("shown", placing.Shown(""))
-    with patch("common.devices.vpinos.detected", return_value=False), \
+    unable = kwargs.pop("unable", None)
+    with patch("common.capture.recorders.unable", return_value=unable), \
+            patch("common.devices.vpinos.detected", return_value=False), \
             patch("common.host.tools.here", return_value=tools.LINUX):
         return preflight.report(adapter=FakeAdapter() if adapter is None else adapter,
                                 config=config() if held is None else held,
@@ -156,7 +166,7 @@ class ReportTests(unittest.TestCase):
     def test_the_topper_has_no_screen_to_record(self) -> None:
         topper = _by_window(report())["topper"]
 
-        self.assertEqual(topper["picture"]["reason"]["key"], adapters.NO_SCREEN)
+        self.assertEqual(topper["picture"]["reason"]["key"], recorders.TOPPER_NEEDS_IT)
         self.assertEqual(topper["picture"]["reason"]["params"], {"window": "topper"})
         self.assertIsNone(topper["output"])
 
@@ -218,7 +228,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(_by_window(said)["playfield"]["video"]["reason"]["key"],
                          preflight.UNREADABLE)
         self.assertEqual(_by_window(said)["topper"]["video"]["reason"]["key"],
-                         adapters.NO_SCREEN)
+                         recorders.TOPPER_NEEDS_IT)
 
     def test_without_a_hardware_encoder_screens_record_in_turn(self) -> None:
         self.assertFalse(report(FakeAdapter(hardware=False))["at_once"])
@@ -281,6 +291,9 @@ def _blocked_reports() -> list[dict[str, Any]]:
     ways += [{"held": config(video_codec="vp9"),
               "found": found(encoders=ENCODERS - {"libvpx-vp9"})},
              {"found": found(inputs=frozenset())}, {"env": {}},
+             {"held": no_backglass()}, {"unable": (recorders.NO_LAUNCHER, {})},
+             {"unable": (recorders.NOT_DRAWN, {"app": "Generic"})},
+             {"unable": (recorders.TOO_OLD, {"needs": "Visual Pinball 10.9 build 7215"})},
              {"adapter": FakeAdapter(OSError())}, {"adapter": FakeAdapter([])},
              {"shown": placing.Shown("Visual Pinball X", {"backglass": "", "topper": ""})}]
     ways += [{"adapter": adapters.resolve(env, tools.LINUX)}
@@ -296,6 +309,12 @@ def _blocked_reports() -> list[dict[str, Any]]:
              {"adapter": ffmpeg.X11Adapter({"DISPLAY": ":0"}, lambda: MONITORS)}]
     return [report(**{**first, **second})
             for first, second in itertools.combinations_with_replacement(ways, 2)]
+
+
+def no_backglass() -> configparser.ConfigParser:
+    held = config()
+    held["windows.backglass"] = {"screen_id": ""}
+    return held
 
 
 def portal_with_a_choice() -> portal.PortalAdapter:
@@ -360,7 +379,8 @@ class CapabilityTests(unittest.TestCase):
             self.assertIs(preflight.available(), True)
 
     def test_otherwise_it_says_the_first_reason_with_its_remedy(self) -> None:
-        blocked = report(found=found(missing=("ffmpeg",)))
+        blocked = report(found=found(missing=("ffmpeg",)),
+                         unable=(recorders.NO_LAUNCHER, {}))
         with patch.object(preflight, "report", return_value=blocked):
             result = preflight.available()
 

@@ -249,7 +249,7 @@ def going(plan: dict[str, Any]) -> list[str]:
 
 def stopped(report: dict[str, Any], row: dict[str, Any] | None, running: bool) -> str:
     """Why Record cannot run now, in words; "" where it can."""
-    if not report.get("available"):
+    if not preflight.offered(report):
         return preflight.words(report.get("reason") or {})
     return blocked(row) or (t("manager.record.table_running") if running else "")
 
@@ -307,6 +307,9 @@ def setting_rows(held: Settings, report: dict[str, Any], changed: Callable[[], A
     entries: list[tuple[Any, Any]] = []
     heading = ""
     offered = {recording.REPORT: report}
+    recorder = recording.Recorder(
+        report, held.value(next((one for one in held.options
+                                 if one["key"] == recording.RECORDER), {})))
     for option in settings.by_group(held.options):
         group = str(option.get("group_label") or "")
         if group and group != heading:
@@ -337,8 +340,11 @@ def setting_rows(held: Settings, report: dict[str, Any], changed: Callable[[], A
         blank = settings.value_words(option, settings.value_for(option, device)) \
             if option.get("type") == "int" else str(option.get("blank") or "")
         entries.append((str(option.get("label") or option["key"]),
-                        settings.control_for({**option, "blank": blank}, held.value(option),
-                                             save, suggestions=offered, browse=browse)))
+                        recorder.draws(option["key"], settings.control_for(
+                            {**option, "blank": blank}, held.value(option),
+                            recorder.saves(option["key"], save), suggestions=offered,
+                            browse=browse))))
+        entries += recorder.under(option["key"])
         entries.append((panel.ASIDE, line))
         if recording.command_of(option):
             recording.add_under(entries, option)
@@ -361,7 +367,7 @@ async def ask(library: Any, named: Sequence[Target], title: str,
     except Exception as exc:  # noqa: BLE001 - said, and nothing was recorded
         ui.notify(t("manager.record.could_not_read"), caption=why(exc), type="warning")
         return
-    if not report.get("available"):
+    if not preflight.offered(report):
         ui.notify(preflight.words(report.get("reason") or {}), type="warning")
         return
     slots = slots_of(whole)
@@ -632,6 +638,12 @@ def run_failures(tables: Sequence[dict[str, Any]]) -> str:
            for said, count in games.items()])
 
 
+def fell_back(tables: Sequence[dict[str, Any]]) -> str:
+    """That tables went to Screen Recording, said once; empty where none did."""
+    count = sum(1 for one in tables if one.get("fell_back") and one.get("placed"))
+    return t("manager.record.fell_back", count=count) if count else ""
+
+
 def run_outcome(result: dict[str, Any]) -> tuple[str, Level, str]:
     """What a run of many says when its job ends: the words, the notice type, and a
     caption with why anything failed, or why it paused."""
@@ -645,7 +657,7 @@ def run_outcome(result: dict[str, Any]) -> tuple[str, Level, str]:
     recorded = sum(1 for one in tables if one.get("state") == "recorded")
     failed = sum(1 for one in tables if one.get("state") == "failed")
     waiting = sum(len(one.get("proposed") or []) for one in tables)
-    caption = run_failures(tables)
+    caption = "; ".join(found for found in (run_failures(tables), fell_back(tables)) if found)
     if not recorded:
         if failed:
             return t("manager.record.could_not_record"), "negative", caption
@@ -761,10 +773,11 @@ def outcome(ran: dict[str, Any]) -> tuple[str, Level, str]:
     if not made:
         return t("manager.record.could_not_record"), "negative", failures(failed)
     recorded = t("manager.record.recorded", count=made)
+    note = fell_back([ran])
     if failed:
         return (t("manager.record.recorded_failed", recorded=recorded, failed=len(failed)),
-                "warning", failures(failed))
-    return recorded, "positive", ""
+                "warning", "; ".join(found for found in (failures(failed), note) if found))
+    return recorded, "warning" if note else "positive", note
 
 
 def grouped(rows: Sequence[dict[str, Any]]) -> list[list[dict[str, Any]]]:

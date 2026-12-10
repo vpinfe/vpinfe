@@ -2133,7 +2133,10 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
                             browse=browse, waiting=waiting,
                             from_elsewhere=from_elsewhere, previewed=preview,
                             stands_in=stands_in,
-                            linked=linked if name == attract.SECTION else (),
+                            linked=[one for one in linked
+                                    if isinstance(one, recording.Recorder)
+                                    == (name == recording.SECTION)]
+                            if name in (attract.SECTION, recording.SECTION) else (),
                             saved=saved)
         # A section that opens with a heading keeps its head under it: nothing sits
         # above the first heading.
@@ -2409,6 +2412,10 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
             theme=launch_lines.theme_in_use(listing))
         stands_in = {**(stands_in or {}), **attracting.stands_in(), **loading.stands_in()}
         linked = [attracting, loading]
+    if recording.SECTION in sections and recording.report_of(offered):
+        linked = [*linked, recording.Recorder(
+            recording.report_of(offered),
+            (values.get(recording.SECTION) or {}).get(recording.RECORDER))]
     page_head(key, findings)
     await build_device_page(library, {"library": library, "refill": refill, "saved": saved},
                             schema, values, sections, checks=marks,

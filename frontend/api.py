@@ -788,7 +788,7 @@ class API:
         if game is None:
             return {}
         report = capture_preflight.report(probe_hardware=False)
-        if not report["available"]:
+        if not capture_preflight.offered(report):
             return {}
         game_id = game_identity.game_id(game)
         try:

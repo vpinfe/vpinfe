@@ -38,6 +38,7 @@
     "playfield_orientation": "bottom_right",
     "quality": "standard",
     "record_command": "",
+    "recorder": "screen",
     "size": "1920",
     "sound": "false",
     "sound_source": "",

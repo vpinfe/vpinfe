@@ -139,6 +139,7 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
+| `recorder` | choice (screen, vpx) | `screen` | Visual Pinball draws the table itself: faster, all at once, as it plays here |
 | `length` | int | `20` | Seconds of each screen to record |
 | `wait` | int | `15` | Seconds after the table has started before recording begins |
 | `picture_at` | int | `5` | Seconds into the recording that each picture is taken |

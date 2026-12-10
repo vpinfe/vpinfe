@@ -7,6 +7,7 @@ Visual Pinball keeps: it writes its settings back when it exits.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import threading
@@ -14,7 +15,15 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from common.apps.contract import VIEW_FSS, Entry
+from common.apps.contract import (
+    DRAW_DONE,
+    DRAW_FAILED,
+    DRAW_PROGRESS,
+    VIEW_FSS,
+    DrawEvent,
+    Drawing,
+    Entry,
+)
 
 from . import build
 from . import ini as vini
@@ -35,6 +44,19 @@ DOTS = {"Plugin.Nixie.Enable": "1", "ScoreView.Priority.Nixie": "100"}
 
 SETTINGS_COPY = "VPinballX.ini"
 TABLE_COPY = "table.ini"
+SPEC_FILE = "capture.json"
+
+# The first build whose own capture leaves a display nothing draws on out of its files;
+# older builds write those as black.
+DRAWS_FROM = 7215
+DRAWS_NEEDS = "capture.needs"
+EVENT_LINE = "VPXCAPTURE"
+# `default` is the view the person has set up; a desktop view is how a table plays in
+# desktop mode, which is what a Full Single Screen picture is drawn from.
+DRAW_VIEWS = {"": "default", VIEW_FSS: "desktop"}
+PRESET = "veryfast"
+VIDEO_SUFFIX = ".f4v"
+STILL_SUFFIX = ".webp"
 
 # Each window's display, and its Output Mode where it has one: the playfield always shows.
 DISPLAYS = {"playfield": ("Player.PlayfieldDisplay", ""),
@@ -67,6 +89,33 @@ def recording_values(sound: bool, view: str = "", dots: bool = False) -> dict[st
     if dots:
         values.update(DOTS)
     return values
+
+
+def _whole(value: Any) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _spec(entry: Entry, drawing: Drawing) -> dict[str, Any]:
+    """The `-CaptureAttract` file. The program draws each display at exactly the size
+    asked, and fails the run for a size its output does not come out at."""
+    suffix = STILL_SUFFIX if drawing.picture else VIDEO_SUFFIX
+    spec: dict[str, Any] = {
+        "version": 1, "table": entry.table, "progressEvents": True,
+        "skipEmptyAncillaryDisplays": True,
+        "startupWaitSeconds": drawing.wait + (drawing.still_at if drawing.picture else 0),
+        "mode": "still" if drawing.picture else "video",
+        "playfieldViewMode": DRAW_VIEWS.get(drawing.view, "default"),
+        "displays": [{"id": window, "width": width, "height": height,
+                      "file": str(Path(drawing.folder) / f"{window}{suffix}")}
+                     for window, (width, height) in drawing.sizes.items()]}
+    if not drawing.picture:
+        spec["video"] = {"fps": drawing.fps, "maxFrames": drawing.length * drawing.fps,
+                         "trimToLoop": True, "output": VIDEO_SUFFIX.lstrip("."),
+                         "crf": drawing.crf, "preset": PRESET}
+    return spec
 
 
 def _stamp(path: Path) -> str:
@@ -129,6 +178,50 @@ class VPXCapture:
             table_copy.write_text(vini.written(table, values), encoding="utf-8")
             cmd[-2:-2] = ["-tableini", str(table_copy)]
         return cmd
+
+    def draw_needs(self, settings: Mapping[str, Any]) -> str:
+        """"" where the installed build is of the line that draws a table's screens
+        itself, from the Rev above; a build of no known Rev is taken not to be."""
+        rev = VPXConfig().program(settings).build
+        return "" if rev is not None and rev >= DRAWS_FROM else DRAWS_NEEDS
+
+    def draw_command(self, entry: Entry, settings: Mapping[str, Any], drawing: Drawing, *,
+                     folder: str, dots: bool = False) -> list[str]:
+        """The launch command with `-CaptureAttract` in place of `-play`, and `-ini` a copy
+        of the Settings File that changes nothing about how the table looks: the program
+        stamps the file it is given, and a recording leaves the person's alone."""
+        where = Path(folder)
+        copy = where / SETTINGS_COPY
+        copy.write_text(vini.written(read_file(settings_file(settings)),
+                                     dict(DOTS) if dots and self.dots(settings) else {}),
+                        encoding="utf-8")
+        spec = where / SPEC_FILE
+        spec.write_text(json.dumps(_spec(entry, drawing)), encoding="utf-8")
+        cmd = _LAUNCH.command(entry, {**settings, "ini_path": str(copy)})
+        cmd[-2:] = ["-CaptureAttract", str(spec)]
+        return cmd
+
+    def draw_heard(self, line: str) -> DrawEvent | None:
+        text = str(line or "").strip()
+        if not text.startswith(EVENT_LINE):
+            return None
+        try:
+            said = json.loads(text[len(EVENT_LINE):])
+        except ValueError:
+            return None
+        if not isinstance(said, dict):
+            return None
+        kind = said.get("event")
+        if kind == "progress":
+            return DrawEvent(DRAW_PROGRESS, phase=str(said.get("phase") or ""),
+                             frame=_whole(said.get("frame")), total=_whole(said.get("total")))
+        if kind == "done":
+            return DrawEvent(DRAW_DONE, files={
+                str(one.get("display") or ""): str(one.get("path") or "")
+                for one in said.get("outputs") or [] if isinstance(one, dict)})
+        if kind == "error":
+            return DrawEvent(DRAW_FAILED, message=str(said.get("message") or ""))
+        return None
 
     def dots(self, settings: Mapping[str, Any]) -> bool:
         """Whether the installed build can show the score view's dots alone: one with the

@@ -18,7 +18,7 @@ logger = logging.getLogger("vpinfe.common.games.asset_registry")
 # Archive containers are opened and inspected, never classified as a bare file.
 ARCHIVE_EXTENSIONS = frozenset({".zip", ".vpxz", ".rar", ".7z"})
 
-VIDEO_EXTENSIONS = frozenset({".mp4", ".webm"})
+VIDEO_EXTENSIONS = frozenset({".mp4", ".webm", ".f4v"})
 AUDIO_EXTENSIONS = frozenset({".mp3", ".ogg"})
 # Deliberately NOT folded into MEDIA_EXTENSIONS: a bare .txt must never classify
 # as media - ROM and altsound archives carry alias.txt and friends. Doc

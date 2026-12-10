@@ -34,11 +34,12 @@ def register_mime_types() -> None:
     sent as text/plain. NiceGUI calls `mimetypes.init()` when it is imported, which drops
     this, so whatever imports NiceGUI calls this again afterwards."""
     mimetypes.add_type("image/apng", ".apng")
+    mimetypes.add_type("video/mp4", ".f4v")
 
 
 register_mime_types()
 
-VIDEO_FAMILY = (".mp4", ".webm")
+VIDEO_FAMILY = (".mp4", ".webm", ".f4v")
 AUDIO_FAMILY = (".mp3", ".ogg")
 
 # What the converter tries per class: not read by VPinFE, so a file with one of these
@@ -47,7 +48,7 @@ AUDIO_FAMILY = (".mp3", ".ogg")
 CONVERTIBLE_IMAGE = (".tga", ".tif", ".tiff", ".ico", ".psd", ".dds", ".pcx", ".ppm", ".avif",
                      ".jfif", ".jpe", ".jp2")
 CONVERTIBLE_AUDIO = (".wav", ".flac", ".m4a", ".aac", ".wma", ".aif", ".aiff", ".opus", ".oga")
-CONVERTIBLE_VIDEO = (".mkv", ".avi", ".mov", ".m4v", ".flv", ".f4v", ".wmv", ".mpg", ".mpeg",
+CONVERTIBLE_VIDEO = (".mkv", ".avi", ".mov", ".m4v", ".flv", ".wmv", ".mpg", ".mpeg",
                      ".ogv", ".ts", ".3gp")
 
 

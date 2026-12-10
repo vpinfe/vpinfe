@@ -8,13 +8,13 @@ import logging
 import threading
 import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from common import events, service_errors
-from common.apps.contract import VIEW_FSS
+from common import apps, events, service_errors
+from common.apps.contract import VIEW_FSS, Draws
 from common.atomic_write import write_atomic
 from common.config.paths import CAPTURE_DIR, get_ini_config
 from common.devices import install_identity
@@ -25,7 +25,18 @@ from common.i18n import t
 from common.runtime import jobs
 from common.timestamps import utc_now_iso
 
-from . import adapters, placing, preflight, session, settings, slots, space, unshown
+from . import (
+    adapters,
+    drawn_session,
+    placing,
+    preflight,
+    recorders,
+    session,
+    settings,
+    slots,
+    space,
+    unshown,
+)
 
 logger = logging.getLogger("vpinfe.common.capture.run")
 
@@ -45,6 +56,10 @@ LEFT = "leave"
 START_SECONDS = 6
 CLOSE_SECONDS = 3
 ENCODE_SECONDS = 5
+# What the app that plays a table takes to draw its windows itself, per launch and per
+# window encoded after it.
+DRAW_START_SECONDS = 3
+DRAW_ENCODE_SECONDS = 1
 
 WORK = CAPTURE_DIR / "recording"
 # The run in hand, written as it goes.
@@ -95,7 +110,22 @@ def _launch_key(game: Any, table_id: str) -> str | None:
     return tables.entry_native_key(entry)
 
 
+def _view_of(report: Mapping[str, Any], chosen: settings.Settings) -> Mapping[str, Any]:
+    """`report` as a run that records with `chosen` sees the device. Which table the app
+    that plays it can draw is asked table by table."""
+    return preflight.for_recorder(report, chosen.recorder, launcher_draws=True)
+
+
+def _recorder_for(game: Any, key: str | None, chosen: settings.Settings) -> str:
+    """How this table is recorded: by the app that plays it where the Settings say so and
+    it can draw the table, else by Screen Recording."""
+    if chosen.recorder == settings.DRAWN and recorders.unable(game, key) is None:
+        return settings.DRAWN
+    return settings.SCREEN
+
+
 def _kinds(request: Request, report: Mapping[str, Any], chosen: settings.Settings) -> list[str]:
+    report = _view_of(report, chosen)
     if request.kinds:
         unknown = sorted(set(request.kinds) - session.recordable(get_ini_config()))
         if unknown:
@@ -161,6 +191,24 @@ def _estimate(kinds: Sequence[str], at_once: bool, chosen: settings.Settings) ->
     return seconds
 
 
+def _estimate_drawn(kinds: Sequence[str], chosen: settings.Settings) -> int:
+    """Seconds for a table drawn by the app that plays it: one launch for its videos, one
+    for its pictures, and one for the Full Single Screen picture."""
+    own = [kind for kind in kinds if kind != session.FSS]
+    videos = {_WINDOW_OF[kind] for kind in own if kind.endswith("_video")}
+    pictures = {_WINDOW_OF[kind] for kind in own if kind in _WINDOW_OF
+                and not kind.endswith("_video")}
+    seconds = 0
+    if videos:
+        seconds += (DRAW_START_SECONDS + chosen.wait + chosen.length
+                    + DRAW_ENCODE_SECONDS * len(videos))
+    if pictures:
+        seconds += DRAW_START_SECONDS + chosen.wait + chosen.picture_at
+    if session.FSS in kinds:
+        seconds += DRAW_START_SECONDS + chosen.wait + chosen.picture_at
+    return seconds
+
+
 _WINDOW_OF = {kind: window for window, pair in session.KINDS.items() for kind in pair}
 _WINDOW_OF.update({kind: adapters.SCOREVIEW for kind in session.FULL_DMD})
 _WINDOW_OF[session.FSS] = adapters.PLAYFIELD
@@ -182,8 +230,12 @@ def _plan_one(game_id: str, table_id: str, request: Request, report: Mapping[str
     """What recording one game or table would do."""
     game = game_lens.game_or_refuse(game_id)
     key = _launch_key(game, table_id)
-    unseen = unshown.of(game_id, game, key)
+    recorder = _recorder_for(game, key, chosen)
+    # Only the app that draws can say its own windows are not shown; for a screen the
+    # launcher's own answer decides which are filmed.
+    unseen = unshown.of(game_id, game, key) if recorder == settings.SCREEN else {}
     no_fss = _without_fss(game, key) if session.FSS in kinds else None
+    report = _view_of(report, chosen) if recorder == settings.DRAWN else report
 
     def blocked_here(kind: str) -> dict[str, Any] | None:
         return (_blocked(kind, report) or unseen.get(_WINDOW_OF.get(kind, ""))
@@ -210,10 +262,12 @@ def _plan_one(game_id: str, table_id: str, request: Request, report: Mapping[str
     return {"game_id": game_id, "table_id": table_id,
             "name": str(game_repository.game_to_row(game).get("name")
                         or getattr(game, "game_dir_name", "") or ""),
-            "kinds": rows, "recording": doing,
+            "kinds": rows, "recording": doing, "recorder": recorder,
+            "fell_back": chosen.recorder == settings.DRAWN and recorder != settings.DRAWN,
             "replacing": sum(replacing.values()), "replacing_by_source": replacing,
-            "estimate_seconds": _estimate(doing, bool(report["at_once"]), chosen)
-            if doing else 0}
+            "estimate_seconds": 0 if not doing
+            else _estimate_drawn(doing, chosen) if recorder == settings.DRAWN
+            else _estimate(doing, bool(report["at_once"]), chosen)}
 
 
 def _launches(kinds: Sequence[str]) -> int:
@@ -247,9 +301,11 @@ def _plan(request: Request, report: Mapping[str, Any],
     for target in targets:
         for source, count in target["replacing_by_source"].items():
             replacing[source] = replacing.get(source, 0) + count
-    each = [_counted(kind, [row for row in rows if row["kind"] == kind], report)
+    seen = _view_of(report, chosen)
+    each = [_counted(kind, [row for row in rows if row["kind"] == kind], seen)
             for kind in kinds]
     return {"games": len(targets), "targets": targets, "kinds": each,
+            "fell_back": sum(1 for target in targets if target["fell_back"]),
             "recording": [kind for kind in kinds
                           if any(kind in target["recording"] for target in targets)],
             "fills": sum(1 for row in rows if row["does"] == FILLED
@@ -295,8 +351,10 @@ def plan(request: Request, report: Mapping[str, Any] | None = None) -> dict[str,
     return _plan(request, report, settings.read(None, request.settings))
 
 
-def _refuse_now(report: Mapping[str, Any]) -> None:
-    if not report["available"]:
+def _refuse_now(report: Mapping[str, Any], chosen: settings.Settings) -> None:
+    """Refuse a run this device cannot do at all. With Visual Pinball chosen the tables'
+    own launchers decide, one at a time, and one it cannot draw is recorded by screen."""
+    if chosen.recorder != settings.DRAWN and not report["available"]:
         raise service_errors.UnavailableError(preflight.words(report["reason"]))
     if launch_state.current().launching:
         raise service_errors.BlockedError(t("error.launch.already_launching"))
@@ -422,11 +480,11 @@ def _short(planned: Sequence[Mapping[str, Any]], kinds: Sequence[str],
 def start(request: Request, kit: session.Kit | None = None) -> jobs.Job:
     """Record these games or tables, one after another, as a job."""
     report = preflight.report()
-    _refuse_now(report)
+    chosen = settings.read(None, request.settings)
+    _refuse_now(report, chosen)
     with _lock:
         if _read() is not None:
             raise service_errors.BlockedError(t("error.capture.run_waiting"))
-    chosen = settings.read(None, request.settings)
     planned = _plan(request, report, chosen)
     if planned["replacing"] and request.confirmed != planned["replacing"]:
         raise service_errors.RefusedError(
@@ -469,7 +527,7 @@ def resume(kit: session.Kit | None = None) -> jobs.Job:
             raise service_errors.NotFoundError(t("error.capture.no_run"))
         if _running(run):
             raise service_errors.BlockedError(t("error.capture.busy"))
-        _refuse_now(preflight.report())
+        _refuse_now(preflight.report(), settings.read(None, _request(run).settings))
         return _submit(run, kit)
 
 
@@ -526,6 +584,7 @@ def _outcome(target: Mapping[str, Any], result: session.Result, seconds: float =
 def _result(run: Mapping[str, Any], state: str, at_once: bool) -> dict[str, Any]:
     return {"tables": [{key: value for key, value in one.items()
                         if key not in ("seconds", "estimate")} for one in run["outcomes"]],
+            "fell_back": sum(1 for one in run["outcomes"] if one.get("fell_back")),
             "at_once": at_once,
             "run": {"state": state, "reason": run.get("reason"), "done": run["at"],
                     "of": len(run["targets"])}}
@@ -589,17 +648,20 @@ def _go(job: jobs.Job, run: dict[str, Any], kit: session.Kit | None) -> dict[str
             return _pause(run, session.said(PAUSED_SPACE, device=_device_name()), at_once)
         began = time.monotonic()
         try:
-            result = _record(planned, request, report, chosen, codec, at_once, kit)
+            result = _record(planned, request, report, chosen, codec, at_once, kit,
+                             _drawing_progress(job, run, target))
         except service_errors.ServiceError as exc:
             result = session.Result(session.FAILED, at_once=at_once, reason={
                 "key": session.WOULD_NOT_START, "params": {}, "detail": why(exc)})
-        at_once = result.at_once
+        if planned["recorder"] != settings.DRAWN:
+            at_once = result.at_once
         if result.state == session.STOPPED:
             return _stop_or_pause(run, None, at_once)
         if result.state == session.CLOSED and many:
             return _pause(run, result.reason, at_once)
-        _advance(run, _outcome(target, result, time.monotonic() - began,
-                               int(planned["estimate_seconds"])))
+        _advance(run, {**_outcome(target, result, time.monotonic() - began,
+                                  int(planned["estimate_seconds"])),
+                       "fell_back": bool(planned["fell_back"])})
     return _end(run, "done", at_once)
 
 
@@ -634,18 +696,37 @@ def _end(run: dict[str, Any], state: str, at_once: bool) -> dict[str, Any]:
     return _result(run, state, at_once)
 
 
+def _drawing_progress(job: jobs.Job, run: Mapping[str, Any],
+                      target: Mapping[str, Any]) -> Callable[[int], None]:
+    """Reports how far the app that plays a table has come in drawing it, whole percents
+    only."""
+    shown: list[int] = []
+
+    def progress(percent: int) -> None:
+        if shown and shown[-1] == percent:
+            return
+        shown[:] = [percent]
+        job.progress(run["at"], len(run["targets"]),
+                     t("capture.progress.drawing", game=target["name"], percent=percent))
+
+    return progress
+
+
 def _record(planned: Mapping[str, Any], request: Request, report: Mapping[str, Any],
             chosen: settings.Settings, codec: str, at_once: bool,
-            kit: session.Kit | None) -> session.Result:
+            kit: session.Kit | None,
+            progress: Callable[[int], None] | None = None) -> session.Result:
     game = game_lens.game_or_refuse(planned["game_id"])
     try:
         game = launch.this_devices_copy(game)
     except launch.LaunchUnavailableError as exc:
         raise service_errors.UnavailableError(why(exc)) from exc
     key = _launch_key(game, planned["table_id"])
-    device = reach(report, game, key)
     propose = frozenset(row["kind"] for row in planned["kinds"] if row["does"] == PROPOSED)
     replace = frozenset(row["kind"] for row in planned["kinds"] if row["does"] == REPLACED)
+    if planned["recorder"] == settings.DRAWN:
+        return _drawn(planned, report, chosen, game, key, propose, replace, kit, progress)
+    device = reach(report, game, key)
 
     def launched(kinds: Sequence[str], view: str, at_once: bool) -> session.Result:
         target = session.Target(planned["game_id"], game, planned["table_id"], key,
@@ -655,6 +736,42 @@ def _record(planned: Mapping[str, Any], request: Request, report: Mapping[str, A
             found=device.found, at_once=at_once, codec=codec, work=WORK,
             config=device.config, kit=kit, placed=device.placed, halt=_halt).run()
 
+    return _launches_in_turn(planned, launched, at_once)
+
+
+def _drawn(planned: Mapping[str, Any], report: Mapping[str, Any], chosen: settings.Settings,
+           game: Any, key: str | None, propose: frozenset[str], replace: frozenset[str],
+           kit: session.Kit | None,
+           progress: Callable[[int], None] | None) -> session.Result:
+    """Record the table by the app that plays it drawing its own windows."""
+    found = launch.launched_by(game, key)
+    if found is None:
+        raise service_errors.UnavailableError(
+            preflight.words(preflight.reason(recorders.NO_LAUNCHER)))
+    capture = found[0].capture
+    if not isinstance(capture, Draws):
+        named = {"app": apps.app_name(found[0].id)}
+        raise service_errors.UnavailableError(
+            preflight.words(preflight.reason(recorders.NOT_DRAWN, named)))
+    sizes = {one["window"]: tuple(one["size"]) if one["size"] else None
+             for one in report["recorders"][settings.DRAWN]["screens"]}
+    config = get_ini_config()
+
+    def launched(kinds: Sequence[str], view: str, at_once: bool) -> session.Result:
+        target = session.Target(planned["game_id"], game, planned["table_id"], key,
+                                tuple(kinds), propose=propose, replace=replace, view=view)
+        return drawn_session.DrawnSession(
+            target, chosen, hears=capture.draw_heard, sizes=sizes, work=WORK,
+            config=config, kit=kit, halt=_halt, progress=progress).run()
+
+    return _launches_in_turn(planned, launched, True)
+
+
+def _launches_in_turn(planned: Mapping[str, Any],
+                      launched: Callable[[Sequence[str], str, bool], session.Result],
+                      at_once: bool) -> session.Result:
+    """The table's own view in one launch and, where asked, the Full Single Screen picture
+    in a second after it."""
     own = [kind for kind in planned["recording"] if kind != session.FSS]
     if session.FSS not in planned["recording"]:
         return launched(own, "", at_once)
