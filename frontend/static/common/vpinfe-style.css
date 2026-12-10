@@ -113,6 +113,29 @@
   --vpinfe-overlay-vh: 1vw;
 }
 
+/* A root core makes itself, because the theme has none, carries its own turn in an
+   attribute: nothing of the theme's turns it, and the page's turn is only published when the
+   theme opted into core's layout. The same turn as above, so both together do not add up. */
+#overlay-root[data-upright="90"],
+#overlay-root[data-upright="180"],
+#overlay-root[data-upright="270"] {
+  top: 50%;
+  left: 50%;
+  transform-origin: center center;
+}
+
+#overlay-root[data-upright="90"]  { transform: translate(-50%, -50%) rotate(90deg); }
+#overlay-root[data-upright="180"] { transform: translate(-50%, -50%) rotate(180deg); }
+#overlay-root[data-upright="270"] { transform: translate(-50%, -50%) rotate(270deg); }
+
+#overlay-root[data-upright="90"],
+#overlay-root[data-upright="270"] {
+  width: 100vh;
+  height: 100vw;
+  --vpinfe-overlay-vw: 1vh;
+  --vpinfe-overlay-vh: 1vw;
+}
+
 /* Playfield art, turned to fill the surface. Sized from the viewport and never from
    the element: getBoundingClientRect() reports the box *after* this transform, so
    feeding it back shrinks the image a little more on every pass. */
@@ -190,6 +213,29 @@ html[data-vpinfe-waiting]::after {
   font: 600 5vmin/1.5 system-ui, sans-serif;
 }
 
+/* Turned like .vpinfe-upright, from an attribute core sets beside the words. */
+html[data-vpinfe-waiting-turn="90"]::after,
+html[data-vpinfe-waiting-turn="180"]::after,
+html[data-vpinfe-waiting-turn="270"]::after {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  transform-origin: center center;
+}
+
+html[data-vpinfe-waiting-turn="90"]::after,
+html[data-vpinfe-waiting-turn="270"]::after {
+  width: 100vh;
+  height: 100vw;
+}
+
+html[data-vpinfe-waiting-turn="90"]::after  { transform: translate(-50%, -50%) rotate(90deg); }
+html[data-vpinfe-waiting-turn="180"]::after { transform: translate(-50%, -50%) rotate(180deg); }
+html[data-vpinfe-waiting-turn="270"]::after { transform: translate(-50%, -50%) rotate(270deg); }
+
 /* ---------------------------------------------------------------------------
    Confirm before quitting, restarting or powering off.
 
@@ -216,19 +262,45 @@ html[data-vpinfe-waiting]::after {
   text-align: center;
   font-family: sans-serif;
   color: #fff;
-  max-width: 80vw;
+  max-width: 80%;
 }
 
 .vpinfe-confirm-question {
   margin: 0;
-  font-size: clamp(1.25rem, 3vw, 2rem);
+  font-size: clamp(1.25rem, calc(3 * var(--vpinfe-overlay-vw)), 2rem);
 }
 
 .vpinfe-confirm-hint {
   margin: 1rem 0 0;
-  font-size: clamp(0.85rem, 1.6vw, 1.1rem);
+  font-size: clamp(0.85rem, calc(1.6 * var(--vpinfe-overlay-vw)), 1.1rem);
   opacity: 0.7;
 }
+
+/* Turned like .vpinfe-upright, from an attribute core sets on the layer itself, so it
+   faces the player whether or not the theme opted into core's layout. The layer is the
+   viewport on its side on a quarter turn, so the units inside it swap. */
+.vpinfe-confirm[data-upright="90"],
+.vpinfe-confirm[data-upright="180"],
+.vpinfe-confirm[data-upright="270"] {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100vw;
+  height: 100vh;
+  transform-origin: center center;
+}
+
+.vpinfe-confirm[data-upright="90"],
+.vpinfe-confirm[data-upright="270"] {
+  width: 100vh;
+  height: 100vw;
+  --vpinfe-overlay-vw: 1vh;
+  --vpinfe-overlay-vh: 1vw;
+}
+
+.vpinfe-confirm[data-upright="90"]  { transform: translate(-50%, -50%) rotate(90deg); }
+.vpinfe-confirm[data-upright="180"] { transform: translate(-50%, -50%) rotate(180deg); }
+.vpinfe-confirm[data-upright="270"] { transform: translate(-50%, -50%) rotate(270deg); }
 
 /* ---------------------------------------------------------------------------
    The notice a window gets when somebody else started something.
@@ -249,14 +321,42 @@ html[data-vpinfe-waiting]::after {
   border: 1px solid rgba(255, 255, 255, 0.16);
   font-family: sans-serif;
   color: #fff;
-  max-width: 80vw;
+  max-width: calc(80 * var(--vpinfe-overlay-vw));
 }
 
 .vpinfe-notice-text {
   margin: 0;
-  font-size: clamp(0.9rem, 2vw, 1.35rem);
+  font-size: clamp(0.9rem, calc(2 * var(--vpinfe-overlay-vw)), 1.35rem);
   text-align: center;
 }
+
+/* Turned like .vpinfe-upright, about the middle of the window, to sit at the bottom of the
+   turned page. The element's own height is the 100% in the offset. */
+.vpinfe-notice[data-upright="90"],
+.vpinfe-notice[data-upright="180"],
+.vpinfe-notice[data-upright="270"] {
+  top: 50%;
+  bottom: auto;
+  transform-origin: 0 0;
+}
+
+.vpinfe-notice[data-upright="90"],
+.vpinfe-notice[data-upright="270"] {
+  --vpinfe-overlay-vw: 1vh;
+  --vpinfe-overlay-vh: 1vw;
+}
+
+.vpinfe-notice[data-upright="90"],
+.vpinfe-notice[data-upright="180"],
+.vpinfe-notice[data-upright="270"] {
+  --vpinfe-notice-turn: 0deg;
+  transform: rotate(var(--vpinfe-notice-turn))
+             translate(-50%, calc(50 * var(--vpinfe-overlay-vh) - 2rem - 100%));
+}
+
+.vpinfe-notice[data-upright="90"]  { --vpinfe-notice-turn: 90deg; }
+.vpinfe-notice[data-upright="180"] { --vpinfe-notice-turn: 180deg; }
+.vpinfe-notice[data-upright="270"] { --vpinfe-notice-turn: 270deg; }
 
 /* ---------------------------------------------------------------------------
    While this device records a run, one line at the top of the controller window.
@@ -462,6 +562,12 @@ html[data-vpinfe-waiting]::after {
   transform: rotate(-90deg);
 }
 
+/* The fill starts at the top of the page the player sees, so the turn is added to the
+   quarter turn that puts the circle's start there. */
+.vpinfe-hold[data-upright="90"] svg  { transform: rotate(0deg); }
+.vpinfe-hold[data-upright="180"] svg { transform: rotate(90deg); }
+.vpinfe-hold[data-upright="270"] svg { transform: rotate(180deg); }
+
 .vpinfe-hold-track,
 .vpinfe-hold-fill {
   fill: rgba(20, 20, 24, 0.88);
@@ -517,6 +623,20 @@ html[data-vpinfe-waiting]::after {
   pointer-events: none;
   z-index: 2147483645;      /* over any overlay, under the hold ring and a confirm */
   animation: vpinfe-scrub-appear 100ms ease-out;
+}
+
+/* Turned like .vpinfe-upright, from an attribute core sets on the marker itself, so it
+   faces the player whether or not the theme opted into core's layout. */
+.vpinfe-scrub[data-upright="90"] {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.vpinfe-scrub[data-upright="180"] {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+
+.vpinfe-scrub[data-upright="270"] {
+  transform: translate(-50%, -50%) rotate(270deg);
 }
 
 .vpinfe-scrub-group {

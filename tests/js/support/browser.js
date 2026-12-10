@@ -137,6 +137,8 @@ export function makeBrowser({ windowName = "table", search = null, pathname = "/
       className: "",
       textContent: "",
       setAttribute(name, value) { el.attributes[name] = value; },
+      removeAttribute(name) { delete el.attributes[name]; },
+      load() {},
       canPlayType() { return ""; },
       appendChild(child) { el.children.push(child); documentStub._byId[child.id] = child; },
       remove() {

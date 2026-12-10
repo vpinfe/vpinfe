@@ -44,6 +44,25 @@ test("an empty library covers the window with what it waits on, until one answer
   }
 });
 
+test("the words are turned with the page, and the turn goes when they do", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const { vpin, root } = core({ waiting: [["nas.lan"], []] });
+    vpin.layout = { cabinet: true, uprightRotation: 270, surface: "portrait" };
+    await vpin.getTableData();
+    await settle();
+
+    assert.equal(root.dataset.vpinfeWaitingTurn, "270");
+
+    mock.timers.tick(5000);
+    await settle();
+    assert.equal(root.dataset.vpinfeWaiting, undefined);
+    assert.equal(root.dataset.vpinfeWaitingTurn, undefined);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test("a theme that draws its own still reads what the library waits on", async () => {
   const { vpin, root } = core({ waiting: [["nas.lan"]] });
   vpin._capabilities.core_waiting = false;

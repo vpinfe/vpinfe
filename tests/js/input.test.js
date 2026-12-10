@@ -1300,6 +1300,16 @@ describe("a key with a hold waits to be let go", () => {
     assert.equal(ring().length, 0, "let go early, the ring goes without firing");
   });
 
+  test("the ring starts its fill at the top of a turned page", async () => {
+    const { vpin, browser, down, up } = await holding();
+    vpin.layout = { cabinet: true, uprightRotation: 90, surface: "portrait" };
+
+    await down("Escape");
+    const ring = browser.document.body.children.find(one => one.className === "vpinfe-hold");
+    assert.equal(ring.attributes["data-upright"], "90");
+    await up("Escape");
+  });
+
   test("the ring is gone once the hold is reached", async () => {
     const { browser, down, up } = await holding();
 

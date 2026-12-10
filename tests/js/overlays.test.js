@@ -55,6 +55,17 @@ describe("an overlay opens and closes the same way whichever it is", () => {
     });
   }
 
+  test("a page with no overlay root gets one from core, turned with the playfield", async () => {
+    const { vpin, browser } = newCore();
+    delete browser.document._byId["overlay-root"];
+    vpin.layout = { cabinet: false, uprightRotation: 90, surface: "portrait" };
+
+    await vpin.toggleOverlay("menu");
+    const made = browser.document.body.children.find(child => child.id === "overlay-root");
+    assert.ok(made, "core made the mount");
+    assert.equal(made.attributes["data-upright"], "90");
+  });
+
   test("opening one closes the other", async () => {
     const { vpin } = newCore();
 
