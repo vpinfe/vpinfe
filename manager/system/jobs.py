@@ -2,8 +2,7 @@
 
 Answers *what did this install just do, and how did it go*, from the job registry rather
 than a log file. It is a grid, so it takes the grid's sorting and filters; the bar above
-it narrows by outcome and by a find. A job that kept a report ends its Detail with a link
-to it, which a double-click on its row opens too.
+it narrows by job, by outcome and by a find. A row opens the job's panel.
 
 The list is read again every EVERY_SECONDS.
 """
@@ -18,19 +17,23 @@ from nicegui import ui
 
 from common.failures import why
 from common.i18n import t
-from manager.kit import busy, dropdown, grid, offload, panel, verbs
+from manager.kit import busy, dropdown, grid, offload, panel
 from manager.kit.data import Library
 from manager.kit.on_page import on_page
-from manager.system import job_report, jobs_list
+from manager.system import jobs_list
 
 EVERY_SECONDS = 2.0
 
 
-def build(library: Library, state: dict[str, Any], redraw: Callable[[], None]) -> None:
+def build(library: Library, state: dict[str, Any], on_select: Callable[[Any], Any],
+          redraw: Callable[[], None]) -> None:
     """The control bar, and the grid under it."""
     held: dict[str, Any] = {
         "outcome": state.get("jobs_outcome", ""),
+        "kind": state.get("jobs_kind", ""),
         "find": state.get("jobs_find", ""),
+        "found": [],
+        "kinds": None,
         # What the box holds now: the grid, or the words standing in for it.
         "table": None,
         "rows": [],
@@ -42,48 +45,57 @@ def build(library: Library, state: dict[str, Any], redraw: Callable[[], None]) -
         # The grid's own container: a flex column, so the grid takes the height left.
         box = ui.element("div").classes("w-full grow min-h-0 flex flex-col")
 
+    with bar:
+        kind_box = ui.element("div")
+        dropdown.Select({"": t("manager.jobs.all_outcomes"),
+                         **{one: t(f"manager.jobs.outcome.{one}")
+                            for one in jobs_list.OUTCOMES}},
+                        value=held["outcome"], look=dropdown.OUTLINED).classes("w-40") \
+            .on_value_change(lambda e: narrow("outcome", e.value or ""))
+        ui.input(placeholder=t("manager.jobs.find"), value=held["find"]) \
+            .props("dense outlined clearable").classes("grow min-w-0") \
+            .on_value_change(lambda e: narrow("find", e.value or ""))
+
+    def draw_kinds() -> None:
+        """The job select, offering the kinds the list holds now."""
+        kinds = jobs_list.kinds_present(held["found"])
+        if held["kinds"] == kinds:
+            return
+        held["kinds"] = kinds
+        if held["kind"] not in kinds:
+            held["kind"] = state["jobs_kind"] = ""
+        kind_box.clear()
+        with kind_box:
+            dropdown.Select({"": t("manager.jobs.all_kinds"), **kinds},
+                            value=held["kind"], look=dropdown.OUTLINED).classes("w-56") \
+                .on_value_change(lambda e: narrow("kind", e.value or ""))
+
+    def show() -> None:
+        shown = jobs_list.rows(held["found"], time.time(), held["outcome"], held["kind"],
+                               held["find"])
+        _draw(box, held, shown, bool(held["found"]), on_select)
+
     @on_page
     async def load() -> None:
-        found: list[dict[str, Any]] = []
         try:
-            found = await offload.io(library.jobs, jobs_list.LIMIT)
+            held["found"] = await offload.io(library.jobs, jobs_list.LIMIT)
         except Exception as exc:  # noqa: BLE001 - this page says why, never 500s
             held["error"] = why(exc)
         else:
             held["error"] = ""
-        _draw(box, held, jobs_list.rows(found, time.time(), held["outcome"]), bool(found))
+        draw_kinds()
+        show()
 
-    def narrow(value: str) -> Any:
-        held["outcome"] = state["jobs_outcome"] = value
-        return load()
-
-    def find(text: str) -> None:
-        held["find"] = state["jobs_find"] = text
-        table = held["table"]
-        if table is not None and not isinstance(table, tuple):
-            table.run_grid_method("setGridOption", "quickFilterText", text)
-
-    with bar:
-        dropdown.Select({"": t("manager.jobs.all_outcomes"),
-                         **{one: t(f"manager.jobs.outcome.{one}")
-                            for one in jobs_list.OUTCOMES}},
-                        value=held["outcome"], look=dropdown.OUTLINED).classes("w-36") \
-            .on_value_change(lambda e: narrow(e.value or ""))
-        ui.input(placeholder=t("manager.jobs.find"), value=held["find"]) \
-            .props("dense outlined clearable").classes("grow min-w-0") \
-            .on_value_change(lambda e: find(e.value or ""))
+    def narrow(field: str, value: str) -> None:
+        held[field] = state[f"jobs_{field}"] = value
+        show()
 
     busy.fill(box, load)
     ui.timer(EVERY_SECONDS, load)
 
 
-def report_asked(event: Any) -> Any:
-    """The report of the job a row, or the link on it, asked for."""
-    return job_report.open_for(str(event.args or ""))
-
-
-def _draw(box: Any, held: dict[str, Any], shown: list[dict[str, Any]],
-          any_ran: bool) -> None:
+def _draw(box: Any, held: dict[str, Any], shown: list[dict[str, Any]], any_ran: bool,
+          on_select: Callable[[Any], Any]) -> None:
     """The grid, or the words that stand in for it. What is up is left alone when nothing
     about it changed: drawing it again would blink the page every tick."""
     if held["error"] or not shown:
@@ -105,25 +117,18 @@ def _draw(box: Any, held: dict[str, Any], shown: list[dict[str, Any]],
         box.clear()
         held["rows"] = shown
         with box:
-            menu: ui.context_menu
-
-            def fill_menu(row: dict | None) -> None:
-                found = next((one for one in held["rows"]
-                              if row and one["id"] == row.get("id")), None)
-                panel.verb_menu(menu, found["what"] if found else "", [
-                    panel.Verb(t("manager.jobs.view_report"), icon=verbs.REVIEW,
-                               run=lambda: job_report.open_for(found["id"]))
-                ] if found and found["report"] else [])
+            menu = ui.context_menu()
 
             async def on_header_context(col_id: str | None) -> None:
                 await grid.header_menu(menu, table, jobs_list.COLUMNS, col_id)
 
             table = grid.build(jobs_list.COLUMNS, shown, jobs_list.SCOPE,
-                               on_context=fill_menu, on_header_context=on_header_context)
-            menu = ui.context_menu()
-
+                               on_context=lambda _row: menu.clear(),
+                               on_header_context=on_header_context)
         held["table"] = table
-        table.run_grid_method("setGridOption", "quickFilterText", held["find"])
+        grid.on_row_focus(jobs_list.SCOPE, lambda event: on_select(
+            next((one for one in held["rows"] if one["id"] == grid.focused_row(event)),
+                 None)))
         return
     if held["rows"] != shown:
         held["rows"] = shown

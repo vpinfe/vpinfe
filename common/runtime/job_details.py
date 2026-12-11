@@ -41,6 +41,12 @@ def auto_matched(counts: dict[str, int]) -> str:
              unmatched=int(counts.get("unmatched") or 0))
 
 
+def vps_compared(rollup: dict[str, Any]) -> str:
+    """The line for a comparison of the library with VPS, from the counts it kept."""
+    return t("said.job_vps_compared", count=int(rollup.get("games") or 0),
+             matched=int(rollup.get("matched") or 0))
+
+
 def info_upgraded(result: Any) -> str:
     return t("said.job_info_upgraded", upgraded=int(result["upgraded"]),
              current=int(result["already_current"]), failed=int(result["failed"]))

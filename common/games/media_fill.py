@@ -15,13 +15,14 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
+from urllib.parse import urlencode
 
 from common.config.config_access import MediaConfig, cfg_bool
 from common.config.config_store import ConfigStore
 from common.config.paths import get_ini_config
-from common.games.game_metadata import effective_vps_id, normalize_meta
+from common.games.game_metadata import effective_vps_id, game_label, normalize_meta
 from common.i18n import t
-from common.media.media_specs import MEDIA_SPECS, media_family
+from common.media.media_specs import MEDIA_SPECS, media_family, media_label_map
 from common.runtime import jobs, shutdown
 from common.runtime.jobs import JobReporter
 
@@ -34,6 +35,8 @@ _SPECS = {spec.kind: spec for spec in MEDIA_SPECS}
 
 _lock = threading.Lock()
 _pending: list[str] = []
+# The job that asked for each pending folder's fill, where one did.
+_askers: dict[str, str] = {}
 _running = False
 
 
@@ -185,35 +188,51 @@ def _folders_to_games() -> dict[str, tuple[str, Any]]:
 Target = tuple[str, Any, set[str]]
 
 
-def _locked(games: list[Any]) -> set[int]:
-    """The games whose folders cannot be written to, each named once in the log. Asked of
-    every folder at once, so one that does not answer costs one wait and not one per file."""
+def _locked(games: list[Any]) -> dict[int, str]:
+    """The games whose folders cannot be written to, each with why, and each named once in
+    the log. Asked of every folder at once, so one that does not answer costs one wait and
+    not one per file."""
     from common.games import library_folders
 
-    held = set()
+    held = {}
     for game, said in library_folders.blocked_games(games):
         logger.warning("Art: left %s alone: %s", game.game_dir_name, said)
-        held.add(id(game))
+        held[id(game)] = str(said)
     return held
 
 
 def _fill_games(targets: list[Target], live: tuple[str, ...],
                 reporter: JobReporter | None,
-                proceed: Callable[[], bool]) -> dict[str, int]:
+                proceed: Callable[[], bool], job: jobs.Job | None = None,
+                caused: Mapping[str, str] | None = None) -> dict[str, int]:
     """Fetch each target's gaps. `filled` and `failed` count files; `unmatched` counts
     games with no VPS id, which nothing can be looked up for; `skipped` counts games whose
     folder cannot be written to. With no source reachable only the kinds a game's own
-    file can supply are filled."""
+    file can supply are filled.
+
+    With a `job`, each game is a target and each game with a gap gets an item: done with the
+    kinds added, skipped with the kinds no source had, or failed. `caused` is the job that
+    asked for a game's fill, by game id."""
     counts = {"games": len(targets), "filled": 0, "unmatched": 0, "failed": 0, "skipped": 0}
     if not targets:
         return counts
     media = MediaConfig.from_config(get_ini_config())
     locked = _locked([game for _, game, _ in targets])
+    kinds = media_label_map()
+    labels: dict[str, str] = {}
+    if job:
+        labels = {game_id: game_label(game) for game_id, game, _ in targets}
+        for game_id, label in labels.items():
+            job.add_target("game", label, id=game_id)
     for index, (game_id, game, wanted) in enumerate(targets):
         if not proceed():
             break
+        because = (caused or {}).get(game_id, "")
         if id(game) in locked:
             counts["skipped"] += 1
+            if job:
+                job.add_item("game", labels[game_id], id=game_id, state=jobs.ITEM_SKIPPED,
+                             note=locked[id(game)], caused_by=because)
             continue
         name = str(game.game_dir_name or "")
         if reporter:
@@ -221,37 +240,71 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
         vps_id = effective_vps_id(normalize_meta(game.meta_config or {}))
         counts["unmatched"] += bool(live and not vps_id)
         reach = wanted if live and vps_id else wanted & set(_LOCAL)
-        placed = 0
+        added: list[str] = []
+        nothing: list[str] = []
+        broke: list[Exception] = []
         try:
             gaps = _gaps(game_id) if reach else []
-        except Exception:
+        except Exception as exc:
             logger.exception("Getting art: could not read what %s has", name)
+            if job:
+                job.add_item("game", labels[game_id], id=game_id, state=jobs.ITEM_FAILED,
+                             error=jobs.failure_of(exc), caused_by=because)
             continue
         for kind in gaps:
             if kind not in reach:
                 continue
+            word = kinds.get(kind, kind)
             try:
                 if _from_file(kind, game_id, name):
-                    placed += 1
+                    added.append(word)
                     continue
                 asked = _asked_as(kind, media.playfield_variant)
                 if asked is None or not (live and vps_id):
                     continue
                 if _fetch(game_id, kind, asked, vps_id, _size(asked, media), live):
-                    placed += 1
+                    added.append(word)
+                else:
+                    nothing.append(word)
             except Exception as exc:
                 counts["failed"] += 1
+                broke.append(exc)
                 logger.warning("Getting art: could not get %s for %s: %s", kind, name, exc)
-        counts["filled"] += placed
+        counts["filled"] += len(added)
+        if job:
+            _record(job, game_id, labels[game_id], added, nothing, broke, because)
     return counts
 
 
+def _record(job: jobs.Job, game_id: str, label: str, added: list[str], nothing: list[str],
+            broke: list[Exception], because: str) -> None:
+    """One game's item for a fill: what went wrong (with whatever was added before it), else
+    what was added, else what was looked for and not found. A game with no gap has none."""
+    show = [{"label": t("media_fill.action.open_media"),
+             "link": "?" + urlencode({"view": "media", "game": game_id})}]
+    if broke:
+        job.add_item("game", label, id=game_id, state=jobs.ITEM_FAILED, note=added,
+                     error=jobs.failure_of(broke[0]), actions=show, caused_by=because)
+    elif added:
+        job.add_item("game", label, id=game_id, section=t("media_fill.section.added"),
+                     note=added, actions=show, caused_by=because)
+    elif nothing:
+        job.add_item("game", label, id=game_id, state=jobs.ITEM_SKIPPED,
+                     section=t("media_fill.section.nothing_found"), note=nothing,
+                     actions=show, caused_by=because)
+
+
 def _fill(folders: list[str], wanted: set[str], live: tuple[str, ...],
-          reporter: JobReporter | None, proceed: Callable[[], bool]) -> dict[str, int]:
+          reporter: JobReporter | None, proceed: Callable[[], bool],
+          job: jobs.Job | None = None,
+          caused: Mapping[str, str] | None = None) -> dict[str, int]:
     games = _folders_to_games()
     found = [games.get(str(Path(folder).resolve())) for folder in folders]
+    by_id = {game_id: (caused or {}).get(folder, "")
+             for folder, one in zip(folders, found, strict=True) if one
+             for game_id in (one[0],)}
     return _fill_games([(game_id, game, wanted) for game_id, game in filter(None, found)],
-                       live, reporter, proceed)
+                       live, reporter, proceed, job, by_id)
 
 
 def fill(folders: Iterable[str | Path], kinds: Iterable[str] | None = None,
@@ -405,6 +458,12 @@ def offered_games() -> dict[str, list[str]]:
     return {kind: sorted(games) for kind, games in _offered().items()}
 
 
+def _from_mediadb(job: jobs.Job | None) -> None:
+    if job:
+        job.source = {"name": t("media_fill.source"),
+                      "link": "https://github.com/superhac/vpinmediadb"}
+
+
 def start(game_ids: Iterable[str] | None = None, kinds: Iterable[str] | None = None,
           slots: Iterable[tuple[str, str]] = ()) -> jobs.Job:
     """Get missing art as a job: these games' gaps of `kinds`, or exactly `slots`.
@@ -424,8 +483,10 @@ def start(game_ids: Iterable[str] | None = None, kinds: Iterable[str] | None = N
         targets = [(game_id, game, chosen) for game_id, game in _scope(game_ids).items()]
 
     def work(job: jobs.Job) -> dict[str, Any]:
+        _from_mediadb(job)
         live = _reachable()
-        return {**_fill_games(targets, live, job.reporter(), lambda: not shutdown.requested()),
+        return {**_fill_games(targets, live, job.reporter(), lambda: not shutdown.requested(),
+                              job),
                 "unreachable": _unanswered(live)}
 
     return jobs.submit(jobs.KIND_MEDIA_FILL, work)
@@ -442,8 +503,11 @@ def request(folders: Iterable[str | Path]) -> None:
     wanted = [str(folder) for folder in folders if folder]
     if not wanted:
         return
+    asker = jobs.current()
     with _lock:
         _pending.extend(folder for folder in wanted if folder not in _pending)
+        if asker is not None:
+            _askers.update((folder, asker.id) for folder in wanted)
         if _running:
             return
         _running = True
@@ -452,7 +516,9 @@ def request(folders: Iterable[str | Path]) -> None:
 
 def _start() -> None:
     try:
-        jobs.submit(jobs.KIND_MEDIA_FILL, _work)
+        jobs.submit(jobs.KIND_MEDIA_FILL, _work,
+                    started_by={"by": jobs.BY_SETTING,
+                                "setting": "automatic.get_media_for_new_games"})
     except jobs.JobBusyError:
         # The run that just emptied the queue is still finishing, and holds the kind
         # until it does.
@@ -468,6 +534,7 @@ def _proceed() -> bool:
 def _work(job: jobs.Job) -> dict[str, int]:
     """Drain the queue. Kinds and the sources are read once for the whole run."""
     global _running
+    _from_mediadb(job)
     reporter = job.reporter()
     wanted = fillable_kinds()
     live = _reachable()
@@ -476,6 +543,8 @@ def _work(job: jobs.Job) -> dict[str, int]:
         with _lock:
             batch = list(_pending)
             _pending.clear()
+            caused = dict(_askers)
+            _askers.clear()
             if not batch or not _proceed():
                 _running = False
                 logger.info("Art for new games: %s file(s) for %s game(s), %s not "
@@ -483,7 +552,7 @@ def _work(job: jobs.Job) -> dict[str, int]:
                             totals["games"], totals["unmatched"], totals["failed"],
                             totals["skipped"])
                 return totals
-        for key, value in _fill(batch, wanted, live, reporter, _proceed).items():
+        for key, value in _fill(batch, wanted, live, reporter, _proceed, job, caused).items():
             totals[key] += value
 
 
@@ -618,7 +687,7 @@ def art_updater(config: ConfigStore, catalog: dict | None = None,
 
 def update_downloaded(reporter: JobReporter | None = None,
                       proceed: Callable[[], bool] = lambda: True,
-                      replace: bool = True) -> dict[str, int]:
+                      replace: bool = True, job: jobs.Job | None = None) -> dict[str, int]:
     """Replace art we downloaded that the catalog has since replaced, or with `replace`
     False only look: the pictures that would be replaced are kept as the answer
     `picture_changes` reads, and no file is touched.
@@ -633,13 +702,15 @@ def update_downloaded(reporter: JobReporter | None = None,
     from common.games import game_repository, media_service
     from common.online import picture_changes
 
+    _from_mediadb(job)
     counts = {"games": 0, "updated": 0, "failed": 0, "skipped": 0, "found": 0, "unread": 0}
+    kinds = media_label_map()
     scope = _art_scope(get_ini_config())
     if scope is None:
         return counts
     live, wanted, media = scope
     games = list(game_repository.catalog().items())
-    locked = _locked([game for _, game in games]) if replace else set()
+    locked = _locked([game for _, game in games]) if replace else {}
     before = picture_changes.held()
     seen: list[dict[str, Any]] = []
     unread: set[str] = set()
@@ -666,13 +737,26 @@ def update_downloaded(reporter: JobReporter | None = None,
             continue
         counts["games"] += 1
         updated = 0
+        newer: list[str] = []
+        broke: list[str] = []
         for one in stale:
+            word = kinds.get(one.kind, one.kind)
             if not replace:
                 seen.append(_change(game_id, game, vps_id, one))
+                newer.append(word)
             elif _replace(game, one):
                 updated += 1
+                newer.append(word)
             else:
                 counts["failed"] += 1
+                broke.append(word)
+        if job and (newer or broke):
+            label = game_label(game)
+            if newer:
+                job.add_item("game", label, id=game_id, note=newer)
+            if broke:
+                job.add_item("game", label, id=game_id, state=jobs.ITEM_FAILED,
+                             error=t("media_update.failed", kinds=", ".join(broke)))
         if updated:
             counts["updated"] += updated
             media_service.invalidate_media_cache()
@@ -726,10 +810,11 @@ def start_update() -> bool:
             redrawn = backglass_ops.redraw_all(proceed)
             if redrawn:
                 logger.info("Updating art: %s backglass picture(s) drawn again", redrawn)
-        return update_downloaded(job.reporter(), proceed, replace)
+        return update_downloaded(job.reporter(), proceed, replace, job)
 
     try:
-        jobs.submit(jobs.KIND_MEDIA_FILL if replace else jobs.KIND_MEDIA_LOOK, work)
+        jobs.submit(jobs.KIND_MEDIA_FILL if replace else jobs.KIND_MEDIA_LOOK, work,
+                    started_by=jobs.BY_SCHEDULE)
     except jobs.JobBusyError:
         return False
     return True
@@ -739,4 +824,5 @@ def reset_for_tests() -> None:
     global _running
     with _lock:
         _pending.clear()
+        _askers.clear()
         _running = False

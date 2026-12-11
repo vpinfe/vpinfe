@@ -163,3 +163,12 @@ def find_table_by_id(games: Iterable[Any], wanted: str) -> tuple[Any, str] | Non
             if found == wanted:
                 return game, filename
     return None
+
+
+def table_label(games: Iterable[Any], wanted: str) -> str:
+    """What a list of finished work calls this table: its file's name, or the id where the
+    library no longer holds it."""
+    found = find_table_by_id(games, wanted)
+    if found is None:
+        return str(wanted)
+    return found[1].rpartition(":")[2] or str(wanted)

@@ -35,14 +35,19 @@ def _request(tier: str) -> Request:
         Request, SimpleNamespace(state=SimpleNamespace(identity=SimpleNamespace(tier=tier))))
 
 
-def _started(kind: str, *, extension: str = "", tier: str = "") -> job_registry.Job:
-    job = job_registry.submit(kind, lambda _job: {"secret": kind}, extension=extension,
-                              tier=tier, keep_result=True)
+def _finished(job: job_registry.Job) -> job_registry.Job:
+    """Wait for a job's thread to end, so it cannot write its file or join the history after
+    the test is over."""
     for _ in range(500):
         if job.state != job_registry.RUNNING:
             break
         time.sleep(0.01)
     return job
+
+
+def _started(kind: str, *, extension: str = "", tier: str = "") -> job_registry.Job:
+    return _finished(job_registry.submit(kind, lambda _job: {"secret": kind},
+                                         extension=extension, tier=tier, keep_result=True))
 
 
 class JobReachTests(unittest.TestCase):
@@ -104,11 +109,11 @@ class JobReachTests(unittest.TestCase):
         submit = ExtensionJobs("tool").submit
         for tier in (reach.PLAY, reach.LIBRARY):
             with reach.marking(tier):
-                job = submit(f"run-{tier}", lambda _job: None)
+                job = _finished(submit(f"run-{tier}", lambda _job: None))
             self.assertEqual((job.extension, job.tier), ("tool", tier))
 
     def test_a_job_started_with_no_request_behind_it_is_library_s(self) -> None:
-        job = ExtensionJobs("tool").submit("timer", lambda _job: None)
+        job = _finished(ExtensionJobs("tool").submit("timer", lambda _job: None))
 
         self.assertEqual((job.extension, job.tier), ("tool", reach.LIBRARY))
 

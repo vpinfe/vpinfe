@@ -32,7 +32,7 @@ _BUTTONS = frozenset({
     "link", "link_out", "_link", "_again", "tab"})
 
 # A count with its noun is a quantity, which a person reads as a phrase.
-_COUNTS = frozenset({"manager.workbench.more_settings"})
+_COUNTS = frozenset({"manager.workbench.more_settings", "manager.job.filled"})
 
 # The headings, group titles and links of an import's report, which the pages drive never
 # opens, and the titles of dialogs it does not open either.

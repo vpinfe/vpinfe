@@ -71,6 +71,10 @@ class Describers(unittest.TestCase):
         self.assertEqual(t("said.job_auto_matched", changed=4, unmatched=2),
                          job_details.auto_matched({"changed": 4, "unmatched": 2}))
 
+    def test_a_comparison_with_vps_counts_the_games_and_the_ones_matched(self) -> None:
+        self.assertEqual(t("said.job_vps_compared", count=153, matched=148),
+                         job_details.vps_compared({"games": 153, "matched": 148}))
+
     def test_an_info_upgrade_counts_each_outcome(self) -> None:
         said = job_details.info_upgraded({"upgraded": 3, "already_current": 5, "failed": 1})
 

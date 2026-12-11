@@ -492,8 +492,7 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
     if fill and jobs_list.outcome_of(fill) in jobs_list.TO_LOOK_AT:
         rows.append(Need("fill_errors", t("manager.needs.fill_errors"),
                          t("manager.needs.fill_errors.tip"), WARM, verbs.HAD_ERRORS,
-                         Opens("jobs", keys={"jobs_outcome": jobs_list.outcome_of(fill),
-                                             "jobs_find": jobs_list.named(fill)}),
+                         Opens("jobs", keys={"job": str(fill.get("id") or "")}),
                          token=(str(fill.get("id") or "fill"),)))
 
     update = watched.get("update") or {}

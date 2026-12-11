@@ -16,6 +16,7 @@ from manager.frontend import players as players_page
 from manager.frontend import themes as themes_page
 from manager.kit import busy, deeplink, game_tables, panel
 from manager.library import pictures_page, row_drag
+from manager.system import job_panel
 from manager.workbench.all_settings import (
     _all_settings,
     _all_settings_shown,
@@ -308,4 +309,6 @@ SECTIONS: tuple[Section, ...] = (
             subjects=frozenset({"backup"}), shown=backups_page.has_contents, titled=True),
     Section("picture_details", lambda _: t("manager.workbench.details"),
             pictures_page.details, subjects=frozenset({"picture"}), titled=True),
+    Section("job_details", lambda _: t("manager.workbench.details"),
+            job_panel.details, subjects=frozenset({"job"}), titled=True),
 )

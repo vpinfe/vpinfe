@@ -48,6 +48,7 @@ _FIELDS = (
     ("player", lambda state: state.get("player") or ""),
     ("backup", lambda state: state.get("backup") or ""),
     ("picture", lambda state: state.get("picture") or ""),
+    ("job", lambda state: state.get("job") or ""),
     ("extension", lambda state: state.get("extension") or ""),
     ("entry", lambda state: state.get("entry") or ""),
     # Whose work Discovery's page shows: an author, a maker or a theme, one at a time.
@@ -80,6 +81,7 @@ _ONLY_ON = {"game": _PANEL, "table": _PANEL, "section": (*_PANEL, "extensions", 
             "launcher": ("launchers", "tables"), "sets": ("tables",),
             "report": ("tables",), "group": ("tables", "media"),
             "player": ("players",), "backup": ("backups",), "picture": ("pictures",),
+            "job": ("jobs",),
             "extension": ("extensions",),
             "entry": ("discovery",),
             "author": ("discovery",), "maker": ("discovery",), "theme": ("discovery",)}
@@ -125,8 +127,8 @@ RENAMED_PAGES = {"library.updates": "library.automatic"}
 
 # The state key that names the row picked on a page whose rows are not games.
 _PICKED_ON = {"collections": "collection", "launchers": "launcher", "players": "player",
-              "backups": "backup", "pictures": "picture", "extensions": "extension",
-              "discovery": "entry"}
+              "backups": "backup", "pictures": "picture", "jobs": "job",
+              "extensions": "extension", "discovery": "entry"}
 
 
 def showing(state: dict[str, Any]) -> str:
@@ -288,8 +290,8 @@ def forget(state: dict[str, Any]) -> None:
     names and nothing the last place left behind."""
     for name in ("game", "table", "ext_row", "settings_page"):
         state[name] = ""
-    for name in ("collection", "launcher", "player", "backup", "picture", "extension", "entry",
-                 "sets", "subject"):
+    for name in ("collection", "launcher", "player", "backup", "picture", "job", "extension",
+                 "entry", "sets", "subject"):
         state[name] = None
     for name in ("slot", "section", "log_view", "discovery_tab", "opening", "find", "pane"):
         state.pop(name, None)
@@ -352,6 +354,8 @@ def apply(state: dict[str, Any], params: dict[str, str], *,
         state["backup"] = str(params["backup"]).strip()
     if str(params.get("picture") or "").strip():
         state["picture"] = str(params["picture"]).strip()
+    if str(params.get("job") or "").strip():
+        state["job"] = str(params["job"]).strip()
     if str(params.get("extension") or "").strip():
         state["extension"] = str(params["extension"]).strip()
     if str(params.get("entry") or "").strip():

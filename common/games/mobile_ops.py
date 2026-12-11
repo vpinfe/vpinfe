@@ -41,7 +41,8 @@ def send(device_id: str, game_ids: Iterable[str], everything: bool = False,
     slow work has a shape here already.
     """
     device = device_ops.mobile_or_refuse(device_id)
-    folders = [_folder_or_refuse(game_id) for game_id in game_ids]
+    wanted = list(dict.fromkeys(game_ids))
+    folders = [_folder_or_refuse(game_id) for game_id in wanted]
     if not folders:
         raise service_errors.RefusedError(t("error.devices.games_needed"))
     heard = device_ops.probe_one(device)
@@ -52,6 +53,7 @@ def send(device_id: str, game_ids: Iterable[str], everything: bool = False,
 
     def work(job: job_registry.Job) -> None:
         reporter = job.reporter()
+        job.add_target("device", device.display_name or device_id, id=device_id)
 
         # The whole transfer's progress, not one game's: what a person watching wants is
         # how far through the twelve they are. `at` comes in by call so it is this
@@ -64,11 +66,19 @@ def send(device_id: str, game_ids: Iterable[str], everything: bool = False,
 
         for index, folder in enumerate(folders):
             reporter.progress(index, len(folders), t("said.sending_game", game=folder.name))
-            mobile_transfer.send(folder, device.address, device.port,
-                                 chunk_bytes=chunk_bytes, everything=everything,
-                                 settings=settings, mobile_word=word,
-                                 profiles=read.profiles, profile_name=read.profile_name,
-                                 on_progress=reporting(index))
+            label = game_repository.labelled(wanted[index])
+            try:
+                files = mobile_transfer.send(
+                    folder, device.address, device.port, chunk_bytes=chunk_bytes,
+                    everything=everything, settings=settings, mobile_word=word,
+                    profiles=read.profiles, profile_name=read.profile_name,
+                    on_progress=reporting(index))
+            except Exception as exc:
+                job.add_item("game", label, id=wanted[index], state=job_registry.ITEM_FAILED,
+                             error=job_registry.failure_of(exc))
+                raise
+            job.add_item("game", label, id=wanted[index], section=t("device.send.sent"),
+                         note=t("device.send.files", count=files))
         sent = t("said.send_result", count=len(folders),
                  device=device.display_name or device_id)
         reporter.progress(len(folders), len(folders), sent)

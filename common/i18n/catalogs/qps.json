@@ -657,6 +657,12 @@
   "config.automatic.pictures_kept_per_game.choice.10": "10",
   "config.automatic.pictures_kept_per_game.description": "Öñçè à đàý, đèŀèţèš à ĝàɱè'š öŀđèšţ þîçţûřèš ƀèýöñđ ţĥîš ɱàñý. Ķèþţ öñèš šţàý.",
   "config.automatic.pictures_kept_per_game.label": "Þîçţûřèš Ķèþţ þèř Ĝàɱè",
+  "config.automatic.keep_jobs_for.choice.7": "1 Ŵèèķ",
+  "config.automatic.keep_jobs_for.choice.30": "1 Ḿöñţĥ",
+  "config.automatic.keep_jobs_for.choice.90": "3 Ḿöñţĥš",
+  "config.automatic.keep_jobs_for.choice.365": "1 Ýèàř",
+  "config.automatic.keep_jobs_for.description": "Ĥöŵ ƒàř ƀàçķ Ĵöƀš řèàçĥèš. Öŀđèř ĵöƀš àřè řèɱöṽèđ.",
+  "config.automatic.keep_jobs_for.label": "Ķèèþ Ĵöƀš Ƒöř",
   "config.automatic.update_game_details.description": "Ŵĥèñ à ñèŵèř šþřèàđšĥèèţ đöŵñŀöàđš, çöþîèš îţš çĥàñĝèš ţö ţĥè ţîţŀè, ɱàķèř, ýèàř, ţýþè, ţĥèɱèš àñđ ĝûîđèš öƒ ýöûř ɱàţçĥèđ ĝàɱèš. Ýöûř öŵñ èđîţš šţàý.",
   "config.automatic.update_game_details.label": "Ûþđàţè Ĝàɱè Đèţàîŀš",
   "config.vpxmobile.chunk_size.description": "Ƒîŀèš ĝö àçřöšš îñ þîèçèš ţĥîš šîžè; ŀöŵèř îţ îƒ šèñđš ƒàîŀ öñ à ŵèàķ çöññèçţîöñ",
@@ -2980,9 +2986,58 @@
   "manager.jobs.started": "Šţàřţèđ",
   "manager.jobs.started.help": "Ŵĥèñ ţĥè ĵöƀ ƀèĝàñ, îñ ýöûř ţîɱè",
   "manager.jobs.took": "Đûřàţîöñ",
+  "manager.job.so_far": "{took} šö ƒàř",
+  "manager.job.from": "Ƒřöɱ",
+  "manager.job.details": "Đèţàîŀš",
+  "manager.job.more": "àñđ {count:n} ɱöřè",
+  "manager.job.state.needs_you": "Ñèèđš Ýöû",
+  "manager.job.state.failed": "Ƒàîŀèđ",
+  "manager.job.state.done": "Đöñè",
+  "manager.job.state.skipped": "Šķîþþèđ",
+  "manager.job.title": "{job} · {target}",
+  "manager.job.group": "{heading} ({count:n})",
+  "manager.job.filled": "Ḿîššîñĝ ɱèđîà ƒîŀŀèđ îñ àûţöɱàţîçàŀŀý: {count:n} àđđèđ",
+  "manager.job.started.auto": "{at}, àûţöɱàţîçàŀŀý",
+  "manager.job.started.schedule": "{at}, àûţöɱàţîçàŀŀý, öñ îţš šçĥèđûŀè",
+  "manager.job.started.startup": "{at}, ŵĥèñ ṼÞîñƑÈ šţàřţèđ",
+  "manager.job.started.setting": "{at}, àûţöɱàţîçàŀŀý, ƀèçàûšè {setting} îš öñ",
+  "manager.job.started.job": "{at}, àûţöɱàţîçàŀŀý, àƒţèř {job}",
   "manager.jobs.took.help": "Ĥöŵ ŀöñĝ îţ řàñ, öř ĥöŵ ŀöñĝ šö ƒàř ŵĥîŀè îţ îš řûññîñĝ",
-  "manager.jobs.view_report": "Ṽîèŵ Řèþöřţ",
-  "manager.jobs.what": "Ŵĥàţ řàñ",
+  "manager.jobs.what": "Ĵöƀ",
+  "manager.jobs.all_kinds": "Àŀŀ ĵöƀš",
+  "manager.jobs.target": "Ţàřĝèţ",
+  "manager.jobs.target.help": "Ŵĥàţ ţĥè ĵöƀ řàñ öñ",
+  "manager.jobs.target.and_more": "{name} àñđ {count:n} ɱöřè",
+  "manager.jobs.target.type.game": {
+    "one": "1 ĝàɱè",
+    "other": "{count:n} ĝàɱèš"
+  },
+  "manager.jobs.target.type.table": {
+    "one": "1 ţàƀŀè",
+    "other": "{count:n} ţàƀŀèš"
+  },
+  "manager.jobs.target.type.device": {
+    "one": "1 đèṽîçè",
+    "other": "{count:n} đèṽîçèš"
+  },
+  "manager.jobs.target.type.tool": {
+    "one": "1 ţööŀ",
+    "other": "{count:n} ţööŀš"
+  },
+  "manager.jobs.target.type.collection": {
+    "one": "1 çöŀŀèçţîöñ",
+    "other": "{count:n} çöŀŀèçţîöñš"
+  },
+  "manager.jobs.target.type.file": {
+    "one": "1 ƒîŀè",
+    "other": "{count:n} ƒîŀèš"
+  },
+  "manager.jobs.target.type.other": {
+    "one": "1 îţèɱ",
+    "other": "{count:n} îţèɱš"
+  },
+  "manager.jobs.outcome.needs_you": "Ñèèđš Ýöû",
+  "manager.jobs.outcome.needs_you.help": "ƒîñîšĥèđ, ŵîţĥ šöɱèţĥîñĝ ŵàîţîñĝ öñ ýöû",
   "manager.launchers.add": "{app}…",
   "manager.launchers.copy_usage": "Àŀšö çöþý ŵĥîçĥ ţàƀŀèš ûšè îţ",
   "manager.launchers.copy_note": "Îţ àřřîṽèš ŵîţĥ ţĥè šàɱè ñàɱè. Îƒ îţš þřöĝřàɱ îš šöɱèŵĥèřè èŀšè ţĥèřè, çĥàñĝè îţ öñ ţĥàţ đèṽîçè.",
@@ -3480,6 +3535,8 @@
   "manager.page.select_backup": "Šèŀèçţ à ƀàçķûþ",
   "manager.page.picture": "Þîçţûřè",
   "manager.page.select_picture": "Šèŀèçţ à þîçţûřè",
+  "manager.page.job": "Ĵöƀ",
+  "manager.page.select_job": "Šèŀèçţ à ĵöƀ",
   "manager.page.select_entry": "Šèŀèçţ à ĝàɱè",
   "manager.page.select_device": "Šèŀèçţ à đèṽîçè",
   "manager.page.select_game": "Šèŀèçţ à ĝàɱè",
@@ -7219,6 +7276,10 @@
     "one": "{count:n} ĝàɱè, {new:n} ñèŵ, {matched:n} ɱàţçĥèđ",
     "other": "{count:n} ĝàɱèš, {new:n} ñèŵ, {matched:n} ɱàţçĥèđ"
   },
+  "said.job_vps_compared": {
+    "one": "{count:n} ĝàɱè, {matched:n} ɱàţçĥèđ ţö ṼÞŠ",
+    "other": "{count:n} ĝàɱèš, {matched:n} ɱàţçĥèđ ţö ṼÞŠ"
+  },
   "said.job_recorded": "Řèçöřđèđ {done:n} öƒ {total:n}",
   "said.job_scan_found": "{found:n} ƒöûñđ, {missing:n} ñöţ ƒöûñđ",
   "said.job_tool_version": "Ṽèřšîöñ {version}",
@@ -7871,5 +7932,20 @@
   "manager.workbench.reset_launcher": "ţĥè ŀàûñçĥèř'š ṽàŀûè",
   "manager.workbench.reset_game": "ţĥè ĝàɱè'š ṽàŀûè",
   "manager.workbench.reset_table": "ţĥè ţàƀŀè'š ṽàŀûè",
-  "manager.workbench.reset_author": "Řèšèţ ţö ţĥè àûţĥöř'š šèţţîñĝ"
+  "manager.workbench.reset_author": "Řèšèţ ţö ţĥè àûţĥöř'š šèţţîñĝ",
+  "backups.move.left": "Àŀřèàđý îñ ţĥè ñèŵ ƒöŀđèř, ŀèƒţ ŵĥèřè îţ îš",
+  "capture.item.proposed": "Ķèþţ ƒöř ýöûř řèṽîèŵ",
+  "device.send.files": {
+    "one": "1 ƒîŀè",
+    "other": "{count:n} ƒîŀèš"
+  },
+  "device.send.sent": "Šèñţ",
+  "media_fill.action.open_media": "Öþèñ îñ Ḿèđîà",
+  "media_fill.section.added": "Àđđèđ",
+  "media_fill.section.nothing_found": "Ñöţĥîñĝ ƒöûñđ",
+  "media_fill.source": "ṼÞîñḾèđîàĐƁ",
+  "media_update.failed": "Çöûŀđ ñöţ řèþŀàçè {kinds}",
+  "scan.section.gone": "Ĝöñè",
+  "scan.section.new": "Ñèŵ",
+  "tools.get.ready": "Řèàđý ţö ûšè"
 }

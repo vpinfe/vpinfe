@@ -42,16 +42,25 @@ class Outcome(unittest.TestCase):
         self.assertEqual(jobs.FAILED,
                          jobs_list.outcome_of(_job(state=jobs.FAILED, problems=3)))
 
-    def test_a_row_says_whether_it_has_a_report_to_open(self) -> None:
-        self.assertTrue(jobs_list.row(_job(report=True), NOW)["report"])
-        self.assertFalse(jobs_list.row(_job(), NOW)["report"])
+    def test_a_job_with_something_waiting_on_the_person_is_needs_you(self) -> None:
+        job = _job(counts={jobs.ITEM_NEEDS_YOU: 1})
 
-    def test_every_column_opens_the_report_and_detail_carries_the_link(self) -> None:
-        for column in jobs_list.COLUMNS:
-            for key in jobs_list.OPENS_REPORT:
-                self.assertIn(key, column, column["field"])
-        detail = next(one for one in jobs_list.COLUMNS if one["field"] == "detail")
-        self.assertIn(t("manager.jobs.view_report"), detail[":cellRenderer"])
+        self.assertEqual(jobs_list.NEEDS_YOU, jobs_list.outcome_of(job))
+
+    def test_needs_you_beats_stopped_and_errors_but_not_running_or_failed(self) -> None:
+        waiting = {jobs.ITEM_NEEDS_YOU: 2}
+
+        self.assertEqual(jobs_list.NEEDS_YOU,
+                         jobs_list.outcome_of(_job(counts=waiting, stopped=True, problems=1)))
+        self.assertEqual(jobs.FAILED,
+                         jobs_list.outcome_of(_job(state=jobs.FAILED, counts=waiting)))
+        self.assertEqual(jobs.RUNNING,
+                         jobs_list.outcome_of(_job(state=jobs.RUNNING, counts=waiting)))
+
+    def test_a_job_waiting_on_the_person_counts_on_the_badge(self) -> None:
+        waiting = _job(counts={jobs.ITEM_NEEDS_YOU: 1}, started=NOW - 10)
+
+        self.assertEqual([waiting], jobs_list.unseen([waiting, _job()], NOW - 1000))
 
     def test_done_with_errors_can_be_asked_for(self) -> None:
         clean, rough = _job(started=NOW - 500), _job(started=NOW - 50, problems=2)
@@ -64,6 +73,33 @@ class Outcome(unittest.TestCase):
         for outcome in jobs_list.OUTCOMES:
             key = f"manager.jobs.outcome.{outcome}"
             self.assertNotEqual(key, t(key))
+
+
+class Target(unittest.TestCase):
+    def _of(self, *found: tuple[str, str]) -> str:
+        return jobs_list.target_said(
+            {"target": [{"type": kind, "id": name, "name": name, "link": ""}
+                        for kind, name in found]})
+
+    def test_no_target_is_blank(self) -> None:
+        self.assertEqual("", self._of())
+
+    def test_one_target_is_its_name(self) -> None:
+        self.assertEqual("Alpha", self._of(("game", "Alpha")))
+
+    def test_several_of_one_type_are_counted(self) -> None:
+        self.assertEqual(t("manager.jobs.target.type.game", count=2),
+                         self._of(("game", "Alpha"), ("game", "Beta")))
+
+    def test_mixed_types_name_the_first_and_count_the_rest(self) -> None:
+        self.assertEqual(t("manager.jobs.target.and_more", name="Alpha", count=1),
+                         self._of(("game", "Alpha"), ("tool", "FFmpeg")))
+
+    def test_find_matches_a_name_the_row_does_not_show(self) -> None:
+        job = _job(names=["Hidden Name"])
+
+        self.assertEqual([job["id"]],
+                         [one["id"] for one in jobs_list.rows([job], NOW, find="hidden")])
 
 
 class Named(unittest.TestCase):

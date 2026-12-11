@@ -27,6 +27,7 @@ from common.games import (
     launcher_ops,
     order_record,
 )
+from common.games.game_metadata import game_label
 from common.i18n import t
 from common.runtime import jobs, shutdown
 
@@ -103,11 +104,29 @@ def _settle(games: Iterable[Any], launcher_id: str = "",
             break
         if job is not None:
             job.reporter().progress(index, len(games), t("said.table_order"))
+        wrote, broke = len(written), len(failed)
         with _lock_of(game_identity.game_id(game)):
             _game(game, launcher_id, written, failed)
+        if job is not None:
+            _record(job, game, written[wrote:], failed[broke:])
     if job is not None:
         job.problems = len(failed)
     return {"games": len(games), "written": written, "failed": failed}
+
+
+def _record(job: jobs.Job, game: Any, wrote: list[str], broke: list[dict[str, str]]) -> None:
+    """A game this pass wrote a draw order for, or could not, as a target and an item. A game
+    it had nothing to do for is in neither."""
+    if not (wrote or broke):
+        return
+    label, game_id = game_label(game), game_identity.game_id(game)
+    job.add_target("game", label, id=game_id)
+    if broke:
+        job.add_item("game", label, id=game_id, state=jobs.ITEM_FAILED,
+                     error={"text": broke[0]["reason"], "detail": "; ".join(
+                         f"{one['name']}: {one['reason']}" for one in broke)})
+    else:
+        job.add_item("game", label, id=game_id)
 
 
 def _game(game: Any, launcher_id: str, written: list[str], failed: list[dict[str, str]]) -> None:

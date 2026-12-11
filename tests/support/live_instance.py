@@ -227,12 +227,12 @@ class LiveInstance:
                 f"http://127.0.0.1:{self.ports['manager']}{path}", timeout=10) as handle:
             return json.load(handle)
 
-    def post(self, path: str, body: dict):
-        """A POST to the instance's API, for a test that has to make something happen
-        rather than read what already did."""
+    def post(self, path: str, body: dict, method: str = "POST"):
+        """A POST (or other write) to the instance's API, for a test that has to make
+        something happen rather than read what already did."""
         request = urllib.request.Request(
             f"http://127.0.0.1:{self.ports['manager']}{path}",
-            data=json.dumps(body).encode(), method="POST",
+            data=json.dumps(body).encode(), method=method,
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=10) as handle:
             return json.load(handle)

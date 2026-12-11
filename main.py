@@ -406,8 +406,8 @@ try:
     from common.i18n import t
     from common.runtime import jobs
     jobs.submit(jobs.KIND_LIBRARY_SCAN,
-                lambda job: read_at_startup(games, unseen, job.reporter()),
-                title=t("said.title_startup_read"))
+                lambda job: read_at_startup(games, unseen, job.reporter(), job),
+                title=t("said.title_startup_read"), started_by=jobs.BY_STARTUP)
 except Exception:
     logger.exception("Could not start library enrichment; unread tables stay unread")
 

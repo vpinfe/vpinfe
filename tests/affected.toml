@@ -187,8 +187,11 @@ tests = ["tests/theming/test_needs_folder_list_drive.py"]
 
 # Logs and the other system pages.
 [[area]]
-paths = ["manager/system/*"]
-tests = ["tests/theming/test_a_value_change_keeps_the_panel_drive.py"]
+paths = ["manager/system/*", "common/runtime/jobs.py"]
+tests = [
+  "tests/theming/test_a_value_change_keeps_the_panel_drive.py",
+  "tests/theming/test_jobs_panel_drive.py",
+]
 
 # The support package: what it gathers and cleans, and the dialog that makes it.
 [[area]]

@@ -95,10 +95,11 @@ def begin(setting: str, save: Callable[[], object]) -> jobs.Job:
             raise jobs.JobBusyError(t("error.backups.move_busy"))
         save()
         return jobs.submit(jobs.KIND_BACKUPS_MOVE,
-                           lambda job: _move_all(found, job.reporter()))
+                           lambda job: _move_all(found, job.reporter(), job))
 
 
-def _move_all(found: Plan, reporter: jobs.JobReporter) -> dict[str, Any]:
+def _move_all(found: Plan, reporter: jobs.JobReporter,
+              job: jobs.Job | None = None) -> dict[str, Any]:
     files = list(_files(found.old))
     moved = 0
     left: list[str] = []
@@ -110,11 +111,19 @@ def _move_all(found: Plan, reporter: jobs.JobReporter) -> dict[str, Any]:
         try:
             if not _move_one(found.old / relative, found.new / relative):
                 left.append(str(relative))
+                if job:
+                    job.add_item("file", relative.name, state=jobs.ITEM_SKIPPED,
+                                 note=t("backups.move.left"))
                 continue
         except Exception as exc:  # noqa: BLE001 - one file stays, the rest go on
             logger.warning("Moving %s failed", relative, exc_info=True)
             failed.append({"name": str(relative), "reason": why(exc)})
+            if job:
+                job.add_item("file", relative.name, state=jobs.ITEM_FAILED,
+                             error=jobs.failure_of(exc))
             continue
+        if job:
+            job.add_item("file", relative.name)
         moved += 1
     for area in AREAS:
         _prune(found.old / area)

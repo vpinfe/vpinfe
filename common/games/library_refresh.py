@@ -25,13 +25,15 @@ _stop = threading.Event()
 _ticker: threading.Thread | None = None
 
 
-def refresh(reporter: JobReporter | None = None) -> dict:
-    """Reconcile the library, and read whatever that turns up."""
+def refresh(reporter: JobReporter | None = None, job: jobs.Job | None = None) -> dict:
+    """Reconcile the library, and read whatever that turns up. With a `job`, each new game
+    and each game no longer on disk is an item of it."""
     from common.games import auto_match, game_identity
     from common.games.game_repository import all_games
 
     if reporter:
         reporter.progress(0, 4, t("said.read_library"))
+    held = _named(all_games()) if job else {}
     games = all_games(reload=True)
     # Taken straight after the read: any request that reaches the catalog gives these
     # an id, and then nothing can tell they are new.
@@ -58,6 +60,8 @@ def refresh(reporter: JobReporter | None = None) -> dict:
     game_identity.ensure_unique_ids(games)
     _resolve_collections(games)
     _art_for(unseen, waiting)
+    if job:
+        _record(job, unseen, held, games)
 
     result = {"games": len(games), **{f"discovered_{k}": v for k, v in found.items()},
               **{f"enriched_{k}": v for k, v in read.items()},
@@ -74,7 +78,30 @@ def refresh(reporter: JobReporter | None = None) -> dict:
     return result
 
 
-def read_at_startup(games: list, unseen: list, reporter: JobReporter | None = None) -> dict:
+def _named(games: list) -> dict[str, str]:
+    """Each game's name by its id, for those that have one."""
+    from common.games import game_identity
+    from common.games.game_metadata import game_label
+
+    return {one: game_label(game) for game in games if (one := game_identity.game_id(game))}
+
+
+def _record(job: jobs.Job, unseen: list, held: dict[str, str], games: list) -> None:
+    """The games this run found, and those it no longer finds, as items of `job`."""
+    from common.games import game_identity
+    from common.games.game_metadata import game_label
+
+    for game in unseen:
+        job.add_item("game", game_label(game), id=game_identity.game_id(game) or "",
+                     section=t("scan.section.new"))
+    now = _named(games)
+    for game_id, name in held.items():
+        if game_id not in now:
+            job.add_item("game", name, section=t("scan.section.gone"))
+
+
+def read_at_startup(games: list, unseen: list, reporter: JobReporter | None = None,
+                    job: jobs.Job | None = None) -> dict:
     """Startup's half of a refresh, after its ids: match the games it found new, then
     read what nothing has read."""
     from common.games import auto_match
@@ -87,6 +114,8 @@ def read_at_startup(games: list, unseen: list, reporter: JobReporter | None = No
     read = enrich(games, reporter)
     _resolve_collections(games)
     _art_for(unseen, waiting)
+    if job:
+        _record(job, unseen, {}, games)
     return {"games": len(games), **{f"enriched_{k}": v for k, v in read.items()},
             **{f"new_{k}": v for k, v in matched.items()},
             **{f"waiting_{k}": v for k, v in again.items()},
@@ -173,8 +202,8 @@ def start_periodic(minutes: int) -> None:
             if shutdown.requested():
                 return
             try:
-                jobs.submit(jobs.KIND_LIBRARY_SCAN, lambda job: refresh(job.reporter()),
-                            title=t("said.title_refresh"))
+                jobs.submit(jobs.KIND_LIBRARY_SCAN, lambda job: refresh(job.reporter(), job),
+                            title=t("said.title_refresh"), started_by=jobs.BY_SCHEDULE)
             except jobs.JobBusyError:
                 logger.debug("Periodic refresh skipped; the library is busy")
             except Exception:

@@ -86,8 +86,8 @@ from manager.settings import settings as settings_page
 from manager.settings.library_folders import KIND_IMPORT, hold_library
 from manager.setup import setup as setup_page
 from manager.system import about as about_page
-from manager.system import job_report, jobs_list
 from manager.system import jobs as jobs_page
+from manager.system import jobs_list
 from manager.system import logs as logs_page
 from manager.system import metrics as metrics_page
 from manager.system import whats_new as whats_new_page
@@ -380,6 +380,7 @@ EMPTY_PANE = {
     "players": ("manager.page.player", "manager.page.select_player"),
     "backups": ("manager.page.backup", "manager.page.select_backup"),
     "pictures": ("manager.page.picture", "manager.page.select_picture"),
+    "jobs": ("manager.page.job", "manager.page.select_job"),
 }
 
 # The pages the pane has a role on. Media is one of them: a row is one game's slot, so
@@ -704,9 +705,9 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                    slot: str = "", page: str = "", mode: str = "",
                    collection: str = "", launcher: str = "", sets: str = "",
                    player: str = "", setup: str = "", log: str = "", find: str = "",
-                   backup: str = "", picture: str = "", report: str = "", group: str = "",
-                   entry: str = "", row: str = "", author: str = "", maker: str = "",
-                   theme: str = "", tab: str = "", pane: str = "",
+                   backup: str = "", picture: str = "", job: str = "", report: str = "",
+                   group: str = "", entry: str = "", row: str = "", author: str = "",
+                   maker: str = "", theme: str = "", tab: str = "", pane: str = "",
                    file: str = "", extension: str = "") -> None:
     """The Manager. Query parameters say where in it, so a place can be linked to."""
     # 2.x's own page keys, still sitting in bookmarks and manager-ui-state.json.
@@ -748,7 +749,6 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     ui.on("hub_arrive", lambda event: state["arrive"](event.args))
     ui.on("hub_media_zoom", lambda event: games.media_zoomed(state, event))
     ui.on("hub_rate", lambda event: games.rated(state, event))
-    ui.on(jobs_list.REPORT_ASKED, jobs_page.report_asked)
     ui.on("manager_dnd", uploads.listener(lambda drop: _took_a_drop(library, state, redraw,
                                                                      drop)))
 
@@ -820,7 +820,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                            "section": section, "slot": slot, "page": page,
                            "collection": collection, "launcher": launcher, "sets": sets,
                            "player": player, "log": log, "find": find, "backup": backup,
-                           "picture": picture,
+                           "picture": picture, "job": job,
                            "report": report, "group": group, "entry": entry,
                            "row": row, "author": author, "maker": maker, "theme": theme,
                            "tab": tab, "pane": pane, "file": file,
@@ -1077,6 +1077,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             return
         watch_jobs()
 
+    state["stop_job"] = _stop
+
     async def _watch_run() -> None:
         """A recording run left waiting, with Resume and Discard."""
         found: dict[str, Any] = {}
@@ -1223,7 +1225,10 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             ui.notify(said, type="warning" if warn else "positive")
             return
         undo.act(said, t("manager.page.view_report"),
-                 partial(job_report.open_for, str(job.get("id") or "")), warn=warn)
+                 partial(_view_job, str(job.get("id") or "")), warn=warn)
+
+    async def _view_job(job_id: str) -> None:
+        await state["open_on"](needs.Opens("jobs", keys={"job": job_id}))
 
     def _redraw_if_idle() -> None:
         """A games or tables list already on screen shows what the library now holds, but
@@ -1487,6 +1492,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         if view_key := keys.pop(games.ARRIVE_VIEW, None):
             arrive = media_page.arrive_on if opens.view == "media" else games.arrive_on
             await run.io_bound(arrive, library, str(view_key))
+        leave_for(state, opens.view)
         state.update(keys)
         if opens.arriving is not None:
             state["arriving"] = opens.arriving
@@ -1854,6 +1860,14 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         deeplink.sync(state)
 
     @on_page
+    async def show_job(row: dict | None) -> None:
+        """What the grid has selected is what the workbench is about, the same rule
+        every other subject follows."""
+        state["job"] = (row or {}).get("id")
+        await builds.build_job(panel, workbench_title, library, state["job"], state)
+        deeplink.sync(state)
+
+    @on_page
     async def show_extension(row: dict | None) -> None:
         """What the Extensions grid has selected is what the workbench is about, the same
         rule every other subject follows."""
@@ -2038,7 +2052,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             elif view == "logs":
                 logs_page.build(library, state, redraw)
             elif view == "jobs":
-                jobs_page.build(library, state, redraw)
+                state["rerender"] = redraw
+                jobs_page.build(library, state, show_job, redraw)
             elif view == "backups":
                 state["rerender"] = redraw
                 backups_page.build(library, state, show_backup, redraw)
@@ -2272,6 +2287,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             arrival = show_backup({"id": state["backup"]})
         elif state["view"] == "pictures" and state.get("picture"):
             arrival = show_picture({"id": state["picture"]})
+        elif state["view"] == "jobs" and state.get("job"):
+            arrival = show_job({"id": state["job"]})
         elif state["view"] == "extensions" and state.get("extension"):
             arrival = show_extension({"id": state["extension"]})
         elif state["view"] == "discovery" and state.get("entry"):
@@ -2480,6 +2497,8 @@ def _land(state: dict[str, Any]) -> None:
         grid.land_on(backups_page.SCOPE, {"id": str(state["backup"])})
     elif view == "pictures" and state.get("picture"):
         grid.land_on(pictures_page.SCOPE, {"id": str(state["picture"])})
+    elif view == "jobs" and state.get("job"):
+        grid.land_on(jobs_list.SCOPE, {"id": str(state["job"])})
     elif view == "extensions" and state.get("extension"):
         grid.land_on(extensions_page.SCOPE, {"id": str(state["extension"])})
     elif view == "discovery" and state.get("entry"):
@@ -2555,6 +2574,7 @@ def leave_for(state: dict[str, Any], view: str) -> None:
         state["player"] = None
         state["backup"] = None
         state["picture"] = None
+        state["job"] = None
         state["extension"] = None
         state["entry"] = None
         state["ext_row"] = ""

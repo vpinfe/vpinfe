@@ -136,7 +136,7 @@ the documented entry point is a plain 200. Both spellings work.
 | GET | `/api/v1/games/{id}/collections` | The collections holding a game, each `added` (written into it) or `matched` (its rule matched the game), and under `taken_out` every other collection an exclusion keeps it out of. A game the limit cuts is held by none |
 | GET | `/api/v1/library/game_collections` | The same answer for every game a collection holds, in one read. A game no collection holds is not listed |
 | POST | `/api/v1/library/preview` | What a rule would match, storing nothing |
-| GET | `/api/v1/jobs` | Slow work, running first. `?kind=` filters; `?limit=` is how many finished jobs, 20 by default and 500 at most |
+| GET | `/api/v1/jobs` | Slow work, running first. `?kind=` filters; `?limit=` is how many finished jobs, 20 by default and 5000 at most |
 | GET | `/api/v1/jobs/{id}` | One job — state, last progress, outcome, and `result` where the work produced one, and `parts` where it works through named files (`member`, `state` and `pct`, a whole number from 0 to 100). Not on the listing: a result can be a row per game |
 | GET | `/api/v1/library/entries` | The play lens over the whole library |
 | GET | `/api/v1/library/filters` | Every filter axis, with the values this library holds |
@@ -1885,10 +1885,10 @@ rebuild across every game folder, which is why it is under `/library` rather tha
 The job resource exists because the stream isn't the only way in. A client that connected
 late, missed `job.done`, or simply wants to know what is running asks `GET /jobs` or
 `GET /jobs/{id}` — `pct` and `message` hold the last progress reported, so a late reader is
-correct without having seen a single event. Finished jobs are kept in memory since startup,
-up to 500, and a restart empties them, apart from a job that asked to keep its result: that
-one is written to disk when it finishes, the latest 20 stay, and they are available again after a
-restart with `report` true on them. The listing returns the last 20 unless `?limit=` asks
+correct without having seen a single event. Every finished job is written to disk and kept for
+the install's Keep Jobs For (7, 30, 90 or 365 days), so a restart does not empty the list; the
+most recent are held in memory and an older one is read from its file. `report` is true on a
+job whose result is there to open. The listing returns the last 20 unless `?limit=` asks
 for more. `title` names the run where its kind is shared by several operations - a scan, a reload
 from disk and an auto-match are all `library.scan`, which is the lock on rewriting `.info`
 files - and is empty where the kind's own name is enough. A finished job says how it went:
@@ -1897,6 +1897,17 @@ language, for the kinds that have something to count, and `stopped` is true on a
 whose work was stopped part way - `state` stays `done`, `failed`, or `running`. `problems`
 counts the parts of a `done` job that failed, an import's games that could not
 be made among them; a `done` job with `problems` above zero is the one to review.
+
+A job also says what it ran on and what it did. `target` lists the things it ran on, and
+`items`, on `GET /jobs/{id}` only, lists what it did to each: a `type` (game, table,
+device, tool, collection, file or other), `id`, `name`, `link`, a `state` (`done`,
+`needs_you`, `failed` or `skipped`), `note`, `error` as `{text, detail}`, `section`,
+`actions` and `caused_by`. `counts` is how many items ended in each state, `names` every
+name for a client that searches, `source` where it got what it brought in, `started_by` what
+started it (`person`, `schedule`, `startup`, `setting` or `job`, with the `setting` or `job`
+named for the last two) and `extension` the extension that started it, empty for core's
+own. A job with a `needs_you` item is never `done` to a person reading it. An extension's
+older `rows` with an `error` still read as `failed` items.
 
 A job an extension started is shown only to a caller who reaches the tier of the request that
 started it: `GET /jobs` leaves it out and `GET /jobs/{id}` answers `404` for anyone below, and

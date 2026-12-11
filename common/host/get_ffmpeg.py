@@ -144,11 +144,20 @@ def start() -> jobs.Job:
         raise service_errors.UnavailableError(t(NOT_HERE))
 
     def work(job: jobs.Job) -> dict[str, Any]:
+        job.add_target("tool", "FFmpeg", id="ffmpeg")
+        job.source = {"name": chosen.source, "link": f"https://{chosen.source}"}
+
         def said(done: int, total: int) -> None:
             job.progress(done, total, t("tools.get.progress", tool="FFmpeg",
                                         done=size(done), total=size(total)))
 
-        dest = get(said, chosen=chosen)
+        try:
+            dest = get(said, chosen=chosen)
+        except Exception as exc:
+            job.add_item("tool", "FFmpeg", id="ffmpeg", state=jobs.ITEM_FAILED,
+                         error=jobs.failure_of(exc))
+            raise
+        job.add_item("tool", "FFmpeg", id="ffmpeg", note=t("tools.get.ready"))
         from common.capture import adapters
 
         adapters.warm()

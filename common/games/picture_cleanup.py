@@ -88,7 +88,7 @@ def start(config: Any = None) -> bool:
         return {"removed": done["removed"], "size_bytes": done["size_bytes"],
                 "failed": len(done["failed"])}
 
-    jobs.submit(jobs.KIND_PICTURES_CLEAN, work)
+    jobs.submit(jobs.KIND_PICTURES_CLEAN, work, started_by=jobs.BY_SCHEDULE)
     return True
 
 

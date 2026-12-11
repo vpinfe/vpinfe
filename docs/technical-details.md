@@ -164,6 +164,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `update_downloaded_media` | bool | `true` | Once a day, replaces media from VPinMediaDB when it has a newer version. Never touches your own media. |
 | `delete_pictures_older_than` | choice (0, 30, 90, 180, 365) | `0` | Once a day, deletes pictures older than this. Kept pictures stay. |
 | `pictures_kept_per_game` | choice (0, 1, 3, 5, 10) | `0` | Once a day, deletes a game's oldest pictures beyond this many. Kept ones stay. |
+| `keep_jobs_for` | choice (7, 30, 90, 365) | `30` | How far back Jobs reaches. Older jobs are removed. |
 | `ask_where_new_games_go` | bool | `true` | On, adding a game asks which folder it goes to. Off, it goes to the folder marked for them. |
 | `new_games_location` | string |  | One of the library's folders |
 | `download_spreadsheet` | choice (never, daily, weekly, monthly) | `daily` | Downloads the latest copy on this schedule. Matching, game details and new VPS releases all read it. |
