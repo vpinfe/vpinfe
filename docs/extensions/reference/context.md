@@ -333,7 +333,8 @@ of one library at once would race each other into the same folders.
 
 ### `ctx.jobs.submit`
 
-`ctx.jobs.submit(kind, work, *, stoppable=False, keep_result=False) -> Job`.
+`ctx.jobs.submit(kind, work, *, stoppable=False, keep_result=False, title="",
+started_by="person") -> Job`.
 Required: `kind`, `work`.
 
 Runs `work(job)` on its own thread.  The job appears in the Jobs view and on `/api/v1/jobs`.
@@ -346,15 +347,32 @@ Runs `work(job)` on its own thread.  The job appears in the Jobs view and on `/a
 | `job.detail` | A line beside the progress |
 | `job.halt` | A `threading.Event`, set when somebody asks the job to stop.  Look at it between units |
 | `job.stopped` | Set it to True when the work ended early because `halt` was set |
-| `job.problems` | How many parts failed |
+| `job.problems` | How many parts failed.  Left alone, it is the number of failed items |
+| `job.add_target(type, name, *, id="", link="")` | Says what the job ran on.  Several of one type read "12 games" in the Target column |
+| `job.add_item(type, name, *, state="done", id="", link="", note="", error=None, section="", actions=(), caused_by="")` | Says what the job did to one thing.  The panel lists items by state |
+| `job.source` | Set it to `{"name", "link"}` where the work got what it brought in |
 | `job.id` | The id a run answers with as `job_id` |
 
 With `stoppable=True` the job offers a **Stop** link, which calls
-`POST /api/v1/ext/<name>/jobs/<kind>/stop` at the Library tier.  With `keep_result=True` what
-`work` returns is written to disk, the latest 20 with the oldest going first, so the Jobs view
-can open it after the page that started the job has closed, and after a restart too.  A result
+`POST /api/v1/ext/<name>/jobs/<kind>/stop` at the Library tier.  Every job is kept for the install's Keep
+Jobs For, with what `work` returns, so the Jobs view can open it after the page that started
+the job has closed, and after a restart too; `keep_result` changes nothing.  A result
 may list `rows`.  Every row with an `error` is shown under what failed, by its
-`name`, and `error` takes a string or `{text, detail}`.
+`name`, and `error` takes a string or `{text, detail}`.  `rows` is the older form: a job
+that records `add_item` shows those instead, and one that keeps `rows` still shows them as
+failed items.
+
+`title` is what the Jobs page calls the job, in the install's language; empty is the kind.
+`started_by` is `"person"` or `"schedule"`.  `type` in `add_target` and `add_item` is one
+of `game`, `table`, `device`, `tool`, `collection`, `file` or `other`, and `other` needs a
+`link`.  `state` is `done`, `needs_you`, `failed` or `skipped`: a job with a `needs_you` item
+never reads Done.  `note` is a line or a list of short words, `section` groups items within
+a state, `error` is the plain reason or `{text, detail}` with the raw error as `detail`,
+and `caused_by` is the id of the job that led to the item.  `actions` is at most two of
+`{label, link}` or `{label, action, values}`; `action` opens one of the extension's own
+actions, over the row ids in `values["rows"]` where it lists any.  An item with no actions
+opens in its type's page.  An unknown type or state, or more than two actions, raises
+`ValueError`.
 
 A job is shown only to callers who reach the tier of the request that started it, so one a
 Library request starts is not listed for a Remote, and its progress and errors are not streamed

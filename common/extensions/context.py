@@ -1468,13 +1468,17 @@ class ExtensionJobs:
         self._name = name
 
     def submit(self, kind: str, work: Callable[[jobs.Job], object], *,
-               stoppable: bool = False, keep_result: bool = False) -> jobs.Job:
+               stoppable: bool = False, keep_result: bool = False, title: str = "",
+               started_by: str = "person") -> jobs.Job:
         """Run `work` on its own thread. With `stoppable`, the job offers to be stopped
         (core answers that on the extension's write scope): the work looks at
-        `job.halt` between its units and ends early when it is set. With `keep_result`
-        what `work` returns is written to disk, so the Jobs view can open it after the page
-        that started the job has gone; `job.problems` says how many parts did not come
-        across."""
+        `job.halt` between its units and ends early when it is set. `title` is what the
+        Jobs page calls it, in the install's language; empty is the kind. `started_by` is
+        `"person"` or `"schedule"`. The work records what it ran on and did with
+        `job.add_target` and `job.add_item`, and `job.source` says where it got what it
+        brought in. Every job is kept for the install's Keep Jobs For, so `keep_result`
+        changes nothing; a `job.problems` above zero is used instead of the count of failed
+        items."""
         from common.runtime import jobs
 
         mark = reach.current()
@@ -1482,7 +1486,9 @@ class ExtensionJobs:
             f"{self._name}.{str(kind or '').strip()}", reach.carried(work),
             stop_link=f"/api/v1/ext/{self._name}/jobs/{str(kind or '').strip()}/stop"
             if stoppable else "",
-            keep_result=keep_result, extension=self._name,
+            keep_result=keep_result, extension=self._name, title=str(title or ""),
+            started_by=started_by if started_by in (jobs.BY_PERSON, jobs.BY_SCHEDULE)
+            else jobs.BY_PERSON,
             tier=mark.tier if mark is not None else reach.LIBRARY)
 
     def stop(self, kind: str) -> bool:

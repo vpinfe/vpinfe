@@ -22,6 +22,7 @@ from common.failures import why
 from common.games import game_lens, game_repository, tables
 from common.host import launch, launch_state, tools
 from common.i18n import t
+from common.media.media_specs import media_label_map
 from common.runtime import jobs
 from common.timestamps import utc_now_iso
 
@@ -638,11 +639,12 @@ def _go(job: jobs.Job, run: dict[str, Any], kit: session.Kit | None) -> dict[str
         except service_errors.ServiceError as exc:
             _advance(run, _outcome(target, session.Result(
                 session.FAILED, at_once=at_once,
-                reason={"key": session.WOULD_NOT_START, "params": {}, "detail": why(exc)})))
+                reason={"key": session.WOULD_NOT_START, "params": {}, "detail": why(exc)})),
+                job)
             continue
         if not planned["recording"]:
             _advance(run, _outcome(target, session.Result(
-                session.SKIPPED, reason=_why_nothing(planned), at_once=at_once)))
+                session.SKIPPED, reason=_why_nothing(planned), at_once=at_once)), job)
             continue
         if many and _short([planned], planned["recording"], chosen):
             return _pause(run, session.said(PAUSED_SPACE, device=_device_name()), at_once)
@@ -661,7 +663,7 @@ def _go(job: jobs.Job, run: dict[str, Any], kit: session.Kit | None) -> dict[str
             return _pause(run, result.reason, at_once)
         _advance(run, {**_outcome(target, result, time.monotonic() - began,
                                   int(planned["estimate_seconds"])),
-                       "fell_back": bool(planned["fell_back"])})
+                       "fell_back": bool(planned["fell_back"])}, job)
     return _end(run, "done", at_once)
 
 
@@ -670,7 +672,37 @@ def _why_nothing(planned: Mapping[str, Any]) -> dict[str, Any]:
     return dict(left) if left else session.said(session.NOTHING_TO_RECORD)
 
 
-def _advance(run: dict[str, Any], outcome: dict[str, Any]) -> None:
+def _itemise(job: jobs.Job, outcome: Mapping[str, Any]) -> None:
+    """What one game's recording did, as the job's items: a file for each slot placed, kept
+    for review or not recorded, and the game itself where it never started or had nothing
+    to record."""
+    label = game_repository.labelled(str(outcome["game_id"]))
+    kinds = media_label_map()
+    section = str(outcome["name"] or label)
+    job.add_target("game", label, id=str(outcome["game_id"]))
+    for one in outcome["placed"]:
+        job.add_item("file", kinds.get(one["kind"], one["kind"]), section=section)
+    for one in outcome["proposed"]:
+        job.add_item("file", kinds.get(one["kind"], one["kind"]), section=section,
+                     note=t("capture.item.proposed"))
+    for one in outcome["failed"]:
+        said = preflight.words(one["reason"]) if one.get("reason") else ""
+        job.add_item("file", kinds.get(one["kind"], one["kind"]), state=jobs.ITEM_FAILED,
+                     section=section, error={"text": said, "detail": ""})
+    if outcome["placed"] or outcome["proposed"] or outcome["failed"]:
+        return
+    said = preflight.words(outcome["reason"]) if outcome.get("reason") else ""
+    if outcome["state"] == session.FAILED:
+        job.add_item("game", label, id=str(outcome["game_id"]), state=jobs.ITEM_FAILED,
+                     error={"text": said, "detail": str((outcome["reason"] or {}).get(
+                         "detail") or "")})
+    else:
+        job.add_item("game", label, id=str(outcome["game_id"]), state=jobs.ITEM_SKIPPED,
+                     note=said)
+
+
+def _advance(run: dict[str, Any], outcome: dict[str, Any], job: jobs.Job) -> None:
+    _itemise(job, outcome)
     run["outcomes"].append(outcome)
     run["at"] += 1
     if run["at"] < len(run["targets"]):

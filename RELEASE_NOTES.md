@@ -17,6 +17,8 @@
 - **Manager** - Settings > Library > Automatic can delete pictures after a month to a year, and keep the last few per game. Both are off.
 - **Manager** - The Overview says "N pictures from this play" and opens that game's Pictures.
 - **Manager** - Add a DMD folder to a table from its panel.
+- **Manager** - Jobs shows what each job ran on and what it did to each thing. Pick a job to see its panel: how it went, what failed and why, what needs you, and where to open each game, table or device. Needs You is a new outcome, and a job waiting on you counts on the badge.
+- **Core** - A job and an extension's job can say what it ran on and what it did to each thing (`add_target` and `add_item`), and the jobs API carries it.
 - **Manager** - A table bundle's PinMAME data files are placed where PinMAME reads them, and replacing one keeps a copy in Backups.
 - **Manager** - An import's report lists the DMD and music folders it could not settle under Needs Review.
 

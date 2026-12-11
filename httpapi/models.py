@@ -3678,6 +3678,61 @@ class JobLinks(ApiModel):
     stop: str | None = None
 
 
+class JobThing(ApiModel):
+    """Something a job ran on, or did something to. `type` is one of game, table, device,
+    tool, collection, file or other; `id` is the thing's own id where it has one; `link` is
+    a Manager address or an https URL, empty where the type's own page is the answer."""
+
+    type: str
+    id: str = ""
+    name: str
+    link: str = ""
+
+
+class JobItemError(ApiModel):
+    """Why an item failed: `text` in plain words, `detail` the raw error behind it."""
+
+    text: str
+    detail: str = ""
+
+
+class JobAction(ApiModel):
+    """What a person can do about an item: `link` opens a Manager address or an https URL,
+    and `action` opens one of the extension's own actions with `values`."""
+
+    label: str
+    link: str | None = None
+    action: str | None = None
+    values: dict[str, Any] | None = None
+
+
+class JobItem(JobThing):
+    """What a job did to one thing. `state` is done, needs_you, failed or skipped; `note` is
+    a line or a list of short words; `section` groups items within a state; `caused_by` is
+    the id of the job that led to this item."""
+
+    state: str
+    note: str | list[str] = ""
+    error: JobItemError | None = None
+    section: str = ""
+    actions: list[JobAction] = Field(default_factory=list)
+    caused_by: str = ""
+
+
+class JobSource(ApiModel):
+    name: str
+    link: str = ""
+
+
+class JobStartedBy(ApiModel):
+    """What started a job: `by` is person, schedule, startup, setting or job, and `setting`
+    (as "section.key") or `job` (an id) says which for the last two."""
+
+    by: str
+    setting: str | None = None
+    job: str | None = None
+
+
 class JobResource(ApiModel):
     """One run of slow work. `pct` and `message` are the last progress reported, so
     a client that connects late is correct without having seen the events. `error`
@@ -3711,6 +3766,18 @@ class JobResource(ApiModel):
     title: str = ""
     # What each part of the work is doing, for a job a caller watches part by part.
     parts: list[dict[str, Any]] = Field(default_factory=list)
+    # What the job ran on, and how many of its items ended in each state.
+    target: list[JobThing] = Field(default_factory=list)
+    counts: dict[str, int] = Field(default_factory=dict)
+    started_by: JobStartedBy = Field(default_factory=lambda: JobStartedBy(by="person"))
+    # Where it got what it brought in, when it says.
+    source: JobSource | None = None
+    # Every distinct target and item name, for a client that searches.
+    names: list[str] = Field(default_factory=list)
+    # The extension that started it, empty for core's own jobs.
+    extension: str = ""
+    # What it did to each thing. Only the read of one job carries them.
+    items: list[JobItem] | None = None
     links: JobLinks
 
 

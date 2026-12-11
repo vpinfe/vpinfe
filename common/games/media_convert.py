@@ -27,7 +27,14 @@ from common.backups import folder as backup_folder
 from common.backups import media as backup_media
 from common.backups.copies import REASON_CONVERT
 from common.failures import why
-from common.games import convert_preferences, game_lens, info_files, media_ops, media_service
+from common.games import (
+    convert_preferences,
+    game_lens,
+    game_repository,
+    info_files,
+    media_ops,
+    media_service,
+)
 from common.games import media_encode as encode
 from common.games.media_files import SkipError, Target, inside, stamp
 from common.host import frontend_browser, launch_state, tools
@@ -651,14 +658,28 @@ def start(targets: Sequence[Target], raw: Mapping[str, Any] | None = None,
     folder = backup_folder.for_writing() if chosen.keep else None
 
     def work(job: jobs.Job) -> dict[str, Any]:
-        return _convert_all(targets, chosen, devices, folder, job.reporter())
+        return _convert_all(targets, chosen, devices, folder, job.reporter(), job)
 
     return jobs.submit(jobs.KIND_MEDIA_CONVERT, work)
 
 
 def _convert_all(targets: list[Target], chosen: Choices, devices: Sequence[Device],
-                 folder: Path | None, reporter: JobReporter) -> dict[str, Any]:
+                 folder: Path | None, reporter: JobReporter,
+                 job: jobs.Job | None = None) -> dict[str, Any]:
     ffmpeg = Ffmpeg()
+    labels = {one.game_id: game_repository.labelled(one.game_id) for one in targets}
+    if job:
+        for game_id, label in labels.items():
+            job.add_target("game", label, id=game_id)
+
+    def record(target: Target, state: str, reason: str = "",
+               error: dict[str, str] | None = None) -> None:
+        if not job:
+            return
+        job.add_item("file", PurePosixPath(target.path).name, state=state,
+                     section=labels[target.game_id],
+                     note=reason if state == jobs.ITEM_SKIPPED else "", error=error)
+
     converted = renamed = repackaged = kept = 0
     skipped: list[dict[str, str]] = []
     touched: dict[str, Path] = {}
@@ -671,6 +692,8 @@ def _convert_all(targets: list[Target], chosen: Choices, devices: Sequence[Devic
             skipped.extend({"game_id": left.game_id, "path": left.path,
                             "reason": t("error.media_convert.stopped")}
                            for left in targets[index:])
+            for left in targets[index:]:
+                record(left, jobs.ITEM_SKIPPED, t("error.media_convert.stopped"))
             break
         reporter.progress(index, len(targets), t("said.media_convert",
                                                  file=PurePosixPath(target.path).name))
@@ -684,13 +707,17 @@ def _convert_all(targets: list[Target], chosen: Choices, devices: Sequence[Devic
         except (SkipError, service_errors.ServiceError) as exc:
             skipped.append({"game_id": target.game_id, "path": target.path,
                             "reason": why(exc)})
+            record(target, jobs.ITEM_SKIPPED, why(exc))
             continue
-        except Exception:  # noqa: BLE001 - one file is skipped, the rest go on
+        except Exception as exc:  # noqa: BLE001 - one file is skipped, the rest go on
             logger.warning("Converting %s of game %s failed", target.path, target.game_id,
                            exc_info=True)
             skipped.append({"game_id": target.game_id, "path": target.path,
                             "reason": t("error.media_convert.failed")})
+            record(target, jobs.ITEM_FAILED,
+                   error=jobs.failure_of(exc, t("error.media_convert.failed")))
             continue
+        record(target, jobs.ITEM_DONE)
         if item.action == RENAME:
             renamed += 1
         else:

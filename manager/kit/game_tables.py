@@ -10,6 +10,7 @@ import os
 import re
 from typing import Any
 
+from common.games.game_metadata import made_by
 from common.i18n import t
 
 JOIN = " · "
@@ -225,8 +226,7 @@ def year_of(value: Any) -> int | None:
 def made(row: dict[str, Any]) -> str:
     """Who made the game and when: manufacturer then year, blank parts left out. The
     first half of the line under a table's name; `table_name` is the second."""
-    return " ".join(part for part in (str(row.get(key) or "").strip()
-                                      for key in ("manufacturer", "year")) if part)
+    return made_by(row.get("manufacturer"), row.get("year"))
 
 
 def table_name(table: dict[str, Any]) -> str:

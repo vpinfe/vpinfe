@@ -29,6 +29,7 @@ from common.games.game_metadata import (
     default_table,
     first_meta_value,
     game_discovered,
+    game_label,
     game_override,
     game_private,
     game_title,
@@ -195,6 +196,13 @@ def called(game_id: str) -> str:
     """What a person calls the game an id names, or the id where no game has it."""
     game = game_by_id(game_id)
     return game_title(game) if game is not None else game_id
+
+
+def labelled(game_id: str) -> str:
+    """`called` with the maker and year, as a list of finished work names a game, or the id
+    where no game has it."""
+    game = game_by_id(game_id)
+    return game_label(game) if game is not None else game_id
 
 
 def game_folder(game_id: str) -> Path | None:

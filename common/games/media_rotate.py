@@ -21,7 +21,7 @@ from common.backups import folder as backup_folder
 from common.backups import media as backup_media
 from common.capture.geometry import Turn
 from common.failures import why
-from common.games import game_lens, media_ops, media_placement
+from common.games import game_lens, game_repository, media_ops, media_placement
 from common.games.media_files import SkipError, Target, inside, stamp
 from common.host import tools
 from common.i18n import t
@@ -60,14 +60,18 @@ def start(targets: list[Target], turn: str, keep_copies: bool) -> jobs.Job:
     folder = backup_folder.for_writing() if keep_copies else None
 
     def work(job: jobs.Job) -> dict[str, Any]:
-        return _turn_all(targets, _CCW[turn], folder, job.reporter())
+        return _turn_all(targets, _CCW[turn], folder, job.reporter(), job)
 
     return jobs.submit(jobs.KIND_MEDIA_ROTATE, work)
 
 
 def _turn_all(targets: list[Target], ccw: int, folder: Path | None,
-              reporter: JobReporter) -> dict[str, Any]:
+              reporter: JobReporter, job: jobs.Job | None = None) -> dict[str, Any]:
     ffmpeg = _FfmpegOnce()
+    labels = {one.game_id: game_repository.labelled(one.game_id) for one in targets}
+    if job:
+        for game_id, label in labels.items():
+            job.add_target("game", label, id=game_id)
     turned = kept = 0
     skipped: list[dict[str, str]] = []
     touched: dict[str, Path] = {}
@@ -84,7 +88,16 @@ def _turn_all(targets: list[Target], ccw: int, folder: Path | None,
                                exc_info=True)
             skipped.append({"game_id": target.game_id, "path": target.path,
                             "reason": why(exc)})
+            if job:
+                refused = isinstance(exc, SkipError)
+                job.add_item("file", PurePosixPath(target.path).name,
+                             state=jobs.ITEM_SKIPPED if refused else jobs.ITEM_FAILED,
+                             section=labels[target.game_id], note=why(exc) if refused else "",
+                             error=None if refused else jobs.failure_of(exc))
             continue
+        if job:
+            job.add_item("file", PurePosixPath(target.path).name,
+                         section=labels[target.game_id])
         turned += 1
         kept += took
         touched[target.game_id] = game_dir

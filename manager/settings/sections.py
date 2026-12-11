@@ -449,8 +449,7 @@ def _job_line(one: dict[str, Any], state: dict[str, Any]) -> None:
     row = ui.element("div").classes("manager-need")
     if tone != "none":
         row.classes(f"manager-need--{tone}")
-    _opens(row, state, needs.Opens("jobs", keys={"jobs_find": one["what"],
-                                                  "jobs_outcome": ""}))
+    _opens(row, state, needs.Opens("jobs", keys={"job": one["id"]}))
     with row:
         ui.icon(icon).classes("manager-need-icon" + (" manager-need--none" if tone == "none"
                                                       else ""))

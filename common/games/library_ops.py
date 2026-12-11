@@ -211,7 +211,7 @@ def refresh() -> job_registry.Job:
     from common.games.library_refresh import refresh as run_refresh
 
     return start(job_registry.KIND_LIBRARY_SCAN,
-                 lambda job: run_refresh(job.reporter()), t("said.title_refresh"))
+                 lambda job: run_refresh(job.reporter(), job), t("said.title_refresh"))
 
 
 def auto_match(game_ids: Iterable[str]) -> dict[str, int]:
@@ -240,8 +240,10 @@ def auto_match(game_ids: Iterable[str]) -> dict[str, int]:
 
 def recount_vps_state() -> job_registry.Job:
     """Its own job kind: read-only, so it may run beside a scan."""
-    return start(job_registry.KIND_VPS_ROLLUP,
-                 lambda job: library_vps_state.recount(job.reporter()))
+    def work(job: job_registry.Job) -> None:
+        job.detail = job_details.vps_compared(library_vps_state.recount(job.reporter()))
+
+    return start(job_registry.KIND_VPS_ROLLUP, work)
 
 
 def one_info_pass(work: Callable[..., object], title: str = "") -> job_registry.Job:

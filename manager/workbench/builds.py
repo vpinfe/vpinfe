@@ -31,6 +31,7 @@ from manager.library import (
     pictures_page,
 )
 from manager.library import discovery as discovery_page
+from manager.system import job_panel, jobs_list
 from manager.workbench import discovery_rail, leftovers
 from manager.workbench.all_settings import _playing
 from manager.workbench.collection import _note_unsaved, unsaved
@@ -393,6 +394,38 @@ async def _draw_picture(container: ui.column, title: ui.column, library: Library
                                        lambda: build_picture(container, title, library,
                                                              picture_id, state))
         await _rail(context, "picture", state)
+
+
+async def build_job(container: ui.column, title: ui.column, library: Library,
+                    job_id: str | None, state: dict[str, Any] | None = None) -> None:
+    """The panel, for one run of slow work."""
+    state = state if state is not None else {}
+    await _pane_build(container, state,
+                      lambda: _draw_job(container, title, library, job_id, state))
+
+
+async def _draw_job(container: ui.column, title: ui.column, library: Library,
+                    job_id: str | None, state: dict[str, Any]) -> None:
+    if not job_id:
+        _blank(container, title, t("manager.page.job"), t("manager.page.select_job"))
+        return
+    found = await job_panel.read(library, job_id)
+    if found is None:
+        _blank(container, title, t("manager.page.job"), t("manager.page.not_found"))
+        return
+
+    container.clear()
+    title.clear()
+    with container:
+        job = found["job"]
+        _title(title, job_panel.name_of(job),
+               t(f"manager.jobs.outcome.{jobs_list.outcome_of(job)}"))
+        context: dict[str, Any] = {"library": library, "job": job, "extra": found,
+                                   "state": state, "redraws": [], "dock": None}
+        context["rebuild"] = _rebuilds(context, f"job:{job_id}",
+                                       lambda: build_job(container, title, library,
+                                                         job_id, state))
+        await _rail(context, "job", state)
 
 
 async def build_extension_row(container: ui.column, title: ui.column, library: Library,

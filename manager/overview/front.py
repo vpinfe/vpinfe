@@ -153,7 +153,8 @@ def now(state: dict[str, Any], front: dict[str, Any]) -> None:
             with ui.element("div").classes("manager-now-head"):
                 ui.label(t("manager.front.now")).classes("manager-card-title")
                 panel.action(t("manager.front.to_jobs"),
-                             lambda: state["open_on"](needs.Opens(view="jobs")),
+                             lambda one=job: state["open_on"](needs.Opens(
+                                 "jobs", keys={"job": str(one.get("id") or "")})),
                              icon=verbs.GO, inline=True, hint=t("manager.front.jobs_hint"))()
             ui.label(str(job.get("title") or "")
                      or humanize(str(job.get("kind") or "").replace(".", " "))) \

@@ -48,23 +48,24 @@ def caller_tier(request: Request) -> str:
 _STOPS = {job_registry.KIND_MEDIA_CAPTURE: "/api/v1/capture/runs/current/stop"}
 
 
-def resource(job: job_registry.Job, with_result: bool = False) -> dict:
+def resource(job: job_registry.Job, with_result: bool = False,
+             with_items: bool = False) -> dict:
     links = {"self": f"/api/v1/jobs/{job.id}", "events": "/api/v1/events"}
     stop = job.stop_link or _STOPS.get(job.kind, "")
     if job.stoppable and job.state == job_registry.RUNNING and stop:
         links["stop"] = stop
-    return {**job.snapshot(with_result), "links": links}
+    return {**job.snapshot(with_result, with_items), "links": links}
 
 
 @router.get("", summary="Jobs, running first",
             dependencies=[requires(scopes.JOBS_READ)])
 def list_jobs(request: Request,
               kind: str = Query("", description="Filter by job kind"),
-              limit: int = Query(20, ge=1, le=job_registry.HISTORY_LIMIT,
+              limit: int = Query(20, ge=1, le=job_registry.LIST_MAX,
                                  description="How many, running first then newest "
                                              "finished")) -> models.JobList:
     tier = caller_tier(request)
-    found = [job for job in job_registry.recent(job_registry.HISTORY_LIMIT)
+    found = [job for job in job_registry.recent(job_registry.LIST_MAX)
              if readable_at(job, tier) and (not kind or job.kind == kind)]
     return models.JobList.model_validate(
         {"jobs": [resource(job) for job in found[:limit]]})
@@ -82,4 +83,4 @@ def get_job(job_id: str, request: Request) -> models.JobResource:
     job = job_registry.get(job_id)
     if job is None or not readable_at(job, caller_tier(request)):
         raise NotFoundError(t("error.jobs.unknown_job", job_id=(job_id)))
-    return models.JobResource(**resource(job, with_result=True))
+    return models.JobResource(**resource(job, with_result=True, with_items=True))

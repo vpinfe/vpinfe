@@ -14,7 +14,14 @@ from typing import Any
 
 from common import service_errors
 from common.failures import why
-from common.games import derived_tags, game_lens, game_service, info_files, launcher_ops
+from common.games import (
+    derived_tags,
+    game_lens,
+    game_repository,
+    game_service,
+    info_files,
+    launcher_ops,
+)
 from common.games.game_metadata import (
     set_game_favorite,
     set_game_private,
@@ -59,11 +66,20 @@ def start(edits: list[dict[str, Any]]) -> jobs.Job:
         written: list[dict[str, str]] = []
         failed: list[dict[str, str]] = []
         done = 0
+        labels = {game_id: game_repository.labelled(game_id) for game_id in by_game}
+        for game_id, label in labels.items():
+            job.add_target("game", label, id=game_id)
         for game_id, group in by_game.items():
             if shutdown.requested():
                 break
             reporter.progress(done, len(edits), t("said.marks", count=len(edits) - done))
+            broke = len(failed)
             _write_game(game_id, group, written, failed)
+            if len(failed) > broke:
+                job.add_item("game", labels[game_id], id=game_id, state=jobs.ITEM_FAILED,
+                             error=failed[broke].get("reason", ""))
+            else:
+                job.add_item("game", labels[game_id], id=game_id)
             done += len(group)
         return {"rows": len(edits), "written": written, "failed": failed}
 

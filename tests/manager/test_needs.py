@@ -252,14 +252,14 @@ class AReadThatFailedIsSaid(unittest.TestCase):
 class MediaFill(unittest.TestCase):
     def _fill(self, state, problems=0, stopped=False):
         return {"kind": "library.media_fill", "state": state, "problems": problems,
-                "stopped": stopped, "title": "Get media"}
+                "stopped": stopped, "title": "Get media", "id": "fill-1"}
 
     def test_a_fill_that_ended_with_errors_is_a_row_that_opens_that_run(self):
         lib = FakeLibrary(watched={"fill": self._fill(DONE, problems=2)})
         row = needs.collect(lib, {})[0]
         self.assertEqual("fill_errors", row.key)
         self.assertEqual("jobs", row.opens.view)
-        self.assertEqual("Get media", row.opens.keys["jobs_find"])
+        self.assertEqual("fill-1", row.opens.keys["job"])
 
     def test_a_failed_fill_is_one_too(self):
         lib = FakeLibrary(watched={"fill": self._fill(FAILED)})

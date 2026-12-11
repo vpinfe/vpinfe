@@ -8,6 +8,7 @@ asking later.
 
 from __future__ import annotations
 
+import json
 import tempfile
 import threading
 import time
@@ -203,12 +204,15 @@ class RegistryTests(unittest.TestCase):
     def test_an_unknown_id_is_none_rather_than_an_error(self) -> None:
         self.assertIsNone(jobs.get("nope"))
 
-    def test_history_is_bounded_so_a_long_session_does_not_grow(self) -> None:
-        for index in range(jobs.HISTORY_LIMIT + 5):
-            with jobs.track(f"test.kind{index}"):
-                pass
+    def test_results_in_memory_are_bounded_so_a_long_session_does_not_grow(self) -> None:
+        for index in range(jobs.RESULTS_IN_MEMORY + 5):
+            with jobs.track(f"test.kind{index}") as job:
+                job.result = {"n": index}
 
-        self.assertEqual(len(jobs.recent(jobs.HISTORY_LIMIT + 5)), jobs.HISTORY_LIMIT)
+        everything = jobs.recent(jobs.RESULTS_IN_MEMORY + 5)
+        self.assertEqual(len(everything), jobs.RESULTS_IN_MEMORY + 5)
+        self.assertIsNone(everything[-1].result)
+        self.assertEqual(_held(everything[-1].id).result, {"n": 0})
 
     def test_a_listing_is_short_unless_the_whole_history_is_asked_for(self) -> None:
         for index in range(30):
@@ -320,7 +324,7 @@ class JobEndpointTests(unittest.TestCase):
         self.assertEqual(len(self.client.get("/jobs", params={"limit": 500}).json()["jobs"]), 30)
         self.assertEqual(self.client.get("/jobs", params={"limit": 0}).status_code, 422)
         self.assertEqual(self.client.get(
-            "/jobs", params={"limit": jobs.HISTORY_LIMIT + 1}).status_code, 422)
+            "/jobs", params={"limit": jobs.LIST_MAX + 1}).status_code, 422)
 
     def test_a_job_on_the_wire_says_whether_it_stopped_and_what_it_counted(self) -> None:
         with jobs.track(jobs.KIND_TOOL_GET) as job:
@@ -467,23 +471,38 @@ class KeptResultTests(unittest.TestCase):
         self.assertTrue(wire["report"])
         self.assertEqual(wire["problems"], 1)
 
-    def test_a_job_that_did_not_ask_leaves_nothing_behind(self) -> None:
+    def test_a_job_that_did_not_ask_is_kept_all_the_same(self) -> None:
         job = self._run({"games": 3}, keep=False)
 
-        self.assertFalse(self.dir.is_dir() and list(self.dir.glob("*.json")))
-        self.assertFalse(job.snapshot()["report"])
+        self.assertTrue((self.dir / f"{job.id}.json").is_file())
+        self.assertTrue(job.snapshot()["report"])
 
-    def test_a_failed_job_keeps_nothing(self) -> None:
+    def test_a_failed_job_is_kept_and_comes_back_failed(self) -> None:
         def work(_job):
             raise RuntimeError("no")
 
-        job = jobs.submit("probe", work, keep_result=True)
+        job = jobs.submit("probe", work)
         for _ in range(500):
             if job.state != jobs.RUNNING:
                 break
             time.sleep(0.01)
+        self._restart()
 
-        self.assertFalse(job.snapshot()["report"])
+        found = jobs.get(job.id)
+
+        assert found is not None
+        self.assertEqual((found.state, found.error), (jobs.FAILED, "no"))
+        self.assertFalse(found.snapshot()["report"])
+
+    def test_a_result_that_is_not_json_is_left_out_and_the_job_is_kept(self) -> None:
+        job = self._run({"games": {1, 2}})
+        self._restart()
+
+        found = jobs.get(job.id)
+
+        assert found is not None
+        self.assertIsNone(found.result)
+        self.assertEqual(found.state, jobs.DONE)
 
     def test_it_comes_back_after_a_restart_with_its_result(self) -> None:
         job = self._run({"games": 3}, problems=2)
@@ -498,11 +517,31 @@ class KeptResultTests(unittest.TestCase):
         self.assertTrue(found.snapshot()["report"])
         self.assertIn(job.id, [one.id for one in jobs.recent()])
 
-    def test_only_the_latest_are_kept(self) -> None:
-        for number in range(jobs.KEPT_LIMIT + 3):
+    def test_keep_jobs_for_is_the_only_limit(self) -> None:
+        for number in range(30):
             self._run({"n": number})
 
-        self.assertEqual(len(list(self.dir.glob("*.json"))), jobs.KEPT_LIMIT)
+        self.assertEqual(len(list(self.dir.glob("*.json"))), 30)
+
+    def test_a_job_older_than_keep_jobs_for_is_removed_on_load_and_after_a_finish(self) -> None:
+        old = self._run({"games": 1})
+        stale = self.dir / f"{old.id}.json"
+        said = json.loads(stale.read_text(encoding="utf-8"))
+        said["finished_at"] = time.time() - 40 * 86400
+        stale.write_text(json.dumps(said), encoding="utf-8")
+        (self.dir / "notes.txt").write_text("not a job", encoding="utf-8")
+        self._restart()
+
+        self.assertIsNone(jobs.get(old.id))
+        self.assertFalse(stale.exists())
+        self.assertTrue((self.dir / "notes.txt").exists())
+
+        recent = self._run({"games": 2})
+        recent.finished_at = time.time() - 40 * 86400
+        self._run({"games": 3})
+
+        self.assertFalse((self.dir / f"{recent.id}.json").exists())
+        self.assertIsNone(jobs.get(recent.id))
 
     def test_a_file_that_cannot_be_read_does_not_hide_the_others(self) -> None:
         job = self._run({"games": 3})

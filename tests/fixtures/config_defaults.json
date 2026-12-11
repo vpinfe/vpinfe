@@ -205,6 +205,7 @@
     "delete_pictures_older_than": "0",
     "download_spreadsheet": "daily",
     "get_media_for_new_games": "true",
+    "keep_jobs_for": "30",
     "match_new_games": "true",
     "new_games_location": "",
     "pictures_kept_per_game": "0",

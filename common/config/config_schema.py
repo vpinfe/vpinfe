@@ -786,6 +786,14 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             choices=("0", "1", "3", "5", "10"),
             legacy=(),
         ),
+        # Days; a job older than this is removed from the Jobs page and from disk.
+        ConfigOption(
+            "keep_jobs_for",
+            type="choice",
+            default="30",
+            choices=("7", "30", "90", "365"),
+            legacy=(),
+        ),
         ConfigOption(
             "ask_where_new_games_go",
             type="bool",

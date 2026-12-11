@@ -203,6 +203,26 @@ def game_title(game: GameRecord) -> str:
     return reorder_leading_article(raw)
 
 
+def made_by(maker: object, year: object) -> str:
+    """Who made a game and when: maker then year, a blank part left out."""
+    return " ".join(part for part in (str(maker or "").strip(), str(year or "").strip())
+                    if part)
+
+
+def game_label(game: GameRecord) -> str:
+    """A game as a list of finished work names it: "Title (Maker Year)", or the title
+    alone where it has neither."""
+    meta = normalize_meta(getattr(game, "meta_config", {}))
+    table = default_table_entry(meta)
+
+    def said(field: str) -> object:
+        return game_override(meta, field) or game_discovered(meta, field) or table.get(field)
+
+    tail = made_by(said("manufacturer"), said("year"))
+    title = game_title(game)
+    return f"{title} ({tail})" if tail else title
+
+
 def game_tags(game: GameRecord) -> list[str]:
     """The user's own words for a game. A set on the way out: `Tags` is a JSON list and
     nothing has stopped one holding the same word twice."""

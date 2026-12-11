@@ -1,53 +1,28 @@
 """What has run since this install started, one row per job.
 
-Drawn on the Jobs page. The registry keeps it in memory, so a restart starts the list
-again, apart from the jobs that kept their result: those come back with a report to open.
+Drawn on the Jobs page. Every finished job is kept on disk for Keep Jobs For, so a restart
+does not empty the list.
 """
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from common.i18n import t
 from common.runtime import jobs
-from manager.kit import grid, states, when
+from manager.kit import deeplink, grid, states, when
 
 SCOPE = "manager.jobs"
 
-# What the link and a double-click on a row ask the page for: the report of the row's job,
-# on a row that has one. Answered by the listener in `manager/page.py`.
-REPORT_ASKED = "hub_job_report"
-_ASK = "emitEvent('" + REPORT_ASKED + "', params.data.id)"
-OPENS_REPORT: dict[str, Any] = {
-    ":onCellClicked":
-        "params => { const link = params.event && params.event.target.closest("
-        f"'[data-job-report]'); if (link) {{ params.event.preventDefault(); "
-        f"if (params.event.detail < 2) {_ASK}; }} }}",
-    ":onCellDoubleClicked":
-        "params => { const link = params.event && params.event.target.closest("
-        f"'[data-job-report]'); if (!link && params.data && params.data.report) {_ASK}; }}",
-}
-
-# The link follows the line and keeps its place on the row when the line is too long.
-_DETAIL_RENDERER = (
-    "params => {"
-    " const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
-    ".replace(/\"/g, '&quot;');"
-    " const said = esc(params.value == null ? '' : params.value);"
-    " if (!(params.data || {}).report) return said;"
-    " return '<span class=\"manager-cell-detail\"><span title=\"' + said + '\">' + said"
-    " + '</span><a class=\"manager-link\" href=\"#\" data-job-report=\"1\">' + "
-    f"{json.dumps(t('manager.jobs.view_report'))} + '</a></span>'; }}"
-)
-
-LIMIT = jobs.HISTORY_LIMIT
+LIMIT = jobs.LIST_MAX
 
 STOPPED = "stopped"
 # Finished, with parts that failed. A `done` job to the registry, which has
 # three states; to the person reading the list it is a run to open.
 WITH_ERRORS = "with_errors"
-OUTCOMES = (jobs.RUNNING, jobs.DONE, WITH_ERRORS, jobs.FAILED, STOPPED)
+# Finished, with something waiting on the person.
+NEEDS_YOU = "needs_you"
+OUTCOMES = (jobs.RUNNING, jobs.DONE, NEEDS_YOU, WITH_ERRORS, jobs.FAILED, STOPPED)
 
 
 def _outcome(one: str, tone: str, glyph: str = "") -> states.State:
@@ -60,6 +35,7 @@ OUTCOME_STATES = states.Table(
     covers=t("manager.jobs.outcome.help"),
     states=(_outcome(jobs.RUNNING, states.ACCENT),
             _outcome(jobs.DONE, states.PLAIN, states.TICK),
+            _outcome(NEEDS_YOU, states.WARN),
             _outcome(WITH_ERRORS, states.WARN),
             _outcome(jobs.FAILED, states.BAD),
             _outcome(STOPPED, states.QUIET)))
@@ -72,35 +48,45 @@ def _said(field: str) -> dict[str, Any]:
 
 COLUMNS = [
     grid.identifier("what", t("manager.jobs.what"), 230, pinned="left",
-                    help=grid.NO_HELP, **OPENS_REPORT),
+                    help=grid.NO_HELP),
+    grid.column("target", t("manager.jobs.target"), 200,
+                help=t("manager.jobs.target.help")),
     grid.column("started", t("manager.jobs.started"), 190, filter=False,
-                help=t("manager.jobs.started.help"), **_said("started"), **OPENS_REPORT),
+                help=t("manager.jobs.started.help"), **_said("started")),
     grid.column("took", t("manager.jobs.took"), 130, filter=False,
-                help=t("manager.jobs.took.help"), **_said("took"), **OPENS_REPORT),
-    OUTCOME_STATES.column("outcome", t("manager.jobs.outcome"), 140, **OPENS_REPORT),
-    grid.column("detail", t("manager.jobs.detail"), 420,
-                help=grid.NO_HELP,
-                **{":cellRenderer": _DETAIL_RENDERER}, **OPENS_REPORT),
+                help=t("manager.jobs.took.help"), **_said("took")),
+    OUTCOME_STATES.column("outcome", t("manager.jobs.outcome"), 140),
+    grid.column("detail", t("manager.jobs.detail"), 420, help=grid.NO_HELP),
 ]
 
 
+def address(job_id: str) -> str:
+    """The Manager address of one job's panel."""
+    return "/manager?" + deeplink.query({"view": "jobs", "job": job_id})
+
+
 def outcome_of(job: dict[str, Any]) -> str:
+    """The first that holds: running, failed, needs you, stopped, done with errors, done."""
     state = str(job.get("state") or "")
-    if state == jobs.DONE and job.get("stopped"):
+    if state != jobs.DONE:
+        return state
+    if int((job.get("counts") or {}).get(jobs.ITEM_NEEDS_YOU) or 0):
+        return NEEDS_YOU
+    if job.get("stopped"):
         return STOPPED
-    if state == jobs.DONE and int(job.get("problems") or 0):
+    if int(job.get("problems") or 0):
         return WITH_ERRORS
     return state
 
 
 # The outcomes worth going to read, which the rail's Jobs entry counts.
-TO_LOOK_AT = (jobs.FAILED, WITH_ERRORS)
+TO_LOOK_AT = (jobs.FAILED, NEEDS_YOU, WITH_ERRORS)
 # Named in the tooltip up to here, and counted past it.
 NAMED_UP_TO = 3
 
 
 def unseen(found: list[dict[str, Any]], since: float) -> list[dict[str, Any]]:
-    """The jobs that ended Failed or Done with errors after `since`."""
+    """The jobs that ended Failed, Needs You or Done with Errors after `since`."""
     return [job for job in found
             if outcome_of(job) in TO_LOOK_AT and float(job.get("finished_at") or 0) > since]
 
@@ -127,6 +113,20 @@ def what_ran(kind: str) -> str:
     return kind if said == key else said
 
 
+def target_said(job: dict[str, Any]) -> str:
+    """What the job ran on in one cell: the name, or a count of one type, or the first name
+    and how many more."""
+    found = [one for one in job.get("target") or [] if one.get("name")]
+    if not found:
+        return ""
+    if len(found) == 1:
+        return str(found[0]["name"])
+    kinds = {str(one.get("type") or "") for one in found}
+    if len(kinds) == 1:
+        return t(f"manager.jobs.target.type.{kinds.pop()}", count=len(found))
+    return t("manager.jobs.target.and_more", name=found[0]["name"], count=len(found) - 1)
+
+
 def _detail(job: dict[str, Any], outcome: str) -> str:
     """The error for a failure, what it is doing now for a running job, else its counts."""
     field = {jobs.FAILED: "error", jobs.RUNNING: "message"}.get(outcome, "detail")
@@ -141,14 +141,39 @@ def row(job: dict[str, Any], now: float) -> dict[str, Any]:
     return {"id": str(job.get("id") or ""),
             "what": named(job),
             "kind": str(job.get("kind") or ""),
+            "target": target_said(job),
             "started": started, "started_said": when.at_second(started),
             "took": ran, "took_said": when.took(ran) if started else "",
             "outcome": outcome,
-            "report": bool(job.get("report")),
             "detail": _detail(job, outcome)}
 
 
-def rows(found: list[dict[str, Any]], now: float, outcome: str = "") -> list[dict[str, Any]]:
-    """Newest first, narrowed to one outcome where one is asked for."""
-    kept = [row(job, now) for job in found if not outcome or outcome_of(job) == outcome]
+def kinds_present(found: list[dict[str, Any]]) -> dict[str, str]:
+    """The kinds of job in the list, by the words a person knows them by."""
+    said = {str(job.get("kind") or ""): what_ran(str(job.get("kind") or "")) for job in found}
+    return dict(sorted(said.items(), key=lambda one: one[1].casefold()))
+
+
+def matches(job: dict[str, Any], shown: dict[str, Any], find: str) -> bool:
+    """Whether the typed words are in the row's text, or in the name of any thing the job
+    ran on or did something to."""
+    wanted = find.strip().casefold()
+    if not wanted:
+        return True
+    text = [shown["what"], shown["target"], shown["started_said"], shown["took_said"],
+            t(f"manager.jobs.outcome.{shown['outcome']}"), shown["detail"],
+            *(str(name) for name in job.get("names") or [])]
+    return any(wanted in one.casefold() for one in text)
+
+
+def rows(found: list[dict[str, Any]], now: float, outcome: str = "", kind: str = "",
+         find: str = "") -> list[dict[str, Any]]:
+    """Newest first, narrowed to one outcome, one kind and what was typed where asked."""
+    kept = []
+    for job in found:
+        if kind and job.get("kind") != kind:
+            continue
+        shown = row(job, now)
+        if (not outcome or shown["outcome"] == outcome) and matches(job, shown, find):
+            kept.append(shown)
     return sorted(kept, key=lambda one: one["started"], reverse=True)

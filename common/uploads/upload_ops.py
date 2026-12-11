@@ -19,6 +19,7 @@ from typing import IO, Any
 from common import atomic_write, service_errors
 from common.failures import why
 from common.games import (
+    game_repository,
     identity_claims,
     media_browse,
     media_placement,
@@ -705,11 +706,25 @@ def _prepared(upload_id: str, request: dict[str, Any],
                      request.get("info_modes") or {})
 
 
+def _record(job: jobs.Job, plan: ImportPlan, report: Mapping[str, Any]) -> None:
+    """The game the import went into, and each file it placed."""
+    here = Path(str(report["game_dir"])).resolve()
+    game_id = next((found for found, game in game_repository.catalog().items()
+                    if Path(str(game.full_path_game)).resolve() == here), "")
+    label = game_repository.labelled(game_id) if game_id else here.name
+    job.add_target("game", label, id=game_id)
+    for item in plan.items:
+        job.add_item("file", PurePosixPath(item.member or item.destination).name)
+
+
 def _finished(upload_id: str, ready: _Prepared, said: drop_convert.Said | None = None,
-              halted: Callable[[], bool] | None = None) -> dict[str, Any]:
+              halted: Callable[[], bool] | None = None,
+              job: jobs.Job | None = None) -> dict[str, Any]:
     found, plan = ready.found, ready.plan
     report = _run(plan, found.source_path, ready.identities, upload_id, ready.drop, said,
                   halted, ready.info_modes)
+    if job:
+        _record(job, plan, report)
     held = set(_accounted(found))
     written = sorted({one.arcname for item in plan.items for one in item.asset.entries
                       if one.arcname in held})
@@ -746,13 +761,15 @@ def start_import(upload_id: str, request: dict[str, Any],
             job.progress(done, len(parts), PurePosixPath(member).name)
 
         try:
-            return _finished(upload_id, ready, said, job.halt.is_set)
+            return _finished(upload_id, ready, said, job.halt.is_set, job)
         except drop_convert.StoppedError:
             job.stopped = True
             return {"stopped": True}
-        except service_errors.RefusedError as exc:
-            kept = (exc.details or {}).get("replaced_tables")
-            if not kept:
+        except Exception as exc:
+            job.add_item("file", Path(str(ready.found.source_path)).name,
+                         state=jobs.ITEM_FAILED, error=jobs.failure_of(exc))
+            kept = (getattr(exc, "details", None) or {}).get("replaced_tables")
+            if not isinstance(exc, service_errors.RefusedError) or not kept:
                 raise
             return {"failed": True, "error": why(exc), "replaced_tables": kept}
         finally:

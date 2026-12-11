@@ -33,7 +33,7 @@ from common.apps.contract import (
 )
 from common.config import config_schema, path_state
 from common.games import game_repository, launchers, library_folders, tables
-from common.games.table_identity import find_table_by_id
+from common.games.table_identity import find_table_by_id, table_label
 from common.host import bundled_libraries, command_line, hidden_process, launch_state
 from common.i18n import t
 from common.launcher_path import resolve_launcher_path
@@ -684,6 +684,10 @@ def _write_tables(launcher: launchers.Launcher, config: Any, settings: dict[str,
         reporter = job.reporter()
         written: list[str] = []
         failed: list[dict[str, str]] = []
+        games = game_repository.all_games()
+        labels = {one: table_label(games, one) for one in ids}
+        for table_id, label in labels.items():
+            job.add_target("table", label, id=table_id)
         for index, table_id in enumerate(ids):
             if shutdown.requested():
                 break
@@ -698,8 +702,11 @@ def _write_tables(launcher: launchers.Launcher, config: Any, settings: dict[str,
                     logger.warning("Writing settings for table %s failed", table_id,
                                    exc_info=True)
                 failed.append({"table": table_id, "reason": failures.why(exc)})
+                job.add_item("table", labels[table_id], id=table_id, state=jobs.ITEM_FAILED,
+                             error=jobs.failure_of(exc))
             else:
                 written.append(table_id)
+                job.add_item("table", labels[table_id], id=table_id)
         game_repository.touch()
         if orders:
             failed.extend(_order().settle_tables(written))

@@ -347,7 +347,8 @@ class TheAutomaticPage(unittest.TestCase):
 
         self.assertEqual(["refresh_minutes", "match_new_games", "update_game_details",
                           "get_media_for_new_games", "update_downloaded_media",
-                          "delete_pictures_older_than", "pictures_kept_per_game"],
+                          "delete_pictures_older_than", "pictures_kept_per_game",
+                          "keep_jobs_for"],
                          [one["key"] for one in updates["options"]])
 
     def test_the_page_carries_no_last_checked_foot(self) -> None:

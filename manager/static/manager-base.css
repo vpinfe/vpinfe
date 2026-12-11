@@ -1775,6 +1775,16 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
    contrast: it separates, it does not decorate. */
 .manager-member-row:nth-child(even) { background: var(--wash-lift); }
 .manager-member-row:hover { background: var(--surface-hover); }
+/* A record is its name and the lines under it, so where one ends is not clear from the
+   gap alone once a list runs past a few. It reaches half the row gap each way, so the
+   stripes meet. */
+.manager-job-record { margin: -4px -8px; padding: 4px 8px; border-radius: 4px; }
+.manager-job-record--alt { background: var(--grid-stripe); }
+/* A link repeated down a list is quiet until pointed at, so the accent stays on what the
+   person has to act on. */
+.manager-job-record .manager-link.manager-job-quiet { color: var(--ink); }
+.manager-job-record .manager-link.manager-job-help { color: var(--ink-3); font-size: var(--fs-caption); }
+.manager-job-record .manager-link.manager-job-quiet:hover { color: var(--accent); }
 /* A short list whose rows are parted by their own spacing: on one to four rows a stripe
    reads as a selection. Opted into on the list, so the member rows elsewhere keep theirs. */
 .manager-plain-rows .manager-member-row:nth-child(even) { background: transparent; }
@@ -4258,6 +4268,11 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
   color: var(--ink-2); border-style: dashed;
   border-color: var(--quiet-edge);
   background: var(--quiet-wash);
+}
+/* Under way, and nothing wrong. */
+.manager-tier--accent {
+  color: var(--accent); border-color: var(--accent);
+  background: var(--accent-wash);
 }
 /* Broken, not merely absent: what this names stops the table working at all. The one
    red on the panel, so it means exactly that and nothing softer. */

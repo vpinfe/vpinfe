@@ -657,6 +657,12 @@
   "config.automatic.pictures_kept_per_game.choice.10": "10",
   "config.automatic.pictures_kept_per_game.description": "Once a day, deletes a game's oldest pictures beyond this many. Kept ones stay.",
   "config.automatic.pictures_kept_per_game.label": "Pictures Kept per Game",
+  "config.automatic.keep_jobs_for.choice.7": "1 Week",
+  "config.automatic.keep_jobs_for.choice.30": "1 Month",
+  "config.automatic.keep_jobs_for.choice.90": "3 Months",
+  "config.automatic.keep_jobs_for.choice.365": "1 Year",
+  "config.automatic.keep_jobs_for.description": "How far back Jobs reaches. Older jobs are removed.",
+  "config.automatic.keep_jobs_for.label": "Keep Jobs For",
   "config.automatic.update_game_details.description": "When a newer spreadsheet downloads, copies its changes to the title, maker, year, type, themes and guides of your matched games. Your own edits stay.",
   "config.automatic.update_game_details.label": "Update Game Details",
   "config.vpxmobile.chunk_size.description": "Files go across in pieces this size; lower it if sends fail on a weak connection",
@@ -2980,9 +2986,58 @@
   "manager.jobs.started": "Started",
   "manager.jobs.started.help": "When the job began, in your time",
   "manager.jobs.took": "Duration",
+  "manager.job.so_far": "{took} so far",
+  "manager.job.from": "From",
+  "manager.job.details": "Details",
+  "manager.job.more": "and {count:n} more",
+  "manager.job.state.needs_you": "Needs You",
+  "manager.job.state.failed": "Failed",
+  "manager.job.state.done": "Done",
+  "manager.job.state.skipped": "Skipped",
+  "manager.job.title": "{job} · {target}",
+  "manager.job.group": "{heading} ({count:n})",
+  "manager.job.filled": "Missing media filled in automatically: {count:n} added",
+  "manager.job.started.auto": "{at}, automatically",
+  "manager.job.started.schedule": "{at}, automatically, on its schedule",
+  "manager.job.started.startup": "{at}, when VPinFE started",
+  "manager.job.started.setting": "{at}, automatically, because {setting} is on",
+  "manager.job.started.job": "{at}, automatically, after {job}",
   "manager.jobs.took.help": "How long it ran, or how long so far while it is running",
-  "manager.jobs.view_report": "View Report",
-  "manager.jobs.what": "What ran",
+  "manager.jobs.what": "Job",
+  "manager.jobs.all_kinds": "All jobs",
+  "manager.jobs.target": "Target",
+  "manager.jobs.target.help": "What the job ran on",
+  "manager.jobs.target.and_more": "{name} and {count:n} more",
+  "manager.jobs.target.type.game": {
+    "one": "1 game",
+    "other": "{count:n} games"
+  },
+  "manager.jobs.target.type.table": {
+    "one": "1 table",
+    "other": "{count:n} tables"
+  },
+  "manager.jobs.target.type.device": {
+    "one": "1 device",
+    "other": "{count:n} devices"
+  },
+  "manager.jobs.target.type.tool": {
+    "one": "1 tool",
+    "other": "{count:n} tools"
+  },
+  "manager.jobs.target.type.collection": {
+    "one": "1 collection",
+    "other": "{count:n} collections"
+  },
+  "manager.jobs.target.type.file": {
+    "one": "1 file",
+    "other": "{count:n} files"
+  },
+  "manager.jobs.target.type.other": {
+    "one": "1 item",
+    "other": "{count:n} items"
+  },
+  "manager.jobs.outcome.needs_you": "Needs You",
+  "manager.jobs.outcome.needs_you.help": "finished, with something waiting on you",
   "manager.launchers.add": "{app}…",
   "manager.launchers.copy_usage": "Also copy which tables use it",
   "manager.launchers.copy_note": "It arrives with the same name. If its program is somewhere else there, change it on that device.",
@@ -3480,6 +3535,8 @@
   "manager.page.select_backup": "Select a backup",
   "manager.page.picture": "Picture",
   "manager.page.select_picture": "Select a picture",
+  "manager.page.job": "Job",
+  "manager.page.select_job": "Select a job",
   "manager.page.select_entry": "Select a game",
   "manager.page.select_device": "Select a device",
   "manager.page.select_game": "Select a game",
@@ -7215,6 +7272,10 @@
     "one": "{count:n} game, {new:n} new, {matched:n} matched",
     "other": "{count:n} games, {new:n} new, {matched:n} matched"
   },
+  "said.job_vps_compared": {
+    "one": "{count:n} game, {matched:n} matched to VPS",
+    "other": "{count:n} games, {matched:n} matched to VPS"
+  },
   "said.job_recorded": "Recorded {done:n} of {total:n}",
   "said.job_scan_found": "{found:n} found, {missing:n} not found",
   "said.job_tool_version": "Version {version}",
@@ -7867,5 +7928,20 @@
   "manager.workbench.reset_launcher": "the launcher's value",
   "manager.workbench.reset_game": "the game's value",
   "manager.workbench.reset_table": "the table's value",
-  "manager.workbench.reset_author": "Reset to the author's setting"
+  "manager.workbench.reset_author": "Reset to the author's setting",
+  "backups.move.left": "Already in the new folder, left where it is",
+  "capture.item.proposed": "Kept for your review",
+  "device.send.files": {
+    "one": "1 file",
+    "other": "{count:n} files"
+  },
+  "device.send.sent": "Sent",
+  "media_fill.action.open_media": "Open in Media",
+  "media_fill.section.added": "Added",
+  "media_fill.section.nothing_found": "Nothing found",
+  "media_fill.source": "VPinMediaDB",
+  "media_update.failed": "Could not replace {kinds}",
+  "scan.section.gone": "Gone",
+  "scan.section.new": "New",
+  "tools.get.ready": "Ready to use"
 }

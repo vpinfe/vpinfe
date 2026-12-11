@@ -327,7 +327,7 @@ def marks(seconds: float = 0.0) -> list[dict[str, Any]]:
     cutoff = time.time() - seconds if seconds else 0.0
     found = [{"at": one.started_at, "kind": "job", "name": one.kind,
               **({"title": one.title} if one.title else {})}
-             for one in jobs.recent(jobs.HISTORY_LIMIT) if one.started_at >= cutoff]
+             for one in jobs.recent(jobs.LIST_MAX) if one.started_at >= cutoff]
     with _launch_lock:
         found += [dict(one) for one in _launches if one["at"] >= cutoff]
     return sorted(found, key=lambda one: one["at"])
