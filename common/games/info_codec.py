@@ -56,6 +56,11 @@ ORIGIN_KEY = "origin"
 VPS_FILE_ID_KEY = "vps_file_id"
 SOURCE_KEY = "source"
 
+# A one-table game's file shows the table's marks in `User`, so what the game itself holds
+# goes in `vpinfe.game`, and the table's own go on its manifest line as `own`.
+GAME_KEY = "game"
+OWN_KEY = "own"
+
 # What the game's manifest keeps of a table that has a file of its own.
 SLIM_KEYS = (TABLE_ID_KEY, TABLE_FILENAME_KEY, "hidden", ABSENT_SINCE_KEY)
 
@@ -101,8 +106,11 @@ def decode(data: dict[str, Any]) -> dict[str, Any]:
     user = record.get("User")
     if isinstance(user, dict):
         record["User"] = _user_in(user, vpinfe, older=returning)
+    shown = vpinfe.pop(GAME_KEY, None)
     for entry in record[TABLES_KEY].values():
         _table_user_in(entry)
+    if len(record[TABLES_KEY]) == 1 and not returning:
+        _one_table_in(record, next(iter(record[TABLES_KEY].values())), shown)
     return record
 
 
@@ -117,7 +125,10 @@ def encode(record: dict[str, Any], slim: Iterable[str] = ()) -> dict[str, Any]:
     vpinfe = dict(out.get("vpinfe") or {})
     vpinfe["schema"] = SCHEMA
 
+    marks = _sole_marks(record.get(TABLES_KEY), frozenset(slim))
     user = out.get("User")
+    if marks is not None:
+        user, vpinfe[GAME_KEY] = _shown_user(user if isinstance(user, dict) else {}, marks)
     if isinstance(user, dict):
         out["User"] = _user_out(user, vpinfe)
     vpinfe.pop("run_time_seconds", None)
@@ -126,7 +137,7 @@ def encode(record: dict[str, Any], slim: Iterable[str] = ()) -> dict[str, Any]:
     guides = [_guide_out(one) for one in _listed(record.get(GUIDES_KEY))]
     guides += [one for one in files if _group_of(one[FILE_KEY]) == GUIDES_KEY]
     vpinfe[MANIFEST_KEY] = {
-        TABLES_KEY: _tables_out(record.get(TABLES_KEY), frozenset(slim)),
+        TABLES_KEY: _tables_out(record.get(TABLES_KEY), frozenset(slim), marks is not None),
         MEDIA_KEY: [one for one in files if _group_of(one[FILE_KEY]) == MEDIA_KEY],
         ASSETS_KEY: [one for one in files if _group_of(one[FILE_KEY]) == ASSETS_KEY],
         GUIDES_KEY: guides,
@@ -186,14 +197,15 @@ def _tables_in(listed: object) -> dict[str, dict[str, Any]]:
     return tables
 
 
-def _tables_out(tables: object, slim: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+def _tables_out(tables: object, slim: frozenset[str] = frozenset(),
+                own: bool = False) -> list[dict[str, Any]]:
     listed = []
     for entry in rekey_by_id(tables if isinstance(tables, dict) else None).values():
         if not isinstance(entry, dict):
             continue
         if str(entry.get(TABLE_FILENAME_KEY) or "").lower() in slim:
             entry = {k: v for k, v in entry.items() if k in SLIM_KEYS}
-        out = dict(_table_user_out(entry))
+        out = dict(_table_user_out(entry, own))
         if TABLE_FILENAME_KEY in out:
             out = {FILE_KEY: out.pop(TABLE_FILENAME_KEY), **out}
         listed.append(out)
@@ -318,14 +330,104 @@ def _user_out(user: dict[str, Any], vpinfe: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _dict_of(value: object) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _tag_list(value: object) -> list[str]:
+    return [str(one) for one in value if str(one).strip()] if isinstance(value, list) else []
+
+
 def _table_user_in(entry: dict[str, Any]) -> None:
     user = entry.get("user")
     if isinstance(user, dict) and "rating" in user:
         entry["user"] = {**user, "rating": half_stars(user["rating"])}
+    chosen = entry.pop(OWN_KEY, None)
+    if not isinstance(chosen, dict):
+        return
+    kept = _dict_of(entry.get("user"))
+    held = {k: v for k, v in kept.items() if k not in ("rating", "tags")}
+    if half_stars(chosen.get("rating")):
+        held["rating"] = half_stars(chosen["rating"])
+    if _tag_list(chosen.get("tags")):
+        held["tags"] = _tag_list(chosen["tags"])
+    if held:
+        entry["user"] = held
+    else:
+        entry.pop("user", None)
 
 
-def _table_user_out(entry: dict[str, Any]) -> dict[str, Any]:
+def _table_user_out(entry: dict[str, Any], own: bool = False) -> dict[str, Any]:
     user = entry.get("user")
+    if own and isinstance(user, dict):
+        chosen: dict[str, Any] = {}
+        if half_stars(user.get("rating")):
+            chosen["rating"] = half_stars(user["rating"])
+        if _tag_list(user.get("tags")):
+            chosen["tags"] = _tag_list(user["tags"])
+        rest = {k: v for k, v in user.items() if k not in ("rating", "tags")}
+        out = {k: v for k, v in entry.items() if k != "user"}
+        if rest:
+            out["user"] = rest
+        return {**out, OWN_KEY: chosen} if chosen else out
     if isinstance(user, dict) and "rating" in user:
         return {**entry, "user": {**user, "rating": half_stars(user["rating"])}}
     return entry
+
+
+def _sole_marks(tables: object, slim: frozenset[str]) -> tuple[int, list[str]] | None:
+    """The marks of a game's only table, when the game's file is the table's too and the
+    table has some of its own."""
+    if not isinstance(tables, dict) or len(tables) != 1:
+        return None
+    entry = next(iter(tables.values()))
+    if not isinstance(entry, dict) or str(entry.get(TABLE_FILENAME_KEY) or "").lower() in slim:
+        return None
+    user = _dict_of(entry.get("user"))
+    rating, tags = half_stars(user.get("rating")), _tag_list(user.get("tags"))
+    return (rating, tags) if rating or tags else None
+
+
+def _shown_user(user: dict[str, Any],
+                marks: tuple[int, list[str]]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """`User` as the one file shows it, and what the game itself holds."""
+    rating, tags = marks
+    game_tags = _tag_list(user.get("Tags"))
+    game: dict[str, Any] = {"rating": half_stars(user.get("Rating")), "tags": game_tags}
+    shown = {**user, "Rating": rating or game["rating"],
+             "Tags": list(dict.fromkeys([*game_tags, *tags]))}
+    return shown, game
+
+
+def _one_table_in(record: dict[str, Any], entry: dict[str, Any], shown: object) -> None:
+    """Undo `_shown_user`, taking in what another program changed in the shown values.
+
+    A tag it added is the game's, a tag it removed comes off whichever level held it, and
+    a new rating replaces the table's own where there is one, else the game's.
+    """
+    user = record.get("User")
+    if not isinstance(shown, dict) or not isinstance(user, dict):
+        return
+    held = dict(_dict_of(entry.get("user")))
+    own_rating, own_tags = half_stars(held.get("rating")), _tag_list(held.get("tags"))
+    game_rating, game_tags = half_stars(shown.get("rating")), _tag_list(shown.get("tags"))
+    if "Rating" in user and user["Rating"] != (own_rating or game_rating):
+        if own_rating:
+            own_rating = user["Rating"]
+        else:
+            game_rating = user["Rating"]
+    if isinstance(user.get("Tags"), list):
+        seen = _tag_list(user["Tags"])
+        added = [tag for tag in seen if tag not in game_tags and tag not in own_tags]
+        game_tags = [tag for tag in game_tags if tag in seen] + added
+        own_tags = [tag for tag in own_tags if tag in seen]
+    user["Rating"], user["Tags"] = game_rating, game_tags
+    for key, value in (("rating", own_rating), ("tags", own_tags)):
+        if value:
+            held[key] = value
+        else:
+            held.pop(key, None)
+    if held:
+        entry["user"] = held
+    else:
+        entry.pop("user", None)

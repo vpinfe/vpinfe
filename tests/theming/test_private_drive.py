@@ -162,7 +162,7 @@ class PrivateDrive(unittest.TestCase):
         self.assertEqual(set(self.seen["before"].values()), {None})
 
     def test_the_panel_says_what_private_means_under_the_switch(self) -> None:
-        self.assertEqual(self.seen["line"], "Never sent to VPinPlay or any community service")
+        self.assertEqual(self.seen["line"], "Kept on this device only")
 
     def test_the_panel_switch_writes_the_game_s_info(self) -> None:
         self.assertEqual(self.seen["panel_one"],
@@ -174,7 +174,7 @@ class PrivateDrive(unittest.TestCase):
         label, classes, tip = chips["alpha"]
         self.assertEqual(label, "Private")
         self.assertIn("manager-state--quiet", classes)
-        self.assertEqual(tip, "Private - Never sent to VPinPlay or any community service")
+        self.assertEqual(tip, "Private - Kept on this device only")
         self.assertEqual(self.seen["header"], "Community")
 
     def test_the_funnel_filters_to_the_private_games(self) -> None:

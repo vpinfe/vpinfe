@@ -21,6 +21,7 @@
 - **Manager** - An import's report lists the DMD and music folders it could not settle under Needs Review.
 
 #### Improved
+- **Manager** - Every table has its own rating and tags, whether its game has one table or several, and adding or removing a table moves nothing. A table you have not rated shows the game's rating, and the game's tags show beside the table's own.
 - **Manager** - A PUP pack or music added as a folder keeps its folder, so it plays.
 - **Manager** - New score view pictures and videos are named (ScoreView), as Visual Pinball's own frontend names that screen. Files named (DMD) still show.
 - **Manager** - Rebuilding metadata skips a table whose .info can't be saved, carries on, and lists it at the end. (#142)
