@@ -110,6 +110,69 @@ class TheFileLine(unittest.TestCase):
     def test_it_is_blank_where_the_name_is_already_the_file(self) -> None:
         self.assertEqual(game_tables.file_line(_table(), "Sample Game"), "")
 
+    def test_it_ignores_quotes_around_the_game_s_name(self) -> None:
+        table = _table(filename="'300' loserman76 (1) - VPF_13236.vpx", version="1.0")
+
+        self.assertEqual(game_tables.file_line(table, "'300'"), "loserman76 (1) - VPF_13236.vpx")
+
+    def test_it_ignores_a_the_at_either_end_of_either_name(self) -> None:
+        for name in ("Addams Family, The (Bally 1992) v1.2.vpx",
+                     "The Addams Family (Bally 1992) v1.2.vpx"):
+            for game in ("The Addams Family", "Addams Family, The", "Addams Family"):
+                with self.subTest(name=name, game=game):
+                    self.assertEqual(
+                        game_tables.file_line(_table(filename=name, version="1.2"), game),
+                        "v1.2.vpx")
+
+    def test_it_drops_the_maker_and_year_after_the_name(self) -> None:
+        table = _table(filename="TNG (Williams 1993)12.vpx", version="1.0")
+
+        self.assertEqual(game_tables.file_line(table, "TNG"), "12.vpx")
+
+    def test_a_game_named_with_its_maker_and_year_leaves_no_bracket_behind(self) -> None:
+        table = _table(filename="Taxi (Williams 1988) v1.vpx", version="1.0")
+
+        self.assertEqual(game_tables.file_line(table, "Taxi (Williams 1988)"), "v1.vpx")
+
+    def test_it_keeps_the_whole_name_where_nothing_would_be_left(self) -> None:
+        table = _table(filename="Taxi (Williams 1988).vpx", version="1.0")
+
+        self.assertEqual(game_tables.file_line(table, "Taxi"), "Taxi (Williams 1988).vpx")
+
+    def test_a_game_name_inside_a_longer_word_is_not_the_game(self) -> None:
+        table = _table(filename="Theatre of Magic v2.vpx", version="1.0")
+
+        self.assertEqual(game_tables.file_line(table, "Theat"), "Theatre of Magic v2.vpx")
+
+
+class TheRowName(unittest.TestCase):
+    def test_a_version_and_authors_read_in_words(self) -> None:
+        table = _table(version="1.4", authors=["Knorr", "Clark Kent"])
+
+        self.assertEqual(game_tables.row_name(table, "Sample Game"),
+                         "Version 1.4 by Knorr, Clark Kent")
+
+    def test_a_version_alone_and_authors_alone_read_in_words(self) -> None:
+        self.assertEqual(game_tables.row_name(_table(version="1.0"), "Sample Game"),
+                         "Version 1.0")
+        self.assertEqual(game_tables.row_name(_table(authors=["Knorr"]), "Sample Game"),
+                         "By Knorr")
+
+    def test_a_version_already_starting_v_loses_it(self) -> None:
+        self.assertEqual(game_tables.row_name(_table(version="v2.1"), "Sample Game"),
+                         "Version 2.1")
+        self.assertEqual(game_tables.row_name(_table(version="vintage"), "Sample Game"),
+                         "Version vintage")
+
+    def test_a_matched_release_names_it(self) -> None:
+        table = _table(version="1.0", source=_matched())
+
+        self.assertEqual(game_tables.row_name(table, "Sample Game"),
+                         "Version 1.3 by Burger, DaRdog")
+
+    def test_a_table_with_neither_is_named_by_its_file_without_the_game(self) -> None:
+        self.assertEqual(game_tables.row_name(_table(), "Sample Game"), "1.0.vpx")
+
 
 class TheDefaultList(unittest.TestCase):
     def _rows(self, **marks: Any) -> list[dict[str, Any]]:
@@ -122,10 +185,12 @@ class TheDefaultList(unittest.TestCase):
         self.assertFalse(game_tables.is_locked(
             self._rows(a={"default_kind": game_tables.DERIVED})))
 
-    def test_automatic_names_the_table_it_plays(self) -> None:
-        rows = self._rows(b={"automatic": True})
-
-        self.assertEqual((game_tables.automatic_table(rows) or {}).get("id"), "b")
+    def test_automatic_plays_the_default_nobody_chose(self) -> None:
+        self.assertTrue(game_tables.plays_as_newest(
+            {"default": True, "default_kind": game_tables.DERIVED}))
+        self.assertFalse(game_tables.plays_as_newest(
+            {"default": True, "default_kind": game_tables.CHOSEN}))
+        self.assertFalse(game_tables.plays_as_newest({"default_kind": game_tables.DERIVED}))
 
     def test_a_locked_table_that_cannot_be_played_is_what_the_default_fell_from(self) -> None:
         rows = self._rows(a={"default_kind": game_tables.DERIVED},

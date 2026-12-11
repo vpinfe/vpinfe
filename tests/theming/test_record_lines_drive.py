@@ -171,9 +171,12 @@ class RecordLinesDrive(unittest.TestCase):
         self.assertEqual("", side)
 
     def test_a_long_filename_keeps_its_end_and_loses_its_front(self) -> None:
-        for place in ("cut_grid", "cut_tag", "cut_game", "cut_collection"):
+        for place in ("cut_grid", "cut_tag", "cut_collection"):
             with self.subTest(place=place):
                 self.assertEqual([True, True, LONG % "lw"], self.seen[place])
+
+    def test_a_games_own_panel_drops_the_game_s_name_from_a_long_filename(self) -> None:
+        self.assertEqual([True, True, LONG.split(") ", 1)[1] % "lw"], self.seen["cut_game"])
 
     def test_a_game_with_no_maker_shows_its_year_alone(self) -> None:
         self.assertEqual("1993", self.seen["header"])

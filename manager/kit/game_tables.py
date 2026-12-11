@@ -443,9 +443,9 @@ def is_locked(tables: list[dict[str, Any]]) -> bool:
                for row in tables)
 
 
-def automatic_table(tables: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The table the game plays with no choice recorded."""
-    return next((row for row in tables if row.get("automatic")), None)
+def plays_as_newest(table: dict[str, Any]) -> bool:
+    """Whether Automatic plays this table: it is the default and nobody chose it."""
+    return bool(table.get("default")) and (table.get("default_kind") or "") != CHOSEN
 
 
 def fell_from(tables: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -453,18 +453,66 @@ def fell_from(tables: list[dict[str, Any]]) -> dict[str, Any] | None:
     return next((row for row in tables if row.get("locked") and not row.get("default")), None)
 
 
+_THE = "the"
+# "(Williams 1993)": a maker and a year in brackets, the way a table's file names them.
+_MAKER_YEAR = re.compile(r"[\(\[][^()\[\]]*?(?<!\d)\d{4}(?!\d)[^()\[\]]*[\)\]]")
+_SEPARATORS = " -\u2013_\u00b7,.:'\"\u2018\u2019\u201c\u201d"
+
+
+def _without_game(name: str, game: str) -> str:
+    """`name` without the game's own name and the "(Maker Year)" after it, or `name`
+    whole where it does not begin with the game or nothing would be left.
+
+    The game is compared by its letters and digits alone, so quotes, punctuation, case and
+    a "The" at either end of either name do not count. The extension stays on what is left.
+    """
+    extension = os.path.splitext(name)[1]
+    stem = name[:len(name) - len(extension)] if extension else name
+    words = list(_WORD.finditer(stem))
+    wanted = [word.casefold() for word in _WORD.findall(game)]
+    if wanted and wanted[0] == _THE:
+        wanted = wanted[1:]
+    if wanted and wanted[-1] == _THE:
+        wanted = wanted[:-1]
+    key = "".join(wanted)
+    first = 1 if words and words[0].group().casefold() == _THE else 0
+    spelled, used = "", first
+    while key and used < len(words) and len(spelled) < len(key):
+        spelled += words[used].group().casefold()
+        if not key.startswith(spelled):
+            return name
+        used += 1
+    if not key or spelled != key:
+        return name
+    end = words[used - 1].end()
+    if used < len(words) and words[used].group().casefold() == _THE \
+            and "," in stem[end:words[used].start()]:
+        end = words[used].end()
+    rest = stem[end:].lstrip(_SEPARATORS + ")]")
+    found = _MAKER_YEAR.match(rest)
+    if found:
+        rest = rest[found.end():].lstrip(_SEPARATORS)
+    return rest + extension if rest else name
+
+
 def file_line(table: dict[str, Any], game: str) -> str:
-    """The file's name under the table's, without the game's own name where it begins
-    with it, and "" where the table is named by its file already."""
-    if names_a_file(table):
-        return ""
-    name = _file_of(table)
-    game = game.strip()
-    if game and name[:len(game)].casefold() == game.casefold():
-        rest = name[len(game):].lstrip(" -–_·")
-        if os.path.splitext(rest)[0]:
-            return rest
-    return name
+    """The file's name under the table's, without the game's own name, and "" where the
+    table is named by its file already."""
+    return "" if names_a_file(table) else _without_game(_file_of(table), game)
+
+
+def row_name(table: dict[str, Any], game: str) -> str:
+    """What a row of the game's Tables names the table: its version and authors in words,
+    else its file without the game's name. The whole file name stays the row's tooltip."""
+    version, authors = named_version_and_authors(table)
+    version = re.sub(r"^[vV](?=\d)", "", version)
+    if version and authors:
+        return t("manager.workbench.table_version_by", version=version, authors=authors)
+    if version:
+        return t("manager.workbench.table_version", version=version)
+    if authors:
+        return t("manager.workbench.table_by", authors=authors)
+    return _without_game(_file_of(table), game)
 
 
 def locked_said(game: str, table: dict[str, Any]) -> str:

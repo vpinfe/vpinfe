@@ -303,14 +303,15 @@ class OncePerPanel(unittest.IsolatedAsyncioTestCase):
         with patch("manager.kit.offload.run.io_bound", new=_now), \
                 patch_workbench("_findings",
                              new=AsyncMock(return_value=[("finding", "alert")])), \
-                patch_workbench("_game_entries",
-                             return_value=[("fact", "value")]) as entries, \
+                patch_workbench("_game_entries", return_value=[("fact", "value")]), \
+                patch_workbench("_game_marks", return_value=[]), \
+                patch_workbench("_game_frontend", return_value=[]) as frontend, \
                 patch_workbench("_rows", new=rows), \
                 patch_workbench("_tables_block"), \
                 patch_workbench("ui"), _PAGE:
             await game_table._game_block(context)
-        self.dof_state = entries.call_args.args[-1]
-        return list(rows.call_args.args[1])
+        self.dof_state = frontend.call_args.args[-1]
+        return list(rows.call_args_list[0].args[1])
 
     async def test_a_game_leads_with_its_tables_findings(self) -> None:
         self.assertEqual(await self._drawn(lens=""), [("finding", "alert"), ("fact", "value")])

@@ -12,7 +12,6 @@ from common.failures import why
 from common.i18n import t
 from manager.kit import game_tables
 from manager.kit.on_page import on_page
-from manager.workbench.core import _said_file, _said_name
 
 
 def _radio(on: bool, hint: str, act: Callable[[], Any] | None = None) -> None:
@@ -44,27 +43,18 @@ def table_choice(context: dict[str, Any], table: dict[str, Any]) -> None:
         _radio(False, t("manager.workbench.make_default"), partial(_lock_to, context, table))
 
 
-def automatic_choice(context: dict[str, Any], tables: list[dict[str, Any]]) -> None:
-    """Automatic as the first choice, and the table it plays, so the way back says where
-    it lands before it is taken."""
-    target = game_tables.automatic_table(tables)
-    on = not game_tables.is_locked(tables)
+def automatic_choice(context: dict[str, Any]) -> None:
+    """Automatic as the first choice, with what it does beside it."""
+    tables = context["tables"]
     game = str(context["game"].get("name") or "")
-    with ui.row().classes("items-start gap-2 w-full no-wrap manager-member-row"):
-        if on:
+    with ui.row().classes("items-center gap-2 w-full no-wrap manager-member-row"):
+        if not game_tables.is_locked(tables):
             _radio(True, t("manager.workbench.automatic_on"))
         else:
             _radio(False, t("manager.workbench.automatic_off"),
                    lambda: _use_automatic(context, game))
-        with ui.column().classes("gap-0 grow min-w-0"):
-            ui.label(t("manager.game_tables.automatic")).classes("manager-member-name")
-            ui.label(t("manager.workbench.default_recent")).classes("manager-member-table")
-            if target is not None:
-                with ui.column().classes("gap-0 w-full min-w-0 manager-default-target"):
-                    _said_name(target, game_tables.table_name(target)) \
-                        .classes("manager-member-name min-w-0")
-                    if line := game_tables.file_line(target, game):
-                        _said_file(line, str(target.get("filename") or ""))
+        ui.label(t("manager.game_tables.automatic")).classes("manager-member-name")
+        ui.label(t("manager.workbench.default_recent")).classes("manager-cell-quiet")
 
 
 def fell_note(tables: list[dict[str, Any]]) -> None:

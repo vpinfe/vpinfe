@@ -117,14 +117,14 @@ async def _game_block(context: dict[str, Any]) -> None:
     lights = install_identity.FRONTEND in (library.discovery().get("features") or ())
     dof_state = await dof.event_state(library) if lights else None
     with ui.column().classes("gap-0 manager-form"):
-        _rows(ui, findings + _game_entries(context, found, differs, held, links, copies,
-                                           dof_state))
+        _rows(ui, findings + _game_entries(context, found, differs, held, links, copies))
         # The facts above sit inside `.manager-facts`' side padding; this block is drawn
         # outside that grid and needs the same edge.
         with ui.column().classes("gap-0 w-full px-3"):
             # A region: hiding a table changes which one plays, and the list says so.
             context["tables_list"] = panel.region(partial(_tables_block, context))
             context["tables_list"]()
+        _rows(ui, _game_marks(context) + _game_frontend(context, dof_state))
         ext_groups.fill(context, "details", "game")
 
 
@@ -343,8 +343,7 @@ def release_match_gap(entry: str, bound: str, held: bool,
 def _game_entries(context: dict[str, Any], entry: dict[str, Any],
                   differs: list[dict[str, Any]], held: bool,
                   links: Sequence[dict[str, Any]] = (),
-                  copies: list[dict[str, Any]] | None = None,
-                  dof_state: dict[str, Any] | None = None) -> list[tuple[Any, Any]]:
+                  copies: list[dict[str, Any]] | None = None) -> list[tuple[Any, Any]]:
     game = context["game"]
     folder = str(game.get("folder") or "")
     found = game.get("discovered") or {}
@@ -409,7 +408,7 @@ def _game_entries(context: dict[str, Any], entry: dict[str, Any],
         entries.append(backup_rows.entry(
             context["library"], "game", context["game_id"], str(game.get("name") or folder),
             copies, context["rebuild"]))
-    return entries + _game_marks(context) + _game_frontend(context, dof_state)
+    return entries
 
 
 def _game_frontend(context: dict[str, Any],
@@ -1456,9 +1455,7 @@ def _tables_block(context: dict[str, Any]) -> None:
     are. The radios and Automatic show only where there is a choice.
     """
     tables = context["tables"]
-    showing = str(context.get("lens") or "")
     several = len(tables) > 1
-    game = str(context["game"].get("name") or "")
     said = t("manager.workbench.tables_2", count=(len(tables))) if several \
         else t("manager.workbench.table_3")
     with ui.row().classes("items-center gap-2 w-full no-wrap manager-heading-row"):
@@ -1470,63 +1467,74 @@ def _tables_block(context: dict[str, Any]) -> None:
     if several:
         ui.label(t("manager.workbench.tables_default_help")).classes("manager-help")
         game_default.fell_note(tables)
-        game_default.automatic_choice(context, tables)
     arrived, at = context["state"].get("arrived_table") or ("", 0.0)
     if time.monotonic() - at > _ARRIVED_S:
         arrived = ""
-    for table in tables:
-        since = str(table.get("absent_since") or "")
-        here = str(table.get("id") or "") == showing
-        with ui.row().classes("items-start gap-2 w-full no-wrap manager-member-row") as row:
-            if arrived and table.get("id") == arrived:
-                row.classes(add="manager-member-row--new")
+    if tables:
+        with ui.column().classes("gap-0 w-full manager-ruled-rows"):
             if several:
-                game_default.table_choice(context, table)
-            with ui.column().classes("gap-0 grow min-w-0"):
-                with ui.row().classes("items-center gap-2 w-full no-wrap"):
-                    name = _said_name(table, game_tables.table_name(table)) \
-                        .classes("manager-member-name min-w-0")
-                    if here:
-                        name.classes(add="manager-member-name--here")
-                    if since:
-                        name.classes(add="opacity-60")
-                    if several and table.get("default"):
-                        ui.label(t("manager.workbench.default_word")) \
-                            .classes("manager-cell-quiet") \
-                            .tooltip(t("manager.workbench.default_word.help"))
-                if line := game_tables.file_line(table, game):
-                    _said_file(line, str(table.get("filename") or ""))
-            # Only what explains what the frontend does with the table. How it was
-            # matched and the launcher are in Table Details.
-            if since:
-                ui.label(game_tables.word_for(game_tables.FILE_WORDS, True)) \
-                    .classes("manager-member-chip manager-tier manager-tier--warn") \
-                    .tooltip(t("manager.workbench.absent_since", value=when.local(since)))
-            if table.get("hidden"):
-                ui.label(game_tables.HIDDEN_WORDS[0]) \
-                    .classes("manager-member-chip manager-chip-warn") \
-                    .tooltip(game_tables.hidden_hint(table, tables))
-            with ui.element("div").classes("manager-row-action"):
-                if game_tables.is_referenced(table):
-                    ui.button(icon=verbs.CONTAIN,
-                              on_click=lambda _, t=table: _contain_table(context, t)) \
-                        .props("flat dense round size=sm") \
-                        .tooltip(t("manager.workbench.copy_game"))
-                # An entry the folder does not hold can always be forgotten: nothing
-                # on disk here will mint it again, which is the opposite of a table
-                # that is there - dropping that record only means the next scan
-                # re-adds it.
-                if game_tables.can_forget(table):
-                    ui.button(icon=verbs.FORGET,
-                              on_click=lambda _, t=table: _forget_table(context, t)) \
-                        .props("flat dense round size=sm color=warning") \
-                        .tooltip(t("word.forget"))
-            with panel.link_tile(to=_table_address(context, str(table.get("id") or "")),
-                                 classes="manager-member-go") as go:
-                ui.icon(verbs.DRILL)
-            go.tooltip(t("manager.workbench.table_details"))
+                game_default.automatic_choice(context)
+            for table in tables:
+                _table_row(context, table, several=several, arrived=arrived)
     # Drawn even where the list is empty: a folder with nothing in it yet is exactly
     # where one of these is added.
     with ui.row().classes("items-center gap-2 w-full manager-slot-actions"):
         panel.action(t("manager.workbench.add_table"), lambda: _add_table(context),
                      icon=verbs.ADD, hint=panel.NO_HINT)()
+
+
+def _table_row(context: dict[str, Any], table: dict[str, Any], *, several: bool,
+               arrived: str) -> None:
+    tables = context["tables"]
+    game = str(context["game"].get("name") or "")
+    showing = str(context.get("lens") or "")
+    since = str(table.get("absent_since") or "")
+    here = str(table.get("id") or "") == showing
+    with ui.row().classes("items-start gap-2 w-full no-wrap manager-member-row") as row:
+        if arrived and table.get("id") == arrived:
+            row.classes(add="manager-member-row--new")
+        if several:
+            game_default.table_choice(context, table)
+        with ui.column().classes("gap-0 grow min-w-0"):
+            with ui.row().classes("items-center gap-2 w-full no-wrap"):
+                name = _said_name(table, game_tables.row_name(table, game)) \
+                    .classes("manager-member-name min-w-0")
+                if here:
+                    name.classes(add="manager-member-name--here")
+                if since:
+                    name.classes(add="opacity-60")
+                if several and game_tables.plays_as_newest(table):
+                    ui.label(t("manager.workbench.newest_word")) \
+                        .classes("manager-cell-quiet") \
+                        .tooltip(t("manager.workbench.newest_word.help"))
+            if line := game_tables.file_line(table, game):
+                _said_file(line, str(table.get("filename") or ""))
+        # Only what explains what the frontend does with the table. How it was
+        # matched and the launcher are in Table Details.
+        if since:
+            ui.label(game_tables.word_for(game_tables.FILE_WORDS, True)) \
+                .classes("manager-member-chip manager-tier manager-tier--warn") \
+                .tooltip(t("manager.workbench.absent_since", value=when.local(since)))
+        if table.get("hidden"):
+            ui.label(game_tables.HIDDEN_WORDS[0]) \
+                .classes("manager-member-chip manager-chip-warn") \
+                .tooltip(game_tables.hidden_hint(table, tables))
+        with ui.element("div").classes("manager-row-action"):
+            if game_tables.is_referenced(table):
+                ui.button(icon=verbs.CONTAIN,
+                          on_click=lambda _, t=table: _contain_table(context, t)) \
+                    .props("flat dense round size=sm") \
+                    .tooltip(t("manager.workbench.copy_game"))
+            # An entry the folder does not hold can always be forgotten: nothing
+            # on disk here will mint it again, which is the opposite of a table
+            # that is there - dropping that record only means the next scan
+            # re-adds it.
+            if game_tables.can_forget(table):
+                ui.button(icon=verbs.FORGET,
+                          on_click=lambda _, t=table: _forget_table(context, t)) \
+                    .props("flat dense round size=sm color=warning") \
+                    .tooltip(t("word.forget"))
+        with panel.link_tile(to=_table_address(context, str(table.get("id") or "")),
+                             classes="manager-member-go") as go:
+            ui.icon(verbs.DRILL)
+        go.tooltip(t("manager.workbench.table_details"))
