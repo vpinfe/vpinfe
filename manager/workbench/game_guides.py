@@ -40,7 +40,7 @@ def _guides(context: dict[str, Any]) -> tuple[list[dict], list[dict]]:
 async def _guides_block(context: dict[str, Any]) -> None:
     sheet = _rule_sheet(context)
     shown, hidden = _guides(context)
-    with ui.column().classes("gap-0 manager-form w-full"):
+    with ui.column().classes("gap-0 manager-form w-full px-3"):
         if not sheet and not shown:
             ui.label(t("manager.workbench.no_guides")).classes("manager-help")
         if sheet:

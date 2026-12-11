@@ -50,7 +50,7 @@ def table_names(context: dict[str, Any], shots: list[dict[str, Any]]) -> dict[st
 async def section(context: dict[str, Any]) -> None:
     """The section's content: Download All over a grid, or what to do to have some."""
     found = context.get("pictures") or {}
-    with ui.column().classes("gap-2 w-full manager-form"):
+    with ui.column().classes("gap-2 w-full manager-form px-3"):
         if "reason" in found:
             panel.line(t("manager.workbench.pictures_unreadable"),
                        hint=str(found["reason"]))

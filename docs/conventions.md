@@ -850,10 +850,10 @@ chip field gets it by being one. `tests/manager/test_a_chosen_chip_leaves_the_li
 fails on a chip field that offers a chosen option, and on a module that draws chips
 without going through `Select`.
 
-**The row is the box, not the value.** Every value centers in a row of `--fact-row`
-whatever it holds, so the air around one does not depend on its kind. At 26px a text
-value sat 21px in the row while a chip carried its own padding and read roomier — the
-same rhythm, felt as two. Content that wraps is the only thing that grows a row.
+**A fact row is one line of text tall, whatever it holds.** Text, a chip, a link, a Copy
+button, a switch and a line of chips all take `--fact-line`, so the distance from one row to
+the next is the same all the way down a section. Only a row that holds a field, a select or
+a button is taller, and its label centers in that height. Content that wraps is the only other thing that grows a row.
 
 **Fact rows keep one rhythm everywhere they are drawn** - 8px between rows, each row as
 tall as what it holds. `tests/invariants/test_fact_rows_keep_one_rhythm.py` fails on a

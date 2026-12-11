@@ -550,13 +550,11 @@ _STRUCTURE = """
   --star-size: 13px;
   --star-gap: 2px;
 
-  /* One row of facts, sized as text. A row that *is* a field keeps the field's own
-     height; since such a field is never a swapped-in box, nothing jumps. */
-  /* The row, not the value: every kind of value - text, a chip, a field, a switch -
-     centers in a box this tall, so the air around one does not depend on which kind it
-     is. At 26 a text value sat 21px in 26 while a chip carried its own padding and read
-     roomier, which is the mismatch a reader sees as inconsistent spacing. */
+  /* The height of a row that holds a field or a select. Its label centers in this height. */
   --fact-row: 30px;
+  /* One line of body text: the least a fact row is, so a chip, a link or a copy button
+     in a row never makes it shorter or taller than a word does. */
+  --fact-line: calc(var(--fs-body) * 1.5);
 
   /* How far a label column may grow before a long label wraps instead. One long label
      should cost its own row two lines, not push every control on the page away from the

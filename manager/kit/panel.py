@@ -1421,7 +1421,7 @@ def copyable_value(text: str, hint: str) -> Callable[[], None]:
     or a checksum: cut at the end of the line, whole as its tooltip, Copy after it. `hint`
     names what is copied. The caller draws a missing value as plain text instead."""
     def draw() -> None:
-        with ui.row().classes("items-center gap-1 no-wrap min-w-0 max-w-full"):
+        with ui.row().classes("manager-fact-copy items-center gap-1 no-wrap min-w-0 max-w-full"):
             ui.label(text).classes("manager-fact-value truncate min-w-0").tooltip(text)
             copy_text(text, hint).classes("shrink-0")
     return draw

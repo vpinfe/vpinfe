@@ -3270,15 +3270,20 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
    lever: --ink-2 is the documented secondary at 11.1:1, and the help is --ink-3 at the
    caption size, so the three read as three. */
 .manager-fact-label { font-size: var(--fs-body); color: var(--ink-2); line-height: 1.3; }
-/* A row is the height of its words. Only a full-size control (a switch, a field, a select)
-   makes it taller, and the label then centres in the control's height. The control is
-   told by its own class, or by the Quasar control it holds; a chip, a link or a small
-   button in a row is not one. `:where` keeps the padding below any rule that sets a
-   label's own, such as the stacked layout under 660px. */
+/* A row is the height of its words, whatever it holds: text, a chip, a link, a copy
+   button or a line of chips all take one text line, so the pitch from one row to the next
+   is the same all the way down, a switch's included: it is a line tall itself. Only a
+   field, a select or a button the person is meant to press makes it taller, and the
+   label then centres in the control's height. */
+.manager-facts > :not(.manager-fact-label, .manager-fact-heading, .manager-fact-rule,
+                      .manager-fact-aside) { min-height: var(--fact-line); }
+/* The control is told by its own class, or by the Quasar control it holds; a chip, a link,
+   a switch or a small button in a row is not one. `:where` keeps the padding below any rule that
+   sets a label's own, such as the stacked layout under 660px. */
 :where(.manager-fact-label:has(+ :is(.manager-field-line, .manager-field-row,
-                                     .manager-fact-switch, .manager-waiting-row, .manager-kind,
-                                     .q-field, .q-toggle, .q-select)),
-       .manager-fact-label:has(+ * :is(.q-field, .q-toggle, .q-select))) {
+                                     .manager-waiting-row, .manager-kind,
+                                     .q-field, .q-select)),
+       .manager-fact-label:has(+ * :is(.q-field, .q-select))) {
   padding-block: calc((var(--fact-row) - 1.3em) / 2);
 }
 .manager-fact-label:has(+ .manager-fact-edit .q-field--with-bottom),
@@ -3355,10 +3360,6 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 /* No hover, no tooltip. `manager-clipped` is set in the browser. */
 .manager-fact-value:not(.manager-clipped),
 .manager-workbench-title:not(.manager-clipped) { pointer-events: none; }
-/* One line of chips sits on the same pitch as every other row, and a wrapped one grows
-   symmetrically around its label. The row carries the height rather than the label
-   carrying a nudge: two hand-tuned paddings here put this row 28px into a 26px rhythm
-   and moved the label whenever the chips wrapped. */
 .manager-pane-picture {
   display: block; max-width: 100%; max-height: 160px; object-fit: contain;
   border-radius: 8px;
@@ -3367,10 +3368,12 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   display: flex; flex-wrap: wrap; gap: 4px; min-width: 0;
   min-height: var(--fact-row);
   align-content: center;
-  /* Room above and below, or a wrapped block runs into the rows either side of it -
-     the 26px pitch is a text row's, and this one is several. */
   padding: 5px 0;
 }
+/* A line of chips that is a row's value, or a row of its own, is one text line, and a
+   wrapped one grows from there; the gap between rows is the only space around it. */
+.manager-facts > .manager-chips,
+.manager-fact-full > .manager-chips { min-height: var(--fact-line); padding: 0; }
 /* A chip longer than the line it is on wraps inside itself rather than run past it. */
 .manager-chips > .manager-tier {
   flex: 0 1 auto; min-width: 0; max-width: 100%;
@@ -3632,7 +3635,11 @@ input.manager-path-input { padding-right: 0.6ch; }
   border-top: none; margin-top: 0; padding-top: 0;
 }
 /* Actions: the width of the panel, not of a value. A finding in it is capped below. */
-.manager-fact-full { grid-column: 1 / -1; padding: 4px 0; min-width: 0; }
+.manager-fact-full { grid-column: 1 / -1; min-width: 0; }
+/* The Copy button after a value is as tall as the line it follows, and a finger's size
+   on the remote surface. */
+.manager-fact-copy > .q-btn { min-height: 0; height: var(--fact-line); width: var(--fact-line); }
+[data-surface="remote"] .manager-fact-copy > .q-btn { height: var(--target-min); width: var(--target-min); }
 /* A line that is a region holding nothing takes no row, so the gap above it goes too. */
 .manager-fact-full:not(:has(:not(.manager-region))) { display: none; }
 /* The one width limit. What a panel or a page draws, in the facts grid or not, ends at
@@ -3685,6 +3692,8 @@ input.manager-path-input { padding-right: 0.6ch; }
 .manager-fact-aside { grid-column: 2; padding: 0; margin-top: -8px; min-width: 0; }
 .manager-fact-full + .manager-fact-aside,
 .manager-fact-full + .manager-fact-aside + .manager-fact-aside { grid-column: 1 / -1; }
+/* A full-width line has no padding under it, so the aside's pull up would touch it. */
+.manager-fact-full + .manager-fact-aside { margin-top: -4px; }
 .manager-fact-label:has(+ :is(.manager-field-line, .manager-field-row)
                         + .manager-fact-aside:not(.hidden)),
 .manager-fact-label:has(+ :is(.manager-field-line, .manager-field-row)
