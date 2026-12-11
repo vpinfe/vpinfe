@@ -63,7 +63,9 @@ DOF_EVENT = t("manager.workbench.dof_event")
 class GameSectionTests(unittest.TestCase):
     def setUp(self) -> None:
         context = _context()
-        self.entries = game_table._game_entries(context, {}, [], held=False)
+        self.entries = (game_table._game_entries(context, {}, [], held=False)
+                        + game_table._game_marks(context)
+                        + game_table._game_frontend(context, None))
 
     def test_the_marks_sit_under_yours(self) -> None:
         self.assertEqual(_under(self.entries, YOURS), [GAME_RATING, FAVORITE, PRIVATE, TAGS])

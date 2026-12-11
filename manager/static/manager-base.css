@@ -1789,6 +1789,20 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
    reads as a selection. Opted into on the list, so the member rows elsewhere keep theirs. */
 .manager-plain-rows .manager-member-row:nth-child(even) { background: transparent; }
 .manager-plain-rows .manager-member-row:nth-child(even):hover { background: var(--surface-hover); }
+/* A list kept in one box with a line between its rows, for rows that read as one answer:
+   a game's tables. Opted into on the list, so the member rows elsewhere keep their own box. */
+.manager-ruled-rows {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.manager-ruled-rows .manager-member-row {
+  border: 0;
+  border-radius: 0;
+}
+.manager-ruled-rows .manager-member-row + .manager-member-row { border-top: 1px solid var(--line); }
+.manager-ruled-rows .manager-member-row:nth-child(even) { background: transparent; }
+.manager-ruled-rows .manager-member-row:hover { background: var(--surface-hover); }
 /* The runs of one list that are different kinds, parted by twice the gap between rows. */
 /* Drawn in a value column: the rows' own padding comes out of the left so their text lines
    up with the values above and below, and the list stops at the measure those values do. */
@@ -5416,13 +5430,10 @@ svg.manager-cell-noart {
   white-space: nowrap;
 }
 
-/* The table Automatic plays, under its word, so the way back says where it lands. */
-.manager-default-target { padding-top: 2px; }
 /* A column lines its children up at the start, which sizes each to its text. Without a
    cap a long file name is as wide as it is and the ellipsis never gets a turn. */
 .manager-member-row .manager-member-name,
-.manager-member-row .manager-member-table,
-.manager-member-row .manager-default-target { max-width: 100%; }
+.manager-member-row .manager-member-table { max-width: 100%; }
 /* The way to Table Details, at the right edge of a row and last on it. */
 .manager-member-go {
   display: inline-flex; align-items: center; flex: none; align-self: center;

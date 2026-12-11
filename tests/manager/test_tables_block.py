@@ -44,14 +44,14 @@ class ATableMatchedToADifferentRelease(unittest.TestCase):
     def test_the_row_names_the_release_and_not_the_file(self) -> None:
         labels, _ = _draw([_matched(), _plain("b")])
 
-        self.assertIn("1.3 · Burger, DaRdog", labels)
-        self.assertNotIn("1.0 · Someone", labels)
+        self.assertIn("Version 1.3 by Burger, DaRdog", labels)
+        self.assertNotIn("Version 1.0 by Someone", labels)
 
     def test_the_row_has_no_second_line_naming_a_version(self) -> None:
         labels, _ = _draw([_matched(), _plain("b")])
 
         self.assertEqual([one for one in labels if "Burger" in one],
-                         ["1.3 · Burger, DaRdog"])
+                         ["Version 1.3 by Burger, DaRdog"])
 
 
 class TheTablesBlockOfSeveralTables(unittest.TestCase):
@@ -65,14 +65,27 @@ class TheTablesBlockOfSeveralTables(unittest.TestCase):
         self.assertIn(t("manager.game_tables.automatic"), self.labels)
         self.assertIn(t("manager.workbench.default_recent"), self.labels)
         self.assertLess(self.labels.index(t("manager.game_tables.automatic")),
-                        self.labels.index("1.3 · Burger, DaRdog"))
+                        self.labels.index("Version 1.3 by Burger, DaRdog"))
 
-    def test_the_table_that_plays_is_marked_default(self) -> None:
-        self.assertEqual(self.labels.count(t("manager.workbench.default_word")), 1)
+    def test_a_chosen_table_is_not_marked_newest(self) -> None:
+        self.assertEqual(self.labels.count(t("manager.workbench.newest_word")), 0)
+
+    def test_automatic_is_one_line_and_does_not_repeat_the_table_it_plays(self) -> None:
+        self.assertEqual(self.labels.count("b.vpx"), 1)
 
     def test_each_row_has_an_arrow_to_its_own_details(self) -> None:
         self.assertEqual(len(self.links), 2)
         self.assertTrue(all("table=" in link for link in self.links))
+
+
+class TheTablesBlockWhereAutomaticIsPicked(unittest.TestCase):
+    def test_the_table_automatic_plays_is_marked_newest_once(self) -> None:
+        labels, _ = _draw([_plain("a"), _plain("b", default=True,
+                                               default_kind=game_tables.DERIVED,
+                                               automatic=True)])
+
+        self.assertEqual(labels.count(t("manager.workbench.newest_word")), 1)
+        self.assertNotIn("Default", labels)
 
 
 class TheArrowToATablesDetails(unittest.TestCase):
@@ -100,7 +113,7 @@ class TheTablesBlockOfOneTable(unittest.TestCase):
 
         for word in (t("manager.game_tables.automatic"),
                      t("manager.workbench.tables_default_help"),
-                     t("manager.workbench.default_word")):
+                     t("manager.workbench.newest_word")):
             self.assertNotIn(word, labels)
 
 
