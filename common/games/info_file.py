@@ -299,7 +299,10 @@ class MetaConfig:
         self._own_files = table_files.discover(configfilepath, self.data)
         self._before = table_files.snapshot(self.data, configfilepath, self._own_files,
                                             "VPX" in self.data)
-        table_files.fold(self.data, self._own_files)
+        # What is held is what could not be written, so a table's file that still lacks it
+        # must not take it back out.
+        if held is None:
+            table_files.fold(self.data, self._own_files)
         self._normalize_detection_flags()
         self._migrate_vpinfe()
 

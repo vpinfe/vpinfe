@@ -147,19 +147,15 @@ class Adopt(SplitCase):
 
 
 class BackToOne(TempTree):
-    def test_the_table_that_remains_keeps_its_file_and_its_own_rating_folds_into_the_game(
-            self) -> None:
+    def test_nothing_moves_when_a_table_is_removed(self) -> None:
         record = game_info(
-            "Cactus", game_id="Back000001", User={"Rating": 2, "Tags": []},
+            "Cactus", game_id="Back000001", User={"Rating": 2, "Tags": ["Game"]},
             tables={"x": {"id": "x", "filename": "Cactus 1.1.vpx"},
                     "y": {"id": "y", "filename": "Cactus 1.2.vpx",
                           "user": {"rating": 5, "tags": ["Best"]}}})
         folder = write_game(self.root, FOLDER, info=record, vpx=False,
                             files={"Cactus 1.1.vpx": b"1", "Cactus 1.2.vpx": b"2"})
-        meta = MetaConfig(str(folder / GAME_INFO))
-        meta.write_config()
-        self.assertTrue((folder / "Cactus 1.1.info").exists())
-        self.assertTrue((folder / "Cactus 1.2.info").exists())
+        MetaConfig(str(folder / GAME_INFO)).write_config()
 
         meta = MetaConfig(str(folder / GAME_INFO))
         meta.drop_table("x")
@@ -169,7 +165,9 @@ class BackToOne(TempTree):
         after = MetaConfig(str(folder / GAME_INFO)).data
         self.assertTrue((folder / "Cactus 1.2.info").exists())
         self.assertFalse((folder / "Cactus 1.1.info").exists())
-        self.assertEqual((5, ["Best"]), (after["User"]["Rating"], after["User"]["Tags"]))
+        self.assertEqual((2, ["Game"]), (after["User"]["Rating"], after["User"]["Tags"]))
+        self.assertEqual((5, ["Best"]), (after["tables"]["y"]["user"]["rating"],
+                                         after["tables"]["y"]["user"]["tags"]))
 
 
 class Seed(TempTree):
@@ -186,7 +184,10 @@ class Seed(TempTree):
         self.assertEqual({"One.vpx", "Two.vpx"},
                          {row["filename"] for row in data["tables"].values()})
         self.assertEqual("Cactus", data["Info"]["Title"])
-        self.assertEqual((6, ["T"]), (data["User"]["Rating"], data["User"]["Tags"]))
+        self.assertEqual((0, []), (data["User"]["Rating"], data["User"]["Tags"]))
+        self.assertEqual({6: ["T"], 8: ["T"]},
+                         {row["user"]["rating"]: row["user"]["tags"]
+                          for row in data["tables"].values()})
 
 
 
@@ -201,18 +202,20 @@ class Guarded(SplitCase):
 
         self.assertEqual('{"Info": {"Ti', (self.folder / VR_INFO).read_text(encoding="utf-8"))
 
-    def test_a_one_table_games_foreign_file_does_not_change_the_game(self) -> None:
+    def test_a_one_table_games_foreign_file_is_the_tables_own_marks(self) -> None:
         record = game_info("Cactus", game_id="Lone000001", User={"Rating": 4},
                            tables={"a": {"id": "a", "filename": "Cactus Lone.vpx"}})
         folder = write_game(self.root, "Lone", info=record, vpx=False,
                             files={"Cactus Lone.vpx": b"x"})
-        (folder / "Cactus Lone.info").write_text(json.dumps({"User": {"Rating": 2}}),
-                                                 encoding="utf-8")
+        (folder / "Cactus Lone.info").write_text(
+            json.dumps({"User": {"Rating": 2, "Tags": ["Seen"]}}), encoding="utf-8")
 
-        meta = MetaConfig(str(folder / "Lone.info"))
-        meta.write_config()
+        MetaConfig(str(folder / "Lone.info")).write_config()
 
-        self.assertEqual(4, MetaConfig(str(folder / "Lone.info")).data["User"]["Rating"])
+        data = MetaConfig(str(folder / "Lone.info")).data
+        self.assertEqual(4, data["User"]["Rating"])
+        mine = data["tables"]["a"]["user"]
+        self.assertEqual((2, ["Seen"]), (mine["rating"], mine["tags"]))
 
     def test_a_favorite_changed_in_one_table_file_is_the_games_whatever_the_order(self) -> None:
         record = game_info("Cactus", game_id="Fav0000001", User={"Favorite": False},

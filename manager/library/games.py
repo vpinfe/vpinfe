@@ -1102,8 +1102,6 @@ def table_rows(rows: list[dict[str, Any]], art: bool = False) -> list[dict[str, 
     held = Counter(str(row.get("game_id") or "") for row in rows)
     bases = ties.patch_bases(rows)
     return [{**row,
-             # A table's own rating is offered only where its game has a choice of tables.
-             "own_marks": held[str(row.get("game_id") or "")] > 1,
              "hidden": game_states.HIDDEN if row.get("hidden") else "",
              "missing": game_states.MISSING if not row.get("available", True) else "",
              # The file where there is one, and the name its program knows it by where

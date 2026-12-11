@@ -148,16 +148,13 @@ def renderer(subject: str, *, on_table: bool = False) -> str:
     """The grid's cell, as JavaScript. Only a rated row carries the clear, or an unrated
     library reads as a column of dismissals.
 
-    `on_table` draws the game's rating on a table's row. A table's own rating is drawn
-    only on a row whose game has a choice of tables (`own_marks`)."""
+    `on_table` draws the game's rating on a table's row."""
     game = "(row.game_id || '')" if on_table or subject == "table" else "row.id"
     table = "row.id" if subject == "table" else "''"
-    skip = " if (row.own_marks === false) return '';" if subject == "table" else ""
     lit = f"held >= n * 2 ? ' {LIT}' : held === n * 2 - 1 ? ' {HALF}' : ''"
     return (
         "params => {"
         " const row = params.data || {}; const held = Number(params.value) || 0;"
-        + skip
         + f" let out = '<span class=\"{BOX}\" data-game=\"' + {game}"
         + f" + '\" data-table=\"' + {table} + '\" data-rating=\"' + held + '\">';"
         + f" for (let n = 1; n <= {MOST}; n++) {{"

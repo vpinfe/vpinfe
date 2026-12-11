@@ -1,10 +1,12 @@
-"""A table's own `.info`, beside its table, once a game has two or more tables.
+"""A table's own `.info`, beside its table.
 
 The game's file stays the one record everything reads. A game folder with one table has
-only that file. With two or more, each table that is not named like the folder gets
-`<table>.info` beside it, which VPX finds before the folder's file and writes its own section
-into. This module is the storage edge for those files: `discover` and `fold` take them into the
-game's record on read, and `write` splits the record back out on save.
+only that file, which then shows that table's marks too (`info_codec`). With two or more,
+each table that is not named like the folder gets `<table>.info` beside it, which VPX finds
+before the folder's file and writes its own section into. A file VPX made for a table of a
+one-table game is that table's own file as well. This module is the storage edge for those
+files: `discover` and `fold` take them into the game's record on read, and `write` splits
+the record back out on save.
 
 A table's file stands on its own, so a program that reads it alone shows the right values:
 the game's facts and the table's authors, the game's favorite, the table's own rating else the
@@ -44,7 +46,7 @@ logger = logging.getLogger("vpinfe.common.games.table_files")
 
 INFO_SUFFIX = ".info"
 TABLE_SECTION = "table"
-OWN_KEY = "own"
+OWN_KEY = info_codec.OWN_KEY
 # Set on a file that arrived with an `Info` of its own, which is then left as found.
 INFO_KEPT_KEY = "info_kept"
 # What a table's file does not carry in its `vpinfe.table`: its name is the file's own, its
@@ -103,11 +105,9 @@ def is_ours(stored: object) -> bool:
     return isinstance(section, dict) and isinstance(section.get(TABLE_SECTION), dict)
 
 
-def worth_looking(data: dict[str, Any]) -> bool:
-    """Whether the folder could hold tables' own files: two or more tables, or an entry
-    already down to its name, which stays true when the game is back to one."""
-    found = _contained(data)
-    return len(found) >= 2 or any(_is_slim(entry) for _name, entry in found)
+def worth_looking(data: dict[str, Any], folder_name: str) -> bool:
+    """Whether the folder could hold a table's own file: some table is not named like it."""
+    return any(not shares_game_file(name, folder_name) for name, _entry in _contained(data))
 
 
 def _read(path: str) -> OwnFile:
@@ -123,11 +123,11 @@ def _read(path: str) -> OwnFile:
 
 def discover(info_path: str, data: dict[str, Any]) -> dict[str, OwnFile]:
     """The tables' own files in this game's folder, by lower-cased table file name."""
-    if not worth_looking(data):
-        return {}
     folder = os.path.dirname(info_path)
-    names = _names(folder)
     folder_name = os.path.basename(folder)
+    if not worth_looking(data, folder_name):
+        return {}
+    names = _names(folder)
     found: dict[str, OwnFile] = {}
     for filename, _entry in _contained(data):
         if shares_game_file(filename, folder_name):
@@ -135,8 +135,6 @@ def discover(info_path: str, data: dict[str, Any]) -> dict[str, OwnFile]:
         actual = names.get(own_name(filename).lower())
         if actual:
             found[filename.lower()] = _read(os.path.join(folder, actual))
-    if len(_contained(data)) < 2:
-        return {key: own for key, own in found.items() if own.ours}
     return found
 
 
@@ -215,6 +213,12 @@ def _fold_one(data: dict[str, Any], entry: dict[str, Any], own: OwnFile,
         file_rating = info_codec.half_stars(file_user.get("Rating"))
         if file_rating and file_rating != (held.get("rating") or _game_user(data).get("Rating")):
             held["rating"] = file_rating
+        taken = _tags(held.get("tags"))
+        for tag in _tags(file_user.get("Tags")):
+            if tag not in _tags(_game_user(data).get("Tags")) and tag not in taken:
+                taken.append(tag)
+        if taken:
+            held["tags"] = taken
         if not held:
             entry.pop("user", None)
         return
@@ -228,21 +232,30 @@ def _fold_one(data: dict[str, Any], entry: dict[str, Any], own: OwnFile,
     own_rating = info_codec.half_stars(chosen.get("rating"))
     own_tags = _tags(chosen.get("tags"))
 
-    # What another program changed in the file is taken in: a rating that is not what we
-    # would have written is the table's own, a changed favorite is the game's, and a tag
-    # the file has that the game and the table do not is the table's.
+    # What another program changed in the file is taken in: a new rating is the table's own,
+    # and a rating cleared to 0 returns a table that had its own to the game's; a changed
+    # favorite is the game's; a tag the file has that the game and the table do not is the
+    # table's, and a tag of the table's own that the file lacks is gone. A tag of the game's
+    # that the file lacks stays, since the game's tags are the game's file's to change.
     game = _game_user(data)
     file_user = _dict(stored.get("User"))
-    file_rating = info_codec.half_stars(file_user.get("Rating"))
-    if file_rating and file_rating != (own_rating or game.get("Rating") or 0):
-        own_rating = file_rating
+    if "Rating" in file_user:
+        file_rating = info_codec.half_stars(file_user["Rating"])
+        if file_rating != (own_rating or game.get("Rating") or 0):
+            if file_rating:
+                own_rating = file_rating
+            elif own_rating:
+                own_rating = 0
     if "Favorite" in file_user:
         wanted = str(file_user["Favorite"]).strip().lower() in ("1", "true")
         if wanted != (bool(game.get("Favorite")) if favorite_was is None else favorite_was):
             game["Favorite"] = wanted
-    for tag in _tags(file_user.get("Tags")):
-        if tag not in _tags(game.get("Tags")) and tag not in own_tags:
-            own_tags.append(tag)
+    if isinstance(file_user.get("Tags"), list):
+        seen = _tags(file_user["Tags"])
+        own_tags = [tag for tag in own_tags if tag in seen]
+        for tag in seen:
+            if tag not in _tags(game.get("Tags")) and tag not in own_tags:
+                own_tags.append(tag)
     if own_rating:
         held["rating"] = own_rating
     else:
@@ -272,8 +285,9 @@ def fold(data: dict[str, Any], registry: dict[str, OwnFile]) -> None:
 def seed(info_path: str) -> dict[str, Any]:
     """A record for a folder that has table files and no file of its own for the game.
 
-    The game's facts, rating, favorite and tags come from the first table's file that has
-    them; each table that has a file of its own is listed, to be filled in by `fold`.
+    The game's facts and favorite come from the first table's file that has them; each table
+    that has a file of its own is listed, to be filled in by `fold`, which takes its rating
+    and tags as the table's own.
     """
     folder = os.path.dirname(info_path)
     names = _names(folder)
@@ -298,10 +312,10 @@ def seed(info_path: str) -> dict[str, Any]:
             data["Info"] = {k: v for k, v in info.items() if k != "Authors"}
         user = stored.get("User")
         if isinstance(user, dict) and "User" not in data:
-            data["User"] = {"Rating": info_codec.half_stars(user.get("Rating")),
+            data["User"] = {"Rating": 0,
                             "Favorite": str(user.get("Favorite", "")).strip().lower()
                             in ("1", "true"),
-                            "Tags": _tags(user.get("Tags"))}
+                            "Tags": []}
     return data
 
 
@@ -318,6 +332,9 @@ def _vpx_target(data: dict[str, Any], before: Before, owners: list[str]) -> str:
     that listed two or more tables gives a mix, which only the backup keeps; a section that
     appears in a game already split belongs to the one table that has no file yet.
     """
+    if len(before.known) == 1:
+        only = next(iter(before.known))
+        return only if only in owners else ""
     if len(before.unowned) == 1:
         only = next(iter(before.unowned))
         return only if only in owners else ""
@@ -356,9 +373,8 @@ def write(info_path: str, data: dict[str, Any], registry: dict[str, OwnFile],
             owners.append((filename, entry, registry[key]))
         elif actual:
             late = _read(os.path.join(folder, actual))
-            if splitting or late.ours:
-                _fold_one(data, entry, late)
-                owners.append((filename, entry, late))
+            _fold_one(data, entry, late)
+            owners.append((filename, entry, late))
         elif followed_from is not None:
             followed.add(followed_from.path)
             owners.append((filename, entry, OwnFile(os.path.join(folder, own_name(filename)),
@@ -368,9 +384,6 @@ def write(info_path: str, data: dict[str, Any], registry: dict[str, OwnFile],
     if not owners:
         _retire(strays, followed)
         return Written(frozenset(), {})
-
-    if not splitting:
-        _fold_back(data, [entry for _, entry, _ in owners])
 
     keys = [name.lower() for name, _, _ in owners]
     moved = None
@@ -427,21 +440,6 @@ def _retire(strays: dict[str, OwnFile], followed: set[str]) -> None:
         if own.path not in followed or not own.ours:
             copy_aside(own.path, DELETE)
         os.unlink(own.path)
-
-
-def _fold_back(data: dict[str, Any], entries: list[dict[str, Any]]) -> None:
-    """A game back to one table: the table that remains keeps its file, and its own rating
-    and tags become the game's."""
-    game = _game_user(data)
-    for entry in entries:
-        held = entry.get("user")
-        if not isinstance(held, dict):
-            continue
-        if held.get("rating"):
-            game["Rating"] = held.pop("rating")
-        if held.get("tags"):
-            game["Tags"] = _joined(_tags(game.get("Tags")), _tags(held["tags"]))
-            held["tags"] = []
 
 
 def _build(entry: dict[str, Any], data: dict[str, Any], existing: OwnFile | None,
@@ -510,3 +508,14 @@ def due(config: dict[str, Any], folder_name: str, on_disk: list[str],
     if len(tables) < 2:
         return False
     return any(own_name(name).lower() not in info_names for name in separate)
+
+
+def stale(info_path: str, data: dict[str, Any]) -> bool:
+    """Whether a table's own file differs from what would be written for it: a file another
+    program made that is not ours yet, or marks changed in it since the last write."""
+    entries = {name.lower(): entry for name, entry in _contained(data)}
+    for key, own in discover(info_path, data).items():
+        if own.stored is not None and (not own.ours or own.stored != _build(
+                entries[key], data, own, None)):
+            return True
+    return False

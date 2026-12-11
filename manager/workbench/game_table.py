@@ -472,9 +472,16 @@ def _game_marks(context: dict[str, Any]) -> list[tuple[Any, Any]]:
         await _write(context, context["library"].set_game_tags,
                      context["game_id"], chosen)
 
+    rated_apart = [game_tables.table_name(one) for one in context.get("tables") or []
+                   if int(one.get("rating") or 0)]
     return [
         (HEADING, t("manager.workbench.yours")),
         (t("manager.workbench.game_rating"), stars.draw(int(game.get("rating") or 0), rate)),
+        *([panel.note(t("manager.workbench.game_rating_replaced",
+                        tables=", ".join(rated_apart))
+                       if len(context.get("tables") or []) > 1
+                       else t("manager.workbench.table_rated_apart"))]
+          if rated_apart else []),
         (t("word.favorite"),
          lambda: _switch(bool(record.get("favorite")), favorite,
                          hint=t("manager.workbench.filter_hint"))),
@@ -498,13 +505,21 @@ def _table_marks(context: dict[str, Any], table: dict[str, Any]) -> list[tuple[A
         await _write(context, context["library"].set_table_tags,
                      context["game_id"], table_id, chosen)
 
+    own = int(table.get("rating") or 0)
+    game = context["game"]
+    followed = int(game.get("rating") or 0)
+    held = list(record.get("tags") or [])
+    from_game = [tag for tag in (game.get("user") or {}).get("tags") or [] if tag not in held]
     return [
         (HEADING, t("manager.workbench.yours")),
-        (t("manager.workbench.table_rating"),
-         stars.draw(int(table.get("rating") or 0), rate)),
+        (t("manager.workbench.table_rating"), stars.draw(own, rate)),
+        *([panel.note(t("manager.workbench.table_rating_follows",
+                        rating=stars.shown(followed)))] if followed and not own else []),
         (t("manager.workbench.tags"),
-         _tag_picker(list(record.get("tags") or []), context["library"], retag,
-                     list(table.get("derived_tags") or []))),
+         _tag_picker(held, context["library"], retag, list(table.get("derived_tags") or []))),
+        *([(t("manager.workbench.game_tags"),
+            lambda: tag_chips.draw(from_game, context["library"].tag_looks()))]
+          if from_game else []),
     ]
 
 
@@ -709,8 +724,7 @@ def _table_entries(table: dict[str, Any],
         # labelled for its own group is the File/Filename collision again.
         entries += [(HEADING, game_tables.FEATURES),
                     (FULL, lambda: _feature_chips(features))]
-    # A table's own rating and tags are for telling one table of a game from another.
-    if context is not None and len(context.get("tables") or []) > 1:
+    if context is not None:
         entries += _table_marks(context, table)
 
     # Can it run, and how. The dependencies are shown as evidence, never managed

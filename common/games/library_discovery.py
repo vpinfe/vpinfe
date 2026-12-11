@@ -55,9 +55,9 @@ def _reconcile(game: Game, on_disk: list[str],
     if on_disk:
         _reconcile_tables(config, on_disk, news)
         info_path = info_files.info_path_of(game)
-        news["split"] = int(unwritten.held(info_path) is None and table_files.due(
+        news["split"] = int(unwritten.held(info_path) is None and (table_files.due(
             config, game.game_dir_name or "", on_disk, getattr(game, "info_names", None),
-            os.path.isfile(info_path)))
+            os.path.isfile(info_path)) or table_files.stale(str(info_path), config)))
     if listing is not None:
         folder = str(game.full_path_game)
         held, changed = file_listing.sync(
@@ -102,7 +102,8 @@ def discover(games: Iterable[Game]) -> dict[str, int]:
     """Reconcile every game's tables and files against what the scan found on disk.
 
     Writes only where something changed, so a settled library costs a pass over what is
-    already in memory and no I/O at all.
+    already in memory, a directory read for a game whose table is not named like its
+    folder, and no writes.
     """
     totals = {"found": 0, "absent": 0, "returned": 0, "split": 0, "games": 0,
               "files_listed": 0, "files_dropped": 0, "files_absent": 0, "files_returned": 0}

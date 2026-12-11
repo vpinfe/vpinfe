@@ -494,7 +494,7 @@ When you run VPinFE with the `--buildmeta` option it recursively scans your game
     state when you quit. Enabling this deletes the NVRAM file on close. Default is false.
   - alt_launcher: Optional executable path override for this game alone. If set, it is used
     instead of `vpinfe.ini` `Settings.vpxbinpath`.
-  - private: (true/false) Never sent to VPinPlay or any other community service, whoever
+  - private: (true/false) Kept on this device only, never sent to an external service, whoever
     plays the game. Absent is false.
   - plugin_profile, alt_title, alt_vpsid, frontend_dof_event
 
@@ -537,8 +537,17 @@ When you run VPinFE with the `--buildmeta` option it recursively scans your game
   sections of a file VPinFE did not write are left as they were found, with a copy kept
   first (`-adopt`), and the first split of a game's file keeps the original (`-split`). An
   export of one table carries both files, with the game's manifest trimmed to what ships.
-  Back at one table, the table that remains keeps its file and its own rating and tags
-  become the game's.
+  Back at one table, nothing moves: the table that remains keeps its file and its own
+  rating and tags.
+
+  A one-table game whose table has its own rating or tags has one file in the same shape
+  as the folder's: `User.Rating` is the table's own rating where it has one and the game's
+  where it does not, and `User.Tags` are the game's tags and the table's own. The game's
+  explicit values are kept in `vpinfe.game` (`rating`, `tags`), which is what marks the
+  merged form, and the table's own are in the manifest entry's `own`. A file without
+  `vpinfe.game` is read as the game's. A rating or tag another program changes in the
+  merged file goes to the level that held it: a new rating replaces the table's own, a
+  removed tag leaves whichever list had it, and an added tag becomes the game's.
 
 - vpinfe.manifest.media, assets and guides
 
