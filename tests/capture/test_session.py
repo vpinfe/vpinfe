@@ -29,9 +29,9 @@ SCREENS = {"playfield": OUTPUTS["DP-1"], "backglass": OUTPUTS["DP-2"],
 VIDEOS = ("playfield_video", "backglass_video", "scoreview_video")
 
 # Short enough to run in a test; the session reads them as seconds.
-QUICK = Settings(length=0.3, wait=0, picture_at=0.1, fps=30, size="1920",  # type: ignore[arg-type]
+QUICK = Settings(length=0.3, wait=0, fps=30, size="1920",  # type: ignore[arg-type]
                  video_codec="auto", playfield_orientation="bottom_right",
-                 quality="standard", sound=False, sound_source="auto")
+                 sound=False, sound_source="auto")
 
 
 class Cabinet:

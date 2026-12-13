@@ -140,7 +140,7 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self._under(entries, t("config.capture.length.label")),
                          t("manager.settings.described_default",
                            description=t("config.capture.length.description"),
-                           default=t("manager.settings.community_standard")))
+                           default=t("manager.settings.vpinfe_default")))
         self.assertEqual(self._under(entries, t("config.capture.fps.label")),
                          t("manager.settings.community_standard"))
         self.assertEqual(self._under(entries, t("config.capture.wait.label")),
@@ -153,21 +153,21 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
         entries = await self._drawn()
 
         self.assertTrue(self._under(entries, t("config.capture.length.label")).endswith(
-            t("manager.settings.community_standard_is",
-              value=t("manager.settings.seconds", value="20"))))
+            t("manager.settings.vpinfe_default_is",
+              value=t("manager.settings.seconds", value="30"))))
         self.assertEqual(self._under(entries, t("config.capture.fps.label")),
                          t("manager.settings.community_standard_is", value="30"))
         self.assertTrue(self._under(entries, t("config.capture.wait.label")).endswith(
             t("manager.settings.vpinfe_default_is",
-              value=t("manager.settings.seconds", value="15"))))
+              value=t("manager.settings.seconds", value="30"))))
 
     def test_the_reminder_follows_the_default_wherever_it_moves(self) -> None:
-        moved = {**self._option("length"), "default": "30"}
+        moved = {**self._option("length"), "default": "40", "default_is": "community"}
 
         self.assertEqual(settings.default_said(moved, 20),
                          t("manager.settings.community_standard_is",
-                           value=t("manager.settings.seconds", value="30")))
-        self.assertEqual(settings.default_said(moved, 30),
+                           value=t("manager.settings.seconds", value="40")))
+        self.assertEqual(settings.default_said(moved, 40),
                          t("manager.settings.community_standard"))
 
     async def test_the_line_follows_the_value_as_it_is_set(self) -> None:

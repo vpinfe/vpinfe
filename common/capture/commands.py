@@ -266,7 +266,7 @@ def encode_values(ffmpeg: Path, job: pipeline.Encode, dest: Path, window: str,
             "width": str(output.width), "height": str(output.height),
             "duration": str(job.length), "fps": str(job.fps),
             "video_filters": ["-vf", pipeline.video_filters(job.turn, job.fps, job.cap)],
-            "video_codec": pipeline.codec_args(job.codec, job.quality)}
+            "video_codec": pipeline.codec_args(job.codec)}
 
 
 def encode(template: str, ffmpeg: Path, job: pipeline.Encode, dest: Path, *,

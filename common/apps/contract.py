@@ -510,8 +510,8 @@ class Drawing:
     at that width and height, written into `folder` under names of the app's choosing,
     which its `done` event gives back. `picture` asks for one still of each window, where
     otherwise it is a video of `length` seconds at `fps`. `wait` is the seconds of the
-    entry's start-up the app steps through without drawing, `still_at` the seconds after
-    that a picture is taken at, `crf` the quality of a video as H.264 reads it, and `view`
+    entry's start-up the app steps through without drawing, a picture is taken when it ends,
+    `crf` the quality of a video as H.264 reads it, and `view`
     "" for the view the entry is played in or one of `Capture.views`."""
 
     folder: str
@@ -519,9 +519,8 @@ class Drawing:
     picture: bool = False
     length: int = 0
     wait: int = 0
-    still_at: int = 0
     fps: int = 30
-    crf: int = 23
+    crf: int = 20
     view: str = ""
 
 

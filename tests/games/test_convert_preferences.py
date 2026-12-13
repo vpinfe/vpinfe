@@ -21,16 +21,16 @@ class ReadTests(unittest.TestCase):
     def test_automatic_and_a_quality_left_at_standard_hold_none(self) -> None:
         held = convert_preferences.read(_config(
             media={"preferred_picture": "auto", "preferred_sound": "auto",
-                   "keep_originals": "auto"},
-            capture={"video_codec": "auto", "quality": "standard"}))
+                   "keep_originals": "auto", "preferred_quality": "standard"},
+            capture={"video_codec": "auto"}))
 
         self.assertEqual(held, convert_preferences.Preferences())
 
     def test_every_value_that_was_set_is_a_preference(self) -> None:
         held = convert_preferences.read(_config(
             media={"preferred_picture": "webp", "preferred_sound": "ogg",
-                   "keep_originals": "discard"},
-            capture={"video_codec": "vp9", "quality": "high"}))
+                   "keep_originals": "discard", "preferred_quality": "high"},
+            capture={"video_codec": "vp9"}))
 
         self.assertEqual(held, convert_preferences.Preferences(
             picture="webp", sound="ogg", video="vp9", quality="high", keep=False))

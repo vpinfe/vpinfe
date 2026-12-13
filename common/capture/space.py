@@ -15,8 +15,11 @@ MB = 1024 * 1024
 RESERVE = 1024 * MB
 # Bytes a second: the recorder's file per screen, and a stored file.
 RAW_PER_SECOND = 12 * MB
+# The same for an app that draws its windows itself, which keeps every frame uncompressed
+# until the video is encoded.
+DRAWN_RAW_PER_SECOND = 100 * MB
 RAW_SOUND_PER_SECOND = MB // 4
-STORED_VIDEO_PER_SECOND = MB // 2
+STORED_VIDEO_PER_SECOND = 2 * MB
 STORED_PICTURE = 8 * MB
 STORED_SOUND_PER_SECOND = MB // 32
 
@@ -48,11 +51,11 @@ def stored(kinds: Iterable[str], length: int) -> int:
     return total
 
 
-def raw(kinds: Iterable[str], length: int) -> int:
+def raw(kinds: Iterable[str], length: int, drawn: bool = False) -> int:
     """Bytes one game's recordings take while it is encoded."""
     kinds = set(kinds)
     screens = sum(1 for kind in kinds if kind.endswith("_video"))
-    return (RAW_PER_SECOND * screens
+    return ((DRAWN_RAW_PER_SECOND if drawn else RAW_PER_SECOND) * screens
             + (RAW_SOUND_PER_SECOND if session.AUDIO in kinds else 0)) * length
 
 

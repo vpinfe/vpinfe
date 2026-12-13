@@ -21,8 +21,6 @@ SECTION = "capture"
 AUTO = "auto"
 H264 = "h264"
 VP9 = "vp9"
-STANDARD = "standard"
-HIGH = "high"
 BOTH = "both"
 IMAGE = "image"
 VIDEO = "video"
@@ -30,6 +28,10 @@ NONE = "none"
 SCREENS_OWN = "screen"
 SCREEN = "screen"
 DRAWN = "vpx"
+
+# Settings an earlier build took. A run that still names one is accepted and nothing
+# changes, so a script written against that build keeps working.
+RETIRED = frozenset({"picture_at", "quality"})
 
 _PLAYS_NO_H264 = (frontend_browser.NO_H264, frontend_browser.NO_VIDEO,
                   frontend_browser.NO_BROWSER)
@@ -39,12 +41,10 @@ _PLAYS_NO_H264 = (frontend_browser.NO_H264, frontend_browser.NO_VIDEO,
 class Settings:
     length: int
     wait: int
-    picture_at: int
     fps: int
     size: str
     video_codec: str
     playfield_orientation: str
-    quality: str
     sound: bool
     sound_source: str
     # Empty is VPinFE's own.
@@ -128,6 +128,8 @@ def read(config: Any = None, overrides: Mapping[str, Any] | None = None) -> Sett
                            values[key])
             values[key] = _value(option, option.default)
     for key, raw in (overrides or {}).items():
+        if key in RETIRED:
+            continue
         if key not in options:
             raise _refused(key, raw)
         try:
@@ -137,11 +139,10 @@ def read(config: Any = None, overrides: Mapping[str, Any] | None = None) -> Sett
         said = command_refused(key, values[key])
         if said:
             raise service_errors.RefusedError(said)
-    if values["length"] < 1 or values["picture_at"] >= values["length"]:
-        if overrides and {"length", "picture_at"} & set(overrides):
-            raise _refused("picture_at", values["picture_at"])
-        values["length"] = max(1, values["length"])
-        values["picture_at"] = min(values["picture_at"], values["length"] - 1)
+    if values["length"] < 1:
+        if overrides and "length" in overrides:
+            raise _refused("length", values["length"])
+        values["length"] = 1
     values["fps"] = int(values["fps"])
     return Settings(**{field.name: values[field.name] for field in fields(Settings)})
 

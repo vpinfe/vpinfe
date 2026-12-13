@@ -27,9 +27,9 @@ class SettingsTests(unittest.TestCase):
                 self.assertEqual(str(getattr(read, option.key)).lower(), option.default)
 
     def test_a_stored_value_the_setting_does_not_take_reads_as_its_default(self) -> None:
-        read = settings.read(_config(quality="ultra", length="soon"))
+        read = settings.read(_config(size="huge", length="soon"))
 
-        self.assertEqual(read.quality, settings.read(_config()).quality)
+        self.assertEqual(read.size, settings.read(_config()).size)
         self.assertEqual(read.length, settings.read(_config()).length)
 
     def test_a_runs_own_values_replace_the_devices(self) -> None:
@@ -39,15 +39,14 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((read.length, read.sound, read.video_codec), (12, True, "vp9"))
 
     def test_a_run_naming_anything_else_is_refused(self) -> None:
-        for overrides in ({"lenght": 12}, {"quality": "ultra"}, {"length": -1},
-                          {"sound": "maybe"}, {"picture_at": 20, "length": 20}):
+        for overrides in ({"lenght": 12}, {"length": -1}, {"sound": "maybe"}):
             with self.subTest(overrides), self.assertRaises(service_errors.RefusedError):
                 settings.read(_config(), overrides)
 
-    def test_a_picture_past_the_end_of_a_stored_length_is_taken_inside_it(self) -> None:
-        read = settings.read(_config(length="4", picture_at="9"))
+    def test_a_run_naming_a_retired_setting_is_accepted_and_changes_nothing(self) -> None:
+        read = settings.read(_config(), {"picture_at": 20, "quality": "high"})
 
-        self.assertEqual((read.length, read.picture_at), (4, 3))
+        self.assertEqual(read, settings.read(_config()))
 
 
 if __name__ == "__main__":
