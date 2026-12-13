@@ -21,7 +21,7 @@ from common import apps, tokens
 from common.config.config_access import cfg_bool, cfg_get, cfg_int
 from common.config.config_store import ConfigStore
 from common.devices import device_registry
-from common.games import tables
+from common.games import derived_tags, tables
 from common.games.game import Game
 from common.games.launchers import Launcher
 from common.host import bundled_libraries, commands
@@ -73,6 +73,8 @@ def _values(game: Game, playing: apps.Entry, launcher: Launcher | None,
         "location": str(getattr(game, "location_id", "") or ""),
         "player": up[0].initials if len(up) == 1 else "",
     }
+    for tag in derived_tags.carried_by(game, entry):
+        built[tokens.tag_key(tag)] = "yes"
     return tokens.filled(tokens.TABLE, built)
 
 

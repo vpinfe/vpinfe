@@ -24,7 +24,9 @@ def quoted(argument: str) -> str:
     left bare, so it reads as the name it is."""
     if sys.platform == "win32":
         return subprocess.list2cmdline([argument])
-    plain = tokens.TOKEN.sub("x", argument)
+    plain = tokens.TOKEN.sub(
+        lambda found: "x" if shlex.quote(found.group(1)) == found.group(1) else found.group(0),
+        argument)
     if argument and shlex.quote(plain) == plain:
         return argument
     return shlex.quote(argument)
@@ -47,9 +49,10 @@ def shown(launcher: launchers.Launcher) -> list[dict[str, Any]] | None:
         return None
     configured = str(settings.get("bin_path") or "").strip()
     settings["bin_path"] = _program(configured) if configured else tokens.written("program")
+    named = {*(one.name for one in tokens.offered(tokens.TABLE)),
+             *tokens.TOKEN.findall(str(settings.get("args") or ""))}
     entry = apps.Entry(table=tokens.written("table"),
-                       names={one.name: tokens.written(one.name)
-                              for one in tokens.offered(tokens.TABLE)})
+                       names={name: tokens.written(name) for name in named})
     try:
         cmd = app.launch.command(entry, settings)
         own = arguments(entry, settings)

@@ -18,6 +18,10 @@ having no value for one are different answers and both are said out loud.
 
 **A name an extension brings carries its id.** `{scores_site.player}`. The registry builds
 the dotted half from the manifest; core's own names stay bare.
+
+**`{tag:Name}` is one question, not a name.** What follows the colon is the person's own
+word, so it can hold a space or a comma, and it is never empty: `yes` or `no`, so the
+argument a script reads by position cannot vanish.
 """
 
 from __future__ import annotations
@@ -40,7 +44,9 @@ CONTEXTS = frozenset({VPINFE, TABLE})
 
 # `{name}` or `{extension.name}`. Braces are free: media specs use `(Wheel)`.
 _WORD = r"[A-Za-z_][A-Za-z0-9_]*"
-TOKEN = re.compile(r"\{(" + _WORD + r"(?:\." + _WORD + r")?)\}")
+ASKS = "tag:"
+DECLARED_ASK = ASKS + "Name"
+TOKEN = re.compile(r"\{(" + _WORD + r"(?:\." + _WORD + r")?|" + re.escape(ASKS) + r"[^{}]+)\}")
 BARE = re.compile(r"\A" + _WORD + r"\Z")
 
 
@@ -70,14 +76,31 @@ TOKENS: tuple[Token, ...] = (
     Token("settings_file", frozenset({TABLE})),
     Token("location", frozenset({TABLE})),
     Token("player", frozenset({TABLE})),
+    Token(DECLARED_ASK, frozenset({TABLE})),
     Token("exit_code", frozenset({TABLE}), after_only=True),
     Token("duration", frozenset({TABLE}), after_only=True),
 )
 
 
+def asked_for(name: str) -> str:
+    """The declared name a typed one is an instance of: `tag:Quiet` is `tag:Name`, and a
+    name with nothing after the colon, or a quote, `#` or backslash in it, is itself, so it
+    is refused as unknown: the line is split at those before a name is filled."""
+    asked = name[len(ASKS):]
+    if name.startswith(ASKS) and asked.strip() and not set(asked) & set("'\"#\\"):
+        return DECLARED_ASK
+    return name
+
+
+def tag_key(tag: str) -> str:
+    """Where a tag's answer is kept in the values a command is resolved from: the name
+    as the library stores a tag, folded, so `Quiet` and `quiet` ask the same question."""
+    return ASKS + " ".join(str(tag or "").split()).casefold()
+
+
 def _says_key(name: str, extension: str) -> str:
     if not extension:
-        return f"token.{name}.says"
+        return f"token.{name.split(':')[0]}.says"
     return f"ext.{extension}.token.{name.removeprefix(extension + '.')}.says"
 
 
@@ -198,9 +221,14 @@ def resolve(argument: str, values: dict[str, str], *, context: str,
 
     def swap(found: re.Match[str]) -> str:
         name = found.group(1)
-        if name not in known:
+        declared = asked_for(name)
+        if declared not in known:
             raise UnknownTokenError(name)
-        return str(values.get(name, ""))
+        if name in values:
+            return str(values[name])
+        if name.startswith(ASKS):
+            return str(values.get(tag_key(name[len(ASKS):]), "no"))
+        return ""
 
     return TOKEN.sub(swap, argument)
 
@@ -220,4 +248,4 @@ def unknown_names(text: str, *, context: str, after: bool = False) -> list[str]:
     """Every name in this text that the context does not offer, for a surface that has
     to say so while somebody is still typing."""
     known = {one.name for one in offered(context, after=after)}
-    return sorted({name for name in TOKEN.findall(text) if name not in known})
+    return sorted({name for name in TOKEN.findall(text) if asked_for(name) not in known})
