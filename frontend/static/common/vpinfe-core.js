@@ -913,6 +913,7 @@ class VPinFECore {
     // the first payload gets the documented type rather than undefined.
     this.collection = "";
     this.groupBy = "";
+    this.expanded = false;
     this._reader = new ContractOneReader(this);
     installLegacyAliases(this);
     installOverlayAliases(this);
@@ -1766,6 +1767,7 @@ class VPinFECore {
       // the order has none. The group itself rides on the entry, so a move costs no
       // round trip to know where the wheel is sitting.
       this.groupBy = payload.group_by || "";
+      this.expanded = !!payload.expanded;
     }
     const maxIndex = Math.max(0, this.tableData.length - 1);
     if (this._currentTableIndex > maxIndex) this._currentTableIndex = maxIndex;

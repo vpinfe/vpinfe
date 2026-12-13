@@ -35,13 +35,14 @@ logger = logging.getLogger("vpinfe.common.games.remote_library")
 # the shared default, which is sized for a metadata lookup.
 LIBRARY_TIMEOUT = 30
 
-def entries_url(library_url: str, collection: str = "") -> str:
+def entries_url(library_url: str, collection: str = "", expanded: bool = False) -> str:
     """Where to ask for entries. Empty means the whole library, which is its own endpoint
     rather than a collection: no stored collection means "all of it"."""
     name = collection.strip()
     path = f"api/v1/collections/{quote(name, safe='')}/entries" if name \
         else "api/v1/library/entries"
-    return urljoin(library_url.rstrip("/") + "/", path)
+    url = urljoin(library_url.rstrip("/") + "/", path)
+    return f"{url}?expanded=true" if expanded else url
 
 
 def verify_shared_library(entries: Iterable[Entry] | None,
@@ -108,18 +109,28 @@ def _get_json(url: str, collection: str, timeout: int) -> Any:
 
 
 def fetch_entries(library_url: str, collection: str = "",
-                  timeout: int = LIBRARY_TIMEOUT) -> list[Entry]:
-    """Another install's entries for a collection, as local Entry objects.
+                  timeout: int = LIBRARY_TIMEOUT, expanded: bool = False) -> list[Entry]:
+    """Another install's entries for a collection, as local Entry objects. `expanded` asks
+    for a row for every table of a game rather than the default table alone.
 
     Raises rather than returning an empty list: a library that cannot be reached is not a
     library with no games, and a caller showing an empty wheel for it would be reporting
     the wrong thing. A 404 for a named collection raises NotFoundError.
     """
-    payload = _get_json(entries_url(library_url, collection), collection, timeout)
+    return fetch_entry_list(library_url, collection, timeout, expanded)[0]
+
+
+def fetch_entry_list(library_url: str, collection: str = "",
+                     timeout: int = LIBRARY_TIMEOUT,
+                     expanded: bool = False) -> tuple[list[Entry], bool]:
+    """`fetch_entries`, and whether the rows are one per table. A host that predates the
+    query ignores it and says nothing, which reads as one row per game."""
+    payload = _get_json(entries_url(library_url, collection, expanded), collection, timeout)
     rows = payload.get("entries") if isinstance(payload, dict) else payload
     if not isinstance(rows, list):
         raise ValueError(f"{library_url} did not return an entry list")
-    return [_entry_from_wire(row) for row in rows if isinstance(row, dict)]
+    held = bool(isinstance(payload, dict) and payload.get("expanded"))
+    return [_entry_from_wire(row) for row in rows if isinstance(row, dict)], held
 
 
 def _on(library_url: str, path: str) -> str:

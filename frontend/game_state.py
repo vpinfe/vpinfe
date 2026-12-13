@@ -212,7 +212,7 @@ def _entry_row(entry: Entry, logo_cache: dict[str, str | None],
 
 def games_json(entries: Sequence[Entry], contract: int = CURRENT_CONTRACT, *,
                collection: str = "", order_by: str = DEFAULT_ORDER_BY,
-               shows: str = FULL_DMD) -> str:
+               shows: str = FULL_DMD, expanded: bool = False) -> str:
     """The theme payload, at the contract the theme asked for.
 
     Contract 1 is a bare array of rows, one per game - what every published theme
@@ -228,6 +228,7 @@ def games_json(entries: Sequence[Entry], contract: int = CURRENT_CONTRACT, *,
     plays = PlayNumbers()
     return json.dumps({
         "collection": collection,
+        "expanded": expanded,
         "count": len(entries),
         # Empty when the order has no groups, so a theme can tell "no grouping here"
         # from "the group happens to be empty".

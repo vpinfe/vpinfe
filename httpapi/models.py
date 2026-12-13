@@ -2878,9 +2878,11 @@ class Entry(ApiModel):
 
 
 class EntryList(ApiModel):
-    """One entry per game. `collection` is empty for the whole library."""
+    """One entry per game, or per table when `expanded`. `collection` is empty for the
+    whole library."""
 
     collection: str
+    expanded: bool = False
     count: int
     # What kind of group each entry carries, empty when the order has none - so a client
     # can tell "no grouping here" from "the group happens to be empty".

@@ -269,7 +269,7 @@ def _one_table_of(game_id: str, table_id: str) -> None:
             game=game_repository.called(game_id), table_id=table_id))
 
 
-def _resolved(name: str) -> list[Entry]:
+def _resolved(name: str, expanded: bool = False) -> list[Entry]:
     """The collection's entries, or a refusal naming what this build could not read.
 
     Refusing beats resolving what is left: dropping a criterion answers a different
@@ -277,7 +277,7 @@ def _resolved(name: str) -> list[Entry]:
     """
     try:
         return resolve(name, get_collections_manager(),
-                       list(game_repository.catalog().values()))
+                       list(game_repository.catalog().values()), expanded=expanded)
     except UnresolvableCollectionError as exc:
         raise service_errors.BlockedError(
             why(exc), details={"unknown_filters": exc.axes}) from exc
@@ -514,21 +514,21 @@ def _followed(game: Any, known: list[dict], by_id: dict[str, dict]) -> str:
     return str(fallback.get("id") or "")
 
 
-def entries_of(name: str) -> dict:
+def entries_of(name: str, expanded: bool = False) -> dict:
     """The play lens: what a frontend would show, in the order it would show it.
 
-    One entry per game. A game offering several tables contributes the one the collection
-    selected. The theme payload is this same resolution, serialized differently.
+    One entry per game, unless `expanded`: then a game named as a whole contributes every
+    table it offers. The theme payload is this same resolution, serialized differently.
     """
     _row_or_refuse(name)
-    entries = _resolved(name)
+    entries = _resolved(name, expanded)
     # The same group the theme payload stamps. A caller rendering a wheel needs to know
     # which letter or year it is sitting in, and deriving it a second way is how the two
     # lenses would come to disagree.
     order_by = get_collections_manager().get_order(name)["by"]
     key = group_key(order_by)
     plays = PlayNumbers()
-    return {"collection": name, "count": len(entries),
+    return {"collection": name, "expanded": expanded, "count": len(entries),
             "group_by": group_kind(order_by) if key is not None else "",
             "entries": [entry_lens.entry_resource(one, key(one.game) if key else None,
                                                   plays)

@@ -923,6 +923,14 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             legacy=(("Input", "pagingsize"),),
         ),
         ConfigOption(
+            "tables_on_wheel",
+            applies=APPLIES_WINDOWS,
+            group=setting_groups.NAVIGATION,
+            type="choice",
+            default="one_per_game",
+            choices=("one_per_game", "every_table"),
+        ),
+        ConfigOption(
             "startup_collection",
             applies=APPLIES_RESTART,
             group=setting_groups.STARTUP,

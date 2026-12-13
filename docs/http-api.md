@@ -118,7 +118,7 @@ the documented entry point is a plain 200. Both spellings work.
 | GET | `/api/v1/collections` | List collections |
 | GET | `/api/v1/collections/{name}` | One collection |
 | GET | `/api/v1/collections/{name}/games` | Its games, resolved — works for both kinds |
-| GET | `/api/v1/collections/{name}/entries` | What it resolves to, one entry per game, in the order a frontend shows them |
+| GET | `/api/v1/collections/{name}/entries` | What it resolves to, one entry per game, in the order a frontend shows them. `?expanded=true` gives a game the collection names as a whole an entry for every table it offers, the default first, and the response says `expanded` |
 | POST | `/api/v1/collections` | Create one. `filters` makes it filter-based, `games` makes it manual. `copy_of` starts it as a copy of that collection - its games, criteria, exclusions, order, limit, description and image, under the new name - and is refused beside `filters`, `games` or `description` |
 | DELETE | `/api/v1/collections/{name}` | Delete it |
 | PATCH | `/api/v1/collections/{name}` | Change one. Only what you send is written — a rename need not restate the rest |
@@ -138,7 +138,7 @@ the documented entry point is a plain 200. Both spellings work.
 | POST | `/api/v1/library/preview` | What a rule would match, storing nothing |
 | GET | `/api/v1/jobs` | Slow work, running first. `?kind=` filters; `?limit=` is how many finished jobs, 20 by default and 5000 at most |
 | GET | `/api/v1/jobs/{id}` | One job — state, last progress, outcome, and `result` where the work produced one, and `parts` where it works through named files (`member`, `state` and `pct`, a whole number from 0 to 100). Not on the listing: a result can be a row per game |
-| GET | `/api/v1/library/entries` | The play lens over the whole library |
+| GET | `/api/v1/library/entries` | The play lens over the whole library. `?expanded=true` gives an entry for every table of a game |
 | GET | `/api/v1/library/filters` | Every filter axis, with the values this library holds |
 | GET | `/api/v1/library/tags` | Every tag - carried by games or tables, or only written down - with how many carry it, its description and its color. A tag an extension's Community list puts on names that list in `sources`, with when it was last read, whether that read is `stale` and the `error` that made it so; it cannot be renamed, merged or removed |
 | PUT | `/api/v1/library/tags/{tag}` | Describe a tag and pick its color, writing it down if nothing has. `color` is one of `red orange amber green teal blue purple pink gray`; empty goes back to the one derived from its name |

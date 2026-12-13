@@ -80,10 +80,11 @@ def preview_members(name: str, request: models.MembersPreviewRequest = Body(...)
 
 @router.get("/{name}/entries", summary="The entries a collection resolves to",
             dependencies=[requires(scopes.COLLECTIONS_READ)])
-def collection_entries(name: str) -> models.EntryList:
+def collection_entries(name: str, expanded: bool = False) -> models.EntryList:
     """The play lens: what a frontend would show, in the order it would show it. One entry
-    per game; `GET /games/{id}/tables` lists the rest of a game's tables."""
-    return models.EntryList.model_validate(collection_ops.entries_of(name))
+    per game, or with `expanded` one for every table of a game the collection names as a
+    whole; `GET /games/{id}/tables` lists a game's tables either way."""
+    return models.EntryList.model_validate(collection_ops.entries_of(name, expanded))
 
 
 @router.post("", summary="Create a collection", status_code=201,
