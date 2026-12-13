@@ -81,7 +81,8 @@ class LauncherView:
         return str(found.in_effect("bin_path") or "") if found is not None else ""
 
 
-def launcher_of(app_id: str, table_id: str, view: LauncherView | None = None) -> dict:
+def launcher_of(app_id: str, table_id: str, view: LauncherView | None = None,
+                filename: str = "") -> dict:
     """The launcher a table would play with, named for a reader.
 
     Resolved rather than read off the assignment, because a table naming one that is
@@ -90,7 +91,8 @@ def launcher_of(app_id: str, table_id: str, view: LauncherView | None = None) ->
     played on a machine that cannot play it.
     """
     view = view or LauncherView()
-    found = launchers.launcher_for_entry(app_id, table_id, view.launchers, view.mappings)
+    found = launchers.launcher_for_entry(app_id, table_id, view.launchers, view.mappings,
+                                         filename)
     named = view.mappings.get(str(table_id or "").strip(), "")
     return {
         "launcher": found.launcher_id if found else "",
@@ -322,7 +324,7 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
         reachable = bool(points_at) and os.path.isfile(points_at)
         plays_it = launcher_of(app_id,
                                 str(described_entry.get(TABLE_ID_KEY, "") or ""),
-                                launcher_view)
+                                launcher_view, "" if keyed else claims)
         version = str(described_entry.get("version", "") or "")
         source = _named_source(described_entry)
         entry = {
@@ -337,7 +339,7 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
             "app": app_id,
             # The VPS formats its app plays; empty where the app declares none, which
             # offers it every release.
-            "vps_formats": list(apps.vps_formats(app_id)),
+            "vps_formats": list(apps.vps_formats(app_id, "" if keyed else claims)),
             # Named as well as identified: a client showing the bare id would be putting
             # one on screen, and would need a second round trip to avoid it.
             "app_name": apps.app_name(app_id),
@@ -415,7 +417,8 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
                 app_id, "" if keyed else points_at or str(game_dir / name),
                 launchers.launcher_for_entry(
                     app_id, str(described_entry.get(TABLE_ID_KEY, "") or ""),
-                    launcher_view.launchers, launcher_view.mappings)))
+                    launcher_view.launchers, launcher_view.mappings,
+                    "" if keyed else claims)))
         if media:
             media_file = tables.entry_filename(described_entry)
             entry["shown_media"] = media_service.shown_media(

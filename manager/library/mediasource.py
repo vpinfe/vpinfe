@@ -32,7 +32,13 @@ from common.capture import preflight
 from common.capture.run import FILL
 from common.capture.session import AUDIO, FSS
 from common.failures import why
-from common.games.asset_registry import ARCHIVE_EXTENSIONS, ASSET_SPECS, spec_for, specs_named
+from common.games.asset_registry import (
+    ARCHIVE_EXTENSIONS,
+    ASSET_SPECS,
+    live,
+    spec_for,
+    specs_named,
+)
 from common.i18n import t
 from common.media import launch_media
 from common.media.media_specs import (
@@ -1664,7 +1670,7 @@ class _Library(_ManyFiles):
         self.referenced = referenced
         self.find = find
         self.copies = True
-        self.extensions = {*(ext for spec in ASSET_SPECS for ext in spec.extensions),
+        self.extensions = {*(ext for spec in ASSET_SPECS for ext in live(spec).extensions),
                            *DOC_FAMILY}
 
     def title(self) -> str:
@@ -2094,7 +2100,7 @@ def _named_for(name: str, served: str) -> str:
 
 def _trimmed_stem(label: str) -> str:
     """The file's name without its extension, short enough to read."""
-    stem = label[:-4] if label.lower().endswith(".vpx") else label
+    stem = apps.strip_suffix(label)
     return stem if len(stem) <= 40 else "\u2026" + stem[-39:]
 
 

@@ -253,7 +253,8 @@ def release_fits(release: dict, entry: dict) -> bool:
     A release with no `tableFormat` fits any app, and an app that declares no formats
     fits every release. An entry no app claims is matched as the default app's.
     """
-    formats = apps.vps_formats(tables.app_of(entry) or apps.default_app().id)
+    formats = apps.vps_formats(tables.app_of(entry) or apps.default_app().id,
+                               tables.entry_basename(entry))
     return vps_formats.fits(release.get("tableFormat"), formats)
 
 

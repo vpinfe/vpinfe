@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from common import apps, icons
@@ -57,8 +57,9 @@ def is_readme(name: str) -> bool:
 
 
 ASSET_SPECS = (
-    # The file itself. Nothing launches without it.
-    AssetSpec("table", icons.TABLES, apps.table_suffixes(), False, False, True,
+    # The file itself. Nothing launches without it. Its extensions are read through
+    # `live`, because what counts as a table changes when a launcher's file types do.
+    AssetSpec("table", icons.TABLES, (), False, False, True,
               required_to_launch=True),
     AssetSpec("game_info", "description", (), True, False, True),
     AssetSpec("backglass", "wallpaper", (".directb2s",), True, False, True),
@@ -137,7 +138,7 @@ def lens_kind(kind: str) -> str:
 def specs_named(name: str) -> tuple[AssetSpec, ...]:
     """The registry's kind by that name, or every kind the lens calls by it. KeyError
     for a name that is neither."""
-    found = tuple(spec for spec in ASSET_SPECS
+    found = tuple(live(spec) for spec in ASSET_SPECS
                   if name in (spec.kind, lens_kind(spec.kind)))
     if not found:
         raise KeyError(name)
@@ -238,9 +239,14 @@ _MEDIA_KEYWORDS: tuple[tuple[tuple[str, ...], str, str | None], ...] = (
 )
 
 
+def live(spec: AssetSpec) -> AssetSpec:
+    """The spec as it stands now: the table's extensions are every type an app claims."""
+    return replace(spec, extensions=apps.table_suffixes()) if spec.kind == "table" else spec
+
+
 def spec_for(kind: str) -> AssetSpec:
     """Return the AssetSpec for a kind key, raising KeyError if unknown."""
-    return _SPECS_BY_KIND[kind]
+    return live(_SPECS_BY_KIND[kind])
 
 
 # The kinds of file that draw a backglass picture, first the one drawn from where nobody
@@ -259,10 +265,7 @@ def classify_bare_extension(filename: str) -> AssetSpec | None:
     ext = Path(filename).suffix.lower()
     if not ext or ext in ARCHIVE_EXTENSIONS:
         return None
-    for spec in ASSET_SPECS:
-        if ext in spec.extensions:
-            return spec
-    return None
+    return next((found for found in map(live, ASSET_SPECS) if ext in found.extensions), None)
 
 
 def match_media_kind(filename: str) -> str | None:

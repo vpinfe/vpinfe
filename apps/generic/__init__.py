@@ -46,6 +46,7 @@ FIELDS: tuple[Field, ...] = (
     Field("bin_path", path="exe"),
     Field("args"),
     Field("launch_env", type="text", lines=3),
+    Field("table_types", type="list"),
 )
 
 
@@ -66,9 +67,8 @@ class GenericLaunch:
         return Session(kind=SESSION_NONE)
 
 
-# Claims no suffix at all: a file this app could play is one a person pointed a launcher
-# at, and claiming an extension here would let it take tables away from the app that
-# actually understands them.
+# Claims no suffix here: the registry gives it the file types its launchers list, and
+# asks it after every app that understands a table, so it cannot take one away from them.
 GENERIC = App(
     id="generic",
     claim=Claim(accepts_keys=True),

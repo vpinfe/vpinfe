@@ -159,7 +159,7 @@ class ARecordingIsNotAPlayTests(TempTree):
         with mock.patch.multiple(
                 launch,
                 _launcher_for=lambda table_id, entry: (launcher, ""),
-                _binary_of=lambda found: "/opt/vpx",
+                _binary_of=lambda found, filename="": "/opt/vpx",
                 _log_files_of=lambda found, binary: (),
                 _plan=lambda *args, **kwargs: (["/opt/vpx", "-play", "Example.vpx"],
                                                "Startup done")):

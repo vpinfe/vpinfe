@@ -12,11 +12,14 @@ implementations.
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path, PurePath
 
 from common import i18n, tokens
 from common.config.labels import ACRONYMS, field_label
 
+from . import file_types
 from .contract import (
     App,
     Availability,
@@ -106,10 +109,34 @@ def contributed() -> tuple[App, ...]:
 def all_apps() -> tuple[App, ...]:
     """Every app this install has, in the order they are offered.
 
-    Built-ins first. `app_for` takes the first that claims a file, so the order is what
-    decides a contest, and this build's own answer wins one.
+    The app this build ships for Visual Pinball first, then what extensions provide, then
+    Generic. `app_for` takes the first that claims a file, so the order is what decides a
+    contest: a type Generic lists that another app plays is never reached.
     """
-    return (*_built_in(), *_contributed.values())
+    first = [one for one in _built_in() if one.id != "generic"]
+    return (*first, *_contributed.values(), _generic())
+
+
+_live_generic: tuple[tuple[str, ...], App] | None = None
+_generic_types: Callable[[], tuple[str, ...]] = lambda: ()  # noqa: E731
+
+
+def provide_generic_types(source: Callable[[], tuple[str, ...]]) -> None:
+    """Where the file types Generic claims come from. The launchers register theirs when
+    they load; until then Generic claims none."""
+    global _generic_types
+    _generic_types = source
+
+
+def _generic() -> App:
+    """Generic, claiming the file types its launchers list."""
+    global _live_generic
+    listed = _generic_types()
+    if _live_generic is None or _live_generic[0] != listed:
+        shipped = next(one for one in _built_in() if one.id == "generic")
+        _live_generic = (listed, replace(shipped, claim=replace(shipped.claim,
+                                                                 suffixes=listed)))
+    return _live_generic[1]
 
 
 def default_app() -> App:
@@ -136,11 +163,26 @@ def app_for(filename: str) -> App | None:
     return next((app for app in all_apps() if app.claim.claims(filename)), None)
 
 
-def vps_formats(app_id: str | None) -> tuple[str, ...]:
+def vps_formats(app_id: str | None, filename: str = "") -> tuple[str, ...]:
     """The VPS formats an app plays. Empty for an app that declares none and for an id
-    this install lacks, and empty means every release is a candidate."""
+    this install lacks, and empty means every release is a candidate. Generic plays what
+    the file's type is for, where VPS has a name for it."""
     found = get(app_id)
-    return found.vps_formats if found is not None else ()
+    if found is None:
+        return ()
+    if found.id == "generic" and filename:
+        token = vps_format_of_kind(PurePath(filename).suffix.lower())
+        return (token,) if token else ()
+    return found.vps_formats
+
+
+def vps_format_of_kind(kind: str) -> str:
+    """What VPS calls the program a file type is for, or "" where it has no name for it:
+    the format of the app that claims the type, else the one `file_types` knows."""
+    for one in all_apps():
+        if one.id != "generic" and kind in one.claim.suffixes and one.vps_formats:
+            return one.vps_formats[0]
+    return file_types.VPS_FORMATS.get(kind, "")
 
 
 def app_name(app_id: str | None) -> str:
@@ -312,7 +354,7 @@ def pair_words(app_id: str, group: str, pair: Pair) -> dict[str, str]:
 
 def table_suffixes() -> tuple[str, ...]:
     """Every extension that makes a file a table, for a folder listing to filter on."""
-    return tuple(suffix for app in all_apps() for suffix in app.claim.suffixes)
+    return tuple(dict.fromkeys(suffix for app in all_apps() for suffix in app.claim.suffixes))
 
 
 def strip_suffix(filename: str) -> str:

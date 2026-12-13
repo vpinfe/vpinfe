@@ -23,7 +23,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from common import apps
+from common import apps, events
+from common.apps import file_types
 from common.config import config_schema, path_state
 from common.config.config_store import ConfigStore
 from common.config.paths import get_ini_config
@@ -34,6 +35,7 @@ from common.settings import config_service
 logger = logging.getLogger("vpinfe.common.games.launchers")
 
 LAUNCHERS_KEY = "launchers"
+GENERIC = "generic"
 
 
 def mint_launcher_id() -> str:
@@ -85,7 +87,9 @@ class Launcher:
         if key in self.settings:
             return self.settings[key]
         declared = next((f for f in self.fields() if f.key == key), None)
-        return declared.default if declared is not None else ""
+        if declared is None:
+            return ""
+        return [] if declared.type == "list" else declared.default
 
     def all_values(self) -> dict[str, Any]:
         """Every field's `value`: the settings an app's config reads this launcher by."""
@@ -383,19 +387,107 @@ def _name_the_blank(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             else {**item, "name": apps.app_name(str(item.get("app")))} for item in items]
 
 
+def _clean_types(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A Generic launcher's file types as stored: lowercase, with the dot, each once."""
+    out = []
+    for item in items:
+        held = item.get("settings")
+        if item.get("app") == GENERIC and isinstance(held, dict) and file_types.KEY in held:
+            item = {**item, "settings": {**held, file_types.KEY: file_types.clean(
+                held[file_types.KEY])}}
+        out.append(item)
+    return out
+
+
+def _normalized(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    forget_types()
+    return _one_table_each(_name_the_blank(_clean_types(items)))
+
+
 config_schema.register_validator(LAUNCHERS_KEY, _refuse_bad_launchers)
-config_schema.register_normalizer(
-    LAUNCHERS_KEY, lambda items: _one_table_each(_name_the_blank(items)))
+config_schema.register_normalizer(LAUNCHERS_KEY, _normalized)
+
+_types_held: tuple[Any, tuple[str, ...]] | None = None
+_reading = threading.local()
 
 
-def default_for(app_id: str, launchers: Iterable[Launcher]) -> Launcher | None:
+def forget_types() -> None:
+    global _types_held
+    _types_held = None
+
+
+def _launchers_changed(keys: Any = (), **_: Any) -> None:
+    if LAUNCHERS_KEY in [str(one) for one in keys or ()]:
+        forget_types()
+
+
+events.subscribe(events.SETTINGS_CHANGED, _launchers_changed)
+
+
+def generic_types() -> tuple[str, ...]:
+    """Every file type a Generic launcher lists, switched-off ones included, each once.
+
+    What the registry gives Generic to claim. Asked for every file in a folder listing,
+    so it is read once and kept until the list is written. The read builds a config
+    store, which asks the registry for the app ids, which asks here: that inner ask gets
+    nothing rather than recursing.
+    """
+    global _types_held
+    source = get_ini_config
+    held = _types_held
+    if held is not None and held[0] is source:
+        return held[1]
+    if getattr(_reading, "now", False):
+        return ()
+    _reading.now = True
+    try:
+        found = tuple(dict.fromkeys(
+            kind for one in get_launcher_store().launchers() if one.app == GENERIC
+            for kind in types_of(one)))
+    finally:
+        _reading.now = False
+    _types_held = (source, found)
+    return found
+
+
+apps.provide_generic_types(generic_types)
+
+
+def types_of(launcher: Launcher) -> list[str]:
+    """The file types one launcher lists. Empty for every app but Generic."""
+    if launcher.app != GENERIC:
+        return []
+    return file_types.clean(launcher.settings.get(file_types.KEY))
+
+
+def type_of(filename: str, launchers: Iterable[Launcher]) -> str:
+    """The longest file type any of these Generic launchers lists that this name ends in,
+    or "". Longest, so `.tar.gz` is not read as `.gz`."""
+    lowered = str(filename or "").lower()
+    listed = (kind for one in launchers for kind in types_of(one))
+    return max((kind for kind in listed if lowered.endswith(kind)), key=len, default="")
+
+
+def default_for(app_id: str, launchers: Iterable[Launcher],
+                filename: str = "") -> Launcher | None:
     """The launcher a table of this app runs on when nothing says otherwise.
 
     The first enabled one, so the file's order answers "which is the default" rather than
     a flag that two launchers could carry at once.
+
+    For Generic it is also by the file's type: the first enabled launcher that lists the
+    type, and none where every launcher listing it is switched off. A file with no listed
+    type, and an entry with no file, go to the first enabled launcher with no types, then
+    to the first enabled one.
     """
-    return next((one for one in launchers
-                 if one.app == app_id and one.enabled), None)
+    held = [one for one in launchers if one.app == app_id]
+    if app_id != GENERIC:
+        return next((one for one in held if one.enabled), None)
+    kind = type_of(filename, held)
+    if kind:
+        return next((one for one in held if one.enabled and kind in types_of(one)), None)
+    return (next((one for one in held if one.enabled and not types_of(one)), None)
+            or next((one for one in held if one.enabled), None))
 
 
 def playable_formats(launchers: Iterable[Launcher]) -> tuple[str, ...]:
@@ -408,9 +500,15 @@ def playable_formats(launchers: Iterable[Launcher]) -> tuple[str, ...]:
     for one in launchers:
         if not one.enabled:
             continue
-        declared = apps.vps_formats(one.app)
-        if not declared:
-            return ()
+        if one.app == GENERIC:
+            kinds = types_of(one)
+            declared = tuple(apps.vps_format_of_kind(kind) for kind in kinds)
+            if not kinds or not all(declared):
+                return ()
+        else:
+            declared = apps.vps_formats(one.app)
+            if not declared:
+                return ()
         found.extend(token for token in declared if token not in found)
     return tuple(found)
 
@@ -421,15 +519,16 @@ def launcher_for_table(filename: str, table_id: str, launchers: Iterable[Launche
     listing; anything holding an entry knows its app and asks the next one down."""
     app = apps.app_for(filename)
     return launcher_for_entry(app.id if app is not None else "", table_id,
-                              launchers, mappings)
+                              launchers, mappings, filename)
 
 
 def launcher_for_entry(app_id: str, table_id: str, launchers: Iterable[Launcher],
-                       mappings: dict[str, str]) -> Launcher | None:
+                       mappings: dict[str, str], filename: str = "") -> Launcher | None:
     """Which launcher plays this entry: what it names, then the default for its app.
 
     By app rather than by filename, because an entry with no file has no suffix to
-    resolve through - a key says nothing about whose it is, so the entry declares it.
+    resolve through - a key says nothing about whose it is, so the entry declares it. The
+    file name only decides among Generic launchers, which list the types they play.
 
     One function, so the grid's effective-launcher column and the launch path can never
     disagree.
@@ -441,12 +540,13 @@ def launcher_for_entry(app_id: str, table_id: str, launchers: Iterable[Launcher]
     app = apps.get(str(app_id or "").strip())
     if app is None:
         return None
+    launchers = list(launchers)
     wanted = str(mappings.get(str(table_id or "").strip(), "") or "")
     if wanted:
         named = next((one for one in launchers if one.launcher_id == wanted), None)
         if named is not None and named.enabled:
             return named
-    return default_for(app.id, launchers)
+    return default_for(app.id, launchers, filename)
 
 
 def default_launcher(app_id: str = "vpx") -> Launcher | None:

@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Protocol
 
+from common import apps
 from common.failures import why
 from common.games import info_codec, table_files
 from common.games.asset_registry import (
@@ -456,7 +457,7 @@ def _analyze_entries(
     has_game = False
     vpx_dirs: set[str] = set()
     for e in list(unclaimed()):
-        if _suffix(e.arcname) == ".vpx":
+        if _suffix(e.arcname) in apps.table_suffixes():
             claimed.add(e.path)
             has_game = True
             vpx_dirs.add(_parent(e.arcname))

@@ -133,7 +133,8 @@ def _launcher_for(table_id: str, entry: dict) -> tuple[launchers.Launcher | None
     store = launchers.get_launcher_store()
     asked_for = store.mapped(table_id)
     return (launchers.launcher_for_entry(tables.app_of(entry), table_id,
-                                         store.launchers(), store.mappings()),
+                                         store.launchers(), store.mappings(),
+                                         tables.entry_basename(entry)),
             asked_for)
 
 
@@ -148,8 +149,8 @@ def binary_for(table_id: str, filename: str) -> str:
     store = launchers.get_launcher_store()
     found = apps.app_for(filename)
     launcher = launchers.launcher_for_entry(found.id if found else "", table_id,
-                                            store.launchers(), store.mappings())
-    return _binary_of(launcher)
+                                            store.launchers(), store.mappings(), filename)
+    return _binary_of(launcher, filename)
 
 
 def launched_by(game: Game | None = None, table: str | None = None
@@ -176,9 +177,13 @@ def launched_by(game: Game | None = None, table: str | None = None
     return (apps.get(launcher.app) or apps.default_app()), entry, settings
 
 
-def _binary_of(launcher: launchers.Launcher | None) -> str:
-    """The program a launcher runs, checked before anything is announced."""
+def _binary_of(launcher: launchers.Launcher | None, filename: str = "") -> str:
+    """The program a launcher runs, checked before anything is announced. `filename` names
+    the file type in the refusal where every launcher that plays it is switched off."""
     if launcher is None:
+        kind = launchers.type_of(filename, launchers.get_launcher_store().launchers())
+        if kind:
+            raise LaunchUnavailableError(t("error.launch.none_plays_type", kind=kind))
         raise LaunchUnavailableError(t("error.launch.no_launcher_configured"))
     configured = str(launcher.value("bin_path") or "").strip()
     if not configured:
@@ -576,7 +581,7 @@ def check_launchable(game: Game, ini_config: ConfigStore,
     if launch_state.current().launching:
         raise LaunchBusyError(t("error.launch.already_launching"))
     launcher = _launcher_for(table_id, entry)[0]
-    _binary_of(launcher)
+    _binary_of(launcher, tables.entry_basename(entry))
     _arguments_of(launcher)
     _files_of(launcher)
     return _path_of(game, entry) or tables.entry_native_key(entry)
@@ -655,7 +660,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
     vpx_path = _path_of(game, entry)
     rom = em_scores.key_of(game, entry)
     launcher, asked_for = _launcher_for(table_id, entry)
-    binary = _binary_of(launcher)
+    binary = _binary_of(launcher, tables.entry_basename(entry))
     _arguments_of(launcher)
     _files_of(launcher)
     # _binary_of refuses a launcher that is missing or cannot run, so there is one here.

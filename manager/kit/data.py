@@ -1061,6 +1061,10 @@ class Library:
         self.tables.clear()
         self._table_rows = None
 
+    def refresh_library(self) -> dict:
+        """Start the Reload from Disk job; the job to watch comes back."""
+        return self._client.refresh_library()
+
     def put_launcher(self, launcher_id: str, body: dict) -> dict:
         return self._client.put_launcher(launcher_id, body)
 
