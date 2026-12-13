@@ -1709,6 +1709,10 @@
   "manager.discovery.health.help": "Ĝàɱèš öƒ ýöûřš ţĥàţ ñèèđ à ŀööķ: ţŵö ɱàţçĥèđ ţö öñè ṼÞŠ èñţřý, öř ŵîţĥ ñö ţàƀŀè",
   "manager.discovery.health.duplicates": "Đûþŀîçàţèš",
   "manager.discovery.health.no_tables": "Ñö Ţàƀŀèš",
+  "manager.discovery.health.kept": {
+    "one": "{count:n} ɱàřķèđ Ñöţ à Đûþŀîçàţè",
+    "other": "{count:n} ɱàřķèđ Ñöţ Đûþŀîçàţèš"
+  },
   "manager.discovery.health.shared": "{count:n} öƒ ýöûř ĝàɱèš",
   "manager.discovery.opened_games": "Öþèñèđ ƀûţ Ñöţ Îɱþöřţèđ",
   "manager.discovery.opened_games.help": "ṼÞŠ řèŀèàšè þàĝèš ýöû öþèñèđ îñ ţĥè ŀàšţ đàý ƒöř ĝàɱèš ñöţ îñ ýöûř ŀîƀřàřý",
@@ -2682,12 +2686,36 @@
     "one": "{count:n} ĝàɱè ɱàřķèđ Þřîṽàţè",
     "other": "{count:n} ĝàɱèš ɱàřķèđ Þřîṽàţè"
   },
+  "manager.games.not_duplicates_done": {
+    "one": "{count:n} ĝàɱè ɱàřķèđ Ñöţ à Đûþŀîçàţè",
+    "other": "{count:n} ĝàɱèš ɱàřķèđ Ñöţ Đûþŀîçàţèš"
+  },
   "manager.games.match_vps": "Ḿàţçĥ ţö ṼÞŠ…",
   "manager.games.missing": "Ḿîššîñĝ",
   "manager.games.mod": "Ḿöđ",
   "manager.games.mod_of": "Ḿöđ öƒ",
   "manager.games.no_mod_known": "Ñöñè ķñöŵñ",
   "manager.games.not_default": "Ñöţ ţĥè Đèƒàûŀţ",
+  "manager.games.not_duplicates": {
+    "one": "Ñöţ à Đûþŀîçàţè",
+    "other": "Ñöţ Đûþŀîçàţèš"
+  },
+  "manager.games.duplicates_again": {
+    "one": "Ƒŀàĝ àš à Đûþŀîçàţè",
+    "other": "Ƒŀàĝ àš Đûþŀîçàţèš"
+  },
+  "manager.games.duplicates_again.help": {
+    "one": "Ƒŀàĝ ţĥîš ĝàɱè àĝàîñ ŵĥèñ îţ šĥàřèš à ṼÞŠ èñţřý",
+    "other": "Ƒŀàĝ ţĥèšè ĝàɱèš àĝàîñ ŵĥèñ ţĥèý šĥàřè à ṼÞŠ èñţřý"
+  },
+  "manager.games.duplicates_again_done": {
+    "one": "{count:n} ĝàɱè ƒŀàĝĝèđ àš à Đûþŀîçàţè",
+    "other": "{count:n} ĝàɱèš ƒŀàĝĝèđ àš Đûþŀîçàţèš"
+  },
+  "manager.games.not_duplicates.help": {
+    "one": "Ḿèàñţ ţö šĥàřè à ṼÞŠ èñţřý, šö ñöţ ƒŀàĝĝèđ àš à đûþŀîçàţè",
+    "other": "Ḿèàñţ ţö šĥàřè à ṼÞŠ èñţřý, šö ñöţ ƒŀàĝĝèđ àš đûþŀîçàţèš"
+  },
   "manager.games.not_recorded": "Ñöţ řèçöřđèđ",
   "manager.games.on_vps": "Öñ ṼÞŠ",
   "manager.games.on_vps.help": "Ţĥè ṽèřšîöñ ŀîšţèđ ƒöř ţĥè ṼÞŠ řèŀèàšè ţĥîš ţàƀŀè îš ɱàţçĥèđ ţö",

@@ -252,7 +252,8 @@ def family(found: dict[str, Any], marks: vps_marks.Marks | None = None,
 def health(found: dict[str, Any], games: Iterable[Mapping[str, Any]],
            marks: vps_marks.Marks | None = None) -> dict[str, Any]:
     """The games of the library that need a look, `games` being `library_ops.library_games`'
-    records. `duplicates` is the entries two or more of them are matched to, the ones with the
+    records. `duplicates` is the entries two or more of them are matched to, unless every game
+    on it is marked Not Duplicates, with `kept` the count that are; the ones with the
     most games first, then by name; `no_tables` the games with no table at all, by name.
     Entries that tie on both keep the catalog's order, and ones the catalog does not list come
     after those it does. A game matched to an ignored entry is left out; neither finding
@@ -268,11 +269,12 @@ def health(found: dict[str, Any], games: Iterable[Mapping[str, Any]],
     known = [vps_id for vps_id in entries if vps_id in by_entry]
     duplicates = []
     for vps_id in [*known, *(vps_id for vps_id in by_entry if vps_id not in entries)]:
-        if len(held := by_entry[vps_id]) < 2:
+        if len(held := by_entry[vps_id]) < 2 or all(one.get("not_duplicates") for one in held):
             continue
         duplicates.append({**_about(entries.get(vps_id), held[0]["name"]),
                            "vps_id": vps_id if vps_id in entries else "",
-                           "game_ids": [str(one["game_id"]) for one in held]})
+                           "game_ids": [str(one["game_id"]) for one in held],
+                           "kept": sum(1 for one in held if one.get("not_duplicates"))})
     duplicates.sort(key=lambda one: (-len(one["game_ids"]), one["game"].casefold()))
     bare = [{**_about(entries.get(str(one["vps_id"])), one["name"]), "game": one["name"],
              "vps_id": str(one["vps_id"]) if str(one["vps_id"]) in entries else "",

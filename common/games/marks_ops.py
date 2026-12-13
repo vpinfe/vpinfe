@@ -24,6 +24,7 @@ from common.games import (
 )
 from common.games.game_metadata import (
     set_game_favorite,
+    set_game_not_duplicates,
     set_game_private,
     set_game_rating,
     set_game_tags,
@@ -39,7 +40,7 @@ from common.runtime import jobs, shutdown
 logger = logging.getLogger(__name__)
 
 TABLE_FIELDS = ("rating", "tags", "hidden", "delete_nvram_on_close", "launcher")
-GAME_FIELDS = ("rating", "tags", "favorite", "private")
+GAME_FIELDS = ("rating", "tags", "favorite", "private", "not_duplicates")
 
 
 def refuse_misshapen(edits: list[dict[str, Any]]) -> None:
@@ -147,6 +148,8 @@ def _write_game_marks(game: Any, marks: dict[str, Any]) -> None:
         set_game_favorite(game, bool(marks["favorite"]))
     if "private" in marks:
         set_game_private(game, bool(marks["private"]))
+    if "not_duplicates" in marks:
+        set_game_not_duplicates(game, bool(marks["not_duplicates"]))
 
 
 def _named(edit: dict[str, Any], reason: str = "") -> dict[str, str]:

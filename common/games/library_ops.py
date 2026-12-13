@@ -37,6 +37,7 @@ from common.games.collections_service import get_collections_manager
 from common.games.game_metadata import (
     carrying,
     effective_vps_id,
+    game_not_duplicates,
     game_tags,
     game_title,
     normalize_meta,
@@ -310,6 +311,7 @@ def library_games() -> list[dict[str, Any]]:
     try:
         return [{"game_id": game_id, "name": game_title(game),
                  "vps_id": effective_vps_id(normalize_meta(game.meta_config or {})),
+                 "not_duplicates": game_not_duplicates(game.meta_config),
                  "tables": len(table_entries(game.meta_config))}
                 for game_id, game in game_repository.catalog().items()]
     except Exception:  # noqa: BLE001 - one shelf of Home

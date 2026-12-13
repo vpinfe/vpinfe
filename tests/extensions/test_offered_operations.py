@@ -60,6 +60,7 @@ class OfferedTests(unittest.TestCase):
 
         self.assertFalse([name for name in offered() if "private" in name])
         self.assertIn("set_favorite", writer.reaches())
+        self.assertIn("mark_not_duplicates", writer.reaches())
 
     def test_launching_is_not_granted_by_being_allowed_to_write(self) -> None:
         """It takes over the cabinet rather than editing a record, and the scope

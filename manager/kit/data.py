@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import time
-from collections import Counter
 from collections.abc import Callable, Iterable
 from functools import partial
 from typing import Any
@@ -2640,7 +2639,7 @@ class Library:
     def game_rows(self) -> list[dict[str, Any]]:
         rows = []
         shown = self.game_art()
-        on_entry = Counter(one["vps_id"] for one in self.games if one.get("vps_id"))
+        flagged = game_tables.shared_ids(self.games)
         for game in self.games:
             game_id = game["id"]
             entries = self.media.get(game_id, {})
@@ -2661,8 +2660,8 @@ class Library:
                 # nobody reads a VPS id down a column. The id itself is one click away
                 # in the panel, which is where it can be checked against the catalog.
                 "vps_match": game_tables.vps_match(game),
-                "vps_shared": game_tables.VPS_SHARED
-                if on_entry[game.get("vps_id") or ""] > 1 else "",
+                "vps_shared": game_tables.VPS_SHARED if game_id in flagged else "",
+                "not_duplicates": bool(game.get("not_duplicates")),
                 "vps_matched_by": game_tables.how_matched(game),
                 "hidden": game_tables.HIDDEN_CELL if game.get("hidden") else "",
                 "private": game_tables.PRIVATE_CELL if game.get("private") else "",

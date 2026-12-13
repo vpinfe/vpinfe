@@ -27,7 +27,7 @@ from common.i18n import t
 from manager.backups import backup_rows
 from manager.devices import send_to_device
 from manager.extensions import ext_verbs
-from manager.kit import confirm, game_tables, offload, panel, stars, undo, verbs, walks
+from manager.kit import confirm, game_tables, marks_job, offload, panel, stars, undo, verbs, walks
 from manager.kit import dialog as frame
 from manager.kit.on_page import on_page
 from manager.library import collection_adds, getting_file, media_fill, vps_match
@@ -126,6 +126,46 @@ def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
             ui.notify(said, type="positive")
 
     @on_page
+    async def mark_kept(kept: bool) -> None:
+        ours = {str(one["id"]): one for one in games}
+        pool = getattr(library, "games", None) or games
+        wanted = game_tables.shared_entry_ids(pool) & set(ours)
+        changing = [one for one in wanted if bool(ours[one].get("not_duplicates")) != kept]
+        edits = [{"game_id": one, "not_duplicates": kept} for one in changing]
+        try:
+            written, failed = await marks_job.write(library, state, edits)
+        except Exception as exc:  # noqa: BLE001 - said, and the grid is as it was
+            ui.notify(t("said.save_failed"), caption=why(exc), type="negative")
+            return
+        done = [game for game, _table in written]
+        await refresh(done)
+        if failed:
+            ui.notify(t("said.save_failed"),
+                      caption="; ".join(sorted({one["reason"] for one in failed if one["reason"]})),
+                      type="negative")
+        if not done:
+            return
+
+        @on_page
+        async def put_back() -> None:
+            _, unwritten = await marks_job.write(
+                library, state, [{"game_id": one, "not_duplicates": not kept} for one in done])
+            await refresh(done)
+            if unwritten:
+                raise RuntimeError(t("manager.selection.not_written", count=len(unwritten)))
+
+        undo.offer(t("manager.games.not_duplicates_done" if kept
+                     else "manager.games.duplicates_again_done", count=len(done)), put_back)
+
+    @on_page
+    async def not_duplicates() -> None:
+        await mark_kept(True)
+
+    @on_page
+    async def duplicates_again() -> None:
+        await mark_kept(False)
+
+    @on_page
     async def matched() -> None:
         if match is not None:
             await match(games)
@@ -168,6 +208,21 @@ def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
     if any(marked):
         offered.append(panel.Verb(t("manager.games.clear_private"),
                                   partial(mark_private, False), group=DETAILS))
+    on_entry = game_tables.shared_entry_ids(getattr(library, "games", None) or games)
+    sharing = [one for one in games if str(one["id"]) in on_entry]
+    unmarked = sum(1 for one in sharing if not one.get("not_duplicates"))
+    if unmarked:
+        offered.append(panel.Verb(t("manager.games.not_duplicates", count=unmarked),
+                                  not_duplicates,
+                                  tip=t("manager.games.not_duplicates.help", count=unmarked),
+                                  group=DETAILS))
+    marked_here = len(sharing) - unmarked
+    if marked_here:
+        offered.append(panel.Verb(t("manager.games.duplicates_again", count=marked_here),
+                                  duplicates_again,
+                                  tip=t("manager.games.duplicates_again.help",
+                                        count=marked_here),
+                                  group=DETAILS))
     offered.append(panel.Verb(t("manager.games.match_vps"), matched, group=DETAILS))
     offered.append(panel.Verb(t("manager.games.auto_match"), auto_match,
                               tip=t("manager.games.auto_match.help"), group=DETAILS))

@@ -359,7 +359,7 @@ raises `ContractError` when it is looked up.
 | scope | names |
 |---|---|
 | `games:read` | `list_games(q="", limit=0, offset=0)`, `get_game(game_id)`, `game_tables`, `game_media(game_id, codecs=False)`, `table_media(game_id, table_id, codecs=False)`, `media_detail(game_id, kind, table_id="", page=1)`, `vps_state`, `vps_details`, `vps_catalog(downloading=None)`, `vps_settle(rows)`, `vps_entry(vps_id)`, `vps_releases(vps_id, listed_as="tableFiles")` |
-| `games:write` | `set_details(game_id, **fields)`, `rate_game(game_id, rating)`, `rate_table(game_id, table_id, rating)`, `set_tags(game_id, tags)`, `set_favorite(game_id, favorite)`, `set_default_table(game_id, table_id)`, `set_play_record(game_id, play_count=None, play_time_seconds=None, last_played=None)`, `reset_play_record(game_id)`, `take_vps_details(game_id, fields=None)`, `match_game(game_id, vps_id, guess=False)`, `remove_media(game_id, kind, table_id="", page=None)`, `get_missing_media(game_ids)`, `forget_table(game_id, table_id)`, `add_keyed_table(game_id, app_id, key)` |
+| `games:write` | `set_details(game_id, **fields)`, `rate_game(game_id, rating)`, `rate_table(game_id, table_id, rating)`, `set_tags(game_id, tags)`, `set_favorite(game_id, favorite)`, `mark_not_duplicates(game_id, kept)`, `set_default_table(game_id, table_id)`, `set_play_record(game_id, play_count=None, play_time_seconds=None, last_played=None)`, `reset_play_record(game_id)`, `take_vps_details(game_id, fields=None)`, `match_game(game_id, vps_id, guess=False)`, `remove_media(game_id, kind, table_id="", page=None)`, `get_missing_media(game_ids)`, `forget_table(game_id, table_id)`, `add_keyed_table(game_id, app_id, key)` |
 | `config:read` | `new_game_destination()`, `table_program(table_id)` |
 | `config:write` | `use_library_folder(path)`, `write_table_settings(table_id, values)`, `use_logos_for_wheels()` |
 | `launch:invoke` | `launch_game(game_id, table="")` |
@@ -399,6 +399,7 @@ A few of them need a word more:
   not have raises an error whose text says so, for `ctx.why`, and so does a `listed_as` that is
   not one of the keys above.  With no catalog on disk every id is unknown; `vps_catalog()`
   downloads one where *Match new games* is on, as above.
+- `mark_not_duplicates` sets whether a game stays out of the Duplicates view although it shares a VPS entry with another game.  An import that keeps each folder as a game of its own sets it on the games that share an entry.
 - `match_game` matches a game to an entry as *Matched on import*, or as a plain guess a rematch
   may replace where `guess` is true.
 - `table_program(table_id)` answers what the program that plays the table is, as the settings it

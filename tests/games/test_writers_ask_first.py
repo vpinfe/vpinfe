@@ -73,6 +73,7 @@ class _Library(TempTree):
     def writers(self) -> dict[str, Callable[[], object]]:
         return {
             "game override": lambda: game_ops.set_favorite(GAME_ID, True),
+            "game not duplicates": lambda: game_ops.set_not_duplicates(GAME_ID, True),
             "game details": lambda: game_ops.set_details(GAME_ID, {"year": 1999}),
             "table setting": lambda: table_ops.set_hidden(GAME_ID, "tbl0000001", True),
             "media placed": lambda: media_ops.place_file(GAME_ID, "wheel", "", self.picture),

@@ -116,6 +116,21 @@ VPS_SHARED = "shared"
 ASSET_PRESENT, ASSET_MISSING = "present", "missing"
 
 
+def shared_entry_ids(games: list[dict[str, Any]]) -> set[str]:
+    """The ids of games on a VPS entry with another game, marked Not Duplicates or not."""
+    held: dict[str, list[str]] = {}
+    for one in games:
+        if one.get("vps_id"):
+            held.setdefault(str(one["vps_id"]), []).append(str(one["id"]))
+    return {game for ids in held.values() if len(ids) > 1 for game in ids}
+
+
+def shared_ids(games: list[dict[str, Any]]) -> set[str]:
+    """The ids the grid flags Shared: on an entry with another game, and not marked."""
+    marked = {str(one["id"]) for one in games if one.get("not_duplicates")}
+    return shared_entry_ids(games) - marked
+
+
 def vps_match(game: dict[str, Any]) -> str:
     """The token for a game's match to VPS. A cleared match is the user saying there is
     none, which `alt_vps_id` holds as null."""
