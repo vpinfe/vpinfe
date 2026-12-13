@@ -8,14 +8,17 @@ the job on its next start rather than leaving a machine somebody has to put back
 from __future__ import annotations
 
 import configparser
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest import mock
 
 from common import apps, tokens
 from common.config.config_store import ConfigStore
-from common.host import commands, table_commands
+from common.host import command_line, commands, table_commands
 from common.i18n import t
 from common.players import players
 from tests.support.library import own_registry
@@ -122,6 +125,119 @@ class ValueTests(unittest.TestCase):
 
         for name in ("id", "key", "rom", "program", "settings_file"):
             self.assertEqual(values[name], "", name)
+
+
+class TagTests(unittest.TestCase):
+    """Protects: (b) a promise to the person's script: `{tag:Name}` is always yes or no."""
+
+    def _values(self, *, game_tags=(), table_tags=()) -> dict[str, str]:
+        game = _game()
+        game.meta_config = {"User": {"Tags": list(game_tags)},
+                            "tables": {"t1": {"user": {"tags": list(table_tags)}}}}
+        return table_commands._values(game, _playing(), None, [])
+
+    def _says(self, text: str, values: dict[str, str]) -> list[list[str]]:
+        return commands.planned(text, values, context=tokens.TABLE)
+
+    def test_a_command_is_told_yes_for_a_tag_the_table_has_and_no_for_one_it_lacks(self) -> None:
+        values = self._values(table_tags=["PinEvent"])
+
+        self.assertEqual(self._says("check {tag:PinEvent} {tag:NO_DMDExt}", values),
+                         [["check", "yes", "no"]])
+
+    def test_the_name_matches_whatever_its_case(self) -> None:
+        values = self._values(table_tags=["PinEvent"])
+
+        self.assertEqual(self._says("check {tag:pinevent} {tag:PINEVENT}", values),
+                         [["check", "yes", "yes"]])
+
+    def test_a_tag_on_the_game_counts_for_every_table_in_it(self) -> None:
+        values = self._values(game_tags=["Favorites"])
+
+        self.assertEqual(self._says("check {tag:Favorites}", values), [["check", "yes"]])
+
+    def test_a_name_with_a_space_or_a_comma_is_one_argument_when_quoted(self) -> None:
+        values = self._values(table_tags=["Wide Body", "a,b"])
+
+        self.assertEqual(self._says('check "{tag:Wide  body}" {tag:a,b}', values),
+                         [["check", "yes", "yes"]])
+
+    def test_a_tag_is_never_empty_even_with_nothing_known(self) -> None:
+        """An empty argument can vanish in a shell script and shift the ones after it."""
+        self.assertEqual(self._says("check {tag:Anything} last", {}),
+                         [["check", "no", "last"]])
+
+    def test_an_after_exit_command_gets_the_answer_the_table_started_with(self) -> None:
+        values = self._values(table_tags=["Quiet"])
+        kept = tokens.filled(tokens.TABLE, dict(values), after=True)
+
+        self.assertEqual(commands.planned("done {tag:Quiet}", kept, context=tokens.TABLE,
+                                          after=True), [["done", "yes"]])
+
+    def test_a_tag_with_no_name_is_refused(self) -> None:
+        with self.assertRaises(tokens.UnknownTokenError):
+            commands.planned('check "{tag: }"', {}, context=tokens.TABLE)
+
+    def test_a_command_line_with_a_name_it_would_split_at_is_refused_whole(self) -> None:
+        """Split at `#` as a comment, `{tag:C#}` would otherwise run as `{tag:C` with no
+        word that anything was cut."""
+        for line in ("echo {tag:C#}", "echo {tag:Bob's}"):
+            with self.subTest(line=line), self.assertRaises(tokens.UnknownTokenError):
+                commands.planned(line, {}, context=tokens.TABLE)
+
+    def _ask(self, kind: str, source: str, line: str) -> tuple[bool, bool]:
+        """Whether a script that exits 0 only for `yes` is satisfied by a tag the table has,
+        and by one it lacks, run the way a launch runs a command."""
+        values = self._values(table_tags=["Quiet"])
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / f"ask.{kind}"
+            script.write_text(source, encoding="utf-8")
+            answers = []
+            for tag in ("Quiet", "Loud"):
+                outcome = commands.run(line.replace("TAG", "{tag:" + tag + "}"),
+                                       {**values, "table": str(script)},
+                                       context=tokens.TABLE)
+                answers.append(not outcome.failed)
+        return answers[0], answers[1]
+
+    @unittest.skipIf(sys.platform == "win32", "a shell script")
+    def test_a_sh_script_reads_the_answer_by_position(self) -> None:
+        self.assertEqual(self._ask("sh", '[ "$1" = yes ]\n', "sh {table} TAG"), (True, False))
+
+    @unittest.skipUnless(sys.platform == "win32", "a batch file")
+    def test_a_bat_script_reads_the_answer_by_position(self) -> None:
+        source = '@echo off\r\nif "%~1"=="yes" (exit /b 0)\r\nexit /b 1\r\n'
+        self.assertEqual(self._ask("bat", source, "{table} TAG"), (True, False))
+
+    @unittest.skipUnless(sys.platform == "win32", "a PowerShell script")
+    def test_a_ps1_script_reads_the_answer_by_position(self) -> None:
+        source = "if ($args[0] -eq 'yes') { exit 0 }\r\nexit 1\r\n"
+        self.assertEqual(self._ask("ps1", source,
+                                   "powershell -NoProfile -File {table} TAG"), (True, False))
+
+    def test_the_offered_example_name_is_itself_a_tag_name(self) -> None:
+        """Copying `{tag:Name}` from the list asks about a tag called Name, and never
+        resolves to an empty argument."""
+        self.assertEqual(self._says("check {tag:Name} last", self._values(table_tags=["Name"])),
+                         [["check", "yes", "last"]])
+        self.assertEqual(self._says("check {tag:Name} last", {}), [["check", "no", "last"]])
+
+    def test_a_name_the_line_would_split_at_is_refused_while_it_is_typed(self) -> None:
+        for typed in ("{tag:Bob's}", "{tag:C#}", "{tag:a\\b}", '{tag:say "hi"}'):
+            with self.subTest(typed=typed):
+                self.assertEqual(tokens.unknown_names(typed, context=tokens.TABLE),
+                                 [typed[1:-1]])
+
+    def test_a_tag_with_a_shell_character_is_shown_quoted(self) -> None:
+        if sys.platform != "win32":
+            self.assertEqual(command_line.quoted("{tag:a;b}"), "'{tag:a;b}'")
+            self.assertEqual(command_line.quoted("{tag:Quiet}"), "{tag:Quiet}")
+
+    def test_the_names_offered_include_the_tag_question(self) -> None:
+        self.assertIn("tag:Name", [one.name for one in tokens.offered(tokens.TABLE)])
+        self.assertNotIn("tag:Name", [one.name for one in tokens.offered(tokens.VPINFE)])
+        self.assertEqual(tokens.unknown_names("{tag:Quiet}", context=tokens.VPINFE),
+                         ["tag:Quiet"])
 
 
 class KeyedEntryTests(unittest.TestCase):

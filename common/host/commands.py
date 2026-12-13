@@ -70,6 +70,9 @@ def planned(text: str, values: dict[str, str], *, context: str,
         said = line.strip()
         if not said or said.startswith("#"):
             continue
+        for name in tokens.unknown_names(said, context=context, after=after):
+            if name.startswith(tokens.ASKS):
+                raise tokens.UnknownTokenError(name)
         try:
             argv = shlex.split(said, comments=True, posix=True)
         except ValueError as exc:

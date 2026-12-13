@@ -146,6 +146,14 @@ def table_tags(table: dict) -> list[str]:
     return _tags_of(("vps_release", release), ("vpinfe_table", table_id(table)))
 
 
+def carried_by(game: GameRecord, table: dict) -> list[str]:
+    """Every tag a table answers to: its game's and its own, and what extensions derive for
+    either. The same set the Tags filter reads, so what a person sees as a table's tag is
+    what a command is told."""
+    return [*own_game_tags(game), *own_table_tags(table),
+            *game_tags(game), *table_tags(table)]
+
+
 def names() -> set[str]:
     return {one["tag"] for one in declared()}
 

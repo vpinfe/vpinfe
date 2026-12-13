@@ -20,7 +20,7 @@ class CoreNamesAreBare(unittest.TestCase):
         for one in tokens.TOKENS:
             with self.subTest(token=one.name):
                 self.assertEqual(one.extension, "")
-                self.assertRegex(one.name, r"\A[a-z][a-z0-9_]*\Z")
+                self.assertRegex(one.name, r"\A[a-z][a-z0-9_]*(:Name)?\Z")
 
 
 class ABroughtNameCarriesItsId(unittest.TestCase):

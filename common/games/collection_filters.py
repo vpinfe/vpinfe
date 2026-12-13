@@ -78,9 +78,7 @@ def _match_tag(criterion: object, game: GameRecord, table: dict) -> bool:
     """Any of the tags asked for, on the game or on the table in hand. Case-sensitive,
     because the tags are: two spellings are two tags until somebody merges them, and
     matching across them would hide the duplicate the tag editor exists to find."""
-    return bool(_values(criterion) & (set(game_tags(game)) | set(table_tags(table))
-                                      | set(derived_tags.game_tags(game))
-                                      | set(derived_tags.table_tags(table))))
+    return bool(_values(criterion) & set(derived_tags.carried_by(game, table)))
 
 
 def _carried_tags(game: GameRecord) -> list[str]:

@@ -43,5 +43,7 @@ def add_to(entries: list[Any], context: str, *, after: bool = True,
             with ui.column().classes("gap-1 pt-1"):
                 ui.label(note).classes("manager-help")
                 rows()
+                if any(one.name.startswith(tokens.ASKS) for one in available):
+                    ui.label(t("manager.commands.tag_note")).classes("manager-help")
 
     entries.append((panel.ASIDE, draw))
