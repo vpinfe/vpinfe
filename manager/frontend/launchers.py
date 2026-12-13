@@ -142,17 +142,48 @@ def marked(found: dict[str, Any]) -> list[dict[str, Any]]:
             for one in found.get("launchers") or []]
 
 
-def launcher_offer(held: list[dict], app: str, named: str = "") -> list[dict[str, Any]]:
+def kind_of(filename: str, listed: Any) -> str:
+    """The longest of the listed file types that `filename` ends with, or ""."""
+    lowered = str(filename or "").lower()
+    return max((kind for kind in listed if lowered.endswith(kind)), key=len, default="")
+
+
+def launcher_offer(held: list[dict], app: str, named: str = "", kind: str = "",
+                   type_defaults: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """What a table of `app` may be pointed at, in order: that app's launchers, then
     every other program's. A switched-off one is left out unless the table names it,
-    since picking it would change nothing that happens."""
+    since picking it would change nothing that happens.
+
+    `kind` is the table's file type. Among Generic launchers the one that lists it is the
+    default, and the ones that do not go with the other programs."""
+    chosen = (type_defaults or {}).get(kind, "")
+    # A type only a switched-off launcher lists plays with nothing, so no other launcher
+    # is marked for it.
+    held_back = bool(kind) and not chosen and any(
+        kind in ((one.get("settings") or {}).get("table_types") or [])
+        for one in held if one.get("app") == "generic")
+
+    def lists_it(one: dict) -> bool:
+        if one.get("app") != app:
+            return False
+        if not kind or app != "generic":
+            return True
+        return kind in ((one.get("settings") or {}).get("table_types") or []) \
+            or (not chosen and not held_back and bool(one.get("is_default")))
+
+    def is_default(one: dict) -> bool:
+        if not lists_it(one):
+            return False
+        return one["launcher_id"] == chosen if chosen else (
+            not held_back and bool(one.get("is_default")))
+
     shown = [one for one in held if one.get("enabled") or one["launcher_id"] == named]
-    ordered = ([one for one in shown if one.get("app") == app]
-               + [one for one in shown if one.get("app") != app])
+    ordered = ([one for one in shown if lists_it(one)]
+               + [one for one in shown if not lists_it(one)])
     return [{"id": one["launcher_id"], "name": one["display_name"],
-             "other": one.get("app") != app,
+             "other": not lists_it(one),
              "mark": (STATES.word(STATE_OFF) if not one.get("enabled")
-                      else t("word.default") if one.get("app") == app and one.get("is_default")
+                      else t("word.default") if is_default(one)
                       else "")}
             for one in ordered]
 
@@ -903,6 +934,11 @@ async def remove(library: Library, state: dict[str, Any], redraw: Callable[[], N
     else:
         detail, lines = removal_words_many(found)
         title = t("manager.launchers.remove_many", count=len(launchers))
+    kinds = list(dict.fromkeys(
+        kind for one in launchers
+        for kind in (one.get("settings") or {}).get("table_types") or []))
+    if kinds:
+        lines = [*lines, t("manager.launcher_types.remove_note", kinds=", ".join(kinds))]
     own_files = [one["launcher_id"] for one in launchers if one.get("offer_delete")]
     offered = confirm.Option(t("manager.launchers.sf.remove_file", count=len(own_files))) \
         if own_files else None
@@ -918,5 +954,11 @@ async def remove(library: Library, state: dict[str, Any], redraw: Callable[[], N
         except Exception as exc:  # noqa: BLE001
             failed.add(launcher["display_name"], why(exc))
     failed.say("manager.launchers.remove_failed")
+    if kinds:
+        try:
+            await offload.io(library.refresh_library)
+        except Exception as exc:  # noqa: BLE001 - removed; a reload can be asked for
+            ui.notify(t("manager.launcher_types.reload_failed"), caption=why(exc),
+                      type="warning")
     state["launcher"] = ""
     redraw()

@@ -109,6 +109,7 @@ tests = [
   "tests/theming/test_extension_rail_drive.py",
   "tests/theming/test_grid_layout_drive.py",
   "tests/theming/test_grid_selection_drive.py",
+  "tests/theming/test_launcher_file_types_drive.py",
   "tests/theming/test_list_columns_drive.py",
   "tests/theming/test_manage_pictures_drive.py",
   "extensions/library_importer/tests/test_manager_back_button_drive.py",
@@ -319,5 +320,6 @@ floor = true
 paths = ["main.py", "common/*", "httpapi/*", "manager/*", "frontend/*", "apps/*"]
 tests = [
   "tests/theming/test_grid_selection_drive.py",
+  "tests/theming/test_launcher_file_types_drive.py",
   "tests/theming/test_pane_reopen_drive.py",
 ]

@@ -32,7 +32,14 @@ from common.apps.contract import (
     TableOrder,
 )
 from common.config import config_schema, path_state
-from common.games import game_repository, launchers, library_folders, pinmame_folder, tables
+from common.games import (
+    game_repository,
+    launchers,
+    library_folders,
+    pinmame_folder,
+    table_types,
+    tables,
+)
 from common.games.table_identity import find_table_by_id, table_label
 from common.host import bundled_libraries, command_line, hidden_process, launch_state
 from common.i18n import t
@@ -151,15 +158,22 @@ def listing() -> dict[str, Any]:
     store = launchers.get_launcher_store()
     held = store.launchers()
     mappings = store.mappings()
-    plays = Counter(getattr(launchers.launcher_for_entry(app_id, table_id, held, mappings),
-                            "launcher_id", "")
-                    for app_id, table_id in _library_tables())
+    library = list(_library_tables())
+    plays = Counter(getattr(launchers.launcher_for_entry(app_id, table_id, held, mappings,
+                                                          filename), "launcher_id", "")
+                    for app_id, table_id, filename in library)
     return {
         "launchers": [_described(one) for one in held],
         "mappings": mappings,
         "defaults": {app.id: getattr(launchers.default_for(app.id, held),
                                      "launcher_id", None)
                      for app in apps.all_apps()},
+        "type_defaults": {kind: found.launcher_id for kind in launchers.generic_types()
+                          if (found := launchers.default_for(
+                              launchers.GENERIC, held, f"table{kind}")) is not None},
+        "type_tables": table_types.tables_of_each_kind(
+            ((app_id, filename) for app_id, _id, filename in library), held),
+        "not_usually_a_table": sorted(table_types.not_usually_a_table()),
         "tables": {one.launcher_id: plays[one.launcher_id] for one in held},
         "apps": [{"id": app.id, "name": apps.app_name(app.id),
                   "suffixes": list(app.claim.suffixes),
@@ -214,11 +228,11 @@ def _fallback(leaving: launchers.Launcher) -> dict[str, Any]:
     without = [replace(one, enabled=False) if one.launcher_id == leaving.launcher_id
                else one for one in held]
     moving: dict[str, tuple[launchers.Launcher | None, int]] = {}
-    for app_id, table_id in _library_tables():
-        now = launchers.launcher_for_entry(app_id, table_id, held, mappings)
+    for app_id, table_id, filename in _library_tables():
+        now = launchers.launcher_for_entry(app_id, table_id, held, mappings, filename)
         if now is None or now.launcher_id != leaving.launcher_id:
             continue
-        after = launchers.launcher_for_entry(app_id, table_id, without, mappings)
+        after = launchers.launcher_for_entry(app_id, table_id, without, mappings, filename)
         key = after.launcher_id if after is not None else ""
         moving[key] = (after, moving.get(key, (after, 0))[1] + 1)
     return {
@@ -245,14 +259,14 @@ def _has_program(launcher: launchers.Launcher) -> bool:
     return launcher.has_program()
 
 
-def _library_tables() -> Iterator[tuple[str, str]]:
-    """(app, table id) for every table in the library that has an id."""
+def _library_tables() -> Iterator[tuple[str, str, str]]:
+    """(app, table id, file name) for every table in the library that has an id."""
     for game in game_repository.all_games():
         stored = (getattr(game, "meta_config", None) or {}).get(tables.TABLES_KEY)
         for entry in (stored.values() if isinstance(stored, dict) else ()):
             found = tables.table_id(entry)
             if found:
-                yield tables.app_of(entry), found
+                yield tables.app_of(entry), found, tables.entry_basename(entry)
 
 
 def _app_settings_surface(launcher: launchers.Launcher) -> Any:

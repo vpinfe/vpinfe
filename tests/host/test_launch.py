@@ -111,7 +111,7 @@ class LaunchTests(unittest.TestCase):
         popen = popen or (lambda cmd, **kwargs: _FakePopen())
         patches = {
             "_launcher_for": lambda game, vpx_path: (_launcher(), ""),
-            "_binary_of": lambda launcher: "/opt/vpx",
+            "_binary_of": lambda launcher, filename="": "/opt/vpx",
             "_plan": lambda table, binary, launcher, **plan: (
                 ["/opt/vpx", "-play", "x.vpx"], "Startup done"),
             "_prepare": lambda launcher, binary: None,
@@ -654,7 +654,7 @@ class RecordingCommandTests(LaunchTests):
 
         with mock.patch.object(launch, "game_play_service") as play, \
                 mock.patch.multiple(launch, _launcher_for=lambda *a: (launcher, ""),
-                                    _binary_of=lambda found: "/opt/vpx"):
+                                    _binary_of=lambda found, filename="": "/opt/vpx"):
             play.parse_score_from_nvram.return_value = (None, None)
             launch.launch_game(_game(), cast(Any, types.SimpleNamespace(config={})),
                                source=source,

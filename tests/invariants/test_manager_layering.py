@@ -82,7 +82,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "workbench": ("core", "builds", "rail", "subject_verbs", "tag", "device", "launcher",
                   "all_settings", "collection", "file", "game_table", "game_media",
                   "game_play", "game_guides", "game_assets", "game_pictures", "game_match",
-                  "game_default", "app_settings",
+                  "game_default", "app_settings", "launcher_types",
                   "selection_marks", "discovery_rail", "leftovers"),
     "remote": ("remote", "remote_record"),
     "shell": ("page", "edit_page", "report_page", "power", "rail_marks", "update_count",

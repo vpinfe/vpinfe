@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from nicegui import run, ui
 
+from common import apps
 from common.config.labels import field_label, humanize
 from common.failures import why
 from common.games import asset_registry
@@ -502,7 +503,7 @@ def _tail(name: str, limit: int) -> str:
     1993)12" against "(Williams 1993)lw" - so trimming the end trims the only half
     that tells them apart.
     """
-    stem = name[:-4] if name.lower().endswith(".vpx") else name
+    stem = apps.strip_suffix(name)
     return stem if len(stem) <= limit else "\u2026" + stem[-(limit - 1):]
 
 

@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
-from common import tokens
+from common import apps, tokens
 from common.atomic_write import staged_for, write_atomic
 from common.backups import folder as backup_folder
 from common.backups import media as backup_media
@@ -1186,7 +1186,7 @@ def _swap_table(source: AssetSource, item: PlannedItem, base: Path) -> dict:
     The answer is the game, the table's row and the copies of what went to Backups."""
     entry = item.asset.entries[0]
     name = _safe_upload_name(_basename(entry.arcname))
-    if not name.lower().endswith(".vpx"):
+    if apps.app_for(name) is None:
         raise ValueError(t("error.uploads.table_kind"))
     game_id = table_swap.game_id_of(base)
     if not game_id:

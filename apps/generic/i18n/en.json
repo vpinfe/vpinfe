@@ -1,4 +1,6 @@
 {
   "field.args.description": "Quoted as a shell would. The entry goes at {{table}} or {{key}}, otherwise last.",
+  "field.table_types.description": "File types this launcher plays as tables, such as .fpt. Type one, press Enter.",
+  "field.table_types.label": "Files It Plays",
   "name": "Generic"
 }

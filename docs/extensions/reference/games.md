@@ -672,7 +672,7 @@ a suffix an app this build ships already claims.
 
 `ctx.apps.suffixes() -> tuple[str, ...]`.
 
-Every file extension this install can play, its own and any provided.  It is not gated, since
+Every file extension this install can play, its own, any provided, and the file types a Generic launcher lists.  It is not gated, since
 it says what the build can do and not what the user has.  An importer deciding whether a
 foreign library is worth importing needs it before it has been granted anything.
 

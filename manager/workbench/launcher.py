@@ -11,6 +11,7 @@ from typing import Any
 from nicegui import run, ui
 
 from common import apps, tokens
+from common.apps import file_types
 from common.config import path_state
 from common.failures import why
 from common.i18n import t
@@ -21,6 +22,7 @@ from manager.kit.data import Library
 from manager.kit.on_page import on_page
 from manager.settings import commands as commands_help
 from manager.settings import settings as settings_page
+from manager.workbench import launcher_types
 from manager.workbench.all_settings import (
     CAME_FROM,
     COMMANDS_FROM,
@@ -130,7 +132,10 @@ def _launcher_pick(context: dict[str, Any], table: dict[str, Any]) -> Callable[[
     known = {one["launcher_id"]: one for one in held}
     named = str((listing.get("mappings") or {}).get(table_id) or "")
     named = named if named in known else ""
-    offer = launchers_page.launcher_offer(held, str(table.get("app") or ""), named)
+    type_defaults = listing.get("type_defaults") or {}
+    offer = launchers_page.launcher_offer(
+        held, str(table.get("app") or ""), named,
+        launchers_page.kind_of(game_tables.native_key(table), type_defaults), type_defaults)
     current = named or str(table.get("launcher") or "")
 
     def draw() -> None:
@@ -336,11 +341,25 @@ async def _launcher_details(context: dict[str, Any]) -> None:
         file_regions.append(shown)
         return shown
 
+    files_it_plays: list[Any] = []
+    if launcher["app"] == "generic":
+        types_field = next((one for one in launcher.get("fields") or []
+                            if one["key"] == file_types.KEY), None)
+        if types_field is not None:
+            try:
+                every = await offload.io(library.launchers)
+            except Exception:  # noqa: BLE001 - the rest of the panel still draws
+                logger.exception("Could not read the launchers for Files It Plays")
+                every = {}
+            files_it_plays = launcher_types.entries(
+                library, launcher, every, save_field(file_types.KEY), types_field)
+
     entries: list[tuple[Any, ...]] = [
         (HEADING, t("manager.workbench.this_launcher")),
         (t("word.name"), panel.field(launcher["display_name"], rename,
                              placeholder=launcher["app_name"], refuses=True)),
         (t("word.runs"), launcher["app_name"]),
+        *files_it_plays,
         (t("word.default"), panel.switch(
             is_default, lambda e: make_default(bool(e.value)),
             disabled=is_default or bool(refused_default),
@@ -358,6 +377,8 @@ async def _launcher_details(context: dict[str, Any]) -> None:
         entries.append(panel.note(note))
     playing = bool(context.get("playing"))
     for field in launcher.get("fields") or []:
+        if field["key"] == file_types.KEY:
+            continue
         if field["key"] == COMMANDS_FROM:
             entries.append((HEADING, t("manager.workbench.commands")))
         if field["key"] == "args":

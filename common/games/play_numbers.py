@@ -88,7 +88,8 @@ class PlayNumbers:
             self._launchers = (store.launchers(), store.mappings())
         table_id = str(entry.get(tables.TABLE_ID_KEY, "") or "")
         launcher = launchers.launcher_for_entry(
-            app.id, table_id, self._launchers[0], self._launchers[1])
+            app.id, table_id, self._launchers[0], self._launchers[1],
+            tables.entry_basename(entry))
         if launcher is None:
             return None
         if launcher.launcher_id not in self._settings:

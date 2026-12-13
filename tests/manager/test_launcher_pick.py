@@ -44,6 +44,32 @@ class OfferTests(unittest.TestCase):
                          launchers.STATES.word(launchers.STATE_OFF))
 
 
+class TypeOfferTests(unittest.TestCase):
+
+    @staticmethod
+    def _generic(launcher_id: str, types: list[str], *, enabled: bool = True,
+                 default: bool = False) -> dict:
+        return {**_one(launcher_id, "generic", enabled=enabled, default=default),
+                "settings": {"table_types": types}}
+
+    def test_a_type_only_a_switched_off_launcher_lists_marks_none_as_default(self) -> None:
+        held = [self._generic("fp", [".fpt"], enabled=False),
+                self._generic("other", [], default=True)]
+
+        marks = {one["id"]: one["mark"] for one in
+                 launchers.launcher_offer(held, "generic", kind=".fpt")}
+
+        self.assertEqual(marks, {"other": ""})
+
+    def test_a_type_nobody_lists_still_goes_to_the_app_default(self) -> None:
+        held = [self._generic("fp", [".fpt"]), self._generic("other", [], default=True)]
+
+        marks = {one["id"]: one["mark"] for one in
+                 launchers.launcher_offer(held, "generic", kind=".vpt")}
+
+        self.assertEqual(marks["other"], t("word.default"))
+
+
 class NoteTests(unittest.TestCase):
 
     LISTING = {"launchers": HELD,

@@ -239,10 +239,14 @@ def app_of(entry: dict) -> str:
         return declared
     # The reference first where there is one: it is what the entry actually plays, and
     # a stray `filename` beside it would answer for a file this folder does not have.
-    reference = entry_reference(entry)
-    named = os.path.basename(reference) if reference else entry_filename(entry)
-    found = apps.app_for(named)
+    found = apps.app_for(entry_basename(entry))
     return found.id if found is not None else ""
+
+
+def entry_basename(entry: dict | None) -> str:
+    """The name of the file an entry plays, wherever it is, or "" for a keyed entry."""
+    reference = entry_reference(entry)
+    return os.path.basename(reference) if reference else entry_filename(entry)
 
 
 def entry_reference(entry: dict | None) -> str:
