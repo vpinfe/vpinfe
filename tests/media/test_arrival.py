@@ -182,7 +182,7 @@ class DeclaredSlotTests(_Arrivals):
     def test_a_declared_slot_with_nothing_that_fits_refuses_in_words(self) -> None:
         result = self.read(self.zip(["clip.mp4", "mystery.xyz"]), game_dir=self.game,
                            media_kind="wheel")
-        self.assertEqual(result.refusal, "Nothing here fits Wheel (a picture)")
+        self.assertEqual(result.refusal, "Nothing here fits Wheel (an image)")
         self.assertEqual([claim for claim in result.claims if not claim.extra], [])
 
     def test_another_slots_picture_is_an_extra_not_forced_into_the_slot(self) -> None:

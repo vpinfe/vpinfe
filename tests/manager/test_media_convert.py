@@ -212,7 +212,7 @@ def selects(body: ui.element) -> list[dropdown.Select]:
     return [one for one in body.descendants() if isinstance(one, dropdown.Select)]
 
 
-PICTURE_CHOICE = {"key": media_convert.PICTURE, "label": "Pictures", "options": [
+PICTURE_CHOICE = {"key": media_convert.PICTURE, "label": "Images", "options": [
     {"value": "png", "recommended": True, "why": "Lossless", "available": True},
     {"value": "webp", "recommended": False, "why": "Smaller", "available": True},
     {"value": "jpg", "recommended": False, "why": "No transparency", "available": False}]}
@@ -255,7 +255,7 @@ class OneChoiceTests(unittest.TestCase):
     def test_the_chosen_options_sentence_is_drawn_and_a_blocked_ones_says_why(self) -> None:
         said = texts(drawn(PICTURE_CHOICE, {media_convert.PICTURE: "png"}))
 
-        self.assertIn("Pictures", said)
+        self.assertIn("Images", said)
         self.assertIn("Lossless", said)
         self.assertNotIn("Smaller", said)
         self.assertIn("No transparency", said)

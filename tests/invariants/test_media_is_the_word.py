@@ -1,4 +1,4 @@
-"""On screen, the files a game shows are media; art is only the picture inside a backglass."""
+"""On screen, the files a game shows are media; art is only the image inside a backglass."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ CATALOG = served()
 
 ART = re.compile(r"\bart(?:works?)?\b", re.IGNORECASE)
 
-# A backglass file carries a picture of its own, and a credit for whoever drew it. Neither
+# A backglass file carries an image of its own, and a credit for whoever drew it. Neither
 # is a media file a game has or lacks, so neither is the Media view's word.
-THE_BACKGLASS_PICTURE = "the picture inside a .directb2s, as the file and the B2S plugin call it"
+THE_BACKGLASS_PICTURE = "the image inside a .directb2s, as the file and the B2S plugin call it"
 ALLOWED = {
     "manager.backglass.artwork": "the artist's credit, the file's own Artwork field",
     "manager.backglass.dmd_fit": THE_BACKGLASS_PICTURE,
@@ -65,7 +65,7 @@ class TheApiAndItsReference(unittest.TestCase):
     def test_the_files_a_game_has_are_media(self) -> None:
         self.assertEqual(
             [one[:80] for one in api_says_art(api_lines())], [],
-            "say media for the files a game has, gets or lacks; art is only the picture "
+            "say media for the files a game has, gets or lacks; art is only the image "
             "inside a backglass file")
 
     def test_it_reads_both_sources(self) -> None:
@@ -86,7 +86,7 @@ class EveryCatalog(unittest.TestCase):
         self.assertEqual(
             unexplained(CATALOG, ALLOWED), [],
             "say media for the files a game has, gets or lacks (Get media, Media you "
-            "added); if the word is the picture inside a backglass file, list the key in "
+            "added); if the word is the image inside a backglass file, list the key in "
             "ALLOWED with why")
 
     def test_every_listed_key_still_says_it(self) -> None:

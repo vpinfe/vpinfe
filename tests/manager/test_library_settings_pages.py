@@ -189,7 +189,7 @@ class TheDiscoveryPage(_Offloaded):
         self.assertIs(panel.ASIDE, entries[catalog + 1][0])
         with patch.object(panel, "line") as said:
             entries[catalog + 1][1]()
-        self.assertEqual("Pictures and videos for matched games", said.call_args.args[0])
+        self.assertEqual("Images and videos for matched games", said.call_args.args[0])
 
     async def test_sources_that_cannot_be_read_are_said_and_the_spreadsheet_stays(self) -> None:
         library = _library({}, VPINMEDIADB)
@@ -324,7 +324,7 @@ class TheMediaPage(_Offloaded):
         start = outline.index("Preferred Formats")
         end = outline.index("Kinds")
 
-        self.assertEqual(["Pictures", "Sounds", "Videos", "Quality", "Keep Originals"],
+        self.assertEqual(["Images", "Sounds", "Videos", "Quality", "Keep Originals"],
                          [one for one in outline[start + 1:end]
                           if not one.startswith("note")])
 

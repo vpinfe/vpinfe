@@ -204,13 +204,13 @@ class WhatABackglassFileSays(unittest.TestCase):
     def test_an_author_who_made_the_art_too_is_said_once(self) -> None:
         said = self._facts(_glass())
 
-        self.assertEqual({"Author", "ROM", "Players", "Picture"}, set(said))
+        self.assertEqual({"Author", "ROM", "Players", "Image"}, set(said))
 
     def test_art_by_someone_else_is_named(self) -> None:
         self.assertEqual("Sam Artist", self._facts(_glass(artwork="Sam Artist"))["Artwork"])
 
     def test_the_picture_is_its_size(self) -> None:
-        self.assertEqual("2000 × 1565", self._facts(_glass())["Picture"])
+        self.assertEqual("2000 × 1565", self._facts(_glass())["Image"])
 
     def test_a_scoreview_picture_is_there_only_when_the_file_has_one(self) -> None:
         said = self._facts(_glass(scoreview_art=[1024, 256]))
