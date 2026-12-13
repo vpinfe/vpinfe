@@ -463,6 +463,18 @@ class DrivenHome(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([{"id": "g1"}], self.selected)
         self.assertEqual("discovery_tablefiles", self.state["section"])
 
+    async def test_a_new_release_opens_the_pane_on_its_own_kinds_section(self) -> None:
+        body = await self._draw()
+        tile = next(one for one in body.descendants()
+                    if "manager-shelf-tile" in one.classes
+                    and {"Alien", "Backglass"} <= set(_words(one)))
+        self.state["section"] = "discovery_game"
+
+        await self._press(tile)
+
+        self.assertEqual([{"id": "g1"}], self.selected)
+        self.assertEqual("discovery_b2sfiles", self.state["section"])
+
     async def test_a_tile_that_also_holds_a_picture_opens_on_the_file_not_the_picture(
             self) -> None:
         self.updates = [{**ALIEN_UPDATE, "moves": [_picture("wheel"), *ALIEN_UPDATE["moves"]]}]

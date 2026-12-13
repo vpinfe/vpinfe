@@ -493,9 +493,10 @@ async def _fill_home(library: Library, body: Any, state: dict[str, Any],
         return state["open_on"](needs.Opens("games", keys={games.UPDATES_KEY: tuple(game_ids)}))
 
     async def see_picture(vps_id: str, kind: str) -> None:
-        """The game's pane, open on the section of this media kind."""
+        """The game's pane, open on the section of this kind: a media kind, or the VPS listing
+        of a file or of art, which sits in its media kind's section."""
         from manager.library import discovery_kinds
-        state["section"] = discovery_kinds.section_key(kind)
+        state["section"] = discovery_kinds.section_key(MEDIA_LISTINGS.get(kind, kind))
         await on_select({"id": vps_id})
 
     def go_to(subject: dict[str, str]) -> None:

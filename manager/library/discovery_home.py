@@ -250,11 +250,12 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
     `see_family()` All Games on the games the shelf draws from, `see_unmatched()` the Games grid
     on its Unmatched view, `match_game(game)` the Match picker on one game, `see_health(finding)`
     Games on the view that lists a Library Health finding's games, `see_picture(vps_id, kind)`
-    a game's pane on the section of that media kind, `open_view(id)` on a saved view of
-    All Games, `open_releases_view(id)` on one of Releases, `open_marks(view)` the Marks grid on
-    its Ignored or Wanted view, and `open_subject` an author's page. `marking` is the menu a
-    tile opens on a right click or a long press, and what says a release is Wanted. `shelves`
-    are the ids of the shelves to draw, top to bottom; a shelf left out is not drawn at all.
+    a game's pane on the section of that kind, a media kind or a VPS listing, `open_view(id)`
+    on a saved view of All Games, `open_releases_view(id)` on one of Releases, `open_marks(view)`
+    the Marks grid on its Ignored or Wanted view, and `open_subject` an author's page. `marking`
+    is the menu a tile opens on a right click or a long press, and what says a release is
+    Wanted. `shelves` are the ids of the shelves to draw, top to bottom; a shelf left out is
+    not drawn at all.
     Returns the coroutine that reads the shelves again and draws them where they stand."""
     shown: dict[str, Any] = {"home": home, "chip": vps_home.ALL, "lack": "", "finding": "",
                              "rows": None, "people": [], "asked": home["days"]}
@@ -346,8 +347,9 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
     def tile(parent: Any, release: dict[str, Any]) -> None:
         with parent, ui.element("div").classes("manager-shelf-tile") as card:
             card.props("tabindex=0 role=button")
-            card.on("click", lambda _e, one=release: on_select({"id": one["vps_id"]}))
-            card.on("keydown.enter", lambda _e, one=release: on_select({"id": one["vps_id"]}))
+            card.on("click", lambda _e, one=release: see_picture(one["vps_id"], one["listing"]))
+            card.on("keydown.enter",
+                    lambda _e, one=release: see_picture(one["vps_id"], one["listing"]))
             candidates.thumb(release["img_url"], icons.TABLES, t("manager.discovery.no_picture"))
             with ui.column().classes("gap-0 min-w-0"):
                 ui.label(_kind_words(release["listing"])[0]).classes("text-xs manager-label")
