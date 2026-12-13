@@ -35,21 +35,19 @@
     "backglass": "both",
     "encode_command": "",
     "fps": "30",
-    "length": "20",
-    "picture_at": "5",
+    "length": "30",
     "playfield": "both",
     "playfield_fss": "none",
     "playfield_orientation": "bottom_right",
-    "quality": "standard",
     "record_command": "",
     "recorder": "screen",
     "scoreview": "both",
-    "size": "1920",
+    "size": "screen",
     "sound": "false",
     "sound_source": "",
     "topper": "both",
     "video_codec": "auto",
-    "wait": "15"
+    "wait": "30"
   },
   "chromium": {
     "defaults": "true",
@@ -130,6 +128,7 @@
     "playfield_video_resolution": "1k",
     "preferred_picture": "auto",
     "preferred_sound": "auto",
+    "preferred_quality": "standard",
     "keep_originals": "auto",
     "wheelset": ""
   },

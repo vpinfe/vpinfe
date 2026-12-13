@@ -106,12 +106,12 @@ class DrawnSession:
                 folder=str(self.work), view=self.target.view,
                 sizes={window: self._size(window) for window in videos},
                 length=self.chosen.length, wait=self.chosen.wait, fps=self.chosen.fps,
-                crf=pipeline.CRF[(settings.H264, self.chosen.quality)]))
+                crf=pipeline.CRF[settings.H264]))
         if pictures:
             found.append(Drawing(
                 folder=str(self.work), view=self.target.view, picture=True,
                 sizes={window: self._size(window) for window in pictures},
-                wait=self.chosen.wait, still_at=self.chosen.picture_at))
+                wait=self.chosen.wait))
         return found
 
     def _kind(self, drawing: Drawing, window: str) -> str:

@@ -1303,10 +1303,11 @@ order named, and answers `202` with the job (`Location` is where to watch it).
   share goes only where this table is the one it serves; one that other tables use stays.
 - A run that deletes anything carries `confirmed.count` equal to the plan's `replacing`,
   and is refused with `details.replacing` otherwise - the confirm a person sees, by count.
-- `settings` are Recording settings for this run only: `length`, `wait`, `picture_at`,
-  `fps`, `size`, `video_codec`, `playfield_orientation`, `quality`, `sound_source`,
-  `record_command`, `encode_command`, and the What to Record ticks `playfield`, `backglass`,
-  `scoreview`, `topper`, `playfield_fss` and `sound`.
+- `settings` are Recording settings for this run only: `length`, `wait`, `fps`, `size`,
+  `video_codec`, `playfield_orientation`, `sound_source`, `record_command`,
+  `encode_command`, and the What to Record ticks `playfield`, `backglass`, `scoreview`,
+  `topper`, `playfield_fss` and `sound`. `picture_at` and `quality` are accepted and
+  ignored: a picture is taken when Wait ends, and video is recorded at one quality.
 - A game's slot is the file its tables share, and the recording is saved there; a table's
   slot is whatever serves it - its own file, else the shared one - and the recording is
   saved as the table's own.

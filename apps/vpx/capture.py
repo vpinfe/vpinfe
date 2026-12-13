@@ -54,7 +54,7 @@ EVENT_LINE = "VPXCAPTURE"
 # `default` is the view the person has set up; a desktop view is how a table plays in
 # desktop mode, which is what a Full Single Screen picture is drawn from.
 DRAW_VIEWS = {"": "default", VIEW_FSS: "desktop"}
-PRESET = "veryfast"
+PRESET = "medium"
 VIDEO_SUFFIX = ".f4v"
 STILL_SUFFIX = ".webp"
 
@@ -105,7 +105,7 @@ def _spec(entry: Entry, drawing: Drawing) -> dict[str, Any]:
     spec: dict[str, Any] = {
         "version": 1, "table": entry.table, "progressEvents": True,
         "skipEmptyAncillaryDisplays": True,
-        "startupWaitSeconds": drawing.wait + (drawing.still_at if drawing.picture else 0),
+        "startupWaitSeconds": drawing.wait,
         "mode": "still" if drawing.picture else "video",
         "playfieldViewMode": DRAW_VIEWS.get(drawing.view, "default"),
         "displays": [{"id": window, "width": width, "height": height,

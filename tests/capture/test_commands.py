@@ -54,9 +54,9 @@ HARDWARE = {
                                                   "-realtime", "1", "-b:v", "25M"]),
     commands.PORTAL: ("", []),
 }
-CHOSEN = Settings(length=20, wait=15, picture_at=5, fps=30, size="1920",
+CHOSEN = Settings(length=20, wait=15, fps=30, size="1920",
                   video_codec="auto", playfield_orientation="bottom_right",
-                  quality="standard", sound=False, sound_source="auto")
+                  sound=False, sound_source="auto")
 FFMPEG = Path("/usr/bin/ffmpeg")
 
 
@@ -75,8 +75,7 @@ def _every(command: str) -> str:
 
 
 def _job(source: Path = Path("raw.mkv")) -> pipeline.Encode:
-    return pipeline.Encode(source, 0.5, 20, Turn(ccw=90), 30, 1920, settings.H264,
-                           settings.STANDARD)
+    return pipeline.Encode(source, 0.5, 20, Turn(ccw=90), 30, 1920, settings.H264)
 
 
 class TokenTests(unittest.TestCase):
@@ -130,7 +129,7 @@ class TokenTests(unittest.TestCase):
         self.assertEqual(argv[8:15], ["playfield", "DP-2", "1920", "1080", "20", "30",
                                       "-vf"])
         self.assertTrue(argv[15].startswith("transpose=2,fps=30,"))
-        self.assertEqual(argv[16:], pipeline.codec_args(settings.H264, settings.STANDARD))
+        self.assertEqual(argv[16:], pipeline.codec_args(settings.H264))
 
     def test_fps_is_the_screens_refresh_when_recording_and_frame_rate_when_encoding(
             self) -> None:

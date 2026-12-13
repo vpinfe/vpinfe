@@ -302,11 +302,10 @@ class Session:
                                exc_info=True)
 
     def _hold(self, started: float, stills: bool) -> bool:
-        """Until Length has passed since `started`, taking the stills at Picture At.
+        """Until Length has passed since `started`, taking the stills as it begins.
         True where the table closed first."""
         if stills:
-            if self.exited.wait(max(0.0, started + self.chosen.picture_at
-                                    - self.kit.clock())):
+            if self.exited.is_set():
                 return True
             self._take_stills()
         return self.exited.wait(max(0.0, started + self.chosen.length - self.kit.clock()))
@@ -362,7 +361,7 @@ class Session:
 
     def _no_video(self) -> tuple[dict[str, Recording], Recording | None, bool]:
         if not self.sound:
-            closed = self.exited.wait(self.chosen.picture_at)
+            closed = self.exited.is_set()
             if not closed:
                 self._take_stills()
             return {}, None, closed
@@ -438,17 +437,15 @@ class Session:
             turn = self._turn(window, self.adapter.recording_turn(self.screens[window]))
             encoded = self.work / f"{video}.mp4"
             job = pipeline.Encode(one.path, skip, self.chosen.length, turn,
-                                  self.chosen.fps, cap, self.codec, self.chosen.quality)
+                                  self.chosen.fps, cap, self.codec)
             self._made(video, commands.encode(self.chosen.encode_command, ffmpeg, job, encoded,
                                               window=window, output=self.screens[window]),
                        encoded, made)
             if picture in wanted:
                 dest = self.work / f"{picture}.png"
-                cut = (pipeline.picture(ffmpeg, encoded, geometry.NONE, None, dest,
-                                        at=self.chosen.picture_at)
+                cut = (pipeline.picture(ffmpeg, encoded, geometry.NONE, None, dest, at=0.0)
                        if self.chosen.encode_command
-                       else pipeline.picture(ffmpeg, one.path, turn, cap, dest,
-                                             at=skip + self.chosen.picture_at))
+                       else pipeline.picture(ffmpeg, one.path, turn, cap, dest, at=skip))
                 self._made(picture, cut, dest, made)
         for window in self.stills:
             picture = self.kinds[window][0]

@@ -28,22 +28,19 @@ def _value(argv: list[str], flag: str) -> str:
 
 
 class CommandTests(unittest.TestCase):
-    def test_each_format_and_quality_is_the_measured_crf(self) -> None:
-        for (codec, quality), crf in {(settings.H264, settings.STANDARD): "34",
-                                      (settings.H264, settings.HIGH): "23",
-                                      (settings.VP9, settings.STANDARD): "60",
-                                      (settings.VP9, settings.HIGH): "41"}.items():
-            with self.subTest(codec=codec, quality=quality):
-                self.assertEqual(_value(pipeline.codec_args(codec, quality), "-crf"), crf)
+    def test_each_format_is_the_crf_that_matches_the_other_in_size(self) -> None:
+        for codec, crf in {settings.H264: "20", settings.VP9: "37"}.items():
+            with self.subTest(codec=codec):
+                self.assertEqual(_value(pipeline.codec_args(codec), "-crf"), crf)
 
-    def test_h264_is_x264_veryfast(self) -> None:
-        argv = pipeline.codec_args(settings.H264, settings.STANDARD)
+    def test_h264_is_x264_medium(self) -> None:
+        argv = pipeline.codec_args(settings.H264)
 
         self.assertEqual((_value(argv, "-c:v"), _value(argv, "-preset")),
-                         ("libx264", "veryfast"))
+                         ("libx264", "medium"))
 
     def test_vp9_is_realtime_with_quality_by_crf_and_no_bitrate_target(self) -> None:
-        argv = pipeline.codec_args(settings.VP9, settings.STANDARD)
+        argv = pipeline.codec_args(settings.VP9)
 
         self.assertEqual((_value(argv, "-c:v"), _value(argv, "-deadline"),
                           _value(argv, "-cpu-used"), _value(argv, "-b:v")),
@@ -51,7 +48,7 @@ class CommandTests(unittest.TestCase):
 
     def test_an_encode_is_cut_turned_evened_out_and_silent(self) -> None:
         job = pipeline.Encode(Path("raw.mkv"), 0.25, 20, Turn(ccw=90), 30, 1920,
-                              settings.H264, settings.STANDARD)
+                              settings.H264)
 
         argv = _encode(FFMPEG, job, Path("out.mp4"))
 
@@ -71,7 +68,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(pipeline.scale(None), "scale=trunc(iw/2)*2:trunc(ih/2)*2")
         self.assertEqual(pipeline.cap_of("1920"), 1920)
 
-    def test_a_picture_is_one_frame_at_picture_at_or_a_whole_still(self) -> None:
+    def test_a_picture_is_one_frame_at_a_moment_or_a_whole_still(self) -> None:
         cut = pipeline.picture(FFMPEG, Path("raw.mkv"), Turn(), 1920, Path("p.png"), at=5.5)
         still = pipeline.picture(FFMPEG, Path("still.png"), Turn(), 1920, Path("p.png"))
 
@@ -178,8 +175,7 @@ class RealFfmpegTests(unittest.TestCase):
         for codec, name in ((settings.H264, "h264"), (settings.VP9, "vp9")):
             with self.subTest(codec):
                 dest = self.tmp / f"{codec}.mp4"
-                job = pipeline.Encode(self.raw, 0.5, 1.0, Turn(ccw=270), 30, 1920, codec,
-                                      settings.STANDARD)
+                job = pipeline.Encode(self.raw, 0.5, 1.0, Turn(ccw=270), 30, 1920, codec)
 
                 pipeline.run(_encode(self.ffmpeg, job, dest))
 

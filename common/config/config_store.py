@@ -37,11 +37,19 @@ SETTINGS_KEY = "settings"
 #   1  the ini. Implied - it is recognized by being an ini, not by anything written in
 #      it, so a schema key never appears in one.
 #   2  JSON. Keys are snake_case and each window has a section of its own.
+#   3  Recording's defaults moved (RECORDING_MOVES), Picture At went, and Quality became
+#      Convert's alone, as media.preferred_quality.
 #
 # The JSON side counted 1, 2, 3 during 3.0 development, one bump per shape change while
 # the format was being designed. None of those shipped, so they collapse into the single
 # generation users will actually receive.
-CONFIG_SCHEMA = 2
+CONFIG_SCHEMA = 3
+
+# (key, what generation 2 defaulted to, what it defaults to now) for [capture]. A file
+# older than generation 3 holding the old default moves to the new one; a value the
+# person set stays.
+RECORDING_MOVES = (('length', '20', '30'), ('wait', '15', '30'), ('size', '1920', 'screen'))
+RECORDING_RETIRED = ('picture_at', 'quality')
 
 # (from, to, key) for options that changed section. Applied on every read, so an ini
 # written by any earlier build lands in the right place.
@@ -232,6 +240,7 @@ class ConfigStore:
         self.ini_path = base.with_suffix('.ini')
         self.configfilepath = str(self.json_path)
         self._schema = CONFIG_SCHEMA
+        self._loaded_schema = CONFIG_SCHEMA
         self._converted_from_ini = False
         self._saved: dict[tuple[str, str], str] | None = None
         # Every top-level key beside `schema` and `settings`, written back as held.
@@ -240,6 +249,7 @@ class ConfigStore:
 
         if os.path.exists(self.json_path):
             self._load_json()
+            self._loaded_schema = self._schema
         elif os.path.exists(self.ini_path):
             logger.info("Converting %s to %s", self.ini_path, self.json_path)
             self.config.read(self.ini_path)
@@ -417,6 +427,29 @@ class ConfigStore:
             elif not raw:
                 self.config.set('behavior', 'confirm', 'false')
                 changed = True
+
+        if self._loaded_schema < 3:
+            moved = [key for key, old, _ in RECORDING_MOVES
+                     if self.config.has_option('capture', key)
+                     and self.config.get('capture', key).strip() == old]
+            for key, _, new in RECORDING_MOVES:
+                if key in moved:
+                    self.config.set('capture', key, new)
+            if (self.config.has_option('capture', 'quality')
+                    and self.config.get('capture', 'quality').strip().lower() == 'high'):
+                if not self.config.has_section('media'):
+                    self.config.add_section('media')
+                self.config.set('media', 'preferred_quality', 'high')
+            retired = [key for key in RECORDING_RETIRED
+                       if self.config.has_option('capture', key)]
+            for key in retired:
+                self.config.remove_option('capture', key)
+            if moved or retired:
+                logger.info("Recording defaults changed: moved to the new default: %s; "
+                            "removed: %s", ", ".join(moved) or "none",
+                            ", ".join(retired) or "none")
+            self._schema = CONFIG_SCHEMA
+            changed = True
 
         # Add any missing default options
         for section, defaults in self.defaults.items():

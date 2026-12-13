@@ -275,6 +275,54 @@ class IniConversionTests(ConfigStoreTests):
 
         self.assertEqual(self._payload()[SCHEMA_KEY], CONFIG_SCHEMA + 5)
 
+    def _generation_two(self, capture: dict[str, str]) -> None:
+        ConfigStore(str(self.ini))
+        payload = self._payload()
+        payload[SCHEMA_KEY] = 2
+        payload[SETTINGS_KEY]["capture"] = capture
+        self.json.write_text(json.dumps(payload), encoding="utf-8")
+
+    def test_a_file_from_before_the_recording_defaults_moved_takes_the_new_ones(self) -> None:
+        self._generation_two({"length": "20", "wait": "15", "size": "1920",
+                              "picture_at": "5", "quality": "high"})
+
+        store = ConfigStore(str(self.ini))
+
+        self.assertEqual({key: store.config.get("capture", key)
+                          for key in ("length", "wait", "size")},
+                         {"length": "30", "wait": "30", "size": "screen"})
+        self.assertFalse(store.config.has_option("capture", "picture_at"))
+        self.assertFalse(store.config.has_option("capture", "quality"))
+        self.assertEqual(self._payload()[SCHEMA_KEY], CONFIG_SCHEMA)
+
+    def test_a_quality_set_to_high_stays_with_convert(self) -> None:
+        self._generation_two({"quality": "high"})
+
+        store = ConfigStore(str(self.ini))
+
+        self.assertEqual(store.config.get("media", "preferred_quality"), "high")
+
+    def test_a_high_quality_is_kept_when_the_file_has_no_media_section(self) -> None:
+        self._generation_two({"quality": "high"})
+        payload = self._payload()
+        del payload[SETTINGS_KEY]["media"]
+        self.json.write_text(json.dumps(payload), encoding="utf-8")
+
+        store = ConfigStore(str(self.ini))
+
+        self.assertEqual(store.config.get("media", "preferred_quality"), "high")
+
+    def test_a_recording_value_the_person_set_is_kept_and_the_move_runs_once(self) -> None:
+        self._generation_two({"length": "45", "wait": "15", "size": "1920"})
+
+        store = ConfigStore(str(self.ini))
+        self.assertEqual(store.config.get("capture", "length"), "45")
+        store.set_value("capture", "wait", 15)
+        store.save()
+        again = ConfigStore(str(self.ini))
+
+        self.assertEqual(again.config.get("capture", "wait"), "15")
+
 
 class RetiredValueTests(ConfigStoreTests):
     """A key rename carried the key and left the value in the old vocabulary.

@@ -94,7 +94,7 @@ def _test(device: run.Device, output: adapters.Output, chosen: settings.Settings
                                   chosen.playfield_orientation)
     job = pipeline.Encode(recorded, 0.0, seconds, turn, chosen.fps,
                           pipeline.cap_of(chosen.size),
-                          settings.video_codec(chosen.video_codec), chosen.quality)
+                          settings.video_codec(chosen.video_codec))
     encode = commands.encode(chosen.encode_command, ffmpeg, job, encoded,
                              window=adapters.PLAYFIELD, output=output)
 

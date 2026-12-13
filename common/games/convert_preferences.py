@@ -46,6 +46,6 @@ def read(config: Any = None) -> Preferences:
         picture=held(MEDIA, "preferred_picture", (encode.PNG, encode.WEBP, encode.JPG)),
         sound=held(MEDIA, "preferred_sound", (encode.MP3, encode.OGG)),
         video=held(CAPTURE, "video_codec", (encode.H264, encode.VP9)),
-        quality=held(CAPTURE, "quality", (encode.HIGH,)),
+        quality=held(MEDIA, "preferred_quality", (encode.HIGH,)),
         keep=None if not kept else kept == KEEP,
     )

@@ -57,10 +57,13 @@ LEFT = "leave"
 START_SECONDS = 6
 CLOSE_SECONDS = 3
 ENCODE_SECONDS = 5
-# What the app that plays a table takes to draw its windows itself, per launch and per
-# window encoded after it.
+ENCODE_PER_SECOND = 0.5
+# What the app that plays a table takes to draw its windows itself: per launch, per
+# picture, and per recorded second of each video window. Its Wait is stepped through
+# without drawing, so it takes no time of its own.
 DRAW_START_SECONDS = 3
-DRAW_ENCODE_SECONDS = 1
+DRAW_PICTURE_SECONDS = 1
+DRAW_ENCODE_PER_SECOND = 1.0
 
 WORK = CAPTURE_DIR / "recording"
 # The run in hand, written as it goes.
@@ -183,11 +186,12 @@ def _estimate(kinds: Sequence[str], at_once: bool, chosen: settings.Settings) ->
         screens = {_WINDOW_OF[kind] for kind in own if kind in _WINDOW_OF}
         videos = sum(1 for kind in own if kind.endswith("_video"))
         recording = chosen.length * (1 if at_once else max(1, videos))
-        seconds = (START_SECONDS + chosen.wait + recording + CLOSE_SECONDS
-                   + ENCODE_SECONDS * len(screens))
+        filmed = {_WINDOW_OF[kind] for kind in own if kind.endswith("_video")}
+        encoding = (ENCODE_PER_SECOND * chosen.length * len(filmed)
+                    + ENCODE_SECONDS * len(screens - filmed))
+        seconds = START_SECONDS + chosen.wait + recording + CLOSE_SECONDS + round(encoding)
     if session.FSS in kinds:
-        seconds += (START_SECONDS + chosen.wait + chosen.picture_at + CLOSE_SECONDS
-                    + ENCODE_SECONDS)
+        seconds += START_SECONDS + chosen.wait + CLOSE_SECONDS + ENCODE_SECONDS
     return seconds
 
 
@@ -200,12 +204,12 @@ def _estimate_drawn(kinds: Sequence[str], chosen: settings.Settings) -> int:
                 and not kind.endswith("_video")}
     seconds = 0
     if videos:
-        seconds += (DRAW_START_SECONDS + chosen.wait + chosen.length
-                    + DRAW_ENCODE_SECONDS * len(videos))
+        seconds += DRAW_START_SECONDS + round(
+            chosen.length * (1 + DRAW_ENCODE_PER_SECOND * len(videos)))
     if pictures:
-        seconds += DRAW_START_SECONDS + chosen.wait + chosen.picture_at
+        seconds += DRAW_START_SECONDS + DRAW_PICTURE_SECONDS * len(pictures)
     if session.FSS in kinds:
-        seconds += DRAW_START_SECONDS + chosen.wait + chosen.picture_at
+        seconds += DRAW_START_SECONDS + DRAW_PICTURE_SECONDS
     return seconds
 
 
@@ -474,7 +478,7 @@ def _needs(planned: Sequence[Mapping[str, Any]], length: int) -> list[space.Need
 def _short(planned: Sequence[Mapping[str, Any]], kinds: Sequence[str],
            chosen: settings.Settings) -> bool:
     return space.short(_needs(planned, chosen.length), WORK,
-                       space.raw(kinds, chosen.length))
+                       space.raw(kinds, chosen.length, chosen.recorder == settings.DRAWN))
 
 
 def start(request: Request, kit: session.Kit | None = None) -> jobs.Job:

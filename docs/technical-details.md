@@ -148,13 +148,11 @@ Runtime state written by VPinFE, not shown as a setting.
 | `playfield_fss` | choice (none, image) | `none` | Full Single Screen |
 | `sound` | bool | `false` | Record the table's sound as a file of its own |
 | `sound_source` | string |  | A sound source by name |
-| `length` | int | `20` | Seconds of each screen to record |
-| `wait` | int | `15` | Seconds after the table has started before recording begins |
-| `picture_at` | int | `5` | Seconds into the recording that each picture is taken |
+| `length` | int | `30` | Seconds of each screen to record |
+| `wait` | int | `30` | Seconds after the table has started before recording begins |
 | `fps` | choice (30, 60) | `30` | Frame Rate |
-| `size` | choice (1920, screen) | `1920` | Size |
+| `size` | choice (1920, screen) | `screen` | Size |
 | `video_codec` | choice (auto, h264, vp9) | `auto` | Automatic records a format this device's frontend can play |
-| `quality` | choice (standard, high) | `standard` | High is sharper, in larger files |
 | `playfield_orientation` | choice (bottom_right, bottom_left, upright) | `bottom_right` | Which way round the playfield is stored |
 | `record_command` | string |  | Record Command |
 | `encode_command` | string |  | Turns each recording into the stored file |
@@ -249,6 +247,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `playfield_video_resolution` | choice (4k, 1k) | `1k` | The size of playfield videos VPinFE downloads |
 | `preferred_picture` | choice (auto, png, webp, jpg) | `auto` | The format Convert starts with for pictures. Automatic follows its advice. |
 | `preferred_sound` | choice (auto, mp3, ogg) | `auto` | The format Convert starts with for sounds. Automatic follows its advice. |
+| `preferred_quality` | choice (standard, high) | `standard` | High is sharper, in larger files |
 | `keep_originals` | choice (auto, keep, discard) | `auto` | Whether Convert copies each original to Backups first. Automatic keeps them. |
 | `manufacturer_logos_dir` | string |  | Put one image per manufacturer here, named for the manufacturer |
 | `wheelset` | string |  | Shows an alternate wheel style, from a folder under medias/wheels/ in each game. A game without it keeps its own wheel. A theme can override this. |

@@ -2483,22 +2483,18 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
 def _preferred_formats(library: Library, key: str, schema: list[dict], values: dict,
                        refill: Callable[[], None],
                        saved: Callable[[], Awaitable[None]]) -> dict[str, dict[str, list]]:
-    """Recording's Video Format and Quality, drawn on the Media page too, between Sounds and
-    Keep Originals: Convert reads the same two settings, so there is one value to set and
-    either page changes it."""
+    """Recording's Video Format, drawn on the Media page too, between Sounds and Quality:
+    Convert reads the same setting, so there is one value to set and either page changes it."""
     if key != "library.media":
         return {}
     block = next((one for one in schema if one.get("name") == recording.SECTION), {})
     shared = {one["key"]: one for one in block.get("options") or []}
     rows: list[tuple[Any, Any]] = []
-    for name in ("video_codec", "quality"):
-        option = shared.get(name)
-        if option is None:
-            continue
-        drawn = {**option, "group": "", "group_label": ""}
-        if name == "video_codec":
-            drawn["label"] = t("manager.settings.preferred_videos.label")
-            drawn["description"] = t("manager.settings.preferred_videos.description")
+    option = shared.get("video_codec")
+    if option is not None:
+        drawn = {**option, "group": "", "group_label": "",
+                 "label": t("manager.settings.preferred_videos.label"),
+                 "description": t("manager.settings.preferred_videos.description")}
         rows += section_rows(library, recording.SECTION, [drawn], values,
                              bool(block.get("writable")), refill, saved=saved)
     return {"media": {"preferred_sound": rows}}

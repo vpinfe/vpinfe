@@ -19,8 +19,7 @@ from .geometry import Turn
 
 TIMEOUT = 300
 
-CRF = {(settings.H264, settings.STANDARD): 34, (settings.H264, settings.HIGH): 23,
-       (settings.VP9, settings.STANDARD): 60, (settings.VP9, settings.HIGH): 41}
+CRF = {settings.H264: 20, settings.VP9: 37}
 
 # Peak loudness below which a recording has nothing to hear.
 SILENT_DB = -60.0
@@ -60,12 +59,12 @@ def video_filters(turn: Turn, fps: int, cap: int | None) -> str:
     return ",".join([*turn.filters, f"fps={fps}", scale(cap), "format=yuv420p"])
 
 
-def codec_args(codec: str, quality: str) -> list[str]:
-    crf = str(CRF[(codec, quality)])
+def codec_args(codec: str) -> list[str]:
+    crf = str(CRF[codec])
     if codec == settings.VP9:
         return ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8",
                 "-crf", crf, "-b:v", "0", "-row-mt", "1"]
-    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf]
+    return ["-c:v", "libx264", "-preset", "medium", "-crf", crf]
 
 
 @dataclass(frozen=True)
@@ -80,7 +79,6 @@ class Encode:
     fps: int
     cap: int | None
     codec: str
-    quality: str
 
 
 def picture(ffmpeg: Path, source: Path, turn: Turn, cap: int | None, dest: Path,

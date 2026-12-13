@@ -36,7 +36,7 @@ class TypedDefaultTests(unittest.TestCase):
         length = config_schema.option("capture", "length")
         assert length is not None
 
-        self.assertEqual(len(typed_defaults([length], lambda _: "Seconds to record, 20 by "
+        self.assertEqual(len(typed_defaults([length], lambda _: "Seconds to record, 30 by "
                                                                "default")), 1)
         self.assertEqual(typed_defaults([length], lambda _: "Stored 1920 wide, or 20.5"), [])
 

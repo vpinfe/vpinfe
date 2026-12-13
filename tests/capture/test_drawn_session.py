@@ -19,9 +19,9 @@ from common.apps.contract import Drawing
 from common.capture import drawn_session, session, settings
 from common.host import launch, launch_state
 
-QUICK = settings.Settings(length=0.3, wait=0, picture_at=0.1, fps=30, size="1920",  # type: ignore[arg-type]
+QUICK = settings.Settings(length=0.3, wait=0, fps=30, size="1920",  # type: ignore[arg-type]
                           video_codec="auto", playfield_orientation="bottom_right",
-                          quality="standard", sound=False, sound_source="auto")
+                          sound=False, sound_source="auto")
 SIZES = {"playfield": (3840, 2160), "backglass": (1280, 1024), "scoreview": (1920, 480)}
 
 
