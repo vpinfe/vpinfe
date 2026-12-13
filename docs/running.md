@@ -41,7 +41,7 @@ Medieval Madness (Williams 1997)/
 │   └── roms/
 │       └── mm_109c.zip
 └── medias/
-    ├── table.png                            the playfield, as a picture
+    ├── table.png                            the playfield, as an image
     ├── table.mp4                            and as a video
     ├── bg.png                               the backglass
     ├── dmd.png
@@ -70,11 +70,11 @@ VPinFE downloads media for your games from [VPinMediaDB](https://github.com/supe
 - **New games** have their missing media downloaded as soon as they are matched.  The switch is **Download Media for New Games**, under **Settings > Library > Automatic**.
 - **Media VPinFE downloaded** stays current.  When VPinMediaDB replaces a file, the copy VPinFE downloaded for you is replaced too.  Media you added or changed is never touched.  The switch is **Update Downloaded Media**, on the same page.
 - **Download Missing Media...** fills the gaps whenever you ask, in the kinds you pick.  It is in a game's **Media** section and in the **Games** and **Media** bulk menus.  On the **Overview**, **Download Media** is beside a missing playfield or backglass.
-- **Record Media...** plays the table and records its own screens into its media: the playfield, backglass and DMD as videos and pictures, and its sound if you select Table Audio.  It is in a game's or a table's **Media** section, and **Record** beside a slot's **Add** or **Replace** records just that one, for you to review before it is used.  It fills empty slots unless you choose to replace files, asks before replacing any, keeps each file it replaces in **Backups**, and can keep each recording for you to review before it is used.  Its settings are under **Settings > Hardware > Recording**.
+- **Record Media...** plays the table and records its own screens into its media: the playfield, backglass and DMD as videos and images, and its sound if you select Table Audio.  It is in a game's or a table's **Media** section, and **Record** beside a slot's **Add** or **Replace** records just that one, for you to review before it is used.  It fills empty slots unless you choose to replace files, asks before replacing any, keeps each file it replaces in **Backups**, and can keep each recording for you to review before it is used.  Its settings are under **Settings > Hardware > Recording**.
 
 Only the kinds your library collects are downloaded, and the playfield is downloaded in the variant and resolution you set.  Both are under **Settings > Library > Media**.
 
-The picture beside a game, table or collection's name in the Manager's lists is **Art in Lists**, under **Settings > VPinFE > Manager**.  It is the wheel unless you pick the backglass, the playfield, the logo or none, and it offers only the kinds your library collects.  A game or table shows the art the frontend shows for it, and its icon where it has none.  A collection shows its own picture whichever kind you pick.
+The image beside a game, table or collection's name in the Manager's lists is **Art in Lists**, under **Settings > VPinFE > Manager**.  It is the wheel unless you pick the backglass, the playfield, the logo or none, and it offers only the kinds your library collects.  A game or table shows the art the frontend shows for it, and its icon where it has none.  A collection shows its own picture whichever kind you pick.
 
 To supply all your media yourself, build with `--user-media` (see [Technical Details](technical-details.md#using-your-own-media-user-media)).
 

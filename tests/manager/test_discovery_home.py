@@ -273,12 +273,12 @@ PICTURE_UPDATE: dict[str, Any] = {
 
 class MoveTests(unittest.TestCase):
     def test_a_games_replaced_pictures_share_one_line_naming_them(self) -> None:
-        self.assertEqual(["Wheel and Backglass pictures"],
+        self.assertEqual(["Wheel and Backglass images"],
                          home.tile_lines(PICTURE_UPDATE["moves"]))
-        self.assertEqual(["Wheel pictures"], home.tile_lines([_picture("wheel")]))
+        self.assertEqual(["Wheel images"], home.tile_lines([_picture("wheel")]))
 
     def test_three_pictures_are_listed_with_commas(self) -> None:
-        self.assertEqual(["Wheel, Backglass and Flyer pictures"], home.tile_lines(
+        self.assertEqual(["Wheel, Backglass and Flyer images"], home.tile_lines(
             [_picture("wheel"), _picture("backglass"), _picture("flyer")]))
 
     def test_a_video_or_a_sound_is_named_without_calling_it_a_picture(self) -> None:
@@ -286,7 +286,7 @@ class MoveTests(unittest.TestCase):
                          home.tile_lines([_picture("wheel"), _picture("playfield_video")]))
 
     def test_the_pictures_line_follows_the_lines_of_the_files(self) -> None:
-        self.assertEqual(["Table 1.0 to 1.2", "Backglass 2.0 to 2.1", "Wheel pictures"],
+        self.assertEqual(["Table 1.0 to 1.2", "Backglass 2.0 to 2.1", "Wheel images"],
                          home.tile_lines([*ALIEN_UPDATE["moves"], _picture("wheel")]))
 
     def test_a_tied_release_says_the_version_it_moved_from_and_to(self) -> None:
@@ -446,7 +446,7 @@ class DrivenHome(unittest.IsolatedAsyncioTestCase):
             self) -> None:
         self.updates = [PICTURE_UPDATE]
         body = await self._draw()
-        self.assertIn("Wheel and Backglass pictures", _words(body))
+        self.assertIn("Wheel and Backglass images", _words(body))
 
         self.state["section"] = "discovery_game"
         await self._press(self._picture_tile(body))

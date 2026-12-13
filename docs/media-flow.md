@@ -29,10 +29,10 @@ Standard filenames include:
 - Images: `table.png`, `fss.png`, `bg.png`, `dmd.png`, `wheel.png`, `logo.png`, `cab.png`, `realdmd.png`, `realdmd-color.png`, `fulldmd.png`, `flyer.png`, `instructioncard.png`, `topper.png`, `loading.png`
 - Videos: `table.mp4`, `fss.mp4`, `bg.mp4`, `dmd.mp4`, `realdmd.mp4`, `realdmd-color.mp4`, `fulldmd.mp4`, `topper.mp4`, `loading.mp4`
 - Audio: `audio.mp3`, `audiolaunch.mp3`
-- Documents: `rulesheet.pdf` (also `.md`, `.txt`, `.html`, or a picture of the sheet such as `rulesheet.png`)
+- Documents: `rulesheet.pdf` (also `.md`, `.txt`, `.html`, or an image of the sheet such as `rulesheet.png`)
 
 A device can also record its own screens into these slots (`POST /api/v1/capture/runs`,
-`docs/http-api.md` "Recording"): the playfield, backglass and DMD as pictures and videos,
+`docs/http-api.md` "Recording"): the playfield, backglass and DMD as images and videos,
 and the sound as `audio.mp3`, written through the same placement as an upload, with the
 origin `capture` in the `.info` ledger. Recorded videos are silent `.mp4`, H.264 or, where
 the device's browser plays no H.264, VP9; the playfield is stored with its bottom at the
@@ -41,7 +41,7 @@ right unless Playfield Orientation says otherwise.
 With **Record With** set to Visual Pinball (`capture.recorder = vpx`, on 10.9 build 7215
 or later), the app that plays the table draws each window itself, as the table plays on
 the device, and its files are kept as it wrote them: `.f4v` videos (H.264, sent as
-`video/mp4`) and `.webp` pictures, with no sound. Nothing is turned afterwards, so
+`video/mp4`) and `.webp` images, with no sound. Nothing is turned afterwards, so
 Playfield Orientation does not apply. A table whose launcher cannot do this is recorded
 by Screen Recording in the same run, and the run says how many were.
 
@@ -71,9 +71,9 @@ The score view is Visual Pinball's ScoreView, and `(ScoreView)` is the name VPin
 
 The DMD is the dots alone. Full DMD is the score area with its art, and it is what VPinMediaDB's `dmd` and `dmd_video` are: they download as `fulldmd.png` and `fulldmd.mp4`, and the downloaded art for the DMD slot is only ever the person's own. An earlier 3.0 beta wrote those downloads as `dmd.*`. The first time a library's sources are checked, a `dmd.*` that VPinFE downloaded and the person has not changed moves to `fulldmd.*`; one the person added or changed stays where it is, and where the game already has its own Full DMD the downloaded copy is removed and that one stays.
 
-**Score View Shows**, in Settings > Frontend > Presentation, decides what the score view screen plays: *Full DMD*, the default, plays the Full DMD file and falls back to the DMD file, *DMD* plays the DMD file only and never a Full DMD, and *Nothing* plays no score view media and leaves the files as they are. A theme that asks for `scoreview` is handed what the screen shows, for pictures and videos alike (`docs/theme.md`, "Media kinds"), while the Manager and the HTTP API keep each kind as itself. The choice also decides where Record Media's DMD row saves: under Full DMD to `fulldmd.png` and `fulldmd.mp4`, under DMD to `dmd.png` and `dmd.mp4`, and under Nothing the DMD row is not offered. A DMD recording is the dots alone; where the player cannot draw them alone (Visual Pinball 10.8) it records everything on the screen, and the row says so.
+**Score View Shows**, in Settings > Frontend > Presentation, decides what the score view screen plays: *Full DMD*, the default, plays the Full DMD file and falls back to the DMD file, *DMD* plays the DMD file only and never a Full DMD, and *Nothing* plays no score view media and leaves the files as they are. A theme that asks for `scoreview` is handed what the screen shows, for images and videos alike (`docs/theme.md`, "Media kinds"), while the Manager and the HTTP API keep each kind as itself. The choice also decides where Record Media's DMD row saves: under Full DMD to `fulldmd.png` and `fulldmd.mp4`, under DMD to `dmd.png` and `dmd.mp4`, and under Nothing the DMD row is not offered. A DMD recording is the dots alone; where the player cannot draw them alone (Visual Pinball 10.8) it records everything on the screen, and the row says so.
 
-The library importer fills Full DMD from PinballX's `FullDMD Videos` folder and Popper's `Menu` folder, a picture or a video by extension. Popper calls the screen that `Menu` feeds Apron / FullDMD, so the importer assumes the folder holds Full DMD media; an Apron strip kept there arrives as a Full DMD file and is the person's to delete.
+The library importer fills Full DMD from PinballX's `FullDMD Videos` folder and Popper's `Menu` folder, an image or a video by extension. Popper calls the screen that `Menu` feeds Apron / FullDMD, so the importer assumes the folder holds Full DMD media; an Apron strip kept there arrives as a Full DMD file and is the person's to delete.
 
 Two of these differ from the published names. Visual Pinball calls the instruction card `(GameHelp)` and the game flyer `(GameInfo)`; VPinFE's own words for them are `(InstructionCard)` and `(Flyer)`, which say what the file is. VPinFE reads all four, and `(RuleCard)`, which it recommended earlier in 3.0 development, is read too. If several are present the preferred name wins, but a table-specific file always beats a folder-level one whichever token it uses. `(Cabinet)`, `(FSS)`, `(Logo)` and `(RuleSheet)` have no published equivalent and are VPinFE's own.
 
@@ -362,9 +362,9 @@ Themes are unaffected: they see only the family's formats, and `docs/theme.md` i
 
 ### The converter
 
-`common/games/media_encode.py` holds the encoders (Pillow for pictures, FFmpeg for sound and video, found through `common/host/tools.py`) and the quality presets. `common/games/media_convert.py` turns a list of files and a set of choices into a plan, and runs it as the job `media.convert`. Every choice has one recommended option and a sentence per option, and these come from the server so the Manager and an API client say the same thing. The plan never promises a duration or an output size.
+`common/games/media_encode.py` holds the encoders (Pillow for images, FFmpeg for sound and video, found through `common/host/tools.py`) and the quality presets. `common/games/media_convert.py` turns a list of files and a set of choices into a plan, and runs it as the job `media.convert`. Every choice has one recommended option and a sentence per option, and these come from the server so the Manager and an API client say the same thing. The plan never promises a duration or an output size.
 
-A file that is already in a format the chosen devices play is repackaged into the new container without re-encoding. Pictures keep their color profile and resolution, and become 8-bit RGB or RGBA. A JPG has no see-through areas, so they are filled with black and the plan says so.
+A file that is already in a format the chosen devices play is repackaged into the new container without re-encoding. Images keep their color profile and resolution, and become 8-bit RGB or RGBA. A JPG has no see-through areas, so they are filled with black and the plan says so.
 
 ### Converting on drop
 
@@ -373,7 +373,7 @@ A file dropped on the Manager is converted before it is placed, in the same impo
 1. The arrival engine (`common/uploads/arrival.py`) claims a convertible file for a slot the drop declares, the name gives, or the sheet suggests, and carries a `Conversion` on the detected asset (`common/uploads/conversion.py`). A file whose slot takes another kind of file is left out with the reason, and a file nothing claims is offered as an unchecked asset, saved in the game folder as it is.
 2. The plan puts a `convert` description on each such item, with the source format, the options and their recommendations, and the settings behind the row. `POST /uploads/{id}/plan` answers it, and the choices go back in the plan and import requests as `convert`.
 3. `POST /uploads/{id}/import/start` runs the import as a job. `common/uploads/drop_convert.py` converts every staged file first, one at a time and reporting each in the job's `parts`, and only then places any of them. A stop (`POST /uploads/import/stop`) or a failure before placement adds nothing and leaves the session as it was.
-4. `GET /uploads/{id}/picture` renders a PNG for a convertible picture the browser cannot draw, so the sheet can show a thumbnail of a TGA.
+4. `GET /uploads/{id}/picture` renders a PNG for a convertible image the browser cannot draw, so the sheet can show a thumbnail of a TGA.
 
 The choice that converts nothing, `asis`, writes the file untouched under its slot's name. The library then holds a file its kind does not read, which shows as unsupported until it is converted.
 

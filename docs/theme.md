@@ -66,7 +66,7 @@ Every theme must include a `manifest.json`:
 | `version` | Version string for tracking updates. |
 | `author` | Theme author name. |
 | `description` | Brief description shown in the Manager. |
-| `layouts` | The layouts your theme is made for, each with its preview picture: `"cab"` for a cabinet, `"desktop"` for a flat screen. Name one or both. The Manager shows a picture for each layout side by side, and the layout you name first stands for the theme where there is room for one. A picture is a filename (`.png` or `.gif`) or an absolute `http...` address. |
+| `layouts` | The layouts your theme is made for, each with its preview image: `"cab"` for a cabinet, `"desktop"` for a flat screen. Name one or both. The Manager shows an image for each layout side by side, and the layout you name first stands for the theme where there is room for one. An image is a filename (`.png` or `.gif`) or an absolute `http...` address. |
 | `preview_image`, `type` | Legacy, from 2.x: one picture, and `"desktop"`, `"cab"` or `"both"`. Still read when `layouts` is absent. A theme that should also appear on a 2.x install keeps both alongside `layouts`: 2.x skips a manifest without them, and 3.x ignores them when `layouts` is there. |
 | `change_log` | What changed in this version. Optional. Shown as "What's new" in the Manager, and only to someone who has not installed your theme or has an update waiting — so it is worth writing for them, not as a running history. |
 | `min_vpinfe` | The oldest VPinFE your theme runs on. Optional; absent means it runs on 2.x, which serves contract 1. Declaring `"3.0"` is what gets you the contract 2 surface. See [Theme contract](#theme-contract). |
@@ -286,7 +286,7 @@ and on a large library it keeps several hundred kilobytes off the wire each time
 is rebuilt. Responses carry an `ETag` and ask to be revalidated, so replacing art in the
 Manager appears without a hard refresh.
 
-**Pages.** The flyer and the instruction card can be several pictures. `entries[].pages` maps
+**Pages.** The flyer and the instruction card can be several images. `entries[].pages` maps
 a kind to its page count, for the kinds that have two or more; a kind with one page is not
 in it. Page 1 is `/media/<table id>/<kind>` as always, and page *n* is the same address with
 `?page=n`. `vpin.getMediaPages(index, kind)` returns them in order.
@@ -506,7 +506,7 @@ carries the rules:
 </div>
 ```
 
-Core draws the selected game's playfield into that element, marks the picture or video with
+Core draws the selected game's playfield into that element, marks the image or video with
 `vpinfe-playfield-media`, and turns it to fit, on every selection. The element needs
 `position: relative` and has to fill the surface, because turned art is sized from the
 screen. That is the whole integration — no rotation arithmetic anywhere in your theme.
@@ -522,7 +522,7 @@ vpin.applyPlayfieldMediaRotation(document.getElementById("playfield"));
 ```
 
 A video takes the same two lines. Core measures the art once it knows its size, so it works
-for a picture that is still loading.
+for an image that is still loading.
 
 **The art is measured, not assumed.** There is no reliable convention for how playfield
 captures are authored: a library may be landscape desktop shots, portrait FSS renders, or a
@@ -573,7 +573,7 @@ html, body { margin: 0; background: black; }
   VPinFE has to do the turning, and is an ordinary element when it does not. Give it the
   full viewport as above: when core turns it, core's own rules replace that size with the
   viewport on its side.
-- **`data-vpin-media="playfield"`** is core drawing the art. It marks the picture or video it
+- **`data-vpin-media="playfield"`** is core drawing the art. It marks the image or video it
   creates with `vpinfe-playfield-media`, measures it, and turns it to fill the surface, so
   landscape captures lie on their side on a portrait device and FSS renders are left as
   they are. The element it draws into needs `position: relative` and has to fill the surface, because
@@ -623,7 +623,7 @@ kind in any window. A value that is not a kind draws nothing. `media_window.enab
 
 The playfield, the backglass and the score view each have a still and a video. Which one an
 element shows follows the player's media priority for that kind, and falls back to the other
-when the game lacks it; the playfield falls back to the FSS picture after both. To insist on
+when the game lacks it; the playfield falls back to the FSS image after both. To insist on
 one for an element, say so on it:
 
 ```html
@@ -631,11 +631,11 @@ one for an element, say so on it:
 ```
 
 `image` shows the still and `video` shows the video, whatever the priority is, and either
-falls back to the other when the game has only one. The same element keeps its picture while
+falls back to the other when the game has only one. The same element keeps its image while
 the selection stays on one game, so a playing video is not restarted.
 
 Core draws on the first press of a run and again when the run pauses. A press that follows
-another within `vpin.mediaSettleMs` (150 ms) leaves the pictures as they were, so a player
+another within `vpin.mediaSettleMs` (150 ms) leaves the images as they were, so a player
 tapping through the wheel does not have full-size art fetched for every table passed. Set
 `vpin.mediaSettleMs = 0` to draw on every press.
 
@@ -881,9 +881,9 @@ has lasted `vpin.scrubAfterMs` (1000), core stops all of it, and brings it up to
   `vpin.activeList().length` - and nothing else. Core's handlers do not run for these
   messages and the other windows never hear them. Anything that follows the selection reads
   the settle.
-- A theme that sets `scrubAware` has the small wheel pictures fetched on every move, 14
+- A theme that sets `scrubAware` has the small wheel images fetched on every move, 14
   steps ahead of the wheel in its direction of travel and 3 behind it.
-  `vpin.getThumbnailURL(index, "wheel")` gives the URL for one: the picture at 256 pixels,
+  `vpin.getThumbnailURL(index, "wheel")` gives the URL for one: the image at 256 pixels,
   which is what a wheel card is drawn at. A theme that draws its cards from it finds them
   already loaded, on a single press as much as in a hold. A theme that has not set
   `scrubAware` has nothing fetched for it.
@@ -1005,7 +1005,7 @@ You can also define custom event types and send them with `vpin.sendMessageToAll
 until `TableRunning`, or `TableLaunchComplete` for a launch that never got as far as
 running. It is a `div.vpinfe-launch-indicator`, added to `<html>` and removed again, so a
 theme restyles it in CSS and has nothing to wire up. Where the [Loading Screen](#loading-screen)
-shows a video or picture, or the person chose Off, core draws no spinner. A theme that wants a loading image of
+shows a video or image, or the person chose Off, core draws no spinner. A theme that wants a loading image of
 its own sets `launch_indicator.enabled` to `false` in its `config.json` and draws it as
 below.
 
@@ -1097,7 +1097,7 @@ has nothing for that table, and the spinner is the last step:
 |---|---|
 | The Table's Loading Video | The table's own Loading Video. |
 | The Table's Loading Image | The table's own Loading Image. |
-| The Table's Playfield Image | The table's own Playfield picture. |
+| The Table's Playfield Image | The table's own Playfield image. |
 | The Theme's Loading Video / Image | The file your theme names, below. |
 | A Video / An Image You Choose | A file the person added in the picker, the same on every table. |
 | Spinner | A spinner on a dark screen. |
@@ -1128,7 +1128,7 @@ removed again, so a theme restyles it in CSS. Under Off core draws no spinner. A
 its own sets `loading_screen.enabled` to `false`, beside those keys: the person's choice is then
 ignored, and the dim and the spinner are as `launch_dim.enabled` and `launch_indicator.enabled`
 say. The windows stay where they are during a launch, so the screen is seen on every system. A
-picture or video that cannot be loaded gives way to the next step, so the screen is never left empty.
+image or video that cannot be loaded gives way to the next step, so the screen is never left empty.
 
 ### Quiet While a Game Runs
 
@@ -1138,7 +1138,7 @@ whoever started it, and every CSS animation (transitions, the dim and core's own
 left running). On `TableLaunchComplete` it starts again only what it paused, so a video your
 theme had paused stays paused.
 
-- The loading screen's video, its launch audio and its picture are left playing.
+- The loading screen's video, its launch audio and its image are left playing.
 - A video or sound that starts playing during the game is paused as it starts.
 - A sound made with `new Audio()` that is never added to the page cannot be found. Stop it
   yourself on `TableLaunching`.
@@ -1569,7 +1569,7 @@ window is told through the `lifecycle.acting` event and cannot block it.
 | Method | Args | Returns | Description |
 |--------|------|---------|-------------|
 | `get_collections` | — | `array` | Returns the names of the collections `get_collections_metadata` returns. |
-| `get_collections_metadata` | — | `array` | Returns the collections the frontend offers, in the order they are arranged, each with `name`, `type`, `is_filter`, `image`, `image_url`, `in_frontend`, `table_count` and `game_wheel_urls`. `image_url` is a theme-server URL such as `/collection_icons/favorites.png`, or an empty string when no image is set. `table_count` is how many entries the collection shows, rules and limit included. `game_wheel_urls` is up to four wheel URLs of the games it holds, the same shape as `image_url`, for drawing a collection with no image of its own. A collection kept out of the frontend is left out unless it is the one showing, which comes with `in_frontend` false. On a device that reads its library from another (`network.library_url`), these are that device's collections, counted there, and both URLs are paths on this device's own `/library`, which fetches the picture from that library. |
+| `get_collections_metadata` | — | `array` | Returns the collections the frontend offers, in the order they are arranged, each with `name`, `type`, `is_filter`, `image`, `image_url`, `in_frontend`, `table_count` and `game_wheel_urls`. `image_url` is a theme-server URL such as `/collection_icons/favorites.png`, or an empty string when no image is set. `table_count` is how many entries the collection shows, rules and limit included. `game_wheel_urls` is up to four wheel URLs of the games it holds, the same shape as `image_url`, for drawing a collection with no image of its own. A collection kept out of the frontend is left out unless it is the one showing, which comes with `in_frontend` false. On a device that reads its library from another (`network.library_url`), these are that device's collections, counted there, and both URLs are paths on this device's own `/library`, which fetches the image from that library. |
 | `get_collection_image_url` | `collection` | `string` | Returns the image URL for one collection, or an empty string when no image is set. |
 | `set_tables_by_collection` | `collection` | — | Shows the named collection: what it holds, in the order it stores. Works for a hand-picked collection and a filter-based one alike. |
 | `save_filter_collection` | `name`, `letter`, `theme`, `game_type`, `manufacturer`, `year`, `order_by`, `rating`, `rating_or_higher`, `direction` | `object` | Saves the current filter settings as a named collection. Every filter defaults to `"All"`. `rating` is whole stars, `"1"` to `"5"`. `order_by` is the sort (default `"title"`) and `direction` is `"asc"` or `"desc"` (default `"asc"`); `"Ascending"` and `"Descending"` are read the same way. Returns `{success, message}`, where `message` is in the player's language. |
@@ -1666,16 +1666,16 @@ If `override` is present, themes that position or scale backglass or score view 
 | `setAudioOptions` | `options` | — | Sets runtime audio options. Supported keys: `maxVolume`/`max_volume`/`volume`, `fadeDuration`/`fade_duration_ms`/`fadeMs`, `loop`. |
 
 #### getImageURL(index, kind)
-Returns an HTTP URL for a table's image, the still, whatever the player's media priority is. For `"playfield"` that is the picture and never the video, which `getVideoURL` or `getMediaURL` returns. `kind` can be `"playfield"`, `"backglass"`, `"scoreview"`, `"wheel"`, or `"cab"`. Returns a fallback `/core/images/file_missing.png` URL if the file doesn't exist or `index` is outside the list, never `null`.
+Returns an HTTP URL for a table's image, the still, whatever the player's media priority is. For `"playfield"` that is the image and never the video, which `getVideoURL` or `getMediaURL` returns. `kind` can be `"playfield"`, `"backglass"`, `"scoreview"`, `"wheel"`, or `"cab"`. Returns a fallback `/core/images/file_missing.png` URL if the file doesn't exist or `index` is outside the list, never `null`.
 
 #### getVideoURL(index, kind)
 Returns an HTTP URL for a table's video. `kind` can be `"playfield"`, `"backglass"`, or `"scoreview"`. Returns a fallback `/core/images/file_missing.png` URL if no video exists or `index` is outside the list, never `null`. See [Video Support](#video-support).
 
 #### getThumbnailURL(index, kind)
-Returns the URL of `getImageURL(index, kind)` at 256 pixels on its longest side, as a WebP the server makes once and keeps. Use it where a picture is drawn small, such as a wheel card. A contract 1 theme's pictures are file paths the server cannot resize, so it gets the whole picture back. Returns the same fallback as `getImageURL` when there is no picture.
+Returns the URL of `getImageURL(index, kind)` at 256 pixels on its longest side, as a WebP the server makes once and keeps. Use it where an image is drawn small, such as a wheel card. A contract 1 theme's images are file paths the server cannot resize, so it gets the whole image back. Returns the same fallback as `getImageURL` when there is no image.
 
 #### getMediaURL(index, kind)
-Returns an HTTP URL using the user's configured media priority from Settings > Frontend > Presentation in the Manager (Playfield, Backglass, Score View and Real DMD Media Priority). For `"playfield"`, `"backglass"`, and `"scoreview"`, VPinFE chooses image or video first based on the setting and falls back to the alternate when the preferred file is missing. For `"scoreview"` the file is also the one Score View Shows names: the Full DMD file where the setting is Full DMD and the table has one, else the DMD file. So `getMediaURL(i, "playfield")` returns the video when the game has one and the priority is video, which is the default, and `getImageURL(i, "playfield")` returns the still. A `<img>` given the first of those shows nothing for a game with a video; ask `getMedia` which it got, or use `getImageURL` for an `<img>`. For `"real_dmd"`, VPinFE chooses `realdmd-color.png` or `realdmd.png` first based on the setting and falls back to the other frame. It answers with a picture; a theme that wants the video asks for `"real_dmd_video"` or `"real_dmd_color_video"` by their own names. Returns `/core/images/file_missing.png` when neither exists or `index` is outside the list, never `null`.
+Returns an HTTP URL using the user's configured media priority from Settings > Frontend > Presentation in the Manager (Playfield, Backglass, Score View and Real DMD Media Priority). For `"playfield"`, `"backglass"`, and `"scoreview"`, VPinFE chooses image or video first based on the setting and falls back to the alternate when the preferred file is missing. For `"scoreview"` the file is also the one Score View Shows names: the Full DMD file where the setting is Full DMD and the table has one, else the DMD file. So `getMediaURL(i, "playfield")` returns the video when the game has one and the priority is video, which is the default, and `getImageURL(i, "playfield")` returns the still. A `<img>` given the first of those shows nothing for a game with a video; ask `getMedia` which it got, or use `getImageURL` for an `<img>`. For `"real_dmd"`, VPinFE chooses `realdmd-color.png` or `realdmd.png` first based on the setting and falls back to the other frame. It answers with an image; a theme that wants the video asks for `"real_dmd_video"` or `"real_dmd_color_video"` by their own names. Returns `/core/images/file_missing.png` when neither exists or `index` is outside the list, never `null`.
 
 Kind names are snake_case, the same strings the payload and `/api/v1` use, and at contract 2 they are the only names that answer. A contract 1 theme can still use the spellings earlier builds accepted: `bg`, `bg_video`, `dmd`, `dmd_video`, `table`, `table_video`, `fss`, `realdmd`, `realdmd-color`, `rulecard`, `audiolaunch` and `rulesheet`.
 
@@ -1920,13 +1920,13 @@ A video kind's file may be `.mp4` or `.webm`: `table.mp4` in the table is the de
 and `table.webm` fills the same kind. `/media/<table id>/<kind>` serves whichever is there.
 
 `scoreview` is the DMD: the dots alone. `full_dmd` is the score area with its art, which is
-what VPinMediaDB's DMD picture and DMD video download as. Both are kept as themselves in the
+what VPinMediaDB's DMD image and DMD video download as. Both are kept as themselves in the
 Manager and in the HTTP API. What a theme is handed for the score view follows
 **Score View Shows** in Settings > Frontend > Presentation: under *Full DMD*, the default,
 `scoreview` and `scoreview_video` answer with the table's Full DMD file where it has one and
 its DMD file otherwise; under *DMD* they answer with the DMD file alone, so a table with only
 a Full DMD answers nothing, and under *Nothing* neither kind answers anything. A theme asks for `scoreview` and draws what it gets. The rule is
-the same for pictures and videos, in the contract 1 `DMDImagePath` and `DMDVideoPath`, in the
+the same for images and videos, in the contract 1 `DMDImagePath` and `DMDVideoPath`, in the
 contract 2 `media` list, and in `/media/<table id>/<kind>`, and a theme that asks for
 `full_dmd` by name always gets that file. A device that reads another install's library is
 answered by that install, so it is the library's Score View Shows that applies there.

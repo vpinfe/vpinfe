@@ -108,11 +108,11 @@ Runtime state written by VPinFE, not shown as a setting.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `appearance` | choice (synthwave, dark, light, system) | `synthwave` | How the Manager and remote look |
-| `thumbnail` | choice (none, wheel, backglass, playfield, logo) | `wheel` | The picture beside a game, table or collection's name in the Manager's lists |
+| `thumbnail` | choice (none, wheel, backglass, playfield, logo) | `wheel` | The image beside a game, table or collection's name in the Manager's lists |
 | `thumbnail_shape` | choice (auto, square, wide) | `auto` | Automatic draws wheels square and the rest wide |
-| `thumbnail_height` | choice (small, medium, large) | `small` | Taller grid rows show bigger pictures and fit fewer on a screen |
-| `thumbnail_frame` | bool | `true` | A dark tile behind each picture keeps light pictures readable in the light theme |
-| `thumb_cache_max_mb` | int | `500` | Disk space the Manager may use for the small pictures in its lists |
+| `thumbnail_height` | choice (small, medium, large) | `small` | Taller grid rows show bigger images and fit fewer on a screen |
+| `thumbnail_frame` | bool | `true` | A dark tile behind each image keeps light images readable in the light theme |
+| `thumb_cache_max_mb` | int | `500` | Disk space the Manager may use for the small images in its lists |
 | `dates` | choice (language, iso, mm/dd/yyyy, dd/mm/yyyy, dd.mm.yyyy, yyyy/mm/dd) | `language` | Date Format |
 | `times` | choice (24h, 12h) | `24h` | Time Format |
 | `relative_dates` | bool | `true` | Anything from the last month says how long ago it was, whatever the format |
@@ -128,7 +128,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | --- | --- | --- | --- |
 | `rar_path` | string |  | Needed to import RAR archives: unar, unrar, 7-Zip or bsdtar |
 | `ffmpeg_path` | string |  | Needed to record media |
-| `grim_path` | string |  | Needed to record pictures of the screens |
+| `grim_path` | string |  | Needed for Take Picture and for recording images of the screens |
 | `wf_recorder_path` | string |  | Needed to record video of the screens |
 | `gstreamer_path` | string |  | Needed to record on KDE Plasma and GNOME |
 | `wtype_path` | string |  | Needed on Wayland to press a table's keys |
@@ -164,7 +164,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `refresh_minutes` | choice (0, 60, 360, 1440) | `0` | Reloads every game folder on this schedule, so games added or removed outside VPinFE show up on their own. Slow over a network share. |
 | `match_new_games` | bool | `true` | When you add a game, finds it on the Virtual Pinball Spreadsheet by its folder name and fills in its title, maker, year, type and themes |
 | `update_game_details` | bool | `false` | When a newer spreadsheet downloads, copies its changes to the title, maker, year, type, themes and guides of your matched games. Your own edits stay. |
-| `get_media_for_new_games` | bool | `true` | When you add a game, downloads the media it is missing once it is matched, and takes its backglass picture from its backglass file. Never replaces your media. |
+| `get_media_for_new_games` | bool | `true` | When you add a game, downloads the media it is missing once it is matched, and takes its backglass image from its backglass file. Never replaces your media. |
 | `update_downloaded_media` | bool | `true` | Once a day, replaces media from VPinMediaDB when it has a newer version. Never touches your own media. |
 | `delete_pictures_older_than` | choice (0, 30, 90, 180, 365) | `0` | Once a day, deletes pictures older than this. Kept pictures stay. |
 | `pictures_kept_per_game` | choice (0, 1, 3, 5, 10) | `0` | Once a day, deletes a game's oldest pictures beyond this many. Kept ones stay. |
@@ -242,10 +242,10 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `playfield_variant` | choice (table, fss) | `table` | Which playfield picture your library uses: the standard one, or the one captured in Full Single Screen mode |
-| `playfield_resolution` | choice (4k, 1k) | `4k` | The size of playfield pictures VPinFE downloads |
+| `playfield_variant` | choice (table, fss) | `table` | Which playfield image your library uses: the standard one, or the one captured in Full Single Screen mode |
+| `playfield_resolution` | choice (4k, 1k) | `4k` | The size of playfield images VPinFE downloads |
 | `playfield_video_resolution` | choice (4k, 1k) | `1k` | The size of playfield videos VPinFE downloads |
-| `preferred_picture` | choice (auto, png, webp, jpg) | `auto` | The format Convert starts with for pictures. Automatic follows its advice. |
+| `preferred_picture` | choice (auto, png, webp, jpg) | `auto` | The format Convert starts with for images. Automatic follows its advice. |
 | `preferred_sound` | choice (auto, mp3, ogg) | `auto` | The format Convert starts with for sounds. Automatic follows its advice. |
 | `preferred_quality` | choice (standard, high) | `standard` | High is sharper, in larger files |
 | `keep_originals` | choice (auto, keep, discard) | `auto` | Whether Convert copies each original to Backups first. Automatic keeps them. |

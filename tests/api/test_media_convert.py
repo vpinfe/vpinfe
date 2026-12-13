@@ -223,7 +223,7 @@ class PictureTests(ConvertCase):
 
         result = self.run_job(["medias/flyer.tga"], keep=True)
 
-        self.assertEqual(result["skipped"][0]["reason"], "The picture could not be read")
+        self.assertEqual(result["skipped"][0]["reason"], "The image could not be read")
         self.assertEqual(sorted(path.name for path in self.medias().iterdir()), before)
         self.assertEqual(self.copies(), [])
 

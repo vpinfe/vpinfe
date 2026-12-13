@@ -169,7 +169,7 @@ picture that appeared in a row of that extension.
   (`error.extensions.picture_outbound`).
 - A file must be an image inside the extension's folder.  A path that leaves the folder, or a
   file that is not an image, shows nothing.
-- A picture that cannot be had shows nothing, never a broken image.  A web picture that failed is not asked for again for ten minutes, and one that came is kept.  A picture downloaded from the web is limited to 8 MB.
+- An image that cannot be had shows nothing, never a broken image.  A web image that failed is not asked for again for ten minutes, and one that came is kept.  An image downloaded from the web is limited to 8 MB.
 - A picture column is not sorted or filtered.
 
 Words for a `state` column:
