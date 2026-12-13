@@ -141,6 +141,13 @@ Runtime state written by VPinFE, not shown as a setting.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `recorder` | choice (screen, vpx) | `screen` | Visual Pinball draws the table itself: faster, all at once, as it plays here |
+| `playfield` | choice (both, image, video, none) | `both` | Playfield |
+| `backglass` | choice (both, image, video, none) | `both` | Backglass |
+| `scoreview` | choice (both, image, video, none) | `both` | Score View |
+| `topper` | choice (both, image, video, none) | `both` | Topper |
+| `playfield_fss` | choice (none, image) | `none` | Full Single Screen |
+| `sound` | bool | `false` | Record the table's sound as a file of its own |
+| `sound_source` | string |  | A sound source by name |
 | `length` | int | `20` | Seconds of each screen to record |
 | `wait` | int | `15` | Seconds after the table has started before recording begins |
 | `picture_at` | int | `5` | Seconds into the recording that each picture is taken |
@@ -149,8 +156,6 @@ Runtime state written by VPinFE, not shown as a setting.
 | `video_codec` | choice (auto, h264, vp9) | `auto` | Automatic records a format this device's frontend can play |
 | `quality` | choice (standard, high) | `standard` | High is sharper, in larger files |
 | `playfield_orientation` | choice (bottom_right, bottom_left, upright) | `bottom_right` | Which way round the playfield is stored |
-| `sound` | bool | `false` | Record the table's sound as a file of its own |
-| `sound_source` | string |  | A sound source by name |
 | `record_command` | string |  | Record Command |
 | `encode_command` | string |  | Turns each recording into the stored file |
 

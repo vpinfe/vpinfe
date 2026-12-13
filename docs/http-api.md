@@ -1158,7 +1158,13 @@ is asked of that device.
   each with `available` and a `reason`. `vpx` is the app that plays the table drawing its
   own screens, as it plays: its `screens` are the windows it records, each with the `size`
   of the screen the Settings give it (`null` where it has none, and the app then draws it
-  at its own size), and its `sound` is never available. The top-level `available`,
+  at its own size), and its `sound` is never available. `vpx` is asked of every launcher
+  in the library, not only the default: its `reason` is `capture.recorder.no_launcher`,
+  and `offered` is false, where none plays tables with an app that draws its own screens,
+  and `capture.recorder.too_old` where each one that does is too old. `GET /api/v1/capture`
+  adds `falls_back`, the library's tables that app cannot record and that Screen Recording
+  takes, counted by the app that plays each as `{app, name, count}`, most first; the plan
+  and the capability leave it empty. The top-level `available`,
   `screens` and `sound` are Screen Recording's. The `capture` capability's `recorders`
   lists the ids this device has. `capture.recorder` in the settings picks one for a run;
   `POST /api/v1/capture/plan` and a run's result say `recorder` for each table, and
@@ -1279,8 +1285,12 @@ order named, and answers `202` with the job (`Location` is where to watch it).
 - `kinds` are media kinds: a window's picture (`playfield`, `backglass`, `scoreview` or
   `full_dmd`, `topper`), its video (`playfield_video` and the rest) and `audio`. The score
   view records as the DMD or as Full DMD by Score View Shows, and the kind of the other is
-  not recordable, nor either of them under Nothing. Left out, it is every kind this device can record, with `audio` where
-  `sound` - or where that is left out too, the Sound setting - says so.
+  not recordable, nor either of them under Nothing. Left out, it is the kinds the device's
+  What to Record ticks, `capture.playfield`, `backglass`, `scoreview`, `topper` (each
+  `both`, `image`, `video` or `none`) and `playfield_fss` (`image` or `none`), that this
+  device can record, with `audio` where `sound` - or where that is left out too, the Sound
+  setting - says so. Every screen is `both` and Full Single Screen `none` until someone
+  changes them.
 - `existing` is what happens to a slot that already has a file: `fill` (the default)
   records only what nothing serves; `replace_downloaded` also replaces a catalog's files;
   `replace_all` replaces whatever is there; `choose` records it and keeps the recording as
@@ -1295,7 +1305,8 @@ order named, and answers `202` with the job (`Location` is where to watch it).
   and is refused with `details.replacing` otherwise - the confirm a person sees, by count.
 - `settings` are Recording settings for this run only: `length`, `wait`, `picture_at`,
   `fps`, `size`, `video_codec`, `playfield_orientation`, `quality`, `sound_source`,
-  `record_command`, `encode_command`.
+  `record_command`, `encode_command`, and the What to Record ticks `playfield`, `backglass`,
+  `scoreview`, `topper`, `playfield_fss` and `sound`.
 - A game's slot is the file its tables share, and the recording is saved there; a table's
   slot is whatever serves it - its own file, else the shared one - and the recording is
   saved as the table's own.

@@ -32,17 +32,22 @@
     "engine": "webkit"
   },
   "capture": {
+    "backglass": "both",
     "encode_command": "",
     "fps": "30",
     "length": "20",
     "picture_at": "5",
+    "playfield": "both",
+    "playfield_fss": "none",
     "playfield_orientation": "bottom_right",
     "quality": "standard",
     "record_command": "",
     "recorder": "screen",
+    "scoreview": "both",
     "size": "1920",
     "sound": "false",
     "sound_source": "",
+    "topper": "both",
     "video_codec": "auto",
     "wait": "15"
   },

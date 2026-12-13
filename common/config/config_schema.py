@@ -252,13 +252,18 @@ EDITOR_THUMBNAIL = "thumbnail"
 # A Record or Encode Command, which only the device that runs it can check and show
 # VPinFE's own for.
 EDITOR_CAPTURE_COMMAND = "capture_command"
+# A screen's Image and Video, ticked each on its own and kept as the one choice.
+EDITOR_CAPTURE_KINDS = "capture_kinds"
+# What a screen's recording keeps: its image and its video, either, both or neither.
+CAPTURE_KINDS = ("both", "image", "video", "none")
 # VPinFE's own browser options, picked from the list rather than typed: the names a
 # person would have to match are the ones VPinFE starts a window with.
 EDITOR_CHROME_LEAVE_OUT = "chrome_leave_out"
 # A choice that also has to reach the pages already open, which a plain write does not.
 EDITOR_OPEN_LINKS = "open_links"
 EDITORS = (EDITOR_BINDING, EDITOR_MANAGER_APPEARANCE, EDITOR_FRONTEND_THEME, EDITOR_THUMBNAIL,
-           EDITOR_CAPTURE_COMMAND, EDITOR_CHROME_LEAVE_OUT, EDITOR_OPEN_LINKS)
+           EDITOR_CAPTURE_COMMAND, EDITOR_CAPTURE_KINDS, EDITOR_CHROME_LEAVE_OUT,
+           EDITOR_OPEN_LINKS)
 
 # What a folder setting's files are, for `ConfigOption.moves_with`.
 MOVES_BACKUPS = "backups"
@@ -714,6 +719,18 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
         "capture",
         ConfigOption("recorder", type="choice", default="screen", choices=("screen", "vpx"),
                      group=setting_groups.RECORDER, default_is=DEFAULT_VPINFE, legacy=()),
+        *(ConfigOption(window, type="choice", default="both",
+                       choices=CAPTURE_KINDS, group=setting_groups.WHAT_TO_RECORD,
+                       editor=EDITOR_CAPTURE_KINDS, default_is=DEFAULT_VPINFE, legacy=())
+          for window in ("playfield", "backglass", "scoreview", "topper")),
+        ConfigOption("playfield_fss", type="choice", default="none",
+                     choices=("none", "image"), group=setting_groups.WHAT_TO_RECORD,
+                     editor=EDITOR_CAPTURE_KINDS, default_is=DEFAULT_VPINFE, legacy=()),
+        ConfigOption("sound", type="bool", default="false",
+                     group=setting_groups.WHAT_TO_RECORD, default_is=DEFAULT_COMMUNITY,
+                     legacy=()),
+        ConfigOption("sound_source", type="string", default="",
+                     group=setting_groups.WHAT_TO_RECORD, legacy=()),
         ConfigOption("length", type="int", default="20", group=setting_groups.TIMING,
                      default_is=DEFAULT_COMMUNITY, unit=UNIT_SECONDS, legacy=()),
         ConfigOption("wait", type="int", default="15", group=setting_groups.TIMING,
@@ -725,22 +742,22 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
         ConfigOption("size", type="choice", default="1920", choices=("1920", "screen"),
                      group=setting_groups.VIDEO, default_is=DEFAULT_COMMUNITY, legacy=()),
         ConfigOption("video_codec", type="choice", default="auto",
-                     choices=("auto", "h264", "vp9"), group=setting_groups.VIDEO,
+                     choices=("auto", "h264", "vp9"),
+                     group=setting_groups.SCREEN_RECORDING,
                      default_is=DEFAULT_COMMUNITY, legacy=()),
         ConfigOption("quality", type="choice", default="standard",
                      choices=("standard", "high"), group=setting_groups.VIDEO,
                      default_is=DEFAULT_COMMUNITY, legacy=()),
         ConfigOption("playfield_orientation", type="choice", default="bottom_right",
                      choices=("bottom_right", "bottom_left", "upright"),
-                     group=setting_groups.VIDEO, default_is=DEFAULT_COMMUNITY, legacy=()),
-        ConfigOption("sound", type="bool", default="false", group=setting_groups.AUDIO,
-                     default_is=DEFAULT_COMMUNITY, legacy=()),
-        ConfigOption("sound_source", type="string", default="",
-                     group=setting_groups.AUDIO, legacy=()),
+                     group=setting_groups.SCREEN_RECORDING, default_is=DEFAULT_COMMUNITY,
+                     legacy=()),
         ConfigOption("record_command", type="string", default="",
-                     group=setting_groups.COMMANDS, editor=EDITOR_CAPTURE_COMMAND, legacy=()),
+                     group=setting_groups.SCREEN_RECORDING,
+                     editor=EDITOR_CAPTURE_COMMAND, legacy=()),
         ConfigOption("encode_command", type="string", default="",
-                     group=setting_groups.COMMANDS, editor=EDITOR_CAPTURE_COMMAND, legacy=()),
+                     group=setting_groups.SCREEN_RECORDING,
+                     editor=EDITOR_CAPTURE_COMMAND, legacy=()),
     ),
     # What this install does to the library on its own, as against `media`, which is what
     # it collects. Drawn in this order; the options with a `home` are drawn on that page.

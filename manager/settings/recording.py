@@ -17,7 +17,7 @@ from nicegui.elements.mixins.disableable_element import DisableableElement
 from common import tokens
 from common.capture import adapters, commands, preflight, trial
 from common.capture import settings as capture_settings
-from common.config import config_schema
+from common.config import config_schema, setting_groups
 from common.failures import why
 from common.i18n import size, t
 from common.media.media_specs import media_label_map
@@ -31,15 +31,11 @@ REPORT = config_schema.EDITOR_CAPTURE_COMMAND
 H264 = "h264"
 
 RECORDER = "recorder"
-# What Visual Pinball does without, by setting, and why on screen.
-DRAWN_LEAVES_OUT = {
-    "sound": "capture.recorder.no_sound",
-    "sound_source": "capture.recorder.no_sound",
-    "record_command": "manager.recording.drawn_no_commands",
-    "encode_command": "manager.recording.drawn_no_commands",
-    "video_codec": "manager.recording.drawn_h264",
-    "playfield_orientation": "manager.recording.drawn_as_played",
-}
+# The windows whose Image and Video are ticked, in the order the page lists them.
+WINDOWS = ("playfield", "backglass", "scoreview", "topper")
+FSS = "playfield_fss"
+# Sound is a setting of Screen Recording: Visual Pinball records none.
+SOUND = frozenset({"sound", "sound_source"})
 # How many waiting recordings Settings names before it counts the rest.
 SHOWN = 5
 # The names whose meaning differs between the two commands.
@@ -152,11 +148,16 @@ def says(name: str, command: str) -> str:
 
 
 def finding(offered: dict[str, Any], library: Any = None,
-            refill: Callable[[], None] | None = None) -> Callable[[], None] | None:
+            refill: Callable[[], None] | None = None,
+            values: dict[str, Any] | None = None) -> Callable[[], None] | None:
     """Why this device records nothing, where it does not; or that it could not say.
     With this install's library, Choose Screens beside a desktop that has not been told
-    which screens VPinFE may record."""
+    which screens VPinFE may record. Nothing where the tables are all recorded by the app
+    that plays them, which needs none of this."""
     found = report_of(offered)
+    if found and not Recorder(found, ((values or {}).get(SECTION) or {}).get(RECORDER)) \
+            .shows_screen():
+        return None
     if found.get("error"):
         failed = str(found["error"])
 
@@ -227,11 +228,13 @@ def _chooser(library: Any, refill: Callable[[], None],
 
 
 async def foot(library: Any, refill: Callable[[], None], *,
-               offered: dict[str, Any] | None = None) -> list[tuple[Any, Any]]:
-    """Test, under the commands; then the recordings waiting for a decision."""
+               offered: dict[str, Any] | None = None,
+               test: bool = True) -> list[tuple[Any, Any]]:
+    """Test, under the commands, where Screen Recording is in use; then the recordings
+    waiting for a decision."""
     found = report_of(offered)
     rows: list[tuple[Any, Any]] = []
-    if found:
+    if found and test:
         rows.append((panel.FULL, _tester(library, found)))
     try:
         waiting = await offload.io(library.capture_proposals)
@@ -349,33 +352,79 @@ def _waiting(library: Any, refill: Callable[[], None],
 
 
 class Recorder:
-    """Record With and the rows it makes idle. Visual Pinball records what its own windows
-    show, so the rows that shape a screen recording are dimmed, each with why. Where the
-    device has no Visual Pinball that records, Record With stays on Screen Recording and
-    says what is missing."""
+    """Record With and the rows that depend on it. Screen Recording's own rows are drawn
+    where tables are recorded from the screen, and only then. A window the device has no
+    screen for is dimmed with why; Record With is not drawn where no launcher plays tables
+    with an app that records them itself, and is dimmed with what is missing where that
+    app is too old.
 
-    def __init__(self, report: dict[str, Any], chosen: Any) -> None:
+    `tables` is the count of tables that fall back to Screen Recording where the caller
+    knows it, in place of the report's tally by app."""
+
+    def __init__(self, report: dict[str, Any], chosen: Any,
+                 redraw: Callable[[], None] | None = None,
+                 tables: int | None = None, writable: bool = True) -> None:
         self.drawn = dict((report.get("recorders") or {}).get(capture_settings.DRAWN) or {})
+        self.screens = {str(one.get("window")): one for one in report.get("screens") or []}
         self.chosen = str(chosen or capture_settings.SCREEN)
+        if self.chosen == capture_settings.DRAWN and not self.offered():
+            self.chosen = capture_settings.SCREEN
+        self.redraw = redraw
+        self.writable = writable
+        self.apps = [] if tables is not None else list(self.drawn.get("falls_back") or [])
+        self.falling = sum(int(one.get("count") or 0) for one in self.apps) \
+            if tables is None else tables
         self.held: dict[str, Any] = {}
         self.lines: dict[str, Any] = {}
+
+    def offered(self) -> bool:
+        return bool(self.drawn.get("offered", True))
+
+    def shows_screen(self) -> bool:
+        """Whether any table is recorded from the screen."""
+        return self.chosen != capture_settings.DRAWN or bool(self.falling)
+
+    def shown(self, option: dict[str, Any]) -> bool:
+        key = str(option.get("key"))
+        if key == RECORDER:
+            return self.offered()
+        if option.get("group") == setting_groups.SCREEN_RECORDING or key in SOUND:
+            return self.shows_screen()
+        return True
+
+    def visible(self, options: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [one for one in options if self.shown(one)]
 
     def missing(self) -> str:
         reason = self.drawn.get("reason")
         return preflight.words(reason) if reason else ""
 
+    def cannot(self, window: str) -> str:
+        """Why Screen Recording has no screen for this window, in words; "" where it has
+        one, and wherever the app that plays the table records it."""
+        row = self.screens.get("playfield" if window == FSS else window)
+        if self.chosen == capture_settings.DRAWN or not row or row.get("output"):
+            return ""
+        reasons = [(row.get(kind) or {}).get("reason") for kind in ("picture", "video")]
+        return preflight.words(reasons[0]) if reasons[0] and reasons[1] else ""
+
     def locked(self, key: str) -> bool:
         if key == RECORDER:
             return bool(self.missing()) and self.chosen != capture_settings.DRAWN
-        return self.chosen == capture_settings.DRAWN and key in DRAWN_LEAVES_OUT
+        return bool(self.cannot(key))
 
     def says(self, key: str) -> str:
-        if key == RECORDER:
-            return self.missing()
-        return t(DRAWN_LEAVES_OUT[key]) if self.locked(key) else ""
+        return self.missing() if key == RECORDER else self.cannot(key)
 
     def under_heading(self, group: str) -> list[tuple[Any, Any]]:
-        return []
+        if group != setting_groups.SCREEN_RECORDING or self.chosen != capture_settings.DRAWN \
+                or not self.falling:
+            return []
+        names = ", ".join(t("manager.recording.falls_back_app", name=str(one["name"]),
+                            count=int(one["count"])) for one in self.apps)
+        said = t("manager.recording.falls_back", count=self.falling, apps=names) \
+            if names else t("manager.recording.falls_back_some", count=self.falling)
+        return [(panel.ASIDE, lambda: panel.line(said))]
 
     def saves(self, key: str, save: Callable[[Any], Any]) -> Callable[[Any], Any]:
         if key != RECORDER:
@@ -385,13 +434,17 @@ class Recorder:
             done = bool(await save(now))
             if done:
                 self.chosen = str(now)
-                self.relock()
+                if self.redraw is not None:
+                    self.redraw()
             return done
 
         return saved
 
+    def _owns(self, key: str) -> bool:
+        return key == RECORDER or key in WINDOWS or key == FSS
+
     def draws(self, key: str, control: Callable[[], None]) -> Callable[[], None]:
-        if key != RECORDER and key not in DRAWN_LEAVES_OUT:
+        if not self._owns(key):
             return control
 
         def draw() -> None:
@@ -403,7 +456,7 @@ class Recorder:
         return draw
 
     def under(self, key: str) -> list[tuple[Any, Any]]:
-        if key != RECORDER and key not in DRAWN_LEAVES_OUT:
+        if not self._owns(key):
             return []
 
         def draw() -> None:
@@ -418,8 +471,42 @@ class Recorder:
             if holder is not None:
                 for one in holder.descendants(include_self=True):
                     if isinstance(one, DisableableElement):
-                        (one.disable if self.locked(key) else one.enable)()
+                        if self.locked(key) or not self.writable:
+                            one.disable()
+                        else:
+                            one.enable()
             line = self.lines.get(key)
             if line is not None and not line.is_deleted:
                 line.set_text(self.says(key))
                 line.set_visibility(bool(self.says(key)))
+
+
+def kinds_editor(option: dict, value: Any, save: Callable[[Any], Any], *,
+                 writable: bool = True, **_: Any) -> Callable[[], None]:
+    """A window's Image and Video, ticked each on its own: the choice it saves is Both,
+    Image, Video or None. The Full Single Screen has an Image only."""
+    image_only = option["key"] == FSS
+    kept = str(value or option.get("default") or capture_settings.NONE)
+    held = {"image": kept in (capture_settings.BOTH, capture_settings.IMAGE),
+            "video": kept in (capture_settings.BOTH, capture_settings.VIDEO)}
+
+    def draw() -> None:
+        with ui.row().classes("items-center gap-4 no-wrap"):
+            for family in ("image",) if image_only else ("image", "video"):
+                async def ticked(event: Any, family: str = family) -> None:
+                    held[family] = bool(event.value)
+                    await save(chosen(held))
+
+                ui.checkbox(t(f"manager.recording.{family}"), value=held[family],
+                            on_change=ticked).props("dense").set_enabled(writable)
+
+    return draw
+
+
+def chosen(held: dict[str, bool]) -> str:
+    """What the ticks of a window's Image and Video are as a setting."""
+    if held.get("image") and held.get("video"):
+        return capture_settings.BOTH
+    if held.get("image"):
+        return capture_settings.IMAGE
+    return capture_settings.VIDEO if held.get("video") else capture_settings.NONE

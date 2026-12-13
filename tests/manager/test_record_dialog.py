@@ -68,38 +68,61 @@ class RowTests(unittest.TestCase):
                          ["Missing", "VPinMediaDB", "Yours", "Yours", "Recorded",
                           "DirectB2S File", "B2S Pro File"])
 
-    def test_audio_starts_as_the_devices_sound_and_a_dimmed_kind_never_ticks(self) -> None:
+    def test_a_kind_starts_as_held_and_a_dimmed_kind_never_ticks(self) -> None:
         kinds = ["playfield_video", "topper", "audio"]
         slots = {"topper": _row("topper", reason=TOPPER)}
 
-        self.assertEqual(record.ticked(kinds, slots, {}, sound=False),
-                         {"playfield_video": True, "topper": False, "audio": False})
-        self.assertEqual(record.ticked(kinds, slots, {}, sound=True)["audio"], True)
-        self.assertEqual(record.ticked(kinds, slots, {"playfield_video": False,
-                                                      "topper": True}, sound=False),
+        self.assertEqual(record.ticked(kinds, slots, {"playfield_video": True,
+                                                      "topper": True, "audio": True}),
+                         {"playfield_video": True, "topper": False, "audio": True})
+        self.assertEqual(record.ticked(kinds, slots, {}),
                          {"playfield_video": False, "topper": False, "audio": False})
 
-    def test_the_full_single_screen_picture_is_a_row_of_its_own_that_starts_unticked(self) -> None:
+    def test_the_full_single_screen_picture_is_a_row_of_its_own(self) -> None:
         kinds = ["playfield", "playfield_fss"]
         no_view: dict[str, Any] = {"key": "capture.view.no_fss", "fix": "none", "remedy": None,
                                    "params": {}}
 
         self.assertEqual(record.rows_of(kinds, {}), [(("playfield",), ""),
                                                      (("playfield_fss",), "")])
-        self.assertEqual(record.ticked(kinds, {}, {}, sound=False),
+        self.assertEqual(record.ticked(kinds, {}, {"playfield": True}),
                          {"playfield": True, "playfield_fss": False})
-        self.assertEqual(record.ticked(kinds, {}, {"playfield_fss": True}, sound=False),
+        self.assertEqual(record.ticked(kinds, {}, {"playfield": True,
+                                                   "playfield_fss": True}),
                          {"playfield": True, "playfield_fss": True})
         self.assertEqual(
             record.rows_of(kinds, {"playfield_fss": _row("playfield_fss", reason=no_view)})[1],
             (("playfield_fss",), "This table has no Full Single Screen view"))
 
-    def test_a_dimmed_row_keeps_what_the_browser_held_for_it(self) -> None:
-        slots = {"topper": _row("topper", reason=TOPPER)}
+    def test_a_dimmed_row_keeps_what_the_device_holds_for_it(self) -> None:
+        slots = {"topper": _row("topper", reason=TOPPER),
+                 "topper_video": _row("topper_video", reason=TOPPER)}
+        windows: dict[str, tuple[str, ...]] = {"topper": ("topper", "topper_video")}
 
-        self.assertEqual(record.remember({"topper": True}, {"topper": False,
-                                                            "audio": True}, slots),
-                         {"topper": True, "audio": True})
+        self.assertEqual(
+            record.tick_changes({"topper": False, "topper_video": False, "audio": True},
+                                slots, {"topper": "both"}, windows),
+            {"sound": True})
+
+    def test_a_kind_the_dialog_did_not_offer_is_not_saved_as_unticked(self) -> None:
+        windows: dict[str, tuple[str, ...]] = {"playfield": ("playfield", "playfield_video"),
+                                                       "topper": ("topper", "topper_video")}
+
+        self.assertEqual(record.tick_changes({"playfield": True, "playfield_video": True},
+                                             {}, {}, windows), {})
+
+    def test_the_ticks_start_from_the_device_and_save_back_as_its_choice(self) -> None:
+        windows: dict[str, tuple[str, ...]] = {"playfield": ("playfield", "playfield_video")}
+        device = {"playfield": "image", "sound": True}
+
+        self.assertEqual(record.device_ticks(device, windows),
+                         {"playfield": True, "playfield_video": False,
+                          "playfield_fss": False, "audio": True})
+        self.assertEqual(
+            record.tick_changes({"playfield": True, "playfield_video": True,
+                                 "playfield_fss": True, "audio": True}, {}, device,
+                                windows),
+            {"playfield": "both", "playfield_fss": "image"})
 
 
 class TouchesTests(unittest.TestCase):
