@@ -8,6 +8,7 @@ from collections import Counter
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
+from manager.kit import marks_job
 from manager.workbench import selection_marks as marks
 
 
@@ -133,7 +134,7 @@ class WriteTests(unittest.IsolatedAsyncioTestCase):
         async def inline(callback, *args, **kwargs):
             return callback(*args, **kwargs)
 
-        for target in (patch.object(marks.run, "io_bound", inline),
+        for target in (patch.object(marks_job.run, "io_bound", inline),
                        patch.object(marks, "JOB_POLL_S", 0)):
             target.start()
             self.addCleanup(target.stop)

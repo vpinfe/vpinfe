@@ -519,6 +519,26 @@ def set_game_private(game: Game, private: Any) -> bool:
     return stored
 
 
+NOT_DUPLICATES_KEY = "not_duplicates"
+
+
+def game_not_duplicates(meta: Any) -> bool:
+    """Whether the game is on a VPS entry with another game of its own accord, so neither
+    the Duplicates view nor Library Health calls it a duplicate."""
+    return is_truthy(vpinfe_section(meta).get(NOT_DUPLICATES_KEY))
+
+
+def set_game_not_duplicates(game: Game, kept: Any) -> bool:
+    """Write `vpinfe.not_duplicates`, returning what was stored. Re-read from disk first,
+    for the reason `set_game_rating` gives."""
+    stored = bool(kept)
+    config = load_game_meta(game)
+    get_or_create_vpinfe_meta(config)[NOT_DUPLICATES_KEY] = stored
+    persist_game_meta(game, config)
+    game.meta_config = config
+    return stored
+
+
 def set_table_rating(game: Game, filename: str, rating: Any) -> int:
     """Write one table's rating, returning what was stored.
 

@@ -41,6 +41,7 @@ from common.games.game_metadata import (
     reset_game_play_record,
     set_asset_source,
     set_game_favorite,
+    set_game_not_duplicates,
     set_game_play_record,
     set_game_private,
     set_game_rating,
@@ -284,6 +285,14 @@ def set_favorite(game_id: str, favorite: bool) -> dict:
     stored = set_game_favorite(game, favorite)
     reread_game(game)
     return {"favorite": stored}
+
+
+def set_not_duplicates(game_id: str, kept: bool) -> dict:
+    """Set `vpinfe.not_duplicates` on a game."""
+    game = game_lens.game_for_writing(game_id)
+    stored = set_game_not_duplicates(game, kept)
+    reread_game(game)
+    return {"not_duplicates": stored}
 
 
 def set_private(game_id: str, private: bool) -> dict:

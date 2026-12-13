@@ -684,6 +684,9 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
                 if finding == vps_home.DUPLICATES:
                     ui.label(t("manager.discovery.health.shared",
                                count=len(game["game_ids"]))).classes("text-xs manager-help")
+                    if game.get("kept"):
+                        ui.label(t("manager.discovery.health.kept",
+                                   count=game["kept"])).classes("text-xs manager-help")
 
     def draw_opened() -> None:
         box = boxes[discovery_shelves.OPENED]

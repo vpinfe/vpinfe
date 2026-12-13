@@ -232,7 +232,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(health["duplicates"], {"count": 1, "games": [{
             "vps_id": "E1", "game": "Alpha", "img_url": health["duplicates"]["games"][0][
                 "img_url"], "manufacturer": "Gottlieb", "year": "1995",
-            "game_ids": ["g1", "g2"]}]})
+            "game_ids": ["g1", "g2"], "kept": 0}]})
         [bare] = health["no_tables"]["games"]
         self.assertEqual((bare["game_id"], bare["vps_id"], bare["game"], bare["manufacturer"]),
                          ("g3", "E2", "Shell", "Bally"))

@@ -1696,6 +1696,8 @@ class GameResource(ApiModel):
     hidden: bool = False
     # Never sent to a community service, whoever plays it.
     private: bool = False
+    # On a VPS entry with another of its games on purpose, so it is not called a duplicate.
+    not_duplicates: bool = False
     rating: int
     collections: list[str]
     # The folder on disk. Reported because it is the one thing a user can act on
@@ -4231,6 +4233,7 @@ class MarkEdit(ApiModel):
     launcher: str | None = None
     favorite: bool | None = None
     private: bool | None = None
+    not_duplicates: bool | None = None
 
 
 class MarksRequest(ApiModel):
@@ -5010,7 +5013,8 @@ class HomeFamily(ApiModel):
 
 class HomeDuplicate(ApiModel):
     """An entry on the Library Health shelf that two or more games of the library are matched
-    to. `game_ids` are those games, in the library's order."""
+    to, unless every one of them is marked Not Duplicates. `game_ids` are those games, in the
+    library's order, and `kept` how many of them are marked."""
 
     vps_id: str
     game: str
@@ -5018,6 +5022,7 @@ class HomeDuplicate(ApiModel):
     manufacturer: str = ""
     year: str = ""
     game_ids: list[str] = []
+    kept: int = 0
 
 
 class HomeDuplicates(ApiModel):

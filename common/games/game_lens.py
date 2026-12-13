@@ -87,6 +87,7 @@ def game_resource(row: dict, game_id: str) -> dict[str, Any]:
         "table_count": int(row.get("table_count") or 0),
         "hidden": bool(row.get("hidden")),
         "private": bool(row.get("private")),
+        "not_duplicates": bool(row.get("not_duplicates")),
         "rating": row.get("rating", 0),
         "collections": row.get("collections") or [],
         "folder": str(row.get("game_dir", "") or ""),

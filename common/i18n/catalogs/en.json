@@ -1709,6 +1709,10 @@
   "manager.discovery.health.help": "Games of yours that need a look: two matched to one VPS entry, or with no table",
   "manager.discovery.health.duplicates": "Duplicates",
   "manager.discovery.health.no_tables": "No Tables",
+  "manager.discovery.health.kept": {
+    "one": "{count:n} marked Not a Duplicate",
+    "other": "{count:n} marked Not Duplicates"
+  },
   "manager.discovery.health.shared": "{count:n} of your games",
   "manager.discovery.opened_games": "Opened but Not Imported",
   "manager.discovery.opened_games.help": "VPS release pages you opened in the last day for games not in your library",
@@ -2682,12 +2686,36 @@
     "one": "{count:n} game marked Private",
     "other": "{count:n} games marked Private"
   },
+  "manager.games.not_duplicates_done": {
+    "one": "{count:n} game marked Not a Duplicate",
+    "other": "{count:n} games marked Not Duplicates"
+  },
   "manager.games.match_vps": "Match to VPS…",
   "manager.games.missing": "Missing",
   "manager.games.mod": "Mod",
   "manager.games.mod_of": "Mod of",
   "manager.games.no_mod_known": "None known",
   "manager.games.not_default": "Not the Default",
+  "manager.games.not_duplicates": {
+    "one": "Not a Duplicate",
+    "other": "Not Duplicates"
+  },
+  "manager.games.duplicates_again": {
+    "one": "Flag as a Duplicate",
+    "other": "Flag as Duplicates"
+  },
+  "manager.games.duplicates_again.help": {
+    "one": "Flag this game again when it shares a VPS entry",
+    "other": "Flag these games again when they share a VPS entry"
+  },
+  "manager.games.duplicates_again_done": {
+    "one": "{count:n} game flagged as a Duplicate",
+    "other": "{count:n} games flagged as Duplicates"
+  },
+  "manager.games.not_duplicates.help": {
+    "one": "Meant to share a VPS entry, so not flagged as a duplicate",
+    "other": "Meant to share a VPS entry, so not flagged as duplicates"
+  },
   "manager.games.not_recorded": "Not recorded",
   "manager.games.on_vps": "On VPS",
   "manager.games.on_vps.help": "The version listed for the VPS release this table is matched to",
