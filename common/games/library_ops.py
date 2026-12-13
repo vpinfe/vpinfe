@@ -158,16 +158,17 @@ def drop_tag(tag: str) -> dict[str, Any]:
     return {"changed": changed}
 
 
-def entries() -> dict[str, Any]:
+def entries(expanded: bool = False) -> dict[str, Any]:
     """The play lens over everything, which is what a frontend shows before a collection
     is chosen.
 
     The whole library is a collection - `builtin:all`, synthesized rather than stored, so
     it answers without putting a row in anyone's file.
     """
-    resolved = resolve(BUILTIN_ALL, get_collections_manager(), game_repository.all_games())
+    resolved = resolve(BUILTIN_ALL, get_collections_manager(), game_repository.all_games(),
+                       expanded=expanded)
     plays = PlayNumbers()
-    return {"collection": "", "count": len(resolved),
+    return {"collection": "", "expanded": expanded, "count": len(resolved),
             "entries": [entry_lens.entry_resource(entry, plays=plays) for entry in resolved]}
 
 

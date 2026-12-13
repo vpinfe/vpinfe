@@ -190,6 +190,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | --- | --- | --- | --- |
 | `paging_group` | choice (sort, count) | `sort` | A collection can set its own |
 | `paging_size` | int | `10` | Games per Page |
+| `tables_on_wheel` | choice (one_per_game, every_table) | `one_per_game` | Tables on the Wheel |
 | `startup_collection` | string |  | Open On |
 | `restore_last_table` | bool | `true` | Select the Last Table Played |
 | `splashscreen` | bool | `false` | The VPinFE intro, played while the theme loads |

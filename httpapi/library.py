@@ -95,10 +95,11 @@ def delete_tag(tag: str) -> models.TagSweep:
 
 @router.get("/entries", summary="The entries the whole library resolves to",
             dependencies=[requires(scopes.GAMES_READ)])
-def entries() -> models.EntryList:
+def entries(expanded: bool = False) -> models.EntryList:
     """The play lens over everything, which is what a frontend shows before a collection
-    is chosen. `GET /collections/{name}/entries` is the same lens narrowed to one."""
-    return models.EntryList.model_validate(library_ops.entries())
+    is chosen. `GET /collections/{name}/entries` is the same lens narrowed to one. With
+    `expanded`, a game offering several tables has an entry for each."""
+    return models.EntryList.model_validate(library_ops.entries(expanded))
 
 
 @router.post("/preview", summary="What a rule would match, storing nothing",

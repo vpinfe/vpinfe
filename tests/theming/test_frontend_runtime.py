@@ -450,6 +450,7 @@ class ReopenWindowsTests(unittest.TestCase):
         self.bridge = mock.Mock()
         self.api = mock.Mock()
         self.bridge.apis.return_value = [self.api]
+        self.api.library.expansion_changed.return_value = False
         self.event = threading.Event()
         self.order: list[str] = []
         self.browser.close_windows.side_effect = lambda: self.order.append("close")
@@ -522,6 +523,13 @@ class ReopenWindowsTests(unittest.TestCase):
         self._reopen(media_changed=False)
 
         self.api.library.mark_stale.assert_not_called()
+
+    def test_a_wheel_built_on_the_other_tables_setting_is_marked_stale(self) -> None:
+        self.api.library.expansion_changed.return_value = True
+
+        self._reopen()
+
+        self.api.library.mark_stale.assert_called_once_with()
 
     def test_nothing_reopens_while_setup_is_pending(self) -> None:
         self._reopen(pending=True)

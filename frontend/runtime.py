@@ -440,11 +440,16 @@ def reopen_windows(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
         frontend_browser.close_windows()
         iniconfig.reread()
         _apply_theme_media_sets(iniconfig, logger)
-        if game_repository.reread_media_settings() | play_numbers.changed_since_built():
+        media_changed = game_repository.reread_media_settings()
+        if media_changed | play_numbers.changed_since_built():
             # The shared view still holds the games it resolved before. The first window
             # to ask rebuilds it, as it does after any change to the library.
             for api in ws_bridge.apis():
                 api.library.mark_stale()
+        else:
+            for api in ws_bridge.apis():
+                if api.library.expansion_changed():
+                    api.library.mark_stale()
         # The reread above can be slow, and a quit can arrive during it.
         if shutdown_event.is_set() or shutdown.requested():
             return

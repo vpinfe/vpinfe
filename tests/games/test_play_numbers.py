@@ -135,7 +135,7 @@ class LauncherTests(_Case):
 
     def test_a_sort_by_plays_reads_each_entrys_own_table(self) -> None:
         a, b = Entry(self.game, self.tables["a"], 2), Entry(self.game, self.tables["b"], 2)
-        for mode, expected in (("game", ["a", "b"]), ("table", ["a", "b"])):
+        for mode, expected in (("game", ["b", "a"]), ("table", ["a", "b"])):
             with self.subTest(mode=mode), \
                     mock.patch.object(play_numbers, "current_mode", return_value=mode):
                 ordered = collection_resolver._ordered([b, a], "play_count", descending=True)

@@ -25,7 +25,8 @@
     "paging_size": "10",
     "restore_last_table": "true",
     "splashscreen": "false",
-    "startup_collection": ""
+    "startup_collection": "",
+    "tables_on_wheel": "one_per_game"
   },
   "browser": {
     "engine": "webkit"

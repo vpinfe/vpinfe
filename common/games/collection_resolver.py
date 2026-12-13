@@ -208,9 +208,21 @@ def _play_key(order_by: str) -> Callable[[Any], Any]:
     return shown
 
 
+def _place(entry: Entry) -> int:
+    """The table's position among its game's offered tables: the default first, the rest
+    by file name."""
+    if not entry.table_id:
+        return 0
+    return next((n for n, one in enumerate(visible_entries(entry.game))
+                 if str(one.get(TABLE_ID_KEY, "") or "") == entry.table_id), 0)
+
+
 def _tiebreak(entry: Entry) -> tuple:
-    """Title then table id, so a limited collection cuts the same rows every time."""
-    return (game_title(entry.game).lower(), entry.table_id)
+    """Title, then the game, then the table's place among its game's, then its id, so a
+    limited collection cuts the same rows every time and a game's tables keep their own
+    order: the default first, the rest by file name."""
+    return (game_title(entry.game).lower(), game_id(entry.game), _place(entry),
+            entry.table_id)
 
 
 def _ordered(entries: list, order_by: str, descending: bool = False) -> list:
@@ -234,6 +246,14 @@ def _ordered(entries: list, order_by: str, descending: bool = False) -> list:
     return entries
 
 
+def _by_title(item: Any) -> tuple:
+    """Title order; an entry's own tables stay together, in their game's order."""
+    key = collation.sort_key(game_title(item))
+    if isinstance(item, Entry):
+        return (key, game_id(item.game), _place(item))
+    return (key, "", 0)
+
+
 def order_games(games: list, order_by: str, descending: bool = False) -> list:
     """`games` in the order a collection would put them, sorted in place.
 
@@ -244,7 +264,7 @@ def order_games(games: list, order_by: str, descending: bool = False) -> list:
     """
     if order_by == MANUAL_ORDER:
         return games
-    games.sort(key=lambda game: collation.sort_key(game_title(game)))
+    games.sort(key=_by_title)
     if rankings.is_token(order_by):
         games.sort(key=rankings.rank_key(order_by))
         return games
@@ -363,12 +383,16 @@ def holding(name: str, collections: CollectionStore, games: list[Any]) -> Holdin
 
 
 def resolve(name: str, collections: CollectionStore, games: list[Any], *,
-            capped: bool = True) -> list[Entry]:
+            capped: bool = True, expanded: bool = False) -> list[Entry]:
     """The ordered entries a collection contains, one per game.
 
     `games` is the library. A game offering several tables contributes the one step 3
     selected; `Entry.siblings` says how many it has, and `/games/{id}/tables` lists them.
     `capped=False` sets the collection's limit aside.
+
+    `expanded` makes a game the collection holds as a whole contribute every table it
+    offers, default first. A member that names a table, and a rule that matched a table
+    by its own values, still contribute only that table.
     """
     unknown = collections.unknown_filter_axes(name)
     if unknown:
@@ -417,8 +441,8 @@ def resolve(name: str, collections: CollectionStore, games: list[Any], *,
             # else. Naming two of a game's tables is how a collection holds both, and
             # that is why nothing de-duplicates by game after this.
             offered = visible_entries(game)
-            if offered:
-                _take(game, offered[0])
+            for entry in offered if expanded else offered[:1]:
+                _take(game, entry)
 
     from_filters: list[Entry] = []
     if stored_filters and not collection_filters.unknown_axes(stored_filters):
@@ -433,7 +457,7 @@ def resolve(name: str, collections: CollectionStore, games: list[Any], *,
             if taken is None:
                 continue
             before = len(ordered)
-            for entry in taken or offered[:1]:
+            for entry in taken or (offered if expanded else offered[:1]):
                 _take(game, entry)
             from_filters.extend(ordered[before:])
             del ordered[before:]

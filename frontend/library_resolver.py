@@ -7,6 +7,7 @@ window keeps its name, its socket and its browser; this is everything else.
 
 from __future__ import annotations
 
+import functools
 import logging
 import threading
 from collections.abc import Callable
@@ -47,7 +48,7 @@ from common.games.media_lookup import resolved_kinds
 from common.i18n import t
 from common.service_errors import BlockedError, NotFoundError, ServiceError
 from common.values import is_truthy
-from frontend import game_state
+from frontend import game_state, wheel_tables
 from frontend.config_api import get_scoreview_shows
 
 logger = logging.getLogger("vpinfe.frontend.library_resolver")
@@ -99,6 +100,9 @@ class LibraryResolver:
                  games: list[Any] | None = None) -> None:
         self._ini_config = ini_config
         self.lock = threading.RLock()
+        # Whether the wheel offers every table, read when the library is read so the list
+        # and the library it came from agree on it.
+        self._expanded = wheel_tables.every_table(ini_config)
 
         # With a library set, the list this install holds is entries that install
         # resolved, not games off a disk this one may not have.
@@ -140,12 +144,25 @@ class LibraryResolver:
     def _load(self, collection: str = "") -> list[Any]:
         """The library: another install's entries, or the local games. Different kinds of
         thing, which `rebuild_entries` knows."""
+        wanted = wheel_tables.every_table(self._ini_config)
         if self._remote:
-            entries = self._ask(remote_library.fetch_entries, collection)
+            fetch = functools.partial(remote_library.fetch_entry_list, expanded=wanted)
+            entries, self._expanded = self._ask(fetch, collection)
             if not collection:
                 self._whole = entries
             return entries
+        self._expanded = wanted
         return all_games()
+
+    @property
+    def expanded(self) -> bool:
+        """Whether the list holds a row for every table of a game."""
+        return self._expanded
+
+    def expansion_changed(self) -> bool:
+        """True when the setting, or the theme's contract, no longer says what the list
+        was built on."""
+        return wheel_tables.every_table(self._ini_config) != self._expanded
 
     def _ask(self, call: Callable[..., Any], *args: Any) -> Any:
         """`call` against the library. A refusal the library words raises as its
@@ -316,7 +333,8 @@ class LibraryResolver:
         store = self.collections()
         if criteria:
             store.set_view_filters(criteria)
-        return collection_resolver.resolve(collection, store, self.all_games)
+        return collection_resolver.resolve(collection, store, self.all_games,
+                                           expanded=self._expanded)
 
     def glance(self, names: list[str]) -> dict[str, dict[str, Any]]:
         """How many entries each collection resolves to here, and the first few wheels."""
@@ -330,7 +348,8 @@ class LibraryResolver:
         store = self.collections()
         for name in names:
             try:
-                entries = collection_resolver.resolve(name, store, self.all_games)
+                entries = collection_resolver.resolve(name, store, self.all_games,
+                                                      expanded=self._expanded)
             except collection_resolver.UnresolvableCollectionError:
                 found[name] = dict(unknown)
                 continue
@@ -427,12 +446,12 @@ class LibraryResolver:
         `rebuild_entries`, which every change to the list goes through."""
         # The order is in the key because it decides the groups stamped on each entry.
         shows = get_scoreview_shows(self._ini_config)
-        key = (contract, collection, self.current_sort, shows)
+        key = (contract, collection, self.current_sort, shows, self._expanded)
         with self.lock:
             if self._payload is None or self._payload_key != key:
                 self._payload = game_state.games_json(
                     self.entries, contract, collection=collection,
-                    order_by=self.current_sort, shows=shows)
+                    order_by=self.current_sort, shows=shows, expanded=self._expanded)
                 self._payload_key = key
             return self._payload
 
