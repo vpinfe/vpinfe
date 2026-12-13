@@ -19,7 +19,7 @@ from common.failures import why
 from common.games import asset_origin
 from common.host import launch, launch_state, tools
 
-from . import adapters, commands, geometry, pipeline, placing, proposals, slots, unshown
+from . import adapters, commands, geometry, pipeline, placing, proposals, settings, slots, unshown
 from .adapters import Output, Recording
 from .placing import Placing
 from .settings import Settings
@@ -53,6 +53,19 @@ def kinds_for(config: Any) -> dict[str, tuple[str, str]]:
         return dict(KINDS)
     return {window: FULL_DMD if window == adapters.SCOREVIEW else pair
             for window, pair in KINDS.items()}
+
+
+def ticked(chosen: Settings, config: Any) -> list[str]:
+    """The kinds `chosen` keeps, window by window and then the Playfield's Full Single
+    Screen and Audio: each window's picture and video as its Settings tick them."""
+    found: list[str] = []
+    for window, (picture, video) in kinds_for(config).items():
+        keeps = getattr(chosen, window)
+        found += [kind for kind, family in ((picture, "image"), (video, "video"))
+                  if keeps in (settings.BOTH, family)]
+    if chosen.playfield_fss == settings.IMAGE:
+        found.append(FSS)
+    return found + ([AUDIO] if chosen.sound else [])
 
 
 def shows_dots(config: Any) -> bool:

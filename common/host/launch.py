@@ -170,11 +170,17 @@ def launched_by(game: Game | None = None, table: str | None = None
                            key=tables.entry_key(found))
     if launcher is None:
         return None
+    return (apps.get(launcher.app) or apps.default_app()), entry, settings_of(launcher)
+
+
+def settings_of(launcher: launchers.Launcher) -> dict[str, Any]:
+    """The launcher's settings as its app is asked about them: its program's path
+    resolved."""
     settings = {declared.key: launcher.value(declared.key) for declared in launcher.fields()}
     configured = str(settings.get("bin_path") or "").strip()
     if configured:
         settings["bin_path"] = str(resolve_launcher_path(configured))
-    return (apps.get(launcher.app) or apps.default_app()), entry, settings
+    return settings
 
 
 def _binary_of(launcher: launchers.Launcher | None, filename: str = "") -> str:

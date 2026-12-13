@@ -149,7 +149,8 @@ class PlanTests(_Remembered, _Library):
 
         self.assertEqual(record.blocked(slots["scoreview"]),
                          "Visual Pinball X showed no DMD window when last recorded")
-        self.assertEqual(record.ticked(["scoreview", "playfield"], slots, {}, False),
+        self.assertEqual(record.ticked(["scoreview", "playfield"], slots,
+                                   {"scoreview": True, "playfield": True}),
                          {"scoreview": False, "playfield": True})
 
     def test_the_remotes_sheet_neither_lists_it_nor_offers_to_fill_it(self) -> None:

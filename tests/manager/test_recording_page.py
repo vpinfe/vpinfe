@@ -129,9 +129,10 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
         headings = [value for label, value in await self._drawn() if label is panel.HEADING]
 
         self.assertEqual(PAGE[3], ("capture",))
-        self.assertEqual(headings, [t("config.group.recorder"), t("config.group.timing"),
-                                    t("config.group.video"), t("config.group.audio"),
-                                    t("config.group.commands")])
+        self.assertEqual(headings, [t("config.group.recorder"),
+                                    t("config.group.what_to_record"),
+                                    t("config.group.timing"), t("config.group.video"),
+                                    t("config.group.screen_recording")])
 
     async def test_a_setting_at_the_standard_says_so_with_no_number(self) -> None:
         entries = await self._drawn()

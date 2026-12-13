@@ -45,6 +45,8 @@ the device, and its files are kept as it wrote them: `.f4v` videos (H.264, sent 
 Playfield Orientation does not apply. A table whose launcher cannot do this is recorded
 by Screen Recording in the same run, and the run says how many were.
 
+Which screens are recorded, and whether each gives an image, a video or both, is the device's **What to Record** setting. Record Media starts from it, and a change made there holds for that run until it is saved as the device's defaults.
+
 Each kind also accepts the rest of its extension family (for images: `.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.gif`, `.apng`), and spec-named files outrank the fixed names: `(Wheel) <table name>.png` beats `(Wheel) <folder name>.png` beats `wheel.png`. The full precedence rules live in `common/media/media_specs.py`.
 
 ### Media tokens

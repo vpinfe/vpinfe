@@ -158,17 +158,22 @@ def _screen(screen: adapters.Screen, adapter: adapters.Adapter,
 
 
 def _recorders(screen_blocked: dict[str, Any] | None, able: Sequence[Any],
-               config: Any, monitors: Sequence[Any]) -> dict[str, Any]:
+               config: Any, monitors: Sequence[Any], falls_back: bool = False
+               ) -> dict[str, Any]:
     """Each recorder and whether this device has it. The app's own draws every window
     itself: what it records follows Score View Shows, and a window with no screen in the
-    Settings is drawn at the app's own size for it."""
-    said = recorders.unable()
+    Settings is drawn at the app's own size for it. It is `offered` where some launcher
+    plays tables with an app that draws them, and `falls_back` counts, by app, the tables
+    that are recorded from the screen instead, asked for only where it is wanted."""
+    said = recorders.library_unable()
     sizes = recorders.sizes(config, monitors)
     screens = [{"window": window, "kinds": list(pair),
                 "size": list(size) if (size := sizes.get(window)) else None}
                for window, pair in session.kinds_for(config).items()]
     return {settings.SCREEN: {**_able(screen_blocked if not able else None)},
             settings.DRAWN: {**_able(reason(said[0], said[1]) if said else None),
+                           "offered": not said or said[0] != recorders.NO_LAUNCHER,
+                           "falls_back": recorders.falls_back() if falls_back else [],
                            "screens": screens,
                            "sound": _able(reason(recorders.NO_SOUND))}}
 
@@ -197,11 +202,12 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
            config: Any = None, monitors: Sequence[Any] | None = None,
            found: Mapping[str, tools.Found] | None = None,
            env: Mapping[str, str] | None = None, browser_state: str | None = None,
-           probe_hardware: bool = True, shown: placing.Shown | None = None
-           ) -> dict[str, Any]:
+           probe_hardware: bool = True, shown: placing.Shown | None = None,
+           falls_back: bool = False) -> dict[str, Any]:
     """The report `GET /capture` serves. `probe_hardware` false skips encoding a frame to
     find out whether every screen records at once, and says they do not. `shown` is what
-    the default launcher's app says of its windows, asked where it is None."""
+    the default launcher's app says of its windows, asked where it is None. `falls_back`
+    counts the library's tables the app's own recorder cannot draw."""
     env = os.environ if env is None else env
     adapter = adapters.resolve(env) if adapter is None else adapter
     if config is None:
@@ -215,7 +221,7 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
         return {**head, "available": False, "reason": why, "screens": [],
                 "sound": _able(why), "at_once": False, "tools": [],
                 "commands": commands.own(adapter.id, {}, ""),
-                "recorders": _recorders(why, [], config, monitors)}
+                "recorders": _recorders(why, [], config, monitors, falls_back)}
 
     found = {tool.id: tools.resolve(tool) for tool in adapter.requirements()} \
         if found is None else found
@@ -242,7 +248,8 @@ def report(*, adapter: adapters.Adapter | adapters.Unsupported | None = None,
     first = next((one[kind]["reason"] for one in screens
                   for kind in ("video", "picture") if one[kind]["reason"]), None)
     return {**head,
-            "recorders": _recorders(None if able else first, able, config, monitors),
+            "recorders": _recorders(None if able else first, able, config, monitors,
+                                    falls_back),
             "available": bool(able),
             "reason": None if able else first,
             "screens": screens,

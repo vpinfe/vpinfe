@@ -90,7 +90,7 @@ def report(adapter: Any = None, held: Any = None, **kwargs: Any) -> dict[str, An
     # An app that says nothing, so no test reads this machine's own settings.
     kwargs.setdefault("shown", placing.Shown(""))
     unable = kwargs.pop("unable", None)
-    with patch("common.capture.recorders.unable", return_value=unable), \
+    with patch("common.capture.recorders.library_unable", return_value=unable), \
             patch("common.devices.vpinos.detected", return_value=False), \
             patch("common.host.tools.here", return_value=tools.LINUX):
         return preflight.report(adapter=FakeAdapter() if adapter is None else adapter,

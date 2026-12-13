@@ -214,6 +214,7 @@ EDITORS: dict[str, Callable[..., Callable[[], None]]] = {
     config_schema.EDITOR_FRONTEND_THEME: _frontend_theme,
     config_schema.EDITOR_THUMBNAIL: _thumbnail,
     config_schema.EDITOR_CAPTURE_COMMAND: recording.command_editor,
+    config_schema.EDITOR_CAPTURE_KINDS: recording.kinds_editor,
     config_schema.EDITOR_CHROME_LEAVE_OUT: chrome_options.leave_out,
     config_schema.EDITOR_OPEN_LINKS: _open_links,
 }
@@ -1118,7 +1119,7 @@ UNDER_SETTINGS: dict[str, Callable[..., Awaitable[dict[str, list]]]] = {
 
 # section -> what is wrong with a whole page, drawn with its name, from what the page was
 # offered, with any act that puts it right; None where nothing is.
-FINDINGS: dict[str, Callable[[dict[str, Any], Library, Callable[[], None]],
+FINDINGS: dict[str, Callable[[dict[str, Any], Library, Callable[[], None], dict],
                              Callable[[], None] | None]] = {
     recording.SECTION: recording.finding}
 
@@ -2171,7 +2172,10 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
                      if beneath is not None
                      and source is context.get("library") else {}),
                   **(below or {}).get(name, {})}
-        rows = section_rows(source, name, block["options"], values,
+        recorder = next((one for one in linked if isinstance(one, recording.Recorder)), None) \
+            if name == recording.SECTION else None
+        options = recorder.visible(block["options"]) if recorder else block["options"]
+        rows = section_rows(source, name, options, values,
                             bool(block.get("writable")), refill, checks,
                             suggestions,
                             under=placed or None,
@@ -2198,7 +2202,8 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
             entries.append(preview.row())
         foot = FOOTERS.get(name)
         if foot is not None and source is context.get("library"):
-            entries += await foot(source, refill, offered=offered)
+            entries += await foot(source, refill, offered=offered,
+                                  **({"test": recorder.shows_screen()} if recorder else {}))
     panel.facts(ui, _spliced(entries, blocks or []))
 
 
@@ -2418,7 +2423,7 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
         head = [(panel.HEADING, t(heading))] if heading else []
         blocks.append((above, [*head, *rows]))
     findings = [drawn for name in sections if name in FINDINGS
-                if (drawn := FINDINGS[name](offered, library, refill)) is not None]
+                if (drawn := FINDINGS[name](offered, library, refill, values)) is not None]
     if key == displays.KEY:
         @on_page
         async def follow(before: Any, after: Any, here: Any) -> None:
@@ -2461,7 +2466,8 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
     if recording.SECTION in sections and recording.report_of(offered):
         linked = [*linked, recording.Recorder(
             recording.report_of(offered),
-            (values.get(recording.SECTION) or {}).get(recording.RECORDER))]
+            (values.get(recording.SECTION) or {}).get(recording.RECORDER), refill,
+            writable=_writable(schema, recording.SECTION))]
     page_head(key, findings)
     await build_device_page(library, {"library": library, "refill": refill, "saved": saved},
                             schema, values, sections, checks=marks,

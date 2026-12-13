@@ -23,7 +23,7 @@ router = APIRouter(prefix="/capture", tags=["capture"])
 @router.get("", summary="What this device can record, and why not",
             dependencies=[requires(scopes.PLAY_READ)])
 def get_capture() -> models.CaptureReport:
-    return models.CaptureReport.model_validate(preflight.report())
+    return models.CaptureReport.model_validate(preflight.report(falls_back=True))
 
 
 def _request(body: models.CaptureRequest) -> run.Request:

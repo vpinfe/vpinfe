@@ -23,6 +23,10 @@ H264 = "h264"
 VP9 = "vp9"
 STANDARD = "standard"
 HIGH = "high"
+BOTH = "both"
+IMAGE = "image"
+VIDEO = "video"
+NONE = "none"
 SCREENS_OWN = "screen"
 SCREEN = "screen"
 DRAWN = "vpx"
@@ -47,6 +51,13 @@ class Settings:
     record_command: str = ""
     encode_command: str = ""
     recorder: str = SCREEN
+    # What each screen keeps: `both`, `image`, `video` or `none`.
+    playfield: str = BOTH
+    backglass: str = BOTH
+    scoreview: str = BOTH
+    topper: str = BOTH
+    # The Playfield's Full Single Screen image: `image` or `none`.
+    playfield_fss: str = NONE
 
 
 def _options() -> dict[str, config_schema.ConfigOption]:

@@ -1168,12 +1168,26 @@ class CaptureRecorderScreen(ApiModel):
     size: list[int] | None = None
 
 
+class CaptureFallback(ApiModel):
+    """A count of the library's tables that an app's own recorder cannot draw and that
+    are recorded from the screen instead, for the app that plays them."""
+
+    app: str
+    name: str
+    count: int
+
+
 class CaptureRecorder(ApiModel):
     """Whether a recorder works on this device. `screens` is present for a recorder that
-    draws the table's windows itself, which does not wait on any screen being shown."""
+    draws the table's windows itself, which does not wait on any screen being shown.
+    `offered` is false where no launcher plays tables with an app that draws them, so
+    the recorder is not worth naming. `falls_back` is asked for by `GET /capture` and
+    left empty where a caller did not ask."""
 
     available: bool
+    offered: bool = True
     reason: CaptureReason | None = None
+    falls_back: list[CaptureFallback] = []
     screens: list[CaptureRecorderScreen] = []
     sound: CaptureAbility | None = None
 

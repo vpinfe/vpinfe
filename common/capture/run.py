@@ -9,7 +9,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -133,13 +133,12 @@ def _kinds(request: Request, report: Mapping[str, Any], chosen: settings.Setting
             raise service_errors.RefusedError(t("error.capture.not_recordable",
                                                 kinds=", ".join(unknown)))
         return list(dict.fromkeys(request.kinds))
-    found = []
-    for screen in report["screens"]:
-        picture, video = screen["kinds"]
-        found += [kind for kind, ability in ((picture, "picture"), (video, "video"))
-                  if screen[ability]["available"]]
-    sound = chosen.sound if request.sound is None else request.sound
-    return found + ([session.AUDIO] if sound and report["sound"]["available"] else [])
+    if request.sound is not None:
+        chosen = replace(chosen, sound=request.sound)
+    shown = {kind for screen in report["screens"] for kind in screen["kinds"]}
+    return [kind for kind in session.ticked(chosen, get_ini_config())
+            if (kind in shown or kind in (session.AUDIO, session.FSS))
+            and _blocked(kind, report) is None]
 
 
 def _blocked(kind: str, report: Mapping[str, Any]) -> dict[str, Any] | None:

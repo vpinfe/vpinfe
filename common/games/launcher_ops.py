@@ -158,7 +158,7 @@ def listing() -> dict[str, Any]:
     store = launchers.get_launcher_store()
     held = store.launchers()
     mappings = store.mappings()
-    library = list(_library_tables())
+    library = list(library_tables())
     plays = Counter(getattr(launchers.launcher_for_entry(app_id, table_id, held, mappings,
                                                           filename), "launcher_id", "")
                     for app_id, table_id, filename in library)
@@ -228,7 +228,7 @@ def _fallback(leaving: launchers.Launcher) -> dict[str, Any]:
     without = [replace(one, enabled=False) if one.launcher_id == leaving.launcher_id
                else one for one in held]
     moving: dict[str, tuple[launchers.Launcher | None, int]] = {}
-    for app_id, table_id, filename in _library_tables():
+    for app_id, table_id, filename in library_tables():
         now = launchers.launcher_for_entry(app_id, table_id, held, mappings, filename)
         if now is None or now.launcher_id != leaving.launcher_id:
             continue
@@ -259,7 +259,7 @@ def _has_program(launcher: launchers.Launcher) -> bool:
     return launcher.has_program()
 
 
-def _library_tables() -> Iterator[tuple[str, str, str]]:
+def library_tables() -> Iterator[tuple[str, str, str]]:
     """(app, table id, file name) for every table in the library that has an id."""
     for game in game_repository.all_games():
         stored = (getattr(game, "meta_config", None) or {}).get(tables.TABLES_KEY)

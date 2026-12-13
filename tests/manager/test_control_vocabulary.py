@@ -90,6 +90,8 @@ BUDGET = {
                        "import confirmation's per-item tick, not a fact row"),
     "record.py": (1, "a tick per kind in Record Media, a choice over a list as Get missing "
                      "art's is, with what the kind's slot holds beside it"),
+    "recording.py": (1, "an Image and a Video tick per screen under What to Record, as "
+                        "Record Media's ticks are: a choice over a list"),
     "folder_picker.py": (4, "the filter above the folder list, a toolbar box like a "
                            "grid's search; the Show hidden tick beside it, which asks "
                            "what to show as All Settings' ticks do; and the name typed "
