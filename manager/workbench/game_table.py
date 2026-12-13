@@ -116,15 +116,14 @@ async def _game_block(context: dict[str, Any]) -> None:
     # Test lights the cabinet, so it is offered where this device has a frontend.
     lights = install_identity.FRONTEND in (library.discovery().get("features") or ())
     dof_state = await dof.event_state(library) if lights else None
+    # A region: hiding a table changes which one plays, and the list says so.
+    context["tables_list"] = panel.region(partial(_tables_block, context))
+    # One list, so every section shares the label column and each heading after the first
+    # keeps its rule: a grid of its own reads its first heading as the top of the panel.
     with ui.column().classes("gap-0 manager-form"):
-        _rows(ui, findings + _game_entries(context, found, differs, held, links, copies))
-        # The facts above sit inside `.manager-facts`' side padding; this block is drawn
-        # outside that grid and needs the same edge.
-        with ui.column().classes("gap-0 w-full px-3"):
-            # A region: hiding a table changes which one plays, and the list says so.
-            context["tables_list"] = panel.region(partial(_tables_block, context))
-            context["tables_list"]()
-        _rows(ui, _game_marks(context) + _game_frontend(context, dof_state))
+        _rows(ui, findings + _game_entries(context, found, differs, held, links, copies)
+              + [(FULL, context["tables_list"])]
+              + _game_marks(context) + _game_frontend(context, dof_state))
         ext_groups.fill(context, "details", "game")
 
 
@@ -1472,7 +1471,7 @@ def _tables_block(context: dict[str, Any]) -> None:
     several = len(tables) > 1
     said = t("manager.workbench.tables_2", count=(len(tables))) if several \
         else t("manager.workbench.table_3")
-    with ui.row().classes("items-center gap-2 w-full no-wrap manager-heading-row"):
+    with ui.row().classes("items-center gap-2 w-full no-wrap manager-heading-row mb-2"):
         ui.label(said if tables else t("manager.workbench.tables")) \
             .classes("manager-card-title manager-fact-heading grow")
     if not tables:

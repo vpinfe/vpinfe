@@ -311,7 +311,7 @@ class OncePerPanel(unittest.IsolatedAsyncioTestCase):
                 patch_workbench("ui"), _PAGE:
             await game_table._game_block(context)
         self.dof_state = frontend.call_args.args[-1]
-        return list(rows.call_args_list[0].args[1])
+        return [one for one in rows.call_args_list[0].args[1] if one[0] is not core.FULL]
 
     async def test_a_game_leads_with_its_tables_findings(self) -> None:
         self.assertEqual(await self._drawn(lens=""), [("finding", "alert"), ("fact", "value")])
