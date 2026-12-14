@@ -125,20 +125,6 @@ def _unanswered(live: tuple[str, ...]) -> list[str]:
             if source.id not in live]
 
 
-def _asked_as(kind: str, variant: str) -> str | None:
-    """The kind to ask a source for to fill `kind`'s slot, or None to leave it.
-
-    Under the FSS variant the playfield window shows the FSS render, and nothing
-    publishes an FSS video, so a table video there would play over the wrong picture.
-    """
-    if variant == "fss":
-        if kind == "playfield":
-            return "playfield_fss"
-        if kind == "playfield_video":
-            return None
-    return kind
-
-
 def _size(kind: str, media: MediaConfig) -> str:
     group = _SPECS[kind].asset_group or ""
     return {"table_resolution": media.playfield_resolution,
@@ -159,14 +145,13 @@ def _gaps(game_id: str) -> list[str]:
             if is_gap(row)]
 
 
-def _fetch(game_id: str, kind: str, asked: str, vps_id: str, size: str,
-           live: tuple[str, ...]) -> bool:
+def _fetch(game_id: str, kind: str, vps_id: str, size: str, live: tuple[str, ...]) -> bool:
     """Put the source's file in the slot. False when no source has one."""
     from common.games import media_ops
     from common.online import sources
     from common.security.http_client import download_file
 
-    offers = sources.offers(asked, vps_id, live)
+    offers = sources.offers(kind, vps_id, live)
     if not offers:
         return False
     offer = next((one for one in offers if one.size == size), offers[0])
@@ -259,10 +244,9 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
                 if _from_file(kind, game_id, name):
                     added.append(word)
                     continue
-                asked = _asked_as(kind, media.playfield_variant)
-                if asked is None or not (live and vps_id):
+                if not (live and vps_id):
                     continue
-                if _fetch(game_id, kind, asked, vps_id, _size(asked, media), live):
+                if _fetch(game_id, kind, vps_id, _size(kind, media), live):
                     added.append(word)
                 else:
                     nothing.append(word)
@@ -341,7 +325,6 @@ def plan(game_ids: Iterable[str] | None = None) -> dict[str, Any]:
     scope = _scope(game_ids)
     kept = fillable_kinds()
     kinds = [kind for kind in _SPECS if kind in kept]
-    variant = MediaConfig.from_config(get_ini_config()).playfield_variant
     enabled = sources.catalogs(sources.enabled_ids())
     live = tuple(source.id for source in enabled if source.reachable())
     only = next(iter(scope)) if len(scope) == 1 else ""
@@ -364,8 +347,7 @@ def plan(game_ids: Iterable[str] | None = None) -> dict[str, Any]:
                 available[kind] += 1
                 local[kind] += 1
                 continue
-            asked = _asked_as(kind, variant)
-            if vps_id and asked and live and sources.offers(asked, vps_id, live):
+            if vps_id and live and sources.offers(kind, vps_id, live):
                 available[kind] += 1
     return {"games": len(scope), "unmatched": unmatched,
             "sources": [source.name for source in enabled],
@@ -377,13 +359,11 @@ def plan(game_ids: Iterable[str] | None = None) -> dict[str, Any]:
 
 class _Gap(NamedTuple):
     """A game with no file for a slot that a source has one for: its VPS entry, how many
-    files the sources offer, its name, the kind asked of the sources and the file `_fetch`
-    would take."""
+    files the sources offer, its name and the file `_fetch` would take."""
 
     vps_id: str
     available: int
     name: str
-    asked: str
     offer: Offer
 
 
@@ -416,13 +396,12 @@ def _offered() -> dict[str, dict[str, _Gap]]:
             if row["game_id"] not in matched:
                 matched[row["game_id"]] = effective_vps_id(normalize_meta(game.meta_config or {}))
             vps_id = matched[row["game_id"]]
-            asked = _asked_as(row["kind"], media.playfield_variant)
-            if not vps_id or not asked:
+            if not vps_id:
                 continue
-            if offers := sources.offers(asked, vps_id, live):
-                size = _size(asked, media)
+            if offers := sources.offers(row["kind"], vps_id, live):
+                size = _size(row["kind"], media)
                 out.setdefault(row["kind"], {})[row["game_id"]] = _Gap(
-                    vps_id, len(offers), str(row.get("game") or ""), asked,
+                    vps_id, len(offers), str(row.get("game") or ""),
                     next((one for one in offers if one.size == size), offers[0]))
     return out
 
@@ -433,12 +412,11 @@ def offered_listing() -> dict[str, list[dict[str, Any]]]:
     the sources offer. The records Needs You leaves out of its counts are exactly these.
 
     `source` and `size` name the file that filling the slot would take, and `picture` its
-    address where it is a picture. `take` is whether taking it by those fills the slot: it
-    does not where the kind asked of the source is not the slot's (the FSS variant)."""
+    address where it is a picture."""
     return {kind: [{"game_id": game_id, "vps_id": gap.vps_id, "name": gap.name,
                     "available": gap.available, "kind": kind, "source": gap.offer.source,
-                    "size": gap.offer.size, "take": gap.asked == kind,
-                    "picture": gap.offer.url if media_family(gap.asked) == "image" else ""}
+                    "size": gap.offer.size,
+                    "picture": gap.offer.url if media_family(kind) == "image" else ""}
                    for game_id, gap in games.items()]
             for kind, games in _offered().items()}
 
@@ -598,15 +576,14 @@ def _stale(game_id: str, game: Any, vps_id: str, wanted: set[str],
     for row in media_lens.listing(game=game_id)["media"]:
         path = row.get("path") or ""
         kind = row["kind"]
-        asked = _asked_as(kind, media.playfield_variant) if kind in wanted else None
-        if path not in gone or not row["present"] or asked is None:
+        if path not in gone or not row["present"] or kind not in wanted:
             continue
         gone.discard(path)
         host, held = str(recorded[path]["host"]), str(recorded[path]["hash"])
-        mine = sources.offers(asked, vps_id, (host,))
+        mine = sources.offers(kind, vps_id, (host,))
         if not mine or file_md5(game_dir / path) != held:
             continue
-        size = _size(asked, media)
+        size = _size(kind, media)
         found.append(Stale(kind, path, str(row.get("game") or ""), host, held,
                            next((one for one in mine if one.size == size), mine[0])))
     return found

@@ -171,21 +171,12 @@ class LackingMediaTests(unittest.TestCase):
 
     def test_the_file_taking_it_would_fill_the_slot_with_rides_on_the_game(self) -> None:
         taking = {**offered("i1", "g1", "Alien"), "kind": "wheel", "source": "vpinmediadb",
-                  "size": "", "take": True, "picture": "https://media.invalid/wheel.png"}
+                  "size": "", "picture": "https://media.invalid/wheel.png"}
 
         [game] = vps_home.lacking_media(FOUND, [taking])
 
         self.assertEqual(game["picture"], "https://media.invalid/wheel.png")
         self.assertEqual(game["take"], {"kind": "wheel", "source": "vpinmediadb", "size": ""})
-
-    def test_a_game_that_cannot_be_filled_by_taking_carries_no_take(self) -> None:
-        refused = {**offered("i1", "g1", "Alien"), "kind": "playfield", "source": "vpinmediadb",
-                   "size": "4k", "take": False, "picture": "https://media.invalid/fss.png"}
-
-        [game] = vps_home.lacking_media(FOUND, [refused])
-
-        self.assertIsNone(game["take"])
-        self.assertEqual(game["picture"], "https://media.invalid/fss.png")
 
     def test_a_game_the_comparison_does_not_count_as_held_is_listed_all_the_same(self) -> None:
         """The library's own record decides, not the last comparison's rollup."""
@@ -425,7 +416,7 @@ class RouteTests(unittest.TestCase):
 
     def test_the_route_answers_what_taking_a_gap_is(self) -> None:
         taking = {**offered("i1", "E1", "Alpha", 1), "kind": "playfield",
-                  "source": "vpinmediadb", "size": "4k", "take": True,
+                  "source": "vpinmediadb", "size": "4k",
                   "picture": "https://media.invalid/table.png"}
 
         [game] = self._get(media={"playfield": [taking]}).json()["missing"]["playfield"]["games"]

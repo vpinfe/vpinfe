@@ -187,7 +187,7 @@ def is_required_to_launch(kind: str) -> bool:
     return bool(spec and spec.required_to_launch)
 
 # Canonical media filenames (bg.png, dmd.mp4, audio.mp3, ...) -> media kind.
-_MEDIA_FILENAME_TO_KIND = {filename: kind for kind, filename in media_filename_map("table").items()}
+_MEDIA_FILENAME_TO_KIND = {filename: kind for kind, filename in media_filename_map().items()}
 
 # Spec tokens ("(Wheel) Name.png") -> media kind, image and video resolved by
 # extension. Explicit, so spec-named files import by rule rather than by the
@@ -232,10 +232,11 @@ _MEDIA_KEYWORDS: tuple[tuple[tuple[str, ...], str, str | None], ...] = (
     (("logo",), "logo", None),
     (("backglass", "b2s"), "backglass", "backglass_video"),
     (("dmd",), "scoreview", "scoreview_video"),
+    (("fss",), "playfield_fss", "playfield_fss_video"),
+    (("desktop",), "playfield_desktop", "playfield_desktop_video"),
     (("playfield", "table", "pf"), "playfield", "playfield_video"),
     (("cabinet", "cab"), "cab", None),
     (("flyer",), "flyer", None),
-    (("fss",), "playfield_fss", None),
 )
 
 

@@ -33,7 +33,6 @@ from common.games import (
     game_repository,
     info_files,
     media_ops,
-    media_service,
 )
 from common.games import media_encode as encode
 from common.games.media_files import SkipError, Target, inside, stamp
@@ -355,13 +354,12 @@ def plan(targets: Sequence[Target], raw: Mapping[str, Any] | None = None,
     held = convert_preferences.read()
     chosen = resolve_choices(raw, devices, ffmpeg, held)
     claimed: set[tuple[str, str]] = set()
-    variant = media_service.media_settings()[0]
     items = []
     for target in dict.fromkeys(targets):
         try:
             game = game_lens.game_or_refuse(target.game_id)
             items.append(_plan_file(target, Path(str(game.full_path_game)), chosen, devices,
-                                    ffmpeg, claimed, variant))
+                                    ffmpeg, claimed))
         except (SkipError, service_errors.ServiceError) as exc:
             items.append(Item(target.game_id, target.path, SKIP, reason=why(exc)))
     blocked = _blocked_video(devices)
@@ -382,17 +380,17 @@ def _blocked_video(devices: Sequence[Device]) -> str:
 
 
 def _plan_file(target: Target, game_dir: Path, chosen: Choices, devices: Sequence[Device],
-               ffmpeg: Ffmpeg, claimed: set[tuple[str, str]], variant: str) -> Item:
+               ffmpeg: Ffmpeg, claimed: set[tuple[str, str]]) -> Item:
     source = inside(game_dir, target.path)
     suffix = source.suffix.lower()
     if suffix in CONVERTIBLE_IMAGE:
-        kind, named = PICTURE, unsupported_named(source.name, variant)
+        kind, named = PICTURE, unsupported_named(source.name)
     elif suffix in CONVERTIBLE_AUDIO:
-        kind, named = SOUND, unsupported_named(source.name, variant)
+        kind, named = SOUND, unsupported_named(source.name)
     elif suffix in CONVERTIBLE_VIDEO:
-        kind, named = VIDEO, unsupported_named(source.name, variant)
+        kind, named = VIDEO, unsupported_named(source.name)
     elif suffix in VIDEO_FAMILY:
-        found = supported_named(source.name, variant)
+        found = supported_named(source.name)
         kind, named = VIDEO, found if found and media_family(found.kind) == "video" else None
     else:
         raise SkipError(t("error.media_convert.not_convertible"))
@@ -684,7 +682,6 @@ def _convert_all(targets: list[Target], chosen: Choices, devices: Sequence[Devic
     skipped: list[dict[str, str]] = []
     touched: dict[str, Path] = {}
     claimed: set[tuple[str, str]] = set()
-    variant = media_service.media_settings()[0]
     for index, target in enumerate(targets):
         if not shutdown.requested():
             _wait_for_table(chosen, reporter, index, len(targets))
@@ -700,7 +697,7 @@ def _convert_all(targets: list[Target], chosen: Choices, devices: Sequence[Devic
         try:
             game = game_lens.game_for_writing(target.game_id)
             game_dir = Path(str(game.full_path_game))
-            item = _plan_file(target, game_dir, chosen, devices, ffmpeg, claimed, variant)
+            item = _plan_file(target, game_dir, chosen, devices, ffmpeg, claimed)
             if item.action == SKIP:
                 raise SkipError(item.reason)
             took = _convert_one(item, game_dir, chosen, folder, ffmpeg)

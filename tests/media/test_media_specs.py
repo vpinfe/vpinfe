@@ -27,15 +27,14 @@ class MediaSpecTests(unittest.TestCase):
         apply_media_specs(
             game,
             game_contents={"bg.png"},
-            medias_contents={"fss.png"},
-            playfield_variant="fss",
+            medias_contents={"table.png"},
         )
 
         self.assertEqual(game.bg_image_path, os.path.join(root, "bg.png"))
-        self.assertEqual(game.playfield_image_path, os.path.join(root, "medias", "fss.png"))
-        self.assertEqual(media_filename_map("fss")["playfield"], "fss.png")
+        self.assertEqual(game.playfield_image_path, os.path.join(root, "medias", "table.png"))
+        self.assertEqual(media_filename_map()["playfield"], "table.png")
         self.assertEqual(game_media_payload(game)["PlayfieldImagePath"],
-                         os.path.join(root, "medias", "fss.png"))
+                         os.path.join(root, "medias", "table.png"))
 
 
 class AnApngIsAnImage(unittest.TestCase):

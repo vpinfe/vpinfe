@@ -908,9 +908,9 @@ class DrivenHome(unittest.IsolatedAsyncioTestCase):
         names = _words(body)
         self.assertTrue(all(f"Game {n:02d}" in names for n in range(len(self.media["wheel"]))))
 
-    def _gap(self, *, take: bool = True) -> dict:
+    def _gap(self) -> dict:
         return {**_offered("i1", "g1", "Alien"), "kind": "wheel", "source": "vpinmediadb",
-                "size": "", "picture": "https://example.test/wheel.png", "take": take}
+                "size": "", "picture": "https://example.test/wheel.png"}
 
     async def _wheels(self) -> ui.element:
         body = await self._draw()
@@ -958,14 +958,6 @@ class DrivenHome(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(kinds.value, "wheelArtFiles")
         self.assertEqual(len(self._takes(body)), 1)
         self.rerender.assert_not_called()
-
-    async def test_a_gap_that_cannot_be_taken_as_it_is_has_no_take(self) -> None:
-        self.media = {"wheel": [self._gap(take=False)]}
-
-        body = await self._wheels()
-
-        self.assertEqual(self._takes(body), [])
-        self.assertIn("Alien", _words(body))
 
     async def test_the_tile_shows_the_picture_the_source_offers(self) -> None:
         self.media = {"wheel": [self._gap()]}

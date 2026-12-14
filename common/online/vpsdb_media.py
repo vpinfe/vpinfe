@@ -129,10 +129,9 @@ class VPSMediaDownloader:
     """Downloads a game's media from VPinMediaDB."""
 
     def __init__(
-            self, media_index: dict | None, *, playfieldvariant: str, playfieldresolution: str,
+            self, media_index: dict | None, *, playfieldresolution: str,
             playfieldvideoresolution: str, update_downloaded: bool = False) -> None:
         self.media_index = media_index or {}
-        self.playfieldvariant = playfieldvariant
         self.playfieldresolution = playfieldresolution
         self.playfieldvideoresolution = playfieldvideoresolution
         self.update_downloaded = update_downloaded
@@ -141,13 +140,10 @@ class VPSMediaDownloader:
         """Where art the game has none of goes: the game folder's tier, named as every other
         placement of this kind is. A file already on disk is found by its own path, so only
         what is missing takes this name."""
-        extension = default_media_path(game_dir, kind, self.playfieldvariant).suffix
+        extension = default_media_path(game_dir, kind).suffix
         folder = Path(game_dir)
         return folder / "medias" / media_placement.target_name(
-            self._slot(kind), folder.name, extension, game_dir=folder)
-
-    def _slot(self, kind: str) -> str:
-        return "playfield_fss" if kind == "playfield" and self.playfieldvariant == "fss" else kind
+            kind, folder.name, extension, game_dir=folder)
 
     def held_file(self, game_dir: str, kind: str) -> str | None:
         """A file the game already has for this kind, at its own tier or the shared default,
@@ -155,7 +151,7 @@ class VPSMediaDownloader:
         associated, and a second file beside it would hide it."""
         folder = Path(game_dir)
         for stem in (folder.name, media_placement.FIXED):
-            found = media_placement.held(folder, self._slot(kind), stem, self.playfieldvariant)
+            found = media_placement.held(folder, kind, stem)
             if found is not None:
                 return str(found)
         return None
@@ -262,14 +258,13 @@ class VPSMediaDownloader:
                 game.real_dmd_color_image_path)
         process("flyer", game_media, "flyer", game.flyer_image_path)
         process("playfield", game_media.get(self.playfieldresolution),
-                self.playfieldvariant, game.playfield_image_path)
+                REMOTE_KEYS["playfield"], game.playfield_image_path)
+        process("playfield_fss", game_media.get(self.playfieldresolution),
+                REMOTE_KEYS["playfield_fss"], game.fss_image_path)
         # Videos, and only the ones the index actually carries. There has never been
         # a bg_video at any resolution, so the backglass video is yours to supply.
-        # Nor is there an fss_video: under table type fss the playfield video is
-        # simply not offered, and asking would quietly fetch nothing.
         process("scoreview_video", game_media.get(self.playfieldvideoresolution),
                 REMOTE_KEYS["scoreview_video"], game.dmd_video_path)
-        if self.playfieldvariant == "table":
-            process("playfield_video", game_media.get(self.playfieldvideoresolution),
-                    "table_video", game.playfield_video_path)
+        process("playfield_video", game_media.get(self.playfieldvideoresolution),
+                REMOTE_KEYS["playfield_video"], game.playfield_video_path)
         process("audio", game_media, "audio", game.audio_path)

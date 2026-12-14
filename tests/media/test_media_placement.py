@@ -96,7 +96,7 @@ class PlacementTests(unittest.TestCase):
 
         def shown() -> str:
             resolved = resolve_media_files(str(self.root), set(), set(self._medias()),
-                                           "table", BUILD)
+                                           BUILD)
             found = resolved["scoreview"]
             assert found is not None
             return found.name

@@ -190,7 +190,8 @@ def get_media_priorities(config: ConfigSource) -> dict[str, str]:
 
 def get_scoreview_shows(config: ConfigSource) -> Shows:
     media = MediaConfig.from_config(config)
-    return Shows(media.scoreview_shows, media.realdmd_media_priority)
+    return Shows(media.scoreview_shows, media.realdmd_media_priority,
+                 media.playfield_variant)
 
 
 def get_playfield_orientation(config: ConfigSource) -> str:

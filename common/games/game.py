@@ -66,6 +66,7 @@ class Game:
     dmd_image_path: str | None = None
     playfield_image_path: str | None = None
     fss_image_path: str | None = None
+    desktop_image_path: str | None = None
     wheel_image_path: str | None = None
     cab_image_path: str | None = None
     real_dmd_image_path: str | None = None
@@ -77,6 +78,8 @@ class Game:
     flyer_image_path: str | None = None
 
     playfield_video_path: str | None = None
+    fss_video_path: str | None = None
+    desktop_video_path: str | None = None
     bg_video_path: str | None = None
     dmd_video_path: str | None = None
 

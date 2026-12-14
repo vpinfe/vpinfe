@@ -74,7 +74,6 @@ class GameParser:
         self.games_root_file_path = Path(games_root_file_path)
         # Whether this path is a game folder rather than a folder of them.
         self.one_game = one_game
-        self.playfieldvariant = "table"
         self.games: list[Game] = []
         self.missing_games: list[dict] = []
         self.unreadable_games: list[UnreadableGame] = []
@@ -85,15 +84,12 @@ class GameParser:
         self.load_games()
 
     def read_media_settings(self, ini_config: ConfigStore) -> bool:
-        """Take the playfield variant and the active wheel set from `ini_config`. The games
-        resolve their media under these when they are read, so a change shows after the
-        next read. True when either changed."""
+        """Take the active wheel set from `ini_config`. The games resolve their media under
+        it when they are read, so a change shows after the next read. True when it changed."""
         media_cfg = MediaConfig.from_config(ini_config)
         wheelset = active_set_for("wheel", media_cfg.wheelset)
         active_sets = {"wheel": wheelset} if wheelset else {}
-        changed = (media_cfg.playfield_variant, active_sets) != (self.playfieldvariant,
-                                                                self.active_sets)
-        self.playfieldvariant = media_cfg.playfield_variant
+        changed = active_sets != self.active_sets
         self.active_sets = active_sets
         return changed
 
@@ -345,18 +341,18 @@ class GameParser:
         if subdir_names is not None:
             game.file_listing = file_listing.listing_of(
                 game_dir, game_contents, subdir_names, medias_contents if walked else None)
-        apply_media_specs(game, game_contents, medias_contents, self.playfieldvariant,
+        apply_media_specs(game, game_contents, medias_contents,
                           table_stem, self.active_sets or None)
         # And again per table, off the same two listings. The walk is what costs; a
         # second resolution is set lookups, so a folder with one table pays almost
         # nothing and one with three answers honestly for all three.
         game.media_by_table = resolve_media_by_table(
             str(game.full_path_game), game_contents, medias_contents,
-            table_names(game_contents), self.playfieldvariant,
+            table_names(game_contents),
             self.active_sets or None)
         game.media_pages_by_table = resolve_media_pages_by_table(
             str(game.full_path_game), game_contents, medias_contents,
-            table_names(game_contents), self.playfieldvariant,
+            table_names(game_contents),
             self.active_sets or None)
 
     def load_metadata(self, game: Game) -> None:

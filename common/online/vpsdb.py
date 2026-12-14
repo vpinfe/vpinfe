@@ -106,20 +106,17 @@ class VPSdb:
 
         # Setup preferences
         media_config = MediaConfig.from_config(self._vpinfe_config_store)
-        self.playfieldvariant = media_config.playfield_variant
         self.playfieldresolution = media_config.playfield_resolution
         self.playfieldvideoresolution = media_config.playfield_video_resolution
         logger.info(
-            "Using %s/%s tables (video: %s)",
+            "Using %s tables (video: %s)",
             self.playfieldresolution,
-            self.playfieldvariant,
             self.playfieldvideoresolution,
         )
 
         self.vpinmediadbjson = self.download_media_json()
         self._media_downloader = VPSMediaDownloader(
             self.vpinmediadbjson,
-            playfieldvariant=self.playfieldvariant,
             playfieldresolution=self.playfieldresolution,
             playfieldvideoresolution=self.playfieldvideoresolution,
             update_downloaded=cfg_bool(self._vpinfe_config_store, "automatic",

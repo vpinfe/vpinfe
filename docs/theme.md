@@ -623,7 +623,7 @@ kind in any window. A value that is not a kind draws nothing. `media_window.enab
 
 The playfield, the backglass and the score view each have a still and a video. Which one an
 element shows follows the player's media priority for that kind, and falls back to the other
-when the game lacks it; the playfield falls back to the FSS image after both. To insist on
+when the game lacks it; the playfield also falls back by the device's Playfield Media. To insist on
 one for an element, say so on it:
 
 ```html
@@ -1888,6 +1888,7 @@ Twenty-four. `entry.media` lists the ones a game has a file for, using exactly t
 |---|---|---|---|
 | `playfield` | `table.png` | `(Playfield)` | |
 | `playfield_fss` | `fss.png` | `(FSS)` | |
+| `playfield_desktop` | `desktop.png` | `(Desktop)` | |
 | `backglass` | `bg.png` | `(Backglass)` | |
 | `scoreview` | `dmd.png` | `(ScoreView)` | `(DMD)` |
 | `wheel` | `wheel.png` | `(Wheel)` | |
@@ -1903,6 +1904,8 @@ Twenty-four. `entry.media` lists the ones a game has a file for, using exactly t
 | `full_dmd` | `fulldmd.png` | `(FullDMD)` | |
 | `full_dmd_video` | `fulldmd.mp4` | `(FullDMD)` | |
 | `playfield_video` | `table.mp4` | `(Playfield)` | |
+| `playfield_fss_video` | `fss.mp4` | `(FSS)` | |
+| `playfield_desktop_video` | `desktop.mp4` | `(Desktop)` | |
 | `backglass_video` | `bg.mp4` | `(Backglass)` | |
 | `scoreview_video` | `dmd.mp4` | `(ScoreView)` | `(DMD)` |
 | `topper_video` | `topper.mp4` | `(Topper)` | |
@@ -1912,9 +1915,12 @@ Twenty-four. `entry.media` lists the ones a game has a file for, using exactly t
 | `audio_launch` | `audiolaunch.mp3` | `(AudioLaunch)` | |
 | `rule_sheet` | `rulesheet.pdf` | `(RuleSheet)` | |
 
-`wheel` falls back to `logo` when the game has no wheel of its own. A game set to
-full-single-screen serves `fss.png` as its `playfield` — the filename changes, the kind
-name does not.
+`wheel` falls back to `logo` when the game has no wheel of its own. What `playfield` and
+`playfield_video` answer with is the device's **Playfield Media** (Settings > Frontend >
+Presentation). Under *Standard* it is the standard playfield, then the Full Single Screen
+one. Under *Full Single Screen* it is the Full Single Screen video, then its image, and
+never the standard video over it, then the standard playfield. Under *Desktop* it is the
+Desktop playfield, then the standard one. Each kind is also served by its own name.
 
 A video kind's file may be `.mp4` or `.webm`: `table.mp4` in the table is the default name,
 and `table.webm` fills the same kind. `/media/<table id>/<kind>` serves whichever is there.

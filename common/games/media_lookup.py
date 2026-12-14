@@ -15,7 +15,12 @@ from common.games import game_identity
 from common.games.game import GameRecord
 from common.games.game_metadata import normalize_meta
 from common.games.tables import entry_filename, table_entries
-from common.media.media_specs import MEDIA_SPECS, canonical_kind
+from common.media.media_specs import (
+    MEDIA_SPECS,
+    PLAYFIELD_KINDS,
+    canonical_kind,
+    playfield_pick,
+)
 
 _ATTR_BY_KIND = {spec.kind: spec.attr for spec in MEDIA_SPECS}
 _PAGED = {spec.kind: spec.pages for spec in MEDIA_SPECS}
@@ -34,12 +39,18 @@ _REAL_KINDS = {"scoreview": ("real_dmd", "real_dmd_color"),
                "scoreview_video": ("real_dmd_video", "real_dmd_color_video")}
 
 
+# The kinds whose answer depends on what this device shows.
+SHOWN_KINDS = frozenset(SCORE_VIEW_FULL_KIND) | frozenset(PLAYFIELD_KINDS)
+
+
 @dataclass(frozen=True)
 class Shows:
-    """What the score view screen shows, and which Real DMD art comes first under it."""
+    """What the score view screen shows, which Real DMD art comes first under it, and
+    what the playfield plays."""
 
     shows: str = SCORE_VIEW
     real_dmd_priority: str = "color"
+    playfield: str = "table"
 
 
 DEFAULT_SHOWS = Shows()
@@ -58,11 +69,15 @@ def _resolved(game: GameRecord, table_id: str, kind: str) -> str:
 
 
 def screen_file(game: GameRecord, table_id: str, kind: str, shows: Shows) -> str:
-    """The file a theme gets for `kind` when the score view screen shows `shows`.
+    """The file a theme gets for `kind` on a device that shows `shows`.
 
-    The one place the choice is decided. A kind that is not the score view's is its own
-    file. Full DMD falls back to the Score View file; Real DMD never falls back to art.
+    The one place the choice is decided. A kind that is neither the score view's nor the
+    playfield's is its own file. Full DMD falls back to the Score View file; Real DMD
+    never falls back to art.
     """
+    if kind in PLAYFIELD_KINDS:
+        return str(playfield_pick(shows.playfield, kind,
+                                  lambda one: _resolved(game, table_id, one)) or "")
     full = SCORE_VIEW_FULL_KIND.get(kind)
     if not full or shows.shows == SCORE_VIEW:
         return _resolved(game, table_id, kind)
@@ -78,9 +93,10 @@ def screen_file(game: GameRecord, table_id: str, kind: str, shows: Shows) -> str
 
 
 def screen_payload(game: GameRecord, shows: Shows) -> dict[str, str | None]:
-    """The score view's two fields of a contract 1 row, for the table the row stands for."""
+    """The fields of a contract 1 row that follow what the device shows, for the table the
+    row stands for."""
     return {_PAYLOAD_KEY[kind]: screen_file(game, "", kind, shows) or None
-            for kind in SCORE_VIEW_FULL_KIND}
+            for kind in (*SCORE_VIEW_FULL_KIND, *PLAYFIELD_KINDS)}
 
 
 def _resolved_pages(game: GameRecord, table_id: str, kind: str) -> list[str]:
@@ -104,7 +120,8 @@ def resolved_kinds(game: GameRecord, table_id: str = "",
                    shows: Shows | None = None) -> list[str]:
     """The kinds a table has a file for, in spec order. Names, never paths.
 
-    With `shows`, the score view's kinds are listed by what the screen would play.
+    With `shows`, the score view's and the playfield's kinds are listed by what the device
+    would play.
     """
     if shows is None:
         return [kind for kind in _ATTR_BY_KIND if _resolved(game, table_id, kind)]
@@ -143,7 +160,7 @@ def media_path(games: Sequence[Any], table_id: str, kind: str, page: int = 1,
     """The file behind /media/<table_id>/<kind>, or None if there is not one.
 
     `page` counts from 1 and means something only for a paged kind; page 1 is the file
-    the kind has always answered with. `shows` is what the score view screen shows, for a
+    the kind has always answered with. `shows` is what the device shows, for a
     caller that is a theme; without it every kind is its own file.
     """
     # A theme built against an older kind name still addresses media by it.

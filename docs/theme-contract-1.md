@@ -47,6 +47,9 @@ should normally call.
 |----------|------|-------------|
 | `TableImagePath` | `table.png` | Playfield image. |
 | `FSSImagePath` | `fss.png` | Full-single-screen playfield image, when the game has one. |
+| `FSSVideoPath` | `fss.mp4` | Full-single-screen playfield video, when the game has one. |
+| `DesktopImagePath` | `desktop.png` | Desktop playfield image, when the game has one. |
+| `DesktopVideoPath` | `desktop.mp4` | Desktop playfield video, when the game has one. |
 | `BGImagePath` | `bg.png` | Backglass image. |
 | `DMDImagePath` | `dmd.png` | DMD image. |
 | `WheelImagePath` | `wheel.png` | Wheel image. |

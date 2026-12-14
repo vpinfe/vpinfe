@@ -39,7 +39,7 @@ class OwnershipTests(unittest.TestCase):
         return VPSMediaDownloader(
             {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                        "wheel_md5": remote_md5}},
-            playfieldvariant="table", playfieldresolution="1k", playfieldvideoresolution="1k",
+            playfieldresolution="1k", playfieldvideoresolution="1k",
         )
 
     def _run(self, on_disk: bytes, remote_md5: str):
@@ -106,7 +106,7 @@ class UpdateDownloadedTests(unittest.TestCase):
             dl = VPSMediaDownloader(
                 {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                            "wheel_md5": _md5(OURS)}},
-                playfieldvariant="table", playfieldresolution="1k",
+                playfieldresolution="1k",
                 playfieldvideoresolution="1k", update_downloaded=update)
 
             def fetch(url, dest):
@@ -168,7 +168,7 @@ class UpdateDownloadedTests(unittest.TestCase):
             dl = VPSMediaDownloader(
                 {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                            "wheel_md5": _md5(OURS)}},
-                playfieldvariant="table", playfieldresolution="1k",
+                playfieldresolution="1k",
                 playfieldvideoresolution="1k", update_downloaded=True)
             meta = mock.Mock()
             with mock.patch("common.online.vpsdb_media.download_file",
@@ -190,7 +190,7 @@ class UpdateDownloadedTests(unittest.TestCase):
             dl = VPSMediaDownloader(
                 {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                            "wheel_md5": _md5(OURS)}},
-                playfieldvariant="table", playfieldresolution="1k",
+                playfieldresolution="1k",
                 playfieldvideoresolution="1k", update_downloaded=True)
             meta = mock.Mock()
             with mock.patch("common.online.vpsdb_media.download_file",
@@ -235,7 +235,7 @@ class RemoteVocabularyTests(unittest.TestCase):
                              flyer_image_path=None, playfield_image_path=None,
                              playfield_video_path=None, dmd_video_path=None,
                              audio_path=None)
-            dl = VPSMediaDownloader({"vps-1": self.ENTRY}, playfieldvariant="table",
+            dl = VPSMediaDownloader({"vps-1": self.ENTRY},
                                     playfieldresolution="1k",
                                     playfieldvideoresolution="1k")
             with mock.patch.object(dl, "download_media_file") as fetch:
@@ -267,7 +267,7 @@ class RemoteVocabularyTests(unittest.TestCase):
             dl = VPSMediaDownloader(
                 {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                            "wheel_md5": "new"}},
-                playfieldvariant="table", playfieldresolution="1k",
+                playfieldresolution="1k",
                 playfieldvideoresolution="1k", update_downloaded=True)
             with mock.patch.object(dl, "download_media_file") as fetch:
                 dl.download_media_for_game(_game_at(root), "vps-1", kinds={"wheel"})
@@ -284,7 +284,7 @@ class RemoteVocabularyTests(unittest.TestCase):
                 dl = VPSMediaDownloader(
                     {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                                "wheel_md5": "new"}},
-                    playfieldvariant="table", playfieldresolution="1k",
+                    playfieldresolution="1k",
                     playfieldvideoresolution="1k")
                 with mock.patch.object(dl, "download_media_file") as fetch:
                     dl.download_media_for_game(fake_game(root, root.name), "vps-1",
@@ -358,7 +358,7 @@ class RecordingTests(unittest.TestCase):
         return VPSMediaDownloader(
             {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                        "wheel_md5": remote_md5}},
-            playfieldvariant="table", playfieldresolution="1k", playfieldvideoresolution="1k")
+            playfieldresolution="1k", playfieldvideoresolution="1k")
 
     def test_a_file_we_never_wrote_is_not_recorded_as_ours(self) -> None:
         """download_media returns None for anything it declined to touch, and record()

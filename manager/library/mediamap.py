@@ -25,7 +25,8 @@ from manager.library import mediapages, mediaview, uploads
 SCREENS = ("topper", "topper_video", "backglass", "backglass_video",
            "scoreview", "scoreview_video", "real_dmd", "real_dmd_video",
            "real_dmd_color", "real_dmd_color_video", "full_dmd", "full_dmd_video",
-           "playfield", "playfield_video", "playfield_fss")
+           "playfield", "playfield_video", "playfield_fss", "playfield_fss_video",
+           "playfield_desktop", "playfield_desktop_video")
 EXTRAS = ("wheel", "logo", "flyer", "cab", "instruction_card", "rule_sheet",
           "loading", "loading_image", "audio", "audio_launch")
 
@@ -52,7 +53,8 @@ TILE_AR = {
     # docs/media-flow.md: an fss.png is "the same subject as a table.png photographed
     # differently", so it takes the playfield's shape rather than one of its own.
     "playfield": 1.78, "playfield_video": 1.78,
-    "playfield_fss": 1.78,
+    "playfield_fss": 1.78, "playfield_fss_video": 1.78,
+    "playfield_desktop": 1.78, "playfield_desktop_video": 1.78,
     "cab": 0.71,
     "wheel": 1.0, "logo": 1.0,
     "flyer": 0.75,

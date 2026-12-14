@@ -101,11 +101,13 @@ class MediaSpec:
         whatever the kind is called."""
         return t(f"media.kind.{self.kind}.label")
 
-    def filename(self, playfield_variant: str = "table") -> str:
-        return self.filename_template.format(playfield_variant=playfield_variant)
+    @property
+    def filename(self) -> str:
+        return self.filename_template
 
-    def stem(self, playfield_variant: str = "table") -> str:
-        return self.filename(playfield_variant).rsplit(".", 1)[0]
+    @property
+    def stem(self) -> str:
+        return self.filename_template.rsplit(".", 1)[0]
 
 
 MEDIA_SPECS = (
@@ -126,14 +128,11 @@ MEDIA_SPECS = (
         token="(ScoreView)",
         alt_tokens=("(DMD)",),
     ),
-    # One kind, two variants: the filename follows [Media] playfieldvariant, the kind
-    # never does. playfield_fss is the FSS render on its own, and is what the
-    # playfield falls back to when it has none.
     MediaSpec(
         "playfield",
         attr="playfield_image_path",
         payload_key="PlayfieldImagePath",
-        filename_template="{playfield_variant}.png",
+        filename_template="table.png",
         asset_group="table_resolution",
         token="(Playfield)",
     ),
@@ -144,6 +143,13 @@ MEDIA_SPECS = (
         filename_template="fss.png",
         asset_group="table_resolution",
         token="(FSS)",
+    ),
+    MediaSpec(
+        "playfield_desktop",
+        attr="desktop_image_path",
+        payload_key="DesktopImagePath",
+        filename_template="desktop.png",
+        token="(Desktop)",
     ),
     MediaSpec(
         "wheel",
@@ -219,9 +225,25 @@ MEDIA_SPECS = (
         "playfield_video",
         attr="playfield_video_path",
         payload_key="PlayfieldVideoPath",
-        filename_template="{playfield_variant}.mp4",
+        filename_template="table.mp4",
         asset_group="table_video_resolution",
         token="(Playfield)",
+        family=VIDEO_FAMILY,
+    ),
+    MediaSpec(
+        "playfield_fss_video",
+        attr="fss_video_path",
+        payload_key="FSSVideoPath",
+        filename_template="fss.mp4",
+        token="(FSS)",
+        family=VIDEO_FAMILY,
+    ),
+    MediaSpec(
+        "playfield_desktop_video",
+        attr="desktop_video_path",
+        payload_key="DesktopVideoPath",
+        filename_template="desktop.mp4",
+        token="(Desktop)",
         family=VIDEO_FAMILY,
     ),
     MediaSpec(
@@ -338,6 +360,38 @@ MEDIA_KIND_ALIASES = {
 }
 
 
+PLAYFIELD_KINDS = ("playfield", "playfield_video")
+
+# What a device's playfield plays, as the (image, video) pairs it tries in order. A pair
+# is the same view of the playfield in both mediums.
+PLAYFIELD_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
+    "table": (("playfield", "playfield_video"), ("playfield_fss", "playfield_fss_video")),
+    "fss": (("playfield_fss", "playfield_fss_video"), ("playfield", "playfield_video")),
+    "desktop": (("playfield_desktop", "playfield_desktop_video"),
+                ("playfield", "playfield_video")),
+}
+
+
+def playfield_pick(view: str, kind: str, found: Callable[[str], Any]) -> Any:
+    """What `kind` (`playfield` or `playfield_video`) answers when the device's playfield
+    plays `view`, where `found(kind)` is what a kind holds, falsy for nothing.
+
+    The image is the first pair's that exists. The video is the first pair's that exists,
+    and a pair that has an image and no video ends the search: a view with a still never
+    plays another view's video over it.
+    """
+    pairs = PLAYFIELD_VIEWS.get(view, PLAYFIELD_VIEWS["table"])
+    for image, video in pairs:
+        if kind == "playfield":
+            if got := found(image):
+                return got
+        elif got := found(video):
+            return got
+        elif found(image):
+            return None
+    return None
+
+
 def canonical_kind(kind: str) -> str:
     """The kind a name means now, given any spelling it has been published under."""
     name = str(kind or "").strip().lower()
@@ -377,10 +431,9 @@ def page_token(token: str, page: int) -> str:
     return token if page == 1 else f"{token[:-1]} {page})"
 
 
-def fixed_page_name(spec: MediaSpec, page: int, extension: str,
-                    variant: str = "table") -> str:
+def fixed_page_name(spec: MediaSpec, page: int, extension: str) -> str:
     """The fixed-tier name of a page: "flyer.png", then "flyer 2.png"."""
-    stem = spec.stem(variant)
+    stem = spec.stem
     return f"{stem}{extension}" if page == 1 else f"{stem} {page}{extension}"
 
 
@@ -426,21 +479,21 @@ def spec_named(filename: str) -> SpecName | None:
     return None
 
 
-def unsupported_named(filename: str, variant: str = "table") -> SpecName | None:
+def unsupported_named(filename: str) -> SpecName | None:
     """A file VPinFE would name for a kind if its extension were one the kind reads: a
     token name or the kind's fixed name, with an extension the converter can make into the
     kind's family. Judged from the name alone, so an unrelated file of the person's is never
     one. A fixed name answers an empty stem, as `media_placement.FIXED` does."""
-    return _named(filename, variant, lambda spec: convertible_family(spec.family))
+    return _named(filename, lambda spec: convertible_family(spec.family))
 
 
-def supported_named(filename: str, variant: str = "table") -> SpecName | None:
+def supported_named(filename: str) -> SpecName | None:
     """The same reading for an extension the kind already reads: a token name or the kind's
     fixed name."""
-    return _named(filename, variant, lambda spec: spec.family)
+    return _named(filename, lambda spec: spec.family)
 
 
-def _named(filename: str, variant: str,
+def _named(filename: str,
            extensions: Callable[[MediaSpec], tuple[str, ...]]) -> SpecName | None:
     name = Path(filename).name
     stem, dot, extension = name.rpartition(".")
@@ -450,7 +503,7 @@ def _named(filename: str, variant: str,
     for spec in MEDIA_SPECS:
         if extension not in extensions(spec):
             continue
-        fixed = spec.stem(variant).lower()
+        fixed = spec.stem.lower()
         if stem.lower() == fixed:
             return SpecName(spec.kind, "")
         numbered = re.fullmatch(rf"{re.escape(fixed)} ([2-9]|[1-9]\d+)", stem.lower())
@@ -467,9 +520,9 @@ def _named(filename: str, variant: str,
     return None
 
 
-def media_filename_map(playfield_variant: str = "table") -> dict[str, str]:
-    """Kind to the filename it resolves. The variant changes filenames, not kinds."""
-    return {spec.kind: spec.filename(playfield_variant) for spec in MEDIA_SPECS}
+def media_filename_map() -> dict[str, str]:
+    """Kind to the filename it resolves."""
+    return {spec.kind: spec.filename for spec in MEDIA_SPECS}
 
 
 # The kinds whose first file can be spelled two ways, and the token each library choice
@@ -485,16 +538,16 @@ def media_label_map() -> dict[str, str]:
     return {spec.kind: spec.label for spec in MEDIA_SPECS}
 
 
-def media_attr_kind_map(playfield_variant: str = "table") -> dict[str, str]:
+def media_attr_kind_map() -> dict[str, str]:
     return {spec.attr: spec.kind for spec in MEDIA_SPECS}
 
 
-def media_attr_map(playfield_variant: str = "table") -> dict[str, str]:
-    return {spec.attr: spec.filename(playfield_variant) for spec in MEDIA_SPECS}
+def media_attr_map() -> dict[str, str]:
+    return {spec.attr: spec.filename for spec in MEDIA_SPECS}
 
 
-def default_media_path(game_dir: str | Path, kind: str, playfield_variant: str = "table") -> Path:
-    filenames = media_filename_map(playfield_variant)
+def default_media_path(game_dir: str | Path, kind: str) -> Path:
+    filenames = media_filename_map()
     if kind not in filenames:
         raise KeyError(f"Unknown media kind: {kind}")
     return Path(game_dir) / "medias" / filenames[kind]
@@ -545,7 +598,6 @@ def list_media_sets(game_dirs: Iterable[str | Path], kind: str = "wheel") -> lis
 
 def resolve_media_files(game_dir: str | Path, game_contents: set[str],
                         medias_contents: set[str],
-                        playfield_variant: str = "table",
                         table_stem: str | None = None,
                         active_sets: dict[str, str] | None = None) -> dict[str, Path | None]:
     """Canonical media kind -> the file that serves it, or None.
@@ -555,7 +607,7 @@ def resolve_media_files(game_dir: str | Path, game_contents: set[str],
     """
     return {kind: hit.path for kind, hit
             in resolve_media_entries(game_dir, game_contents, medias_contents,
-                                     playfield_variant, table_stem, active_sets).items()}
+                                     table_stem, active_sets).items()}
 
 
 class MediaHit(NamedTuple):
@@ -595,7 +647,7 @@ def _finder(game_dir: Path, game_contents: set[str],
     return find
 
 
-def _tier_names(spec: MediaSpec, folder_name: str, playfield_variant: str,
+def _tier_names(spec: MediaSpec, folder_name: str,
                 table_stem: str | None, active: str | None, page: int = 1
                 ) -> tuple[list[str], list[str], list[str], list[str]]:
     """What each tier would call this kind's file - table, game, set, default.
@@ -616,7 +668,7 @@ def _tier_names(spec: MediaSpec, folder_name: str, playfield_variant: str,
     folder_names = [f"{token} {folder_name}{ext}"
                     for token in tokens for ext in spec.family]
     fixed_names = [fixed_page_name(spec, page, ext) if spec.pages
-                   else f"{spec.stem(playfield_variant)}{ext}" for ext in spec.family]
+                   else f"{spec.stem}{ext}" for ext in spec.family]
     set_names = ([f"{spec.kind}s/{active}/{name}"
                   for name in table_names + folder_names + fixed_names]
                  if active and active != "logo" else [])
@@ -625,7 +677,6 @@ def _tier_names(spec: MediaSpec, folder_name: str, playfield_variant: str,
 
 def resolve_media_entries(game_dir: str | Path, game_contents: set[str],
                           medias_contents: set[str],
-                          playfield_variant: str = "table",
                           table_stem: str | None = None,
                           active_sets: dict[str, str] | None = None,
                           only: Iterable[str] | None = None
@@ -644,8 +695,7 @@ def resolve_media_entries(game_dir: str | Path, game_contents: set[str],
     folder is canonical and the folder root is the fallback at every tier, which
     keeps tier 3 exactly as it always behaved.
 
-    Keyed by MEDIA_SPECS kinds, stable across variants - under playfield_variant "fss"
-    the playfield's *filename* changes but its kind stays "playfield".
+    Keyed by MEDIA_SPECS kinds.
 
     `medias_contents` may carry relative paths (wheels/tarcisio/wheel.png) for
     set folders. For a set-supporting kind with an active set, the order is:
@@ -674,7 +724,7 @@ def resolve_media_entries(game_dir: str | Path, game_contents: set[str],
         # tier is unknowable, and "why is this file the one being used" is the question
         # a curation view exists to answer.
         table_names, folder_names, set_names, fixed_names = _tier_names(
-            spec, folder_name, playfield_variant, table_stem, active)
+            spec, folder_name, table_stem, active)
 
         first = lambda names: next(  # noqa: E731
             (path for name in names if (path := find(name)) is not None), None)
@@ -753,7 +803,7 @@ def page_numbers(spec: MediaSpec, stem: str | None, listing: Iterable[str]) -> l
     """
     extensions = "|".join(re.escape(ext) for ext in spec.family)
     if stem is None:
-        pattern = rf"{re.escape(spec.stem())} ([1-9]\d*)(?:{extensions})"
+        pattern = rf"{re.escape(spec.stem)} ([1-9]\d*)(?:{extensions})"
     else:
         tokens = "|".join(re.escape(token[1:-1])
                           for token in (spec.token, *spec.alt_tokens) if token)
@@ -771,7 +821,6 @@ def page_numbers(spec: MediaSpec, stem: str | None, listing: Iterable[str]) -> l
 def resolve_media_pages(game_dir: str | Path, game_contents: set[str],
                         medias_contents: set[str],
                         resolved: Mapping[str, MediaHit],
-                        playfield_variant: str = "table",
                         table_stem: str | None = None) -> dict[str, list[Path]]:
     """Kind to its pages in order, page 1 first, for each paged kind with two or more.
 
@@ -798,7 +847,7 @@ def resolve_media_pages(game_dir: str | Path, game_contents: set[str],
         slot, stem = tiers[hit.tier]
         found = [hit.path]
         for number in page_numbers(spec, stem, listing):
-            names = _tier_names(spec, folder_name, playfield_variant, table_stem,
+            names = _tier_names(spec, folder_name, table_stem,
                                 None, number)[slot]
             page = next((path for name in names if (path := find(name)) is not None), None)
             if page is not None:
@@ -811,7 +860,6 @@ def resolve_media_pages(game_dir: str | Path, game_contents: set[str],
 def resolve_media_pages_by_table(game_dir: str | Path, game_contents: set[str],
                                  medias_contents: set[str],
                                  table_filenames: Iterable[str],
-                                 playfield_variant: str = "table",
                                  active_sets: dict[str, str] | None = None
                                  ) -> dict[str, dict[str, list[str]]]:
     """`resolve_media_by_table` for pages: lowercased filename to kind to page paths.
@@ -823,12 +871,12 @@ def resolve_media_pages_by_table(game_dir: str | Path, game_contents: set[str],
     for name in table_filenames:
         stem = Path(name).stem
         entries = resolve_media_entries(game_dir, game_contents, medias_contents,
-                                        playfield_variant, stem, active_sets)
+                                        stem, active_sets)
         found[name.lower()] = {
             kind: [str(path) for path in paths]
             for kind, paths in resolve_media_pages(
                 game_dir, game_contents, medias_contents, entries,
-                playfield_variant, stem).items()}
+                stem).items()}
     return found
 
 
@@ -840,7 +888,6 @@ class MediaCandidate(NamedTuple):
 
 def media_candidates(game_dir: str | Path, game_contents: set[str],
                      medias_contents: set[str], kind: str,
-                     playfield_variant: str = "table",
                      table_stem: str | None = None,
                      active_sets: dict[str, str] | None = None
                      ) -> list[MediaCandidate]:
@@ -860,7 +907,7 @@ def media_candidates(game_dir: str | Path, game_contents: set[str],
     find = _finder(game_dir, game_contents, medias_contents)
     active = (active_sets or {}).get(spec.kind) if spec.supports_sets else None
     table_names, folder_names, set_names, fixed_names = _tier_names(
-        spec, game_dir.name, playfield_variant, table_stem, active)
+        spec, game_dir.name, table_stem, active)
     tiers = [(TIER_TABLE, table_names), (TIER_GAME, folder_names),
              (f"{TIER_SET}:{active}", set_names), (TIER_DEFAULT, fixed_names)]
 
@@ -877,7 +924,6 @@ def media_candidates(game_dir: str | Path, game_contents: set[str],
 def resolve_media_by_table(game_dir: str | Path, game_contents: set[str],
                            medias_contents: set[str],
                            table_filenames: Iterable[str],
-                           playfield_variant: str = "table",
                            active_sets: dict[str, str] | None = None
                            ) -> dict[str, dict[str, str]]:
     """Every table in the folder, and the file each kind resolves to for it.
@@ -894,7 +940,7 @@ def resolve_media_by_table(game_dir: str | Path, game_contents: set[str],
         name.lower(): {
             kind: str(path)
             for kind, path in resolve_media_files(
-                game_dir, game_contents, medias_contents, playfield_variant,
+                game_dir, game_contents, medias_contents,
                 Path(name).stem, active_sets).items()
             if path is not None
         }
@@ -905,12 +951,11 @@ def resolve_media_by_table(game_dir: str | Path, game_contents: set[str],
 # `game` is a Game, which this layer may not name: nothing in common/ itself imports
 # the games package. Any, because the folder is read off it directly.
 def apply_media_specs(game: Any, game_contents: set[str], medias_contents: set[str],
-                      playfield_variant: str = "table",
                       table_stem: str | None = None,
                       active_sets: dict[str, str] | None = None) -> None:
     root = str(game.full_path_game or "")
     entries = resolve_media_entries(root, game_contents, medias_contents,
-                                    playfield_variant, table_stem, active_sets)
+                                    table_stem, active_sets)
     for spec in MEDIA_SPECS:
         path = entries[spec.kind].path
         if path is not None:
@@ -918,7 +963,7 @@ def apply_media_specs(game: Any, game_contents: set[str], medias_contents: set[s
     game.media_pages = {
         kind: [str(path) for path in paths]
         for kind, paths in resolve_media_pages(root, game_contents, medias_contents,
-                                               entries, playfield_variant,
+                                               entries,
                                                table_stem).items()}
 
 
