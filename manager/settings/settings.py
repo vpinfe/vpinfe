@@ -1187,6 +1187,7 @@ CHECK_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("unreadable", "manager.settings.check_unreadable"),
         ("no_tables", "manager.settings.check_no_tables"),
         ("older_format", "manager.settings.check_older_format"),
+        ("score_names", "manager.settings.check_score_names"),
     )),
     ("manager.settings.checks_matching", (
         ("unmatched", "manager.settings.check_unmatched"),

@@ -1919,13 +1919,15 @@ name does not.
 A video kind's file may be `.mp4` or `.webm`: `table.mp4` in the table is the default name,
 and `table.webm` fills the same kind. `/media/<table id>/<kind>` serves whichever is there.
 
-`scoreview` is the DMD: the dots alone. `full_dmd` is the score area with its art, which is
-what VPinMediaDB's DMD image and DMD video download as. Both are kept as themselves in the
+`scoreview` is the score view: the whole score area. `full_dmd` is the score area with its
+art as a file of its own, and `real_dmd` is the DMD by itself. All are kept as themselves in the
 Manager and in the HTTP API. What a theme is handed for the score view follows
-**Score View Shows** in Settings > Frontend > Presentation: under *Full DMD*, the default,
-`scoreview` and `scoreview_video` answer with the table's Full DMD file where it has one and
-its DMD file otherwise; under *DMD* they answer with the DMD file alone, so a table with only
-a Full DMD answers nothing, and under *Nothing* neither kind answers anything. A theme asks for `scoreview` and draws what it gets. The rule is
+**Score View Shows** in Settings > Frontend > Presentation: under *Score View*, the default,
+`scoreview` and `scoreview_video` answer with the table's Score View file alone; under *Full DMD*
+they answer with its Full DMD file where it has one and its Score View file otherwise; under
+*Real DMD* with its Real DMD file alone, in the order Real DMD Media Priority says, so a table
+with no Real DMD answers nothing; and under *Nothing* neither kind answers anything. A theme
+asks for `scoreview` and draws what it gets. The rule is
 the same for images and videos, in the contract 1 `DMDImagePath` and `DMDVideoPath`, in the
 contract 2 `media` list, and in `/media/<table id>/<kind>`, and a theme that asks for
 `full_dmd` by name always gets that file. A device that reads another install's library is

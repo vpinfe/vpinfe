@@ -197,7 +197,7 @@ class MediaConfig:
     bg_media_priority: str = "video"
     dmd_media_priority: str = "video"
     realdmd_media_priority: str = "color"
-    scoreview_shows: str = "full_dmd"
+    scoreview_shows: str = "scoreview"
     playfield_media_rotation: str = "auto"
     wheelset: str = ""
 
@@ -221,7 +221,7 @@ class MediaConfig:
             realdmd_media_priority=_media_priority(
                 source, "realdmdmediapriority", ("standard", "color"), "color"),
             scoreview_shows=_scoreview_shows(
-                cfg_get(source, "presentation", "scoreview_shows", "full_dmd")),
+                cfg_get(source, "presentation", "scoreview_shows", "scoreview")),
             playfield_media_rotation=_media_rotation(
                 cfg_get(source, "Media", "playfieldmediarotation", "auto")),
         )
@@ -242,7 +242,7 @@ class MediaConfig:
 
 def _scoreview_shows(value: str) -> str:
     value = value.strip().lower()
-    return value if value in ("scoreview", "nothing") else "full_dmd"
+    return value if value in ("full_dmd", "real_dmd", "nothing") else "scoreview"
 
 
 def _media_priority(source: Any, key: str, allowed: tuple[str, ...], fallback: str) -> str:

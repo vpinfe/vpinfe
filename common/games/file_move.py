@@ -386,7 +386,7 @@ def _writable(game_id: str) -> tuple[Game, Path]:
 
 
 def _finish(game_id: str, game_dir: Path, family: str, kind: str, run: _Run,
-            result: Moved) -> dict[str, Any]:
+            result: Moved, keep: int = _KEPT) -> dict[str, Any]:
     try:
         before = _ledger(game_dir, run)
     except Exception as exc:  # noqa: BLE001 - said, and put back
@@ -394,7 +394,7 @@ def _finish(game_id: str, game_dir: Path, family: str, kind: str, run: _Run,
     token = secrets.token_urlsafe(12)
     with _lock:
         _done[token] = _Done(game_id, game_dir, family, kind, list(run.ops), before)
-        while len(_done) > _KEPT:
+        while len(_done) > keep:
             _done.popitem(last=False)
     result.undo = token
     _reread(game_id, game_dir, family, kind)
@@ -590,6 +590,22 @@ def to_game(game_id: str, family: str, kind: str, table_id: str) -> dict[str, An
     named = [one.stem for one in tables if _same(one.stem, folder)]
     result.changed_for = [*named, *readers] if result.replaced else []
     return _finish(game_id, game_dir, family, kind, run, result)
+
+
+def rename_in_game(game_id: str, pairs: list[tuple[Path, Path]], *, keep: int = _KEPT) -> str:
+    """Rename files inside the folder they sit in, each kept in Backups first. Answers the
+    token `undo` takes. Any failure puts every rename of the call back. `keep` is how many
+    undoable moves stay held: a pass over many games raises it so all of them can go back."""
+    _game, game_dir = _writable(game_id)
+    run = _Run(game_id, game_dir, MEDIA)
+    try:
+        for source, target in pairs:
+            backups_media.keep(backup_folder.current(), game_id, source,
+                               run._relative(source), REASON_MOVE)
+            run.rename(source, target)
+    except Exception as exc:  # noqa: BLE001 - said, and every step put back
+        raise _blocked(run, exc) from exc
+    return str(_finish(game_id, game_dir, MEDIA, "scoreview", run, Moved(), keep)["undo"])
 
 
 def undo(game_id: str, token: str) -> dict[str, Any]:

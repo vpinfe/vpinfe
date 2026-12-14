@@ -69,7 +69,7 @@ class StoppedTests(unittest.TestCase):
         self.assertEqual(record.stopped(unavailable, None, running=True),
                          "This desktop gives VPinFE no way to record its screens")
         self.assertEqual(record.stopped(able, {"reason": NOT_SHOWN}, running=True),
-                         "Visual Pinball X doesn't show the DMD on a screen of its own")
+                         "Visual Pinball X doesn't show the Score View on a screen of its own")
         self.assertEqual(record.stopped(able, {"reason": None}, running=True),
                          "A table is running on this device")
         self.assertEqual(record.stopped(able, {"reason": None}, running=False), "")
@@ -175,7 +175,7 @@ class TabTests(unittest.IsolatedAsyncioTestCase):
                             "failed": [{"kind": "playfield_video", "reason": NOT_SHOWN}]})
 
         self.assertEqual(self.attention.call_args.args[0],
-                         "Visual Pinball X doesn't show the DMD on a screen of its own")
+                         "Visual Pinball X doesn't show the Score View on a screen of its own")
         self.shown.assert_not_called()
 
     def _asleep_device(self, *answers: Any) -> tuple[mock.MagicMock, Any]:

@@ -215,6 +215,7 @@ class InfoMaintenance(ApiModel):
     restorable_games: list[str]
     unreadable: list[dict]
     unwritten: list[dict]
+    older_score_view_games: list[str]
 
 
 class DeviceGame(ApiModel):
@@ -3336,6 +3337,12 @@ class FileMoveState(ApiModel):
 
 class FileMoveUndone(ApiModel):
     undone: bool
+
+
+class ScoreViewNamesUndo(ApiModel):
+    """What a rename of older score view files answered as `undo`."""
+
+    undo: list[dict[str, str]]
 
 
 class MediaMove(ApiModel):

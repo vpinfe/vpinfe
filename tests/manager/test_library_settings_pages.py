@@ -67,7 +67,8 @@ class _Offloaded(unittest.IsolatedAsyncioTestCase):
 class TheChecksPage(_Offloaded):
     HEADINGS = ["Game Folders", "Matching", "Media", "Tables"]
     UNDER_EACH = [
-        ["Unreadable Folders", "Games With No Tables", "Games on an Older Format"],
+        ["Unreadable Folders", "Games With No Tables", "Games on an Older Format",
+         "Games With Older Score View Names"],
         ["Unmatched Games", "Tables With No VPS Release Matched", "Games With No Year"],
         ["Games With No Playfield", "Games With No Backglass", "Games With No Media"],
         ["Missing ROMs"],
@@ -98,8 +99,9 @@ class TheChecksPage(_Offloaded):
         listed = {key for key, _name, _why, _predicate in sections.CHECKS}
 
         self.assertLessEqual(listed, set(settings._check_labels()))
-        self.assertEqual({"unreadable", "no_tables", "older_format", "unmatched", "untied",
-                          "no_year", "no_playfield", "no_backglass", "no_media", "rom_missing"},
+        self.assertEqual({"unreadable", "no_tables", "older_format", "score_names", "unmatched",
+                          "untied", "no_year", "no_playfield", "no_backglass", "no_media",
+                          "rom_missing"},
                          set(settings._check_labels()))
 
     async def test_the_page_is_drawn_from_the_one_table_that_names_the_checks(self) -> None:

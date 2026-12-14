@@ -548,6 +548,8 @@ def overview(library: Library, registry: list[dict], discovery: dict,
                                            lambda: placed(ids))
         if need.fix.key == needs.UPGRADE:
             return _metadata_action(library, state, drawn_again)("upgrade")
+        if need.fix.key == needs.RENAME_SCORE_VIEW:
+            return _rename_score_views(library, state, drawn_again)
         if need.fix.key == needs.TURN_ON_LOGGING:
             return _turn_on_logging(library, need.token, drawn_again)
         if need.fix.key == needs.ALLOW_TABLE_FOCUS:
@@ -648,6 +650,63 @@ def _metadata_action(library: Library, state: dict[str, Any],
         then()
 
     return start
+
+
+@on_page
+async def _rename_score_views(library: Library, state: dict[str, Any],
+                              then: Callable[[], None]) -> None:
+    """Ask, rename, and say what was renamed, with Undo on it."""
+    from manager.kit import confirm, undo
+    from manager.kit.api import ApiClient
+
+    count = len(library.metadata_state().get("older_score_view_games") or ())
+    if not await confirm.ask(t("manager.sections.names_confirm", count=count),
+                             detail=t("manager.sections.names_note"),
+                             confirm=t("word.rename"), icon=verbs.RENAME, danger=False):
+        return
+    client = ApiClient()
+    try:
+        job = await offload.io(client.rename_score_views)
+    except Exception as exc:
+        ui.notify(t("said.start_failed"), caption=why(exc), type="negative")
+        return
+    ui.notify(t("manager.sections.way", word=t("word.rename")), type="positive")
+    if callable(watch := state.get("watch_jobs")):
+        watch()
+    found = await _ended(client, str(job.get("id") or ""))
+    if found is None:
+        return
+    await run.io_bound(library.read_metadata_state)
+    if found.get("state") == "failed":
+        ui.notify(t("manager.sections.names_failed"),
+                  caption=str(found.get("error") or ""), type="negative")
+        then()
+        return
+    result = found.get("result") or {}
+    left = _failures(result)
+    state.setdefault(_LEFT, {})["rename"] = left
+    done = int(result.get("renamed") or 0)
+
+    @on_page
+    async def reverse() -> None:
+        back = await offload.io(client.undo_score_view_names, result.get("undo") or [])
+        await run.io_bound(library.read_metadata_state)
+        if back.get("failures"):
+            ui.notify(t("manager.sections.names_undo_failed", count=len(back["failures"])),
+                      caption=", ".join(str(one[0]) for one in back["failures"]),
+                      type="warning")
+        then()
+
+    said = (t("manager.sections.names_some", done=done, total=done + len(left))
+            if left and done else
+            t("manager.sections.names_count_failed", count=len(left)) if left else
+            t("manager.sections.names_renamed", count=done))
+    caption = ", ".join(name for name, _why in left)
+    if done:
+        undo.offer(said, reverse, warn=bool(left), caption=caption)
+    else:
+        ui.notify(said, caption=caption, type="warning" if left else "positive")
+    then()
 
 
 EXTENSION_FIXES = {needs.UPDATE_EXTENSIONS: extensions_page.UPDATE_ALL,
@@ -752,6 +811,10 @@ def _folder_rows(metadata: Mapping[str, Any], left: Mapping[str, Any] | None,
         said = dict((left or {}).get("upgrade") or ())
         found = [(str(name), str(said.get(str(name)) or ""))
                  for name in metadata.get("pending_games") or ()]
+    elif which == "score_names":
+        said = dict((left or {}).get("rename") or ())
+        found = [(str(name), str(said.get(str(name)) or ""))
+                 for name in metadata.get("older_score_view_games") or ()]
     elif which in ("unreadable", "unwritten"):
         found = [(str(row.get("folder") or ""), str(row.get("error") or ""))
                  for row in metadata.get(which) or ()]
@@ -778,11 +841,17 @@ async def metadata_folders(library: Library, state: dict[str, Any], which: str,
                       t("manager.sections.could_not_write", count=count)),
         "older_format": (t("manager.needs.older_format"),
                          t("manager.sections.written_older", count=count)),
+        "score_names": (t("manager.needs.score_names"),
+                             t("manager.sections.written_score_names", count=count)),
     }[which]
 
     async def upgrade() -> None:
         box.close()
         await _metadata_action(library, state, redraw)("upgrade")
+
+    async def rename() -> None:
+        box.close()
+        await _rename_score_views(library, state, redraw)
 
     with frame.opened(title) as box:
         ui.label(intro).classes("manager-help")
@@ -795,6 +864,8 @@ async def metadata_folders(library: Library, state: dict[str, Any], which: str,
             frame.cancel(box.close, t("word.close"))
             if which == "older_format":
                 frame.answer(t("word.upgrade"), upgrade, icon=verbs.ACCEPT)
+            if which == "score_names":
+                frame.answer(t("word.rename"), rename, icon=verbs.RENAME)
     box.open()
 
 

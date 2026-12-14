@@ -539,7 +539,7 @@ class WhereAStopIsKept(unittest.TestCase):
     def test_a_metadata_state_that_could_not_be_read_leaves_its_rows_blind(self):
         library = FakeLibrary(tables=[table("a", rom_installed=True, update_available=False)])
         library.metadata_state = lambda: {}
-        self.assertEqual({"unreadable", "older_format"}, needs.blind(library))
+        self.assertEqual({"unreadable", "older_format", "score_names"}, needs.blind(library))
 
     def test_a_kind_the_library_does_not_collect_leaves_its_row_blind(self):
         library = FakeLibrary(tables=[table("a", rom_installed=True, update_available=False)],

@@ -28,6 +28,7 @@ from common.games import (
     library_vps_state,
     media_fill,
     opened_pages,
+    score_view_names,
     tag_registry,
 )
 from common.games.collection_filters import AXES, GameListFilters
@@ -391,4 +392,5 @@ def info_maintenance() -> dict[str, Any]:
             "pending_games": game_service.pending_upgrade_game_names(),
             "restorable_games": game_service.restorable_game_names(),
             "unreadable": game_repository.unreadable_games(),
-            "unwritten": game_repository.unwritten_games()}
+            "unwritten": game_repository.unwritten_games(),
+            "older_score_view_games": score_view_names.older_game_names()}

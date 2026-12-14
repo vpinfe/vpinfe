@@ -39,7 +39,7 @@ class Shown:
     outputs: Mapping[str, str] = field(default_factory=dict)
     window: Callable[[str, str], str] = _nothing
     placer: Placer | None = None
-    # Whether the app can show the score view's dots alone for a recording.
+    # Whether the app can show the DMD by itself on the score view for a recording.
     dots: bool = True
 
 

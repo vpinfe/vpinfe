@@ -224,7 +224,7 @@ class VPXCapture:
         return None
 
     def dots(self, settings: Mapping[str, Any]) -> bool:
-        """Whether the installed build can show the score view's dots alone: one with the
+        """Whether the installed build can show the DMD by itself on the score view: one with the
         Nixie plugin. Where the plugins cannot be read, a build whose Rev is known to
         have it; a build of unknown Rev is taken not to."""
         program = VPXConfig().program(settings)

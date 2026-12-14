@@ -214,7 +214,8 @@ def _estimate_drawn(kinds: Sequence[str], chosen: settings.Settings) -> int:
 
 
 _WINDOW_OF = {kind: window for window, pair in session.KINDS.items() for kind in pair}
-_WINDOW_OF.update({kind: adapters.SCOREVIEW for kind in session.FULL_DMD})
+_WINDOW_OF.update({kind: adapters.SCOREVIEW
+                   for kind in (*session.FULL_DMD, *session.REAL_DMD)})
 _WINDOW_OF[session.FSS] = adapters.PLAYFIELD
 
 

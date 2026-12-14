@@ -149,6 +149,8 @@ the documented entry point is a plain 200. Both spellings work.
 | POST | `/api/v1/library/scan` | Rebuild game metadata from VPSdb. Returns `202` and a job; optional `{"download_media": bool, "update_all": bool}` |
 | GET | `/api/v1/library/info` | What the library's `.info` files need - see [Schema version](#schema-version) |
 | POST | `/api/v1/library/info/upgrade` | Upgrade every `.info` to the current schema. Returns `202` and a job |
+| POST | `/api/v1/library/score-view-names` | Rename every score view file named `(DMD)` to `(ScoreView)`, skipping a name already taken and keeping a copy of each file in Backups first. Returns `202` and a job whose result has `renamed`, `files`, `failures` and `undo` |
+| POST | `/api/v1/library/score-view-names/undo` | Body `{"undo": [...]}`, the job's `undo`. Puts each renamed file back |
 | POST | `/api/v1/library/auto_match` | Match `{"game_ids": [...]}` again from their folder names, off the catalog on disk. A match a person made or cleared stays. A game in a folder that cannot be written to is left alone. Answers `games`, `changed`, `unmatched`, `yours` and `skipped`, those left alone for that; `409` while a scan runs |
 | PUT | `/api/v1/library/private` | Mark a selection Private, or not, `{"game_ids": [...], "private": bool}`. Answers `games`, how many were named, and `changed`, how many were not already so. An id the library does not hold is a `404`, and nothing is written |
 | PUT | `/api/v1/library/marks` | Set marks on a selection, `{"edits": [{"game_id", "table_id"?, ...}]}`. Accepted, not done: a `202` with a `Location` for a job of kind `marks`. An edit with a `table_id` takes `rating`, `tags`, `hidden`, `delete_nvram_on_close` and `launcher` (empty clears it, and needs `config:write` as well); one without takes its game's `rating`, `tags`, `favorite`, `private` and `not_duplicates`. A field left out is not touched; a field a row cannot take is an `invalid_request` and nothing is written. The result is `{rows, written, failed}`, each entry `{game, table}` with a `reason` on a failure |
@@ -1192,9 +1194,11 @@ is asked of that device.
   Pinball's with its Output set to Disabled, or embedded in the playfield - is
   `capture.screen.not_shown`, with the app's name in `app`. Each row's `kinds` lists the
   media kinds the window records, its image then its video; the score view's follow
-  **Score View Shows**, so they are `full_dmd` and `full_dmd_video` under Full DMD and
-  `scoreview` and `scoreview_video` under DMD; under Nothing there is no score view row. A score view row carries a `note`, a catalog
-  key and its values, where the setting is DMD and the app cannot draw the dots alone
+  **Save As** in Settings > Hardware > Recording, so they are `scoreview` and
+  `scoreview_video` for Score View, `full_dmd` and `full_dmd_video` for Full DMD and `real_dmd`
+  and `real_dmd_video` for Real DMD; under Score View Shows set to Nothing there is no score
+  view row. A score view row carries a `note`, a catalog
+  key and its values, where it records Real DMD and the app cannot show the DMD by itself
   (Visual Pinball 10.8), because the recording is then everything on the screen.
 - Every `reason` is a catalog key and its values, rendered where it is read. `fix` is
   `user` where a person must act, and then `remedy` says how, in the shape of the Tools'
@@ -1282,10 +1286,10 @@ order named, and answers `202` with the job (`Location` is where to watch it).
  "confirmed": {"count": 1}}
 ```
 
-- `kinds` are media kinds: a window's image (`playfield`, `backglass`, `scoreview` or
-  `full_dmd`, `topper`), its video (`playfield_video` and the rest) and `audio`. The score
-  view records as the DMD or as Full DMD by Score View Shows, and the kind of the other is
-  not recordable, nor either of them under Nothing. Left out, it is the kinds the device's
+- `kinds` are media kinds: a window's image (`playfield`, `backglass`, `scoreview`,
+  `full_dmd` or `real_dmd`, `topper`), its video (`playfield_video` and the rest) and `audio`.
+  The score view records as the one kind Save As names, and the others are not recordable,
+  nor any of them where Score View Shows is Nothing. Left out, it is the kinds the device's
   What to Record ticks, `capture.playfield`, `backglass`, `scoreview`, `topper` (each
   `both`, `image`, `video` or `none`) and `playfield_fss` (`image` or `none`), that this
   device can record, with `audio` where `sound` - or where that is left out too, the Sound
@@ -2048,6 +2052,7 @@ don't recognize is never a reason to refuse to read a file.
 | `newer_than_us` | How many `.info` files a newer VPinFE wrote. This build does not upgrade them |
 | `unreadable` | Each folder whose `.info` could not be read, as `folder`, `path` and `error`. Those games are left out of the library |
 | `unwritten` | Each game whose `.info` could not take what VPinFE wrote to it, as `folder` and `error`. It reads as what VPinFE meant to write until a write succeeds, the file changes or VPinFE restarts |
+| `older_score_view_games` | The folders holding a score view file named `(DMD)` that `/library/score-view-names` can rename. They play as Score View as they are |
 
 ## Which VPS release a table is
 

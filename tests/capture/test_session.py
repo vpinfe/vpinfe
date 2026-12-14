@@ -140,10 +140,12 @@ def _levels(argv: list[str]) -> bool:
     return any("signalstats" in one for one in argv)
 
 
-def _config(rotation: str = "0", shows: str = "scoreview") -> configparser.ConfigParser:
+def _config(rotation: str = "0", shows: str = "scoreview",
+            saves_as: str = "scoreview") -> configparser.ConfigParser:
     held = configparser.ConfigParser()
     held["windows.playfield"] = {"rotation": rotation}
     held["presentation"] = {"scoreview_shows": shows}
+    held["capture"] = {"scoreview_saves_as": saves_as}
     return held
 
 
@@ -162,7 +164,7 @@ class _Sessions(unittest.TestCase):
                propose: frozenset[str] = frozenset(),
                replace: frozenset[str] = frozenset(),
                halt: threading.Event | None = None, view: str = "",
-               shows: str = "scoreview") -> session.Result:
+               shows: str = "scoreview", saves_as: str = "scoreview") -> session.Result:
         """With `shown`, where the app's settings put its windows; with `desktop`, what the
         desktop says once the table is up."""
         wlr.reset_for_tests()
@@ -179,7 +181,7 @@ class _Sessions(unittest.TestCase):
             if screen.output}
         return session.Session(target, chosen, adapter=adapter, screens=screens,
                                found=found(), at_once=at_once, codec=settings.H264,
-                               work=self.work, config=_config(rotation, shows),
+                               work=self.work, config=_config(rotation, shows, saves_as),
                                kit=cabinet.kit(), placed=placed, halt=halt).run()
 
     def spawned(self, cabinet: Cabinet) -> list[str]:
@@ -189,24 +191,34 @@ class _Sessions(unittest.TestCase):
 
 
 class SessionTests(_Sessions):
-    def test_the_score_view_lands_as_what_score_view_shows_says(self) -> None:
-        for shows, kind in (("scoreview", "scoreview_video"), ("full_dmd", "full_dmd_video")):
-            with self.subTest(shows):
+    def test_the_score_view_lands_as_what_save_as_says(self) -> None:
+        for saves_as, kind in (("scoreview", "scoreview_video"), ("full_dmd", "full_dmd_video"),
+                               ("real_dmd", "real_dmd_video")):
+            with self.subTest(saves_as):
                 cabinet = Cabinet()
 
-                result = self.record(cabinet, ("scoreview_video", "full_dmd_video"),
-                                     shows=shows)
+                result = self.record(
+                    cabinet, ("scoreview_video", "full_dmd_video", "real_dmd_video"),
+                    saves_as=saves_as)
 
                 self.assertEqual([one["kind"] for one in result.placed], [kind])
 
-    def test_the_dots_are_asked_of_the_app_only_where_the_screen_shows_them(self) -> None:
-        for shows, kinds, asked in (("scoreview", ("scoreview_video",), True),
-                                    ("scoreview", ("playfield_video",), False),
-                                    ("full_dmd", ("full_dmd_video",), False)):
-            with self.subTest(shows=shows, kinds=kinds):
+    def test_what_the_screen_shows_does_not_change_what_the_score_view_lands_as(self) -> None:
+        for shows in ("scoreview", "full_dmd", "real_dmd"):
+            with self.subTest(shows):
+                result = self.record(Cabinet(), ("scoreview_video",), shows=shows)
+
+                self.assertEqual([one["kind"] for one in result.placed], ["scoreview_video"])
+
+    def test_the_dots_are_asked_of_the_app_only_when_saving_as_real_dmd(self) -> None:
+        for saves_as, kinds, asked in (("real_dmd", ("real_dmd_video",), True),
+                                       ("real_dmd", ("playfield_video",), False),
+                                       ("scoreview", ("scoreview_video",), False),
+                                       ("full_dmd", ("full_dmd_video",), False)):
+            with self.subTest(saves_as=saves_as, kinds=kinds):
                 cabinet = Cabinet()
 
-                self.record(cabinet, kinds, shows=shows)
+                self.record(cabinet, kinds, saves_as=saves_as)
 
                 self.assertIs(cabinet.launched_with["record_dots"], asked)
 

@@ -2092,6 +2092,14 @@ class ApiClient:
         """Upgrade every `.info` to the current format. Returns the job to watch."""
         return self._post("/library/info/upgrade", {})
 
+    def rename_score_views(self) -> dict:
+        """Rename every score view file named `(DMD)` to `(ScoreView)`. Returns the job to
+        watch, whose result has the `undo` for `undo_score_view_names`."""
+        return self._post("/library/score-view-names", {})
+
+    def undo_score_view_names(self, undo: list[dict]) -> dict:
+        return self._post("/library/score-view-names/undo", {"undo": undo})
+
     def device_games(self, device_id: str) -> list[dict]:
         """What a VPX Mobile device is carrying, asked of the device: each `folder` with
         the `game_id` of the library's game it is, None where it is none."""

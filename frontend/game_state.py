@@ -43,7 +43,13 @@ from common.games.game_metadata import (
     vpinfe_section,
     whole_stars,
 )
-from common.games.media_lookup import FULL_DMD, page_counts, resolved_kinds, screen_payload
+from common.games.media_lookup import (
+    DEFAULT_SHOWS,
+    Shows,
+    page_counts,
+    resolved_kinds,
+    screen_payload,
+)
 from common.games.play_numbers import PlayNumbers
 from common.games.tables import entry_file
 from common.i18n import t
@@ -81,7 +87,7 @@ def default_filter_state() -> dict[str, Any]:
 
 
 def _legacy_row(game: Game, logo_cache: dict[str, str | None],
-                shows: str = FULL_DMD) -> dict:
+                shows: Shows = DEFAULT_SHOWS) -> dict:
     """One row in the shape every published theme reads.
 
     Built from the game exactly as it always was. Contract 2 is assembled separately
@@ -147,7 +153,7 @@ def _default_id(game: ScannedGame) -> str:
 
 def _entry_row(entry: Entry, logo_cache: dict[str, str | None],
                group: Callable[[GameRecord], Any] | None = None,
-               plays: PlayNumbers | None = None, shows: str = FULL_DMD) -> dict:
+               plays: PlayNumbers | None = None, shows: Shows = DEFAULT_SHOWS) -> dict:
     """One entry in contract 2: the game, the table it is, and what resolved for it."""
     plays = plays or PlayNumbers()
     game = entry.game
@@ -212,7 +218,7 @@ def _entry_row(entry: Entry, logo_cache: dict[str, str | None],
 
 def games_json(entries: Sequence[Entry], contract: int = CURRENT_CONTRACT, *,
                collection: str = "", order_by: str = DEFAULT_ORDER_BY,
-               shows: str = FULL_DMD, expanded: bool = False) -> str:
+               shows: Shows = DEFAULT_SHOWS, expanded: bool = False) -> str:
     """The theme payload, at the contract the theme asked for.
 
     Contract 1 is a bare array of rows, one per game - what every published theme

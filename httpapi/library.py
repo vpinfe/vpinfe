@@ -23,6 +23,7 @@ from common.games import (
     media_fill,
     media_rotate,
     owned,
+    score_view_names,
 )
 from common.i18n import t
 from common.runtime import jobs as job_registry
@@ -270,6 +271,22 @@ def refresh(response: Response) -> models.JobResource:
             dependencies=[requires(scopes.GAMES_READ)])
 def info_maintenance() -> models.InfoMaintenance:
     return models.InfoMaintenance.model_validate(library_ops.info_maintenance())
+
+
+@router.post("/score-view-names", summary="Rename older score view files to (ScoreView)",
+             status_code=202, dependencies=[requires(scopes.GAMES_WRITE)])
+def rename_score_views(response: Response) -> models.JobResource:
+    """Accepted, not done. Every score view file named `(DMD)` takes the name `(ScoreView)`
+    unless that name is taken, and each is copied into Backups first. The job's result has
+    `undo`, which `/score-view-names/undo` takes."""
+    return _accepted(response, library_ops.one_info_pass(
+        game_service.rename_score_views, t("said.title_score_names")))
+
+
+@router.post("/score-view-names/undo", summary="Put the older score view names back",
+             dependencies=[requires(scopes.GAMES_WRITE)])
+def undo_score_view_names(body: models.ScoreViewNamesUndo) -> dict:
+    return score_view_names.undo(body.undo)
 
 
 @router.post("/info/upgrade", summary="Upgrade every .info to the current format",

@@ -33,6 +33,8 @@ from manager.settings import recording, settings
 
 # Media's ticks are the device's What to Record: they are not rows of their own here.
 TICKED_ELSEWHERE = frozenset({"sound", recording.FSS, *recording.WINDOWS})
+# Decides which rows the dialog lists, so it is set in Settings, not for one recording.
+DEVICE_ONLY = frozenset({"scoreview_saves_as"})
 # Whose file is a person's own, where a count says how many of what goes are theirs.
 YOURS = frozenset({"user", asset_origin.UNKNOWN, asset_origin.RECORDED})
 # What a recording's file is, by its kind's family: the session writes these.
@@ -323,7 +325,7 @@ def options_of(schema: list[dict[str, Any]]) -> list[dict[str, Any]]:
     section = next((block for block in schema
                     if str(block.get("name")) == recording.SECTION), {})
     return [option for option in section.get("options") or []
-            if option["key"] not in TICKED_ELSEWHERE]
+            if option["key"] not in TICKED_ELSEWHERE | DEVICE_ONLY]
 
 
 def setting_rows(held: Settings, report: dict[str, Any], changed: Callable[[], Any],

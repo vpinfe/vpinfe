@@ -717,6 +717,21 @@ def upgrade_info(progress_cb: ProgressCallback | None = None,
     return result
 
 
+def rename_score_views(progress_cb: ProgressCallback | None = None,
+                       log_cb: LogCallback | None = None, *,
+                       job: jobs.Job | None = None) -> dict[str, Any]:
+    """Rename the score view files older builds named `(DMD)`, in one pass."""
+    from common.games import score_view_names
+
+    def run(owned: jobs.Job) -> dict[str, Any]:
+        done = score_view_names.rename_all(job=owned)
+        owned.detail = t("said.job_score_names", count=done["renamed"],
+                         failed=done["failed"])
+        return done
+
+    return _as_a_job(run, progress_cb, log_cb, job, t("said.title_score_names"))
+
+
 def restore_info(progress_cb: ProgressCallback | None = None,
                  log_cb: LogCallback | None = None, *, job: jobs.Job | None = None,
                  game_name: str | None = None) -> RestoreResult:

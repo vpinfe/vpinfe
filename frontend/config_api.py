@@ -19,6 +19,7 @@ from common.config.config_access import (
 )
 from common.devices import serving
 from common.extensions.store import get_extension_store
+from common.games.media_lookup import Shows
 from common.host import addresses
 from common.media import launch_media, theme_loading
 from common.security import access_keys
@@ -187,8 +188,9 @@ def get_media_priorities(config: ConfigSource) -> dict[str, str]:
     return MediaConfig.from_config(config).priority_payload()
 
 
-def get_scoreview_shows(config: ConfigSource) -> str:
-    return MediaConfig.from_config(config).scoreview_shows
+def get_scoreview_shows(config: ConfigSource) -> Shows:
+    media = MediaConfig.from_config(config)
+    return Shows(media.scoreview_shows, media.realdmd_media_priority)
 
 
 def get_playfield_orientation(config: ConfigSource) -> str:

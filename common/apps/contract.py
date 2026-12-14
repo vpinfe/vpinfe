@@ -486,7 +486,7 @@ class Capture(Protocol):
     `placed_by` answers what the app reads to decide which windows it shows for the entry,
     as one string that stays the same until any of it changes, or "" where it cannot say.
 
-    `dots` asks that the score view screen show the live DMD's dots alone, which an app
+    `dots` asks that the score view screen show the live DMD by itself, which an app
     that cannot do so leaves as it is.
     """
 

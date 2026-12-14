@@ -58,7 +58,7 @@ class RowTests(unittest.TestCase):
         self.assertEqual(rows, [
             (("scoreview",), ""),
             (("scoreview_video",),
-             "Visual Pinball X doesn't show the DMD on a screen of its own"),
+             "Visual Pinball X doesn't show the Score View on a screen of its own"),
             (("topper", "topper_video"), said)])
 
     def test_a_slot_says_what_it_holds_now(self) -> None:
@@ -213,7 +213,8 @@ class OutcomeTests(unittest.TestCase):
 
         self.assertEqual(record.outcome(table), (
             "Recorded 3 files, 1 failed", "warning",
-            "DMD Video: Visual Pinball X doesn't show the DMD on a screen of its own"))
+            "Score View Video: Visual Pinball X doesn't show the Score View on a screen of "
+            "its own"))
 
     def test_a_reason_is_said_once_for_every_kind_it_stopped(self) -> None:
         failed = [{"kind": "scoreview", "reason": NOT_SHOWN},
@@ -222,8 +223,8 @@ class OutcomeTests(unittest.TestCase):
                                                "params": {}}}]
 
         self.assertEqual(record.failures(failed),
-                         "DMD, DMD Video: Visual Pinball X doesn't show the DMD on a screen "
-                         "of its own; Table Audio: Nothing to hear during attract")
+                         "Score View, Score View Video: Visual Pinball X doesn't show the Score "
+                         "View on a screen of its own; Table Audio: Nothing to hear during attract")
 
     def test_a_table_that_did_not_start_says_why(self) -> None:
         table = {"state": "failed", "placed": [], "failed": [], "proposed": [],
@@ -411,7 +412,7 @@ class EntryTests(unittest.TestCase):
         self.assertIsNone(record.verb(library, lambda: None))
 
 
-# The reference cab: no screen shows the DMD, so every game fails its DMD video.
+# The reference cab: no screen shows the Score View, so every game fails its Score View video.
 def _game(state: str = "recorded", **extra: Any) -> dict[str, Any]:
     return {"state": state, "placed": [{"kind": "playfield_video"}],
             "failed": [{"kind": "scoreview_video", "reason": NOT_SHOWN}],
@@ -440,7 +441,8 @@ class ManyTests(unittest.TestCase):
 
         self.assertEqual(said, (
             "Recorded 24 games", "warning",
-            "DMD Video: Visual Pinball X doesn't show the DMD on a screen of its own"))
+            "Score View Video: Visual Pinball X doesn't show the Score View on a screen of "
+            "its own"))
 
     def test_games_that_failed_whole_are_counted_by_reason(self) -> None:
         wont = {"key": "capture.outcome.start_failed", "params": {}, "detail": ""}
@@ -451,8 +453,8 @@ class ManyTests(unittest.TestCase):
                                                    "run": {"state": "done"}})
 
         self.assertEqual(said, "Recorded 3 games, 1 failed, 1 waits for a decision")
-        self.assertEqual(caption, "DMD Video: Visual Pinball X doesn't show the DMD on a "
-                                  "screen of its own; Would not start: 1 game")
+        self.assertEqual(caption, "Score View Video: Visual Pinball X doesn't show the Score "
+                                  "View on a screen of its own; Would not start: 1 game")
 
     def test_a_paused_run_says_where_and_why(self) -> None:
         said = record.run_outcome({"tables": [_game()], "run": {

@@ -42,6 +42,7 @@
     "record_command": "",
     "recorder": "screen",
     "scoreview": "both",
+    "scoreview_saves_as": "scoreview",
     "size": "screen",
     "sound": "false",
     "sound_source": "",
@@ -147,7 +148,7 @@
     "playfield_media_rotation": "auto",
     "real_dmd_media_priority": "color",
     "scoreview_media_priority": "video",
-    "scoreview_shows": "full_dmd"
+    "scoreview_shows": "scoreview"
   },
   "real_dmd": {
     "enabled": "false",
