@@ -2294,6 +2294,12 @@ class MediaSlot(ApiModel):
     # honest answer for anything placed before the ledger or by another tool.
     origin: str | None = None
     matched_to: str | None = None
+    # Who said so: `user`, `declared`, `construction` or `exact`. Null where `matched_to` is.
+    matched_by: str | None = None
+    # The listed version of the VPS record the file is matched to, null where it has none.
+    release_version: str | None = None
+    # When VPinFE placed the file, else the file's own date on disk, as an ISO time.
+    added: str | None = None
     # The `v` for the file this row's route serves, where one does.
     version: str | None = None
     # What is filling this slot on the cabinet while the slot itself is empty - a set,
@@ -2339,6 +2345,8 @@ class AssetSlot(ApiModel):
     matched_to: str | None = None
     # Who said so: `user`, `declared`, `construction` or `exact`. Null where `matched_to` is.
     matched_by: str | None = None
+    release_version: str | None = None
+    added: str | None = None
     # The ids of the tables that read this file. Set on a ROM row, where one folder holds
     # several files and each is wanted by some tables and not others; empty elsewhere.
     users: list[str] = Field(default_factory=list)

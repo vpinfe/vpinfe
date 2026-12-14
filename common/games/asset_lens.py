@@ -64,7 +64,7 @@ README_KIND = "readme"
 # these has to ask which shape it got.
 _ABSENT = {"binding": "none", "present": False, "table": "", "table_file": "",
            "file": None, "path": None, "origin": None, "matched_to": None,
-           "matched_by": None, "serves": None}
+           "matched_by": None, "release_version": None, "added": None, "serves": None}
 
 _BY_BINDING = {asset_resolver.BINDING_DEDICATED: "table",
                asset_resolver.BINDING_SHARED: "game",
@@ -138,8 +138,7 @@ def _pack_row(game_id: str, row: dict, kind: str, game_dir: Path, pack: str, tab
     return {**_row(game_id, row, kind), **_ABSENT, "id": f"{game_id}:{kind}:{pack}",
             "binding": "game", "present": True, "file": Path(pack).name, "path": pack,
             "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-            "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
-            "matched_by": asset_origin.basis_of(recorded, game_dir, path) or None,
+            **asset_origin.details(recorded, game_dir, path),
             "serves": tables}
 
 
@@ -180,8 +179,7 @@ def _held(item: dict, kind: str, base: dict, game_dir: Path, tables: list[dict],
             "file": item["file"],
             "path": asset_origin.path_of(game_dir, path) or None,
             "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-            "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
-            "matched_by": asset_origin.basis_of(recorded, game_dir, path) or None}
+            **asset_origin.details(recorded, game_dir, path)}
 
 
 def rom_users(game: Any) -> dict[str, list[str]]:
@@ -219,8 +217,7 @@ def _rom_rows(game_id: str, row: dict, game: Any, game_dir: Path, recorded: dict
                       "binding": "game", "present": True, "file": name,
                       "path": asset_origin.path_of(game_dir, path) or None,
                       "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-                      "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
-                      "matched_by": asset_origin.basis_of(recorded, game_dir, path) or None,
+                      **asset_origin.details(recorded, game_dir, path),
                       "serves": len(users), "users": users,
                       "size_bytes": os.path.getsize(path)})
     return found
@@ -238,8 +235,7 @@ def _readme_rows(game_id: str, row: dict, game_dir: Path, files: list[str], reco
                       "binding": "game", "present": True, "file": name,
                       "path": asset_origin.path_of(game_dir, path) or None,
                       "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-                      "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
-                      "matched_by": asset_origin.basis_of(recorded, game_dir, path) or None,
+                      **asset_origin.details(recorded, game_dir, path),
                       "serves": None, "size_bytes": os.path.getsize(path)})
     return found
 

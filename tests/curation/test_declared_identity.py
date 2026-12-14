@@ -150,7 +150,10 @@ class RecordingTests(TempTree):
 
     def test_no_identity_writes_what_it_always_did(self) -> None:
         MetaConfig(str(self.info)).add_asset(str(self.asset), "user", "hash1")
-        self.assertEqual(self._source(), {"host": "user", "hash": "hash1"})
+        source = self._source()
+        self.assertEqual({k: v for k, v in source.items() if k != "added"},
+                         {"host": "user", "hash": "hash1"})
+        self.assertIn("added", source)
 
     def test_a_weaker_claim_does_not_overwrite_a_stronger_one(self) -> None:
         MetaConfig(str(self.info)).add_asset(

@@ -401,7 +401,8 @@ When you run VPinFE with the `--buildmeta` option it recursively scans your game
                     "file": "medias/bg.png",
                     "source": {
                         "host": "vpinmediadb",
-                        "hash": "d80f67a370ebce2edd19febdc3fd7636"
+                        "hash": "d80f67a370ebce2edd19febdc3fd7636",
+                        "added": "2026-12-14T17:09:57Z"
                     }
                 },
                 {
@@ -411,7 +412,8 @@ When you run VPinFE with the `--buildmeta` option it recursively scans your game
                     "file": "medias/wheel.png",
                     "source": {
                         "host": "vpinmediadb",
-                        "hash": "a88bcaf2ade6b9614417fc18a8782f78"
+                        "hash": "a88bcaf2ade6b9614417fc18a8782f78",
+                        "added": "2026-12-14T17:09:57Z"
                     }
                 }
             ],

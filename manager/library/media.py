@@ -21,7 +21,7 @@ from common.games import asset_origin
 from common.i18n import t
 from common.media.media_specs import media_label_map
 from manager.devices import plays_on
-from manager.kit import game_tables, grid, media_ownership, offload, panel, thumbnails, views
+from manager.kit import game_tables, grid, media_ownership, offload, panel, thumbnails, views, when
 from manager.library import file_acts, file_states, library_add
 from manager.library.games import view_control
 
@@ -106,6 +106,7 @@ def rows(found: list[dict[str, Any]], devices: list[dict[str, Any]] | None = Non
              "reason": reason_of(row, devices, local_id),
              "source": media_ownership.source_name(str(row.get("origin") or "")),
              "match": str(row.get("matched_to") or ""),
+             **media_ownership.source_facts(row),
              "covered_by": _standing_in(str(row.get("standing_in") or "")),
              grid.NO_MENU: file_acts.is_loose(row),
              grid.NO_DROP: row.get("via") in (file_states.ORPHAN, file_states.UNSUPPORTED)}
@@ -132,6 +133,8 @@ COLUMNS: list[dict[str, Any]] = [
                 **{":valueFormatter": "params => (params.data || {}).named || params.value"}),
     grid.column("path", t("word.path"), 300, group=t(_FILE),
                 help=t("manager.media.path.help")),
+    grid.column("added", t("word.added"), 120, group=t(_SOURCE),
+                help=t("manager.media.added.help"), **when.cell("added")),
     grid.column("source", t("word.source"), 165, group=t(_SOURCE),
                 **grid.choice_filter(_SOURCE_CHOICES),
                 help=t("manager.media.source.help")),
@@ -141,6 +144,10 @@ COLUMNS: list[dict[str, Any]] = [
         "reason", t("word.in_use"), 150, group=t(_FILE)),
     grid.column("match", t("manager.media.match"), 140, group=t(_SOURCE),
                 help=t("manager.media.match.help")),
+    grid.column("release_version", t("manager.media.release_version"), 120, group=t(_SOURCE),
+                help=t("manager.media.release_version.help")),
+    grid.column("how_matched", t("manager.games.how_matched"), 150, group=t(_SOURCE),
+                help=t("manager.media.how_matched.help")),
     grid.column("covered_by", t("manager.media.covered"), 130, group=t(_FILE),
                 help=t("manager.media.covered_by.help")),
     grid.column("manufacturer", t("word.manufacturer"), 150, group=t(_GAME),
@@ -178,7 +185,7 @@ def arrive_on_sources(library: Any) -> bool:
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.have": views.Preset(
-        columns=("game", "label", "path", "source", "used_by", "reason"),
+        columns=("game", "label", "path", "source", "added", "used_by", "reason"),
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
         filters={"reason": {"values": [file_states.IN_USE, file_states.WONT_PLAY,
                                        file_states.ORPHAN, file_states.UNUSED,
@@ -195,7 +202,7 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         filters={"reason": {"values": [file_states.ORPHAN]}},
         help=t("manager.media.view_orphans.help")),
     "manager.view.unused": views.Preset(
-        columns=("game", "label", "path", "source", "used_by", "reason"),
+        columns=("game", "label", "path", "source", "added", "used_by", "reason"),
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
         filters={"reason": {"values": [file_states.UNUSED]}},
         help=t("manager.media.view_unused.help")),
@@ -210,7 +217,7 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         filters={"reason": {"values": [file_states.WONT_PLAY]}},
         help=t("manager.media.view_wont_play.help")),
     SOURCES: views.Preset(
-        columns=("game", "label", "path", "source", "used_by", "match"),
+        columns=("game", "label", "path", "source", "added", "used_by", "match"),
         sort=({"colId": "source", "sort": "asc", "sortIndex": 0},
               {"colId": "game", "sort": "asc", "sortIndex": 1}),
         filters={"reason": {"values": [file_states.IN_USE, file_states.WONT_PLAY]}},
@@ -251,7 +258,8 @@ def build(found: list[dict[str, Any]], library: Any,
     shape = _judged(library, state)
     built = shape(found)
     columns = _with_kind_filter(
-        grid.with_art(grid.with_derived_facets(COLUMNS, built), library.thumbnail_look()), library)
+        grid.with_art(media_ownership.with_seen_sources(
+            grid.with_derived_facets(COLUMNS, built), built), library.thumbnail_look()), library)
     selected: list[dict[str, Any]] = []
 
     # What is on screen, which on this page is rarely the whole library: the point of

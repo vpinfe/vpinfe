@@ -462,8 +462,11 @@ class ExtensionGames(Offered):
 
     def put_media(self, game_id: str, kind: str, path: str | Path,
                   table_stem: str = "", replace: bool = True, page: int = 1,
-                  unsupported: bool = False) -> str:
+                  unsupported: bool = False, origin: str = "") -> str:
         """Put a file in one of an entry's media slots. Answers with what it landed as.
+
+        `origin` is the name of the program the file came from, which the Source column
+        shows. Left out, it reads as the person's own.
 
         `replace=False` fills an empty slot and raises FileExistsError where something
         already serves it, the rule `put_asset` keeps: a copy already in the library may
@@ -480,11 +483,12 @@ class ExtensionGames(Offered):
         `replace=False` it still refuses a file of that name already there.
         """
         self._needs(GAMES_WRITE)
-        from common.games import library_folders, media_placement
+        from common.games import asset_origin, library_folders, media_placement
         from common.media.media_specs import MEDIA_SPECS
 
         if kind not in {spec.kind for spec in MEDIA_SPECS}:
             raise ValueError(t("error.games.kind_not_found", kind=kind))
+        placed_by = asset_origin.extension_origin(origin)
         source = self._source(path)
         game_dir = library_folders.writable_game_folder(self.folder(game_id))
         stem = media_placement.page_stem(game_dir, kind, table_stem or game_dir.name,
@@ -498,14 +502,14 @@ class ExtensionGames(Offered):
                 raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(held[0]))
         written = media_placement.place(game_dir, kind, stem, source, page,
                                         unsupported=unsupported)
-        # Recorded as the user's, because it is: somebody's own library was imported, and
-        # a later media refresh must leave it alone rather than treat it as ours to
-        # replace.
-        media_placement.record_origin(game_dir, written, "user", "")
+        # Never a catalog's id, so a later media refresh leaves it alone rather than
+        # treating it as ours to replace.
+        media_placement.record_origin(game_dir, written, placed_by, "")
         return written.name
 
     def put_other_media(self, game_id: str, label: str, path: str | Path,
-                        table_stem: str = "", replace: bool = False, page: int = 1) -> str:
+                        table_stem: str = "", replace: bool = False, page: int = 1,
+                        origin: str = "") -> str:
         """Keep a file with an entry that is none of the kinds, as `(Label) Name.ext`.
 
         For art a source filed in a folder this library has no slot for. The file stays
@@ -514,15 +518,16 @@ class ExtensionGames(Offered):
         of a folder's name) and not one a kind owns; the extension must be a picture, a
         video, a sound or a document. `page` 2 and up are `(Label 2) Name.ext`.
 
-        `replace=False` leaves a file of that name alone and raises FileExistsError. Answers
-        with what it landed as.
+        `replace=False` leaves a file of that name alone and raises FileExistsError. `origin`
+        is the program the file came from, as for `put_media`. Answers with what it landed as.
         """
         self._needs(GAMES_WRITE)
-        from common.games import library_folders, media_placement, other_media
+        from common.games import asset_origin, library_folders, media_placement, other_media
 
+        placed_by = asset_origin.extension_origin(origin)
         source = self._source(path)
         game_dir = library_folders.writable_game_folder(self.folder(game_id))
         written = other_media.place(game_dir, label, table_stem or game_dir.name, source, page,
                                     replace=replace)
-        media_placement.record_origin(game_dir, written, "user", "")
+        media_placement.record_origin(game_dir, written, placed_by, "")
         return written.name

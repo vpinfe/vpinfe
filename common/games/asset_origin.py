@@ -14,7 +14,10 @@ import logging
 import os
 from pathlib import Path
 
-from common.games import info_files
+from common.games import info_files, ties
+from common.games.tables import ADDED_KEY
+from common.i18n import t
+from common.timestamps import epoch_to_iso
 
 logger = logging.getLogger("vpinfe.common.games.asset_origin")
 
@@ -25,6 +28,21 @@ RECORDED = "capture"
 # the one a redraw draws it from again.
 BACKGLASS_FILE = "backglass_file"
 B2SPRO_FILE = "b2spro_file"
+
+
+def extension_origin(name: str) -> str:
+    """The origin an extension's own name records: "user" where it gave none, and never one
+    that already means something, since a catalog's id is what a media refresh replaces."""
+    said = str(name or "").strip()
+    if not said:
+        return "user"
+    from common.online import sources
+
+    reserved = {one.lower() for one in ("user", UNKNOWN, RECORDED, BACKGLASS_FILE, B2SPRO_FILE,
+                                        *(source.id for source in sources.catalogs()))}
+    if said.lower() in reserved:
+        raise ValueError(t("error.games.origin_reserved", origin=said))
+    return said
 
 
 def _key(game_dir: Path, path: Path) -> str:
@@ -88,6 +106,30 @@ def basis_of(recorded: dict[str, dict], game_dir: str | Path,
     if path is None or not match_of(recorded, game_dir, path):
         return ""
     return str((recorded.get(_key(Path(game_dir), path)) or {}).get("confirmed_by", "") or "")
+
+
+def added_of(recorded: dict[str, dict], game_dir: str | Path, path: Path | None) -> str:
+    """When this file came to the folder: the day VPinFE placed it where that was recorded,
+    else the file's own date on disk, which for an earlier import is the old frontend's."""
+    if path is None:
+        return ""
+    placed = str((recorded.get(_key(Path(game_dir), path)) or {}).get(ADDED_KEY, "") or "")
+    if placed:
+        return placed
+    try:
+        return epoch_to_iso(path.stat().st_mtime)
+    except OSError:
+        return ""
+
+
+def details(recorded: dict[str, dict], game_dir: str | Path, path: Path | None) -> dict:
+    """What the ledger holds about a file besides who placed it, as the fields a row carries.
+    The hash is left out: it answers a question only a check can ask."""
+    source = recorded.get(_key(Path(game_dir), path)) or {} if path is not None else {}
+    return {"matched_to": match_of(recorded, game_dir, path) or None,
+            "matched_by": basis_of(recorded, game_dir, path) or None,
+            "release_version": str(source.get(ties.VERSION_KEY, "") or "") or None,
+            "added": added_of(recorded, game_dir, path) or None}
 
 
 def path_of(game_dir: str | Path, path: Path | None) -> str:

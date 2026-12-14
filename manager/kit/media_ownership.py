@@ -17,9 +17,10 @@ from dataclasses import dataclass
 
 from nicegui import ui
 
-from common.games import asset_origin
+from common.games import asset_origin, identity_claims
 from common.i18n import t
 from common.media.media_specs import media_label_map
+from manager.kit import game_tables, when
 
 # Who placed a file, where the answer is not a catalog. "Unknown" is honest and common:
 # anything predating the ledger, or placed with another tool, leaves no record.
@@ -52,6 +53,20 @@ def source_name(origin: str) -> str:
     return {source.id: source.name for source in sources.catalogs()}.get(origin, origin)
 
 
+# The words of `game_tables.HOW_MATCHED`, for the basis a file's match was recorded on.
+_HOW_MATCHED = {identity_claims.EXACT: "auto", identity_claims.DECLARED: "import",
+                identity_claims.USER: "user"}
+
+
+def source_facts(row: dict) -> dict:
+    """What a row says about where its file came from, besides who: the day it was added,
+    the release's version and how the match to that release was made."""
+    return {**when.said({"added": row.get("added")}, "added"),
+            "release_version": str(row.get("release_version") or ""),
+            "how_matched": game_tables.HOW_MATCHED.get(
+                _HOW_MATCHED.get(str(row.get("matched_by") or ""), ""), "")}
+
+
 def checked_for_updates(origin: str) -> bool:
     """Whether a file placed by `origin` is one a catalog keeps current, so that changing
     the bytes makes it the person's own."""
@@ -64,6 +79,23 @@ def source_names() -> list[str]:
     from common.online import sources
     return sorted({source.name for source in sources.catalogs()}
                   | {YOU, UNKNOWN, RECORDED, BACKGLASS_FILE, B2SPRO_FILE})
+
+
+def with_seen_sources(columns: list[dict], rows: list[dict]) -> list[dict]:
+    """The Source filter also lists a name `rows` hold that is not one of the fixed ones, such
+    as the frontend an import came from. Returns new column dicts: `columns` is a module
+    constant and a filter written into it outlives the render."""
+    from manager.kit import grid
+
+    fixed = source_names()
+    seen = sorted({str(row.get("source") or "") for row in rows} - {*fixed, ""},
+                  key=str.casefold)
+    if not seen:
+        return columns
+    choices = [{"value": name, "label": name} for name in [*fixed, *seen]]
+    choices.append({"value": "", "label": t("word.no_file")})
+    return [one | grid.choice_filter(choices) if one.get("field") == "source" else one
+            for one in columns]
 
 
 # One .vpx owns it; the game owns it; something else is standing in; nothing is here.

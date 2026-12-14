@@ -149,7 +149,7 @@ def _unused(game_id: str, row: dict, kind: str, path: Path, game_dir: Path,
             "path": asset_origin.path_of(game_dir, path) or None,
             "via": UNUSED,
             "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-            "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
+            **asset_origin.details(recorded, game_dir, path),
             "standing_in": ""}
 
 
@@ -183,7 +183,7 @@ def _page_rows(game_id: str, row: dict, kind: str, table: str, table_file: str,
              "file": path.name,
              "path": asset_origin.path_of(game_dir, path) or None,
              "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-             "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
+             **asset_origin.details(recorded, game_dir, path),
              "version": sized_media.version(path)}
             for number, path in enumerate(pages[1:], 2)]
 
@@ -242,7 +242,7 @@ def _game_rows(game_id: str, entry: Any,
             "path": relative,
             "via": ORPHAN,
             "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-            "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
+            **asset_origin.details(recorded, game_dir, path),
             "standing_in": "",
         })
 
@@ -258,7 +258,7 @@ def _game_rows(game_id: str, entry: Any,
             "via": UNSUPPORTED,
             "format": path.suffix[1:].upper(),
             "origin": asset_origin.origin_of(hosts, game_dir, path) or None,
-            "matched_to": asset_origin.match_of(recorded, game_dir, path) or None,
+            **asset_origin.details(recorded, game_dir, path),
             "standing_in": "",
         })
 
@@ -285,8 +285,7 @@ def _game_rows(game_id: str, entry: Any,
                         else None),
                 "origin": asset_origin.origin_of(hosts, game_dir,
                                                  shared_path) or None,
-                "matched_to": asset_origin.match_of(recorded, game_dir,
-                                                    shared_path) or None,
+                **asset_origin.details(recorded, game_dir, shared_path),
                 "version": sized_media.version(shared_path),
                 "video_codec": _codec(slot, shared_path),
                 "standing_in": (hit.tier if hit is not None and hit.path is not None
@@ -315,7 +314,7 @@ def _game_rows(game_id: str, entry: Any,
                 "path": asset_origin.path_of(game_dir, own) or None,
                 "via": table["hit"].tier,
                 "origin": asset_origin.origin_of(hosts, game_dir, own) or None,
-                "matched_to": asset_origin.match_of(recorded, game_dir, own) or None,
+                **asset_origin.details(recorded, game_dir, own),
                 "version": sized_media.version(own),
                 "video_codec": _codec(slot, own),
                 "standing_in": "",
