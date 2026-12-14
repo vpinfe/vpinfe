@@ -363,8 +363,10 @@ class AssetLedgerTests(TempTree):
         meta = MetaConfig(str(self.info))
         meta.add_asset(str(self.root / "medias" / "bg.png"), "vpinmediadb", "d80f67")
 
-        self.assertEqual(self._saved()["medias/bg.png"],
-                         {"source": {"host": "vpinmediadb", "hash": "d80f67"}})
+        source = self._saved()["medias/bg.png"]["source"]
+        self.assertEqual({k: v for k, v in source.items() if k != "added"},
+                         {"host": "vpinmediadb", "hash": "d80f67"})
+        self.assertTrue(source["added"].endswith("Z"))
 
     def test_an_upload_records_no_hash(self) -> None:
         """A hash is only meaningful as a comparison against a remote, and a file the
@@ -372,7 +374,9 @@ class AssetLedgerTests(TempTree):
         meta = MetaConfig(str(self.info))
         meta.add_asset(str(self.root / "medias" / "bg.png"), "user")
 
-        self.assertEqual(self._saved()["medias/bg.png"], {"source": {"host": "user"}})
+        source = self._saved()["medias/bg.png"]["source"]
+        self.assertEqual({k: v for k, v in source.items() if k != "added"}, {"host": "user"})
+        self.assertTrue(source["added"].endswith("Z"))
 
     def test_a_per_build_asset_is_describable(self) -> None:
         """The reason the ledger moved off media kinds: two wheels, one game."""

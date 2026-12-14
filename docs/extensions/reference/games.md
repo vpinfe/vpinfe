@@ -297,7 +297,7 @@ Raises `ContractError` outside the declared folders.
 
 ### `ctx.games.put_media`
 
-`ctx.games.put_media(game_id, kind, path, table_stem="", replace=True, page=1, unsupported=False) -> str`.
+`ctx.games.put_media(game_id, kind, path, table_stem="", replace=True, page=1, unsupported=False, origin="") -> str`.
 Required: `game_id`, `kind`, `path`.
 
 Puts a file in one of an entry's media slots and answers what it was saved as.  `replace=False`
@@ -306,7 +306,11 @@ flyer or instruction card beside the page 1 the slot shows, up to one past the l
 `unsupported=True` keeps a file the kind cannot play as it arrived, where its extension is one
 the converter reads (an `.avi` for a video, a `.wav` for a sound): it takes the name the slot's
 file would have had, displaces nothing and is never the one the slot shows.  With `replace=False`
-it still raises `FileExistsError` for a file of that name.
+it still raises `FileExistsError` for a file of that name.  `origin` is the name of the program
+the file came from, such as a frontend a library was read from; the Source column shows it, and a
+media refresh never replaces a file it names.  Left out, the file reads as the person's own.  A name
+core uses itself (`user`, `unknown`, `capture`, a media catalog's id) raises `ValueError` before
+anything is written.
 
 ```python
 ctx.games.put_media(game_id, "wheel", "/data/old/Taxi.png", replace=False)
@@ -317,7 +321,7 @@ and `ContractError` outside the declared folders.
 
 ### `ctx.games.put_other_media`
 
-`ctx.games.put_other_media(game_id, label, path, table_stem="", replace=False, page=1) -> str`.
+`ctx.games.put_other_media(game_id, label, path, table_stem="", replace=False, page=1, origin="") -> str`.
 Required: `game_id`, `label`, `path`.
 
 Keeps a file with an entry that is none of the media kinds, named by the same standard: `(Label) Name.ext`
@@ -326,7 +330,7 @@ folder this library has no slot for.  Nothing reads it as a kind, and no kind's 
 `label` is one word of letters and digits and not one a kind owns (`Backglass`, `Wheel` and the like
 raise `ValueError`); the extension must be a picture, a video, a sound or a document.  A file of that name
 is left alone and `FileExistsError` raised, unless `replace=True`, which keeps a copy in Backups first.
-Answers what the file was saved as.
+`origin` is as for `put_media`.  Answers what the file was saved as.
 
 ```python
 ctx.games.put_other_media(game_id, "Other1", "/data/old/Taxi.png")   # (Other1) Taxi.png

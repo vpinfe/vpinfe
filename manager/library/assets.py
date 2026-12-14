@@ -23,7 +23,7 @@ from nicegui import ui
 from common import icons
 from common.games import asset_lens
 from common.i18n import t
-from manager.kit import game_tables, grid, media_ownership, offload, panel, thumbnails, views
+from manager.kit import game_tables, grid, media_ownership, offload, panel, thumbnails, views, when
 from manager.library import file_acts, file_states, library_add, text_editor
 from manager.library.games import view_control
 
@@ -87,6 +87,7 @@ def rows(found: list[dict[str, Any]],
              "reason": _reason(row),
              "source": media_ownership.source_name(str(row.get("origin") or "")),
              "match": str(row.get("matched_to") or ""),
+             **media_ownership.source_facts(row),
              "path": row.get("path") or "",
              grid.NO_MENU: not file_acts.asset_has_acts(row)}
             for row in found]
@@ -123,6 +124,8 @@ COLUMNS: list[dict[str, Any]] = [
                 help=grid.NO_HELP),
     grid.column("path", t("word.path"), 300, group=t(_FILE),
                 help=t("manager.assets.path.help")),
+    grid.column("added", t("word.added"), 120, group=t(_SOURCE),
+                help=t("manager.media.added.help"), **when.cell("added")),
     grid.column("source", t("word.source"), 165, group=t(_SOURCE),
                 **grid.choice_filter(_SOURCE_CHOICES),
                 help=t("manager.assets.source.help")),
@@ -132,6 +135,10 @@ COLUMNS: list[dict[str, Any]] = [
         "reason", t("word.in_use"), 150, group=t(_FILE)),
     grid.column("match", t("manager.assets.match"), 140, group=t(_SOURCE),
                 help=t("manager.assets.match.help")),
+    grid.column("release_version", t("manager.media.release_version"), 120, group=t(_SOURCE),
+                help=t("manager.media.release_version.help")),
+    grid.column("how_matched", t("manager.games.how_matched"), 150, group=t(_SOURCE),
+                help=t("manager.media.how_matched.help")),
     grid.column("manufacturer", t("word.manufacturer"), 150, group=t(_GAME),
                 help=grid.NO_HELP),
     grid.year_column("year", t("word.year"), group=t(_GAME),
@@ -142,7 +149,7 @@ _ALL = [definition["field"] for definition in COLUMNS]
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.have": views.Preset(
-        columns=("game", "label", "path", "source", "used_by", "reason"),
+        columns=("game", "label", "path", "source", "added", "used_by", "reason"),
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
         filters={"reason": {"values": [file_states.IN_USE, ORPHAN, UNUSED]}},
         help=t("manager.assets.have_view.help")),
@@ -162,7 +169,7 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         filters={"reason": {"values": [UNUSED]}},
         help=t("manager.assets.unused_view.help")),
     "manager.view.sources": views.Preset(
-        columns=("game", "label", "path", "source", "used_by", "match"),
+        columns=("game", "label", "path", "source", "added", "used_by", "match"),
         sort=({"colId": "source", "sort": "asc", "sortIndex": 0},
               {"colId": "game", "sort": "asc", "sortIndex": 1}),
         filters={"reason": {"values": [file_states.IN_USE]}},
@@ -180,7 +187,8 @@ def build(found: list[dict[str, Any]], library: Any,
     state = state if state is not None else {}
     built = rows(found, text_editor.drafts_of(state))
     columns = _with_kind_filter(
-        grid.with_art(grid.with_derived_facets(COLUMNS, built), library.thumbnail_look()), library)
+        grid.with_art(media_ownership.with_seen_sources(
+            grid.with_derived_facets(COLUMNS, built), built), library.thumbnail_look()), library)
     gaps = sum(1 for row in built if not row.get("present"))
     on_screen = {"rows": len(built)}
 

@@ -247,14 +247,14 @@ class MediaWriteTests(TempTree):
         # has always stored one.
         self._fetch("d41d8cd98f00b204e9800998ecf8427e")
 
-        self.assertEqual(self._recorded(),
-                         {"host": "vpinmediadb",
+        self.assertEqual(self._recorded() | {"added": ""},
+                         {"host": "vpinmediadb", "added": "",
                           "hash": "d41d8cd98f00b204e9800998ecf8427e"})
 
     def test_a_source_that_publishes_no_hash_still_records_itself(self) -> None:
         self._fetch("")
 
-        self.assertEqual(self._recorded(), {"host": "vpinmediadb"})
+        self.assertEqual(self._recorded() | {"added": ""}, {"host": "vpinmediadb", "added": ""})
 
     def test_a_slot_is_revalidated_rather_than_assumed_fresh(self) -> None:
         """The URL names a slot, so a replacement changes the bytes without changing

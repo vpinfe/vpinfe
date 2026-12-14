@@ -824,6 +824,7 @@ class MetaConfig:
             source = {"host": host}
             if md5:
                 source["hash"] = md5
+        source[ADDED_KEY] = utc_now_iso()
         self.data.setdefault(ASSETS_KEY, {})[key] = {"source": source}
         self.write_config()
 
