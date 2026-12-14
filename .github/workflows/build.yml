@@ -58,10 +58,10 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.14'
 
@@ -240,7 +240,7 @@ jobs:
 
       - name: Upload the full build for Mac signing (macOS)
         if: runner.os == 'macOS' && env.MAC_SIGN_REQUESTED == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: mac-sign-input-full
           path: mac-sign-input/full
@@ -278,7 +278,7 @@ jobs:
 
       - name: Upload full build artifact (macOS)
         if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-macos-arm64
           path: dist/VPinFE.dmg
@@ -286,7 +286,7 @@ jobs:
 
       - name: Upload full build artifact (Linux)
         if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-linux-${{ runner.arch == 'X64' && 'x64' || 'arm64' }}
           path: dist/
@@ -294,7 +294,7 @@ jobs:
 
       - name: Upload full build artifact (Windows)
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-win-x64
           path: dist/
@@ -316,7 +316,7 @@ jobs:
 
       - name: Upload slim build artifact (Linux)
         if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-linux-${{ runner.arch == 'X64' && 'x64' || 'arm64' }}-slim
           path: dist/
@@ -329,7 +329,7 @@ jobs:
 
       - name: Upload slim build artifact (Windows)
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-win-x64-slim
           path: dist/
@@ -352,7 +352,7 @@ jobs:
 
       - name: Upload the slim build for Mac signing (macOS)
         if: runner.os == 'macOS' && env.MAC_SIGN_REQUESTED == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: mac-sign-input-slim
           path: mac-sign-input/slim
@@ -385,7 +385,7 @@ jobs:
 
       - name: Upload slim build artifact (macOS)
         if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-macos-arm64-slim
           path: dist/VPinFE.dmg
@@ -477,7 +477,7 @@ jobs:
           zip -r ../../release/vpinfe-${GITHUB_REF_NAME}-${{ matrix.triplet }}.zip .
 
       - name: Upload release zip artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: release-zip-${{ matrix.triplet }}
           path: release/vpinfe-${{ github.ref_name }}-${{ matrix.triplet }}.zip
@@ -497,7 +497,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Download release zip artifacts
         uses: actions/download-artifact@v8

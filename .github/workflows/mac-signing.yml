@@ -56,7 +56,7 @@ jobs:
       reason: ${{ steps.request.outputs.reason }}
       draft_id: ${{ steps.request.outputs.draft_id }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/mac_signing.py
           persist-credentials: false
@@ -96,7 +96,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DRAFT_ID: ${{ needs.request.outputs.draft_id }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/mac_signing.py
           persist-credentials: false
@@ -163,7 +163,7 @@ jobs:
       # The signed disk image takes the place of the ad-hoc one, so a run lists one Mac
       # download per variant, named like the Linux and Windows ones.
       - name: Replace the ad-hoc full build with the signed one
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-macos-arm64
           path: upload/full/VPinFE.dmg
@@ -171,7 +171,7 @@ jobs:
           overwrite: true
 
       - name: Replace the ad-hoc slim build with the signed one
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-macos-arm64-slim
           path: upload/slim/VPinFE.dmg
