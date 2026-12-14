@@ -145,7 +145,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `backglass` | choice (both, image, video, none) | `both` | Backglass |
 | `scoreview` | choice (both, image, video, none) | `both` | Score View |
 | `topper` | choice (both, image, video, none) | `both` | Topper |
-| `playfield_fss` | choice (none, image) | `none` | Full Single Screen |
+| `playfield_fss` | choice (both, image, video, none) | `none` | Full Single Screen |
 | `sound` | bool | `false` | Record the table's sound as a file of its own |
 | `sound_source` | string |  | A sound source by name |
 | `scoreview_saves_as` | choice (scoreview, full_dmd, real_dmd) | `scoreview` | What a Score View recording is saved as |

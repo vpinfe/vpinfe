@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from common import events, service_errors
-from common.apps.contract import VIEW_FSS
+from common.apps.contract import VIEW_CABINET, VIEW_DESKTOP, VIEW_FSS
 from common.config.config_access import MediaConfig, cfg_get
 from common.failures import why
 from common.games import asset_origin
@@ -38,13 +38,30 @@ KINDS = {adapters.PLAYFIELD: ("playfield", "playfield_video"),
          adapters.SCOREVIEW: ("scoreview", "scoreview_video"),
          adapters.TOPPER: ("topper", "topper_video")}
 AUDIO = "audio"
-# The playfield window with the table started in Full Single Screen. A picture only, and a
-# launch of its own, since the other kinds are the table's own view.
+# The playfield window with the table started in Full Single Screen: a launch of its own,
+# unless the table plays in that view already.
 FSS = "playfield_fss"
+FSS_VIDEO = "playfield_fss_video"
+# Where the playfield's picture and video are filed, by the view the table plays in. The
+# Playfield kinds a person asks for are the cabinet's, and a table is filed by its own view.
+PLAYFIELD_BY_VIEW = {VIEW_CABINET: KINDS[adapters.PLAYFIELD],
+                     VIEW_DESKTOP: ("playfield_desktop", "playfield_desktop_video"),
+                     VIEW_FSS: (FSS, FSS_VIDEO)}
+# What a recording of a score view that is turned off is: a black picture of this size.
+BLANK_SIZE = (1920, 1080)
 FULL_DMD = ("full_dmd", "full_dmd_video")
 REAL_DMD = ("real_dmd", "real_dmd_video")
 SAVES_AS = {"scoreview": KINDS[adapters.SCOREVIEW], "full_dmd": FULL_DMD,
             "real_dmd": REAL_DMD}
+
+
+def filed(kind: str, plays: str) -> str:
+    """The kind a recording of `kind` is filed as for a table that plays in `plays`: the
+    Playfield's picture and video go with its view, every other kind as it is."""
+    own = PLAYFIELD_BY_VIEW[VIEW_CABINET]
+    if kind not in own:
+        return kind
+    return PLAYFIELD_BY_VIEW.get(plays, own)[own.index(kind)]
 
 
 def saves_as(config: Any) -> str:
@@ -61,6 +78,15 @@ def kinds_for(config: Any) -> dict[str, tuple[str, str]]:
             for window, pair in KINDS.items()}
 
 
+def kinds_of(wanted: Any, config: Any) -> dict[str, tuple[str, str]]:
+    """`kinds_for`, with the Playfield's picture and video those of the view `wanted` has
+    kinds of."""
+    pair = next((one for one in PLAYFIELD_BY_VIEW.values() if set(one) & set(wanted)),
+                PLAYFIELD_BY_VIEW[VIEW_CABINET])
+    return {window: pair if window == adapters.PLAYFIELD else kinds
+            for window, kinds in kinds_for(config).items()}
+
+
 def ticked(chosen: Settings, config: Any) -> list[str]:
     """The kinds `chosen` keeps, window by window and then the Playfield's Full Single
     Screen and Audio: each window's picture and video as its Settings tick them."""
@@ -69,8 +95,8 @@ def ticked(chosen: Settings, config: Any) -> list[str]:
         keeps = getattr(chosen, window)
         found += [kind for kind, family in ((picture, "image"), (video, "video"))
                   if keeps in (settings.BOTH, family)]
-    if chosen.playfield_fss == settings.IMAGE:
-        found.append(FSS)
+    found += [kind for kind, family in ((FSS, "image"), (FSS_VIDEO, "video"))
+              if chosen.playfield_fss in (settings.BOTH, family)]
     return found + ([AUDIO] if chosen.sound else [])
 
 
@@ -81,7 +107,7 @@ def shows_dots(config: Any) -> bool:
 
 def recordable(config: Any) -> frozenset[str]:
     return frozenset({kind for pair in kinds_for(config).values() for kind in pair}
-                     | {AUDIO, FSS})
+                     | {AUDIO, FSS, FSS_VIDEO})
 
 
 RECORDED = "recorded"
@@ -146,8 +172,7 @@ class Target:
     propose: frozenset[str] = frozenset()
     # Placed over a file, which goes where nothing else uses it.
     replace: frozenset[str] = frozenset()
-    # The view the table is started in: "" for the app's own, or `VIEW_FSS`, where `kinds`
-    # is `FSS` alone.
+    # The view the table is started in: "" for the app's own, or `VIEW_FSS`.
     view: str = ""
 
 
@@ -183,8 +208,7 @@ class Session:
         self.halt = halt or threading.Event()
         self.hardware = adapter.hardware(found[tools.FFMPEG.id]) if at_once else ""
         self.wanted = set(target.kinds)
-        self.kinds = {adapters.PLAYFIELD: (FSS, "")} if target.view == VIEW_FSS \
-            else kinds_for(config)
+        self.kinds = kinds_of(target.kinds, config)
         self.dots = shows_dots(config) and bool(self.wanted & set(REAL_DMD))
         self.screens = dict(screens)
         self.dropped: set[str] = set()
@@ -589,6 +613,29 @@ def land(target: Target, kit: Kit, result: Result, made: dict[str, Path]) -> Non
                 "key": NOT_WRITTEN, "params": {}, "detail": why(exc)}})
             continue
         result.placed.append({"kind": kind})
+
+
+def blank(target: Target, kit: Kit, work: Path, at_once: bool = True) -> Result:
+    """A black picture of each of `target.kinds`, placed as a recording of them would be.
+    Nothing is launched, so `at_once` is the run's own, handed on to the launches after it."""
+    from PIL import Image
+
+    result = Result(RECORDED, at_once=at_once)
+    made: dict[str, Path] = {}
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        work.mkdir(parents=True)
+        for kind in target.kinds:
+            made[kind] = work / f"{kind}.png"
+            Image.new("RGB", BLANK_SIZE).save(made[kind])
+        land(target, kit, result, made)
+        if result.placed:
+            refresh(target)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if not result.placed and not result.proposed:
+        result.state = FAILED
+    return result
 
 
 def refresh(target: Target) -> None:

@@ -56,7 +56,7 @@ class Settings:
     backglass: str = BOTH
     scoreview: str = BOTH
     topper: str = BOTH
-    # The Playfield's Full Single Screen image: `image` or `none`.
+    # What the Playfield keeps of its Full Single Screen view, as the other windows do.
     playfield_fss: str = NONE
     scoreview_saves_as: str = "scoreview"
 

@@ -20,7 +20,7 @@ from common.capture import preflight
 from common.capture import settings as capture_settings
 from common.capture.adapters import PLAYFIELD
 from common.capture.run import EXISTING, FILL, INTERRUPTED, REPLACED
-from common.capture.session import AUDIO, FSS, KINDS
+from common.capture.session import AUDIO, FSS, FSS_VIDEO, KINDS
 from common.failures import why
 from common.games import asset_origin
 from common.i18n import size, t
@@ -59,12 +59,12 @@ def windows_of(library: Any, report: dict[str, Any] | None = None) -> dict[str, 
 
 def _rows(windows: dict[str, tuple[str, ...]] | None = None) -> list[tuple[str, ...]]:
     """What the Record dialog lists: each window's kinds, the Playfield's Full Single Screen
-    picture after the Playfield's own, then Audio."""
+    image and video after the Playfield's own, then Audio."""
     rows: list[tuple[str, ...]] = []
     for window, pair in (windows or KINDS).items():
         rows.append(pair)
         if window == PLAYFIELD:
-            rows.append((FSS,))
+            rows.append((FSS, FSS_VIDEO))
     return [*rows, (AUDIO,)]
 
 
@@ -174,7 +174,9 @@ def device_ticks(device: dict[str, Any], windows: dict[str, tuple[str, ...]]
         choice = str(device.get(window) or capture_settings.BOTH)
         held[pair[0]] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
         held[pair[1]] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
-    held[FSS] = device.get(recording.FSS) == capture_settings.IMAGE
+    choice = str(device.get(recording.FSS) or capture_settings.NONE)
+    held[FSS] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
+    held[FSS_VIDEO] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
     held[AUDIO] = bool(settings.value_for({"type": "bool"}, device.get("sound", False)))
     return held
 
@@ -192,9 +194,8 @@ def tick_changes(chosen: dict[str, bool], slots: dict[str, dict[str, Any]],
     for window, pair in windows.items():
         if now[pair[0]] != before[pair[0]] or now[pair[1]] != before[pair[1]]:
             changes[window] = recording.chosen({"image": now[pair[0]], "video": now[pair[1]]})
-    if now[FSS] != before[FSS]:
-        changes[recording.FSS] = capture_settings.IMAGE if now[FSS] \
-            else capture_settings.NONE
+    if now[FSS] != before[FSS] or now[FSS_VIDEO] != before[FSS_VIDEO]:
+        changes[recording.FSS] = recording.chosen({"image": now[FSS], "video": now[FSS_VIDEO]})
     if now[AUDIO] != before[AUDIO]:
         changes["sound"] = now[AUDIO]
     return changes

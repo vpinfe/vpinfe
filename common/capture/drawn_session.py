@@ -28,7 +28,6 @@ from .session import (
     CLOSED,
     CLOSED_AT_CABINET,
     FAILED,
-    FSS,
     NOT_WRITTEN,
     NOTHING_TO_RECORD,
     RECORDED,
@@ -38,7 +37,7 @@ from .session import (
     Kit,
     Result,
     Target,
-    kinds_for,
+    kinds_of,
     land,
     refresh,
     said,
@@ -86,11 +85,10 @@ class DrawnSession:
         self.halt = halt or threading.Event()
         self.progress = progress
         self.result = Result(CLOSED)
-        self.kinds = {adapters.PLAYFIELD: (FSS, "")} if target.view == VIEW_FSS \
-            else kinds_for(config)
+        self.kinds = kinds_of(target.kinds, config)
 
     def _size(self, window: str) -> tuple[int, int]:
-        if self.target.view == VIEW_FSS:
+        if self.target.view == VIEW_FSS and window == adapters.PLAYFIELD:
             return FSS_SIZE
         return fitted(self.sizes.get(window), pipeline.cap_of(self.chosen.size))
 

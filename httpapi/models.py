@@ -1329,10 +1329,14 @@ class CaptureRequest(ApiModel):
 class CapturePlanKind(ApiModel):
     """`does` is `fill`, `replace`, `propose` or `leave`. `source` is whose file serves the
     slot and `file` its path in the game's folder; `goes` says that file is deleted once a
-    recording is placed. `reason` says why this device cannot record the kind at all."""
+    recording is placed. `reason` says why this device cannot record the kind at all.
+    `files_as` is the kind the recording is filed as, which for a Playfield kind is the view
+    the table plays in, and `blank` that it is a black picture."""
 
     kind: str
     does: str
+    files_as: str | None = None
+    blank: bool = False
     source: str | None = None
     reason: CaptureReason | None = None
     file: str | None = None
@@ -1340,13 +1344,17 @@ class CapturePlanKind(ApiModel):
 
 
 class CapturePlanTarget(ApiModel):
-    """One game or table: what becomes of each kind's slot, and its own counts."""
+    """One game or table: what becomes of each kind's slot, and its own counts. `recording`
+    holds the kinds as they are filed, `blank` those of them that are black pictures, and
+    `plays` the view the table plays in: `cabinet`, `desktop` or `fss`."""
 
     game_id: str
     table_id: str
     name: str
     kinds: list[CapturePlanKind]
     recording: list[str]
+    blank: list[str] = []
+    plays: str = "cabinet"
     recorder: str
     fell_back: bool
     replacing: int

@@ -724,7 +724,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
                        editor=EDITOR_CAPTURE_KINDS, default_is=DEFAULT_VPINFE, legacy=())
           for window in ("playfield", "backglass", "scoreview", "topper")),
         ConfigOption("playfield_fss", type="choice", default="none",
-                     choices=("none", "image"), group=setting_groups.WHAT_TO_RECORD,
+                     choices=CAPTURE_KINDS, group=setting_groups.WHAT_TO_RECORD,
                      editor=EDITOR_CAPTURE_KINDS, default_is=DEFAULT_VPINFE, legacy=()),
         ConfigOption("sound", type="bool", default="false",
                      group=setting_groups.WHAT_TO_RECORD, default_is=DEFAULT_COMMUNITY,

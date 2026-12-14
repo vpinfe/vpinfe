@@ -41,7 +41,8 @@ def _plan(*rows: dict[str, Any], replacing: dict[str, int] | None = None,
 class RowTests(unittest.TestCase):
     def test_kinds_run_window_by_window_then_audio_and_only_those_kept(self) -> None:
         self.assertEqual(record.order(), [
-            "playfield", "playfield_video", "playfield_fss", "backglass", "backglass_video",
+            "playfield", "playfield_video", "playfield_fss", "playfield_fss_video", "backglass",
+            "backglass_video",
             "scoreview", "scoreview_video", "topper", "topper_video", "audio"])
         self.assertEqual(record.order({"playfield_video", "audio", "wheel"}),
                          ["playfield_video", "audio"])
@@ -117,12 +118,13 @@ class RowTests(unittest.TestCase):
 
         self.assertEqual(record.device_ticks(device, windows),
                          {"playfield": True, "playfield_video": False,
-                          "playfield_fss": False, "audio": True})
+                          "playfield_fss": False, "playfield_fss_video": False,
+                          "audio": True})
         self.assertEqual(
             record.tick_changes({"playfield": True, "playfield_video": True,
-                                 "playfield_fss": True, "audio": True}, {}, device,
-                                windows),
-            {"playfield": "both", "playfield_fss": "image"})
+                                 "playfield_fss": True, "playfield_fss_video": True,
+                                 "audio": True}, {}, device, windows),
+            {"playfield": "both", "playfield_fss": "both"})
 
 
 class TouchesTests(unittest.TestCase):

@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
 from common import apps
-from common.host import launch
+from common.apps.contract import VIEW_CABINET
+from common.host import launch, tools
 
 from . import adapters
 from .adapters import Output, Screen
@@ -81,6 +82,29 @@ def views(game: Any, table: str | None = None) -> frozenset[str]:
         return frozenset()
     app, entry, settings = found
     return frozenset(app.capture.views(entry, settings))
+
+
+def plays(game: Any, table: str | None = None) -> str:
+    """The view the app that plays this table plays it in: `VIEW_CABINET` where no app
+    with a capture hook would play it, or the app cannot say."""
+    found = _asked(game, table)
+    asked = getattr(found[0].capture, "plays_in", None) if found is not None else None
+    if found is None or asked is None:
+        return VIEW_CABINET
+    return str(asked(found[1], found[2]) or VIEW_CABINET)
+
+
+def off(game: Any, table: str | None = None) -> dict[str, dict[str, Any]]:
+    """Each window the app that plays this table turns off for it, with the reason it is
+    not shown. Empty where no app with a capture hook would play it, or it cannot say."""
+    found = _asked(game, table)
+    asked = getattr(found[0].capture, "off", None) if found is not None else None
+    if found is None or asked is None:
+        return {}
+    name = apps.app_name(found[0].id)
+    return {str(window): {"key": NOT_SHOWN, "params": {"app": name, "window": str(window)},
+                          "fix": tools.FIX_NONE, "remedy": None}
+            for window in asked(found[1], found[2])}
 
 
 def placer(game: Any, table: str | None = None) -> Placer | None:
