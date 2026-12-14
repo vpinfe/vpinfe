@@ -68,6 +68,7 @@ from manager.library import (
     drop_target,
     file_acts,
     games,
+    media_drag,
     pictures_page,
     row_drag,
     tageditor,
@@ -732,6 +733,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     ui.on(text_editor.RETURN_EVENT, lambda: text_editor.shown_again(state))
     ui.on("hub_window_px", lambda event: on_window_width(int(event.args or 0)))
     ui.on("hub_member_moved", lambda event: wb_collection.member_moved(state, event.args))
+    ui.on(media_drag.DROPPED, lambda event: media_drag.dropped(library, state, event.args))
     ui.on(row_drag.DRAGGED, lambda: row_drag.dragging(library, state))
     ui.on(row_drag.DROPPED,
           lambda event: row_drag.dropped(library, state, event.args))
@@ -2189,6 +2191,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
 
     uploads.install()
     row_drag.install()
+    media_drag.install()
 
     ui.run_javascript(panel_parts.NAV_CLICK)
     ui.run_javascript(text_editor.ASK_BEFORE_UNLOAD)

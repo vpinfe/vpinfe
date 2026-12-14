@@ -22,7 +22,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from common import service_errors
@@ -92,6 +92,24 @@ class Moved:
         return {"moved": self.moved, "replaced": self.replaced, "lost": self.lost,
                 "uses": self.uses, "changed_for": self.changed_for, "stays": self.stays,
                 "undo": self.undo}
+
+
+@dataclass
+class KindChanged:
+    """What a change of kind did, for the surface to say. `changed` lists each file as it
+    was named and as it is, `replaced` the files the move overwrote with the name each
+    kept copy was given, `swapped` the files that took the moved ones' kind, and `skipped`
+    each file left alone with the reason."""
+
+    changed: list[dict[str, str]] = field(default_factory=list)
+    replaced: list[dict[str, str]] = field(default_factory=list)
+    swapped: list[dict[str, str]] = field(default_factory=list)
+    skipped: list[dict[str, str]] = field(default_factory=list)
+    undo: str = ""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"changed": self.changed, "replaced": self.replaced, "swapped": self.swapped,
+                "skipped": self.skipped, "undo": self.undo}
 
 
 # --- slots ------------------------------------------------------------------------
@@ -386,7 +404,7 @@ def _writable(game_id: str) -> tuple[Game, Path]:
 
 
 def _finish(game_id: str, game_dir: Path, family: str, kind: str, run: _Run,
-            result: Moved, keep: int = _KEPT) -> dict[str, Any]:
+            result: Moved | KindChanged, keep: int = _KEPT) -> dict[str, Any]:
     try:
         before = _ledger(game_dir, run)
     except Exception as exc:  # noqa: BLE001 - said, and put back
@@ -608,6 +626,175 @@ def rename_in_game(game_id: str, pairs: list[tuple[Path, Path]], *, keep: int = 
     return str(_finish(game_id, game_dir, MEDIA, "scoreview", run, Moved(), keep)["undo"])
 
 
+# --- a file's kind ----------------------------------------------------------------
+
+KIND_MOVE = "move"
+KIND_COPY = "copy"
+CLASH_REPLACE = "replace"
+CLASH_SWAP = "swap"
+CLASH_SKIP = "skip"
+KIND_WAYS = (KIND_MOVE, KIND_COPY)
+CLASHES = (CLASH_REPLACE, CLASH_SWAP, CLASH_SKIP)
+
+# A file's kind is its place in the folder, so a change of kind is a rename that keeps the
+# stem, the page and the folder.
+
+
+@dataclass(frozen=True)
+class _Shift:
+    kind: str
+    stem: str
+    piece: media_placement.Piece
+    target: Path
+    # What the target kind already has at this stem and page, and where each would go if it
+    # took this file's kind.
+    held: list[media_placement.Piece]
+    given: list[Path]
+
+
+def _skip(piece_path: str, reason: str) -> dict[str, str]:
+    return {"file": piece_path, "reason": reason}
+
+
+def _locate(game_dir: Path, stems: list[str], kind: str,
+            relative: str) -> tuple[str, media_placement.Piece] | None:
+    wanted = str(game_dir / relative)
+    for stem in stems:
+        for piece in media_placement.pieces(game_dir, kind, stem):
+            if _same(str(piece.path), wanted):
+                return stem, piece
+    return None
+
+
+def _pages_apart(game_dir: Path, kind: str, to_kind: str, stem: str, page: int,
+                 going: set[str]) -> str:
+    """The message key for why moving this page would strand the others, or empty. Pages
+    after the first are only shown while page 1 is there, so the first goes only with every
+    page after it, and a later page only where page 1 is, or goes, to the new kind."""
+    here = media_placement.pieces(game_dir, kind, stem)
+    if page == 1:
+        stays = [one for one in here if one.page > 1 and str(one.path).lower() not in going]
+        return "error.file_move.kind_pages" if stays else ""
+    there = media_placement.pieces(game_dir, to_kind, stem)
+    first_goes = any(one.page == 1 and str(one.path).lower() in going for one in here)
+    if any(one.page == 1 for one in there) or first_goes:
+        return ""
+    return "error.file_move.kind_first"
+
+
+def _shifts(game: Game, game_dir: Path, items: list[tuple[str, str]], to_kind: str
+            ) -> tuple[list[_Shift], list[dict[str, str]]]:
+    """Where each of `items` (a kind and a path inside the folder) would go as `to_kind`,
+    and why any cannot."""
+    if to_kind not in _MEDIA_KINDS:
+        raise service_errors.RefusedError(t("error.file_move.unknown_kind"),
+                                          details={"kind": to_kind})
+    stems = list(dict.fromkeys(
+        [*(one.stem for one in tables_of(game)), game_dir.name, media_placement.FIXED]))
+    going = {str(game_dir / relative).lower() for _kind, relative in items}
+    shifts: list[_Shift] = []
+    skipped: list[dict[str, str]] = []
+    taken: set[tuple[str, int]] = set()
+    for kind, relative in items:
+        name = PurePosixPath(relative.replace("\\", "/")).name
+        found = _locate(game_dir, stems, kind, relative) if kind in _MEDIA_KINDS else None
+        if found is None:
+            skipped.append(_skip(name, t("error.file_move.kind_gone")))
+            continue
+        stem, piece = found
+        if kind == to_kind:
+            skipped.append(_skip(name, t("error.file_move.kind_same")))
+            continue
+        try:
+            target = piece.path.with_name(media_placement.target_name(
+                to_kind, stem, piece.path.suffix, piece.page, game_dir=game_dir))
+        except media_placement.UnplaceableError as exc:
+            skipped.append(_skip(name, why(exc)))
+            continue
+        except RuntimeError:
+            skipped.append(_skip(name, t("error.file_move.kind_default")))
+            continue
+        left_behind = _pages_apart(game_dir, kind, to_kind, stem, piece.page, going)
+        if left_behind:
+            skipped.append(_skip(name, t(left_behind)))
+            continue
+        if (stem, piece.page) in taken:
+            skipped.append(_skip(name, t("error.file_move.kind_twice")))
+            continue
+        held = [one for one in media_placement.pieces(game_dir, to_kind, stem)
+                if one.page == piece.page]
+        try:
+            given = [one.path.with_name(media_placement.target_name(
+                kind, stem, one.path.suffix, piece.page, game_dir=game_dir)) for one in held]
+        except (media_placement.UnplaceableError, RuntimeError):
+            given = []
+        if any(back.exists() and not _same(str(back), str(piece.path)) for back in given):
+            given = []
+        if any(str(one.path).lower() in going for one in held):
+            skipped.append(_skip(name, t("error.file_move.kind_also_chosen")))
+            continue
+        taken.add((stem, piece.page))
+        shifts.append(_Shift(kind, stem, piece, target, held, given))
+    return shifts, skipped
+
+
+def kind_check(game_id: str, items: list[tuple[str, str]], to_kind: str) -> dict[str, Any]:
+    """What a change to `to_kind` would run into: how many of `items` have a file of that
+    kind already (`filled`), how many cannot swap with it (`unswappable`) and each file
+    that cannot change at all (`skipped`)."""
+    game = game_lens.game_or_refuse(game_id)
+    game_dir = Path(game.full_path_game or "")
+    shifts, skipped = _shifts(game, game_dir, items, to_kind)
+    filled = [one for one in shifts if one.held]
+    return {"movable": len(shifts), "filled": len(filled),
+            "unswappable": sum(1 for one in filled if len(one.given) != len(one.held)),
+            "skipped": skipped, "playing": playing(game, game_id)}
+
+
+def change_kind(game_id: str, items: list[tuple[str, str]], to_kind: str, *,
+                way: str = KIND_MOVE, on_clash: str = CLASH_SKIP) -> dict[str, Any]:
+    """File each of `items` (a kind and a path inside the folder) under `to_kind`, moved or
+    copied, at the same stem and page. Where the kind already has a file the clash decides:
+    `replace` keeps the file there in Backups, `swap` gives it the moved file's kind, `skip`
+    leaves both. A failure puts everything back, and `undo` takes the token the answer
+    carries."""
+    if way not in KIND_WAYS or on_clash not in CLASHES or (
+            way == KIND_COPY and on_clash == CLASH_SWAP):
+        raise service_errors.RefusedError(t("error.file_move.kind_way"),
+                                          details={"way": way, "on_clash": on_clash})
+    game, game_dir = _writable(game_id)
+    shifts, skipped = _shifts(game, game_dir, items, to_kind)
+    result = KindChanged(skipped=skipped)
+    run = _Run(game_id, game_dir, MEDIA)
+    try:
+        for shift in shifts:
+            source = shift.piece.path
+            if shift.held and on_clash == CLASH_SKIP:
+                result.skipped.append(_skip(source.name, t("error.file_move.kind_filled")))
+            elif shift.held and on_clash == CLASH_SWAP:
+                if len(shift.given) != len(shift.held):
+                    result.skipped.append(_skip(source.name, t("error.file_move.kind_swap")))
+                    continue
+                parked = source.with_name(source.name + ".swapping")
+                run.rename(source, parked)
+                for one, back in zip(shift.held, shift.given, strict=True):
+                    run.rename(one.path, back)
+                    result.swapped.append({"file": one.path.name, "to": back.name})
+                run.rename(parked, shift.target)
+                result.changed.append({"file": source.name, "to": shift.target.name})
+            else:
+                for one in shift.held:
+                    kept = run.delete(one.path, REASON_REPLACE)
+                    result.replaced.append({"file": one.path.name, "kept": kept.name})
+                (run.copy if way == KIND_COPY else run.rename)(source, shift.target)
+                result.changed.append({"file": source.name, "to": shift.target.name})
+    except Exception as exc:  # noqa: BLE001 - said, and every step put back
+        raise _blocked(run, exc) from exc
+    if not run.ops:
+        return result.as_dict()
+    return _finish(game_id, game_dir, MEDIA, to_kind, run, result)
+
+
 def undo(game_id: str, token: str) -> dict[str, Any]:
     """Put back what a move of this game changed. A move can be undone once, and not after
     the server restarts."""
@@ -688,6 +875,7 @@ def _listing(game_dir: Path) -> list[os.DirEntry]:
         return []
 
 
-__all__ = ["ASSET", "MEDIA", "NEVER_MADE_FOR_GAME", "TABLE_ONLY", "Moved", "Plan",
-           "goes_to_game", "label_of", "movable", "plan_to_tables", "state", "to_game",
-           "to_tables", "undo"]
+__all__ = ["ASSET", "CLASHES", "CLASH_REPLACE", "CLASH_SKIP", "CLASH_SWAP", "KIND_COPY",
+           "KIND_MOVE", "KIND_WAYS", "MEDIA", "NEVER_MADE_FOR_GAME", "TABLE_ONLY", "KindChanged",
+           "Moved", "Plan", "change_kind", "goes_to_game", "kind_check", "label_of", "movable",
+           "plan_to_tables", "state", "to_game", "to_tables", "undo"]

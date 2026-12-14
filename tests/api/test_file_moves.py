@@ -167,3 +167,35 @@ class FileMoveRouteTests(TempTree):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(sorted(path.name for path in medias.iterdir()),
                          ["(Flyer 2) Cactus B.png", "(Flyer) Cactus B.png"])
+
+    BACKGLASS = "medias/(Backglass) Cactus.png"
+
+    def kind_body(self) -> dict:
+        target = self.folder / self.BACKGLASS
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"glass")
+        return {"to": "wheel", "files": [{"kind": "backglass", "path": self.BACKGLASS}]}
+
+    def test_the_kind_check_counts_what_would_change_and_changes_nothing(self) -> None:
+        response = self.client.post(f"/games/{GAME_ID}/moves/kind/check",
+                                    json=self.kind_body())
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["movable"], 1)
+        self.assertTrue((self.folder / self.BACKGLASS).is_file())
+
+    def test_a_kind_change_answers_with_an_undo_that_puts_the_file_back(self) -> None:
+        done = self.client.post(f"/games/{GAME_ID}/moves/kind", json=self.kind_body())
+
+        self.assertEqual(done.status_code, 200, done.text)
+        self.assertTrue((self.folder / "medias" / "(Wheel) Cactus.png").is_file())
+        undone = self.client.post(f"/games/{GAME_ID}/moves/undo",
+                                  json={"undo": done.json()["undo"]})
+        self.assertEqual(undone.status_code, 200, undone.text)
+        self.assertTrue((self.folder / self.BACKGLASS).is_file())
+
+    def test_a_way_nobody_offers_is_refused(self) -> None:
+        response = self.client.post(f"/games/{GAME_ID}/moves/kind",
+                                    json=self.kind_body() | {"way": "teleport"})
+
+        self.assertEqual(response.status_code, 400)

@@ -145,8 +145,27 @@ def _gaps(game_id: str) -> list[str]:
             if is_gap(row)]
 
 
-def _fetch(game_id: str, kind: str, vps_id: str, size: str, live: tuple[str, ...]) -> bool:
-    """Put the source's file in the slot. False when no source has one."""
+def _held_as_another_kind(game: Any, kind: str, md5: str) -> bool:
+    """Whether a file with this hash is in the game's folder under a kind other than
+    `kind`."""
+    from common.games import asset_origin, file_move, media_placement
+
+    game_dir = Path(str(game.full_path_game))
+    stems = {*(one.stem for one in file_move.tables_of(game)), game_dir.name,
+             media_placement.FIXED}
+    own = {str(piece.path).lower() for stem in stems
+           for piece in media_placement.pieces(game_dir, kind, stem)}
+    return any(
+        source.get("hash") == md5 and (game_dir / path).is_file()
+        and str(game_dir / path).lower() not in own
+        for path, source in asset_origin.sources(game_dir).items())
+
+
+def _fetch(game_id: str, kind: str, vps_id: str, size: str, live: tuple[str, ...],
+           game: Any = None) -> bool | None:
+    """Put the source's file in the slot. False when no source has one, and None, with
+    nothing downloaded, where the game already holds that file under another kind: the
+    hash a ledger entry records is a check here, not a store."""
     from common.games import media_ops
     from common.online import sources
     from common.security.http_client import download_file
@@ -155,6 +174,8 @@ def _fetch(game_id: str, kind: str, vps_id: str, size: str, live: tuple[str, ...
     if not offers:
         return False
     offer = next((one for one in offers if one.size == size), offers[0])
+    if game is not None and offer.md5 and _held_as_another_kind(game, kind, offer.md5):
+        return None
     with tempfile.TemporaryDirectory() as staging:
         staged = Path(staging) / Path(offer.url).name
         download_file(offer.url, staged)
@@ -246,9 +267,10 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
                     continue
                 if not (live and vps_id):
                     continue
-                if _fetch(game_id, kind, vps_id, _size(kind, media), live):
+                fetched = _fetch(game_id, kind, vps_id, _size(kind, media), live, game)
+                if fetched:
                     added.append(word)
-                else:
+                elif fetched is False:
                     nothing.append(word)
             except Exception as exc:
                 counts["failed"] += 1

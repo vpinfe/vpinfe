@@ -26,6 +26,7 @@ from manager.devices import plays_on
 from manager.kit import art, confirm, deeplink, game_tables, media_ownership, offload, panel, verbs
 from manager.kit.on_page import on_page
 from manager.library import (
+    change_kind,
     edit_tools,
     file_acts,
     file_facts,
@@ -187,6 +188,9 @@ async def _media_block(context: dict[str, Any]) -> None:
         if callable(saved):
             await saved()
 
+    async def placed_after(_games: list[str]) -> None:
+        await placed()
+
     async def placed() -> None:
         library.forget_media(game_id)
         await offload.io(library.media_for, game_id, None)
@@ -195,6 +199,7 @@ async def _media_block(context: dict[str, Any]) -> None:
                 await redraw()
 
     context["redraws"].append(written)
+    context["state"]["media_drag"] = (game_id, placed_after)
     await draw()
     recording = _record_media(context, placed)
     if context["lens"] and recording is None:
@@ -598,11 +603,12 @@ def _slot(context: dict[str, Any], kind: str, entry: dict[str, Any],
             if present and page == 1:
                 _match_button(context, kind, label,
                               detail if detail.get("path") else entry, draw)
-                file_move.card_buttons(
-                    library, {"kind": kind, "game_id": game_id, "table": table_id,
-                              "present": present, "via": entry.get("via"),
-                              "path": entry.get("path")},
-                    context["game"], moved_files.MEDIA, redrawn)
+                moving = {"kind": kind, "game_id": game_id, "table": table_id,
+                          "present": present, "via": entry.get("via"),
+                          "path": entry.get("path")}
+                file_move.card_buttons(library, moving, context["game"], moved_files.MEDIA,
+                                       redrawn)
+                change_kind.card_button(library, moving, context["game"], redrawn)
             if present and in_place:
                 panel.link_action(t("manager.workbench.media_panel_link"),
                                   to=_panel_address(context, kind, "media"),
