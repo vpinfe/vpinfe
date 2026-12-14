@@ -19,7 +19,7 @@ from nicegui import ui
 from common.i18n import t
 from common.media.media_specs import media_family, media_label_map
 from manager.kit import art, media_ownership, verbs
-from manager.library import mediapages, mediaview, uploads
+from manager.library import media_drag, mediapages, mediaview, uploads
 
 # Screens first, then everything else, with a rule between.
 SCREENS = ("topper", "topper_video", "backglass", "backglass_video",
@@ -143,6 +143,12 @@ def _tile(game_id: str, table_id: str, kind: str, entry: dict[str, Any],
         f"{' manager-mediatile--on' if kind == selected else ''}") \
         .style(f"width: min(100%, {round(min(TILE_MAX_WIDTH, TILE_MAX_HEIGHT * ratio))}px)")
     uploads.declare(tile, game=game_id, table=table_id, slot=kind)
+    # Only a file that is this lens's own: moving one a table borrows from the game would
+    # change the game's file for every table.
+    own = media_ownership.key_of(entry.get("via")) == (
+        media_ownership.TABLE if table_id else media_ownership.GAME)
+    media_drag.declare(tile, game_id, table_id, kind,
+                       str(entry.get("path") or "") if state == "present" and own else "")
     if on_pick is not None:
         tile.classes("cursor-pointer").on("click", lambda: on_pick(kind))
     with tile:
@@ -164,7 +170,8 @@ def _tile(game_id: str, table_id: str, kind: str, entry: dict[str, Any],
             elif media_family(kind) == "video":
                 ui.html(_TILE_VIDEO.format(src=src)).classes("manager-mediatile-media")
             else:
-                ui.html(f'<img src="{src}" loading="lazy">').classes("manager-mediatile-media")
+                ui.html(f'<img src="{src}" loading="lazy" draggable="false">') \
+                    .classes("manager-mediatile-media")
             # Only where a file is genuinely a table's own. Marking the other twenty
             # tiles "This game" would put a badge on every one of them and make the
             # map harder to read than it is without any.

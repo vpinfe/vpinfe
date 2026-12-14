@@ -31,6 +31,7 @@ from common.online import vps_kinds
 from manager.kit import confirm, game_tables, media_ownership, offload, panel, verbs, walks
 from manager.kit.on_page import on_page
 from manager.library import (
+    change_kind,
     file_move,
     media_convert,
     media_fill,
@@ -391,6 +392,8 @@ def media_acts(library: Any, files: list[File], state: dict[str, Any],
             (t(word), partial(turn, way)) for way, word in media_rotate.MENU)))
     offered.extend(convert)
     offered.extend(file_move.verbs_for(library, files, core.MEDIA, after))
+    if changing := change_kind.verb(library, files, after):
+        offered.append(changing)
     if removable:
         offered.append(panel.Verb(t("word.remove"), remove, danger=True))
     return offered

@@ -502,6 +502,23 @@ def move_file_to_game(game_id: str, family: str, kind: str,
         file_move.to_game(game_id, family, kind, body.table))
 
 
+@router.post("/{game_id}/moves/kind/check",
+             summary="What filing media under another kind would run into",
+             dependencies=[requires(scopes.GAMES_READ)])
+def check_kind_change(game_id: str, body: models.KindCheck) -> models.KindChecked:
+    return models.KindChecked.model_validate(file_move.kind_check(
+        game_id, [(one.kind, one.path) for one in body.files], body.to))
+
+
+@router.post("/{game_id}/moves/kind",
+             summary="File media under another kind",
+             dependencies=[requires(scopes.GAMES_WRITE)])
+def change_media_kind(game_id: str, body: models.KindChange) -> models.KindChanged:
+    return models.KindChanged.model_validate(file_move.change_kind(
+        game_id, [(one.kind, one.path) for one in body.files], body.to,
+        way=body.way, on_clash=body.on_clash))
+
+
 @router.post("/{game_id}/moves/undo", summary="Put a move back",
              dependencies=[requires(scopes.GAMES_WRITE)])
 def undo_file_move(game_id: str, body: models.FileMoveUndo) -> models.FileMoveUndone:

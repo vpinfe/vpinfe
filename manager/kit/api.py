@@ -1157,6 +1157,17 @@ class ApiClient:
     def undo_file_move(self, game_id: str, token: str) -> dict:
         return self._post(f"/games/{game_id}/moves/undo", {"undo": token})
 
+    def check_kind_change(self, game_id: str, files: list[tuple[str, str]], to: str) -> dict:
+        """How many of these media files (a kind and a path) find `to` filled."""
+        return self._post(f"/games/{game_id}/moves/kind/check",
+                          {"to": to, "files": [{"kind": k, "path": p} for k, p in files]})
+
+    def change_media_kind(self, game_id: str, files: list[tuple[str, str]], to: str,
+                          way: str, on_clash: str) -> dict:
+        return self._post(f"/games/{game_id}/moves/kind",
+                          {"to": to, "files": [{"kind": k, "path": p} for k, p in files],
+                           "way": way, "on_clash": on_clash})
+
     def move_media_page(self, game_id: str, table_id: str, kind: str, page: int,
                         to: int) -> dict:
         """Swap page `page` of a slot with page `to`. Only the numbers in the names move."""

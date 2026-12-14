@@ -3339,6 +3339,52 @@ class FileMoveUndone(ApiModel):
     undone: bool
 
 
+class KindFile(ApiModel):
+    """A media file by its kind and its path inside the game's folder, as the media grid
+    lists them."""
+
+    kind: str
+    path: str
+
+
+class KindCheck(ApiModel):
+    """The files to file under another kind, and which kind."""
+
+    to: str
+    files: list[KindFile]
+
+
+class KindChange(KindCheck):
+    """A change of kind. `way` is `move` or `copy`, and `on_clash` says what a file already
+    in the kind is to get: `replace`, `swap` (a move only) or `skip`."""
+
+    way: str = "move"
+    on_clash: str = "skip"
+
+
+class KindChecked(ApiModel):
+    """What a change would run into: how many files can change, how many of them find the
+    kind filled, how many of those cannot swap, and each file that cannot change."""
+
+    movable: int
+    filled: int
+    unswappable: int
+    skipped: list[dict[str, str]]
+    playing: bool
+
+
+class KindChanged(ApiModel):
+    """What a change did: `changed` as `{file, to}`, `replaced` as `{file, kept}`,
+    `swapped` as `{file, to}`, `skipped` as `{file, reason}`, and `undo`, the token that
+    puts it back, empty where nothing changed."""
+
+    changed: list[dict[str, str]]
+    replaced: list[dict[str, str]]
+    swapped: list[dict[str, str]]
+    skipped: list[dict[str, str]]
+    undo: str
+
+
 class ScoreViewNamesUndo(ApiModel):
     """What a rename of older score view files answered as `undo`."""
 

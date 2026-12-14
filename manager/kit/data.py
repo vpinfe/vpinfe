@@ -537,6 +537,16 @@ class Library:
         self._forget_move(game_id)
         return result
 
+    def check_kind_change(self, game_id: str, files: list[tuple[str, str]], to: str) -> dict:
+        """Never cached: it asks what is on disk now."""
+        return self._client.check_kind_change(game_id, files, to)
+
+    def change_media_kind(self, game_id: str, files: list[tuple[str, str]], to: str,
+                          way: str, on_clash: str) -> dict:
+        result = self._client.change_media_kind(game_id, files, to, way, on_clash)
+        self._forget_move(game_id)
+        return result
+
     def _forget_move(self, game_id: str) -> None:
         """A move changes which files every tier resolves, media and assets alike."""
         self.forget_media(game_id)
