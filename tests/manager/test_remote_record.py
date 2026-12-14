@@ -94,7 +94,7 @@ class WordsTests(unittest.TestCase):
                      topper_video=(1, 0, True))
 
         self.assertEqual(remote_record.lacking(plan),
-                         "No Playfield Video, Backglass Video or DMD Video")
+                         "No Playfield Video, Backglass Video or Score View Video")
         self.assertEqual(remote_record.lacking(_plan(playfield_video=(1, 0, False))),
                          "No Playfield Video")
         self.assertEqual(remote_record.lacking(_plan(playfield=(0, 1, False))), "")

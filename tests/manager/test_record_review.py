@@ -201,7 +201,7 @@ class ReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.buttons, {})
 
 
-# The reference cab: no screen shows the DMD, so every game fails its DMD video.
+# The reference cab: no screen shows the Score View, so every game fails its Score View video.
 def _game(proposed: list[str] | None = None) -> dict[str, Any]:
     return {"state": "recorded", "placed": [{"kind": "playfield"}],
             "failed": [{"kind": "scoreview_video", "reason": NOT_SHOWN}],
@@ -330,8 +330,8 @@ class NoticeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(said.args[:2], (
             "Recorded 3 games, 3 wait for a decision", "Review"))
         self.assertEqual(said.kwargs["caption"],
-                         "DMD Video: Visual Pinball X doesn't show the DMD on a screen of "
-                         "its own")
+                         "Score View Video: Visual Pinball X doesn't show the Score View on a "
+                         "screen of its own")
         assert review.await_args is not None
         self.assertEqual(review.await_args.args[2], ["a1", "a2", "b1"])
 

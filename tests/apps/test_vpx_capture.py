@@ -130,7 +130,7 @@ class CaptureTests(unittest.TestCase):
             return VPXCapture().command(Entry(table=str(self.table)), settings, sound=False,
                                         view="", folder=str(self.folder), dots=asked)
 
-    def test_a_dmd_recording_on_a_build_with_nixie_draws_the_dots_alone(self) -> None:
+    def test_a_dmd_recording_on_a_build_with_nixie_draws_the_dmd_by_itself(self) -> None:
         copy = self._passed(self._dots_command(True), "-ini")
 
         self.assertEqual((copy.value("Plugin.Nixie.Enable"),
@@ -152,7 +152,7 @@ class CaptureTests(unittest.TestCase):
                 self.assertIsNone(copy.value("Plugin.Nixie.Enable"))
                 self.assertIsNone(copy.value("ScoreView.Priority.Nixie"))
 
-    def test_only_a_build_proven_to_have_nixie_can_draw_the_dots_alone(self) -> None:
+    def test_only_a_build_proven_to_have_nixie_can_draw_the_dmd_by_itself(self) -> None:
         for program, can in ((Program(frozenset({"Nixie", "ScoreView"}), build=6300), True),
                              (Program(frozenset(), build=None), False),
                              (Program(frozenset({"B2SLegacy"}), build=5500), False),

@@ -58,6 +58,7 @@ class Settings:
     topper: str = BOTH
     # The Playfield's Full Single Screen image: `image` or `none`.
     playfield_fss: str = NONE
+    scoreview_saves_as: str = "scoreview"
 
 
 def _options() -> dict[str, config_schema.ConfigOption]:

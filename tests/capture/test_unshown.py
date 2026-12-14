@@ -61,7 +61,7 @@ class LearnTests(_Memory, _Sessions):
         self.assertEqual((said["scoreview"]["key"], said["scoreview"]["fix"]),
                          (placing.NOT_SHOWN_LAST, "none"))
         self.assertEqual(preflight.words(said["scoreview"]),
-                         "Visual Pinball X showed no DMD window when last recorded")
+                         "Visual Pinball X showed no Score View window when last recorded")
 
     def test_only_for_that_table_under_what_placed_it(self) -> None:
         self.record_placed(VIDEOS, UP)
@@ -148,7 +148,7 @@ class PlanTests(_Remembered, _Library):
         slots = record.slots_of(self.plan(kinds=["scoreview", "playfield"]))
 
         self.assertEqual(record.blocked(slots["scoreview"]),
-                         "Visual Pinball X showed no DMD window when last recorded")
+                         "Visual Pinball X showed no Score View window when last recorded")
         self.assertEqual(record.ticked(["scoreview", "playfield"], slots,
                                    {"scoreview": True, "playfield": True}),
                          {"scoreview": False, "playfield": True})

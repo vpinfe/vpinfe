@@ -7,6 +7,7 @@ too: the scan records one resolution per .vpx, so two builds in a folder can dif
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -20,13 +21,28 @@ _ATTR_BY_KIND = {spec.kind: spec.attr for spec in MEDIA_SPECS}
 _PAGED = {spec.kind: spec.pages for spec in MEDIA_SPECS}
 _PAYLOAD_KEY = {spec.kind: spec.payload_key for spec in MEDIA_SPECS}
 
-# What a theme asking for the score view's media gets under Full DMD: the Full DMD kind
-# of the same medium first, then the DMD one. Under DMD it gets the DMD kind alone, and
-# under Nothing no file.
-SCORE_VIEW_FULL_KIND = {"scoreview": "full_dmd", "scoreview_video": "full_dmd_video"}
-DMD = "scoreview"
+SCORE_VIEW = "scoreview"
 FULL_DMD = "full_dmd"
+REAL_DMD = "real_dmd"
 NOTHING = "nothing"
+
+# The kinds a theme asking for the score view's media gets what the screen shows for, and
+# for each the kind that holds the same medium under Full DMD and the pair (standard,
+# color) that holds it under Real DMD.
+SCORE_VIEW_FULL_KIND = {"scoreview": "full_dmd", "scoreview_video": "full_dmd_video"}
+_REAL_KINDS = {"scoreview": ("real_dmd", "real_dmd_color"),
+               "scoreview_video": ("real_dmd_video", "real_dmd_color_video")}
+
+
+@dataclass(frozen=True)
+class Shows:
+    """What the score view screen shows, and which Real DMD art comes first under it."""
+
+    shows: str = SCORE_VIEW
+    real_dmd_priority: str = "color"
+
+
+DEFAULT_SHOWS = Shows()
 
 
 def _resolved(game: GameRecord, table_id: str, kind: str) -> str:
@@ -41,21 +57,27 @@ def _resolved(game: GameRecord, table_id: str, kind: str) -> str:
     return str(getattr(game, _ATTR_BY_KIND[kind], "") or "").strip()
 
 
-def screen_file(game: GameRecord, table_id: str, kind: str, shows: str) -> str:
+def screen_file(game: GameRecord, table_id: str, kind: str, shows: Shows) -> str:
     """The file a theme gets for `kind` when the score view screen shows `shows`.
 
     The one place the choice is decided. A kind that is not the score view's is its own
-    file.
+    file. Full DMD falls back to the Score View file; Real DMD never falls back to art.
     """
     full = SCORE_VIEW_FULL_KIND.get(kind)
-    if full and shows == NOTHING:
-        return ""
-    if full and shows != DMD:
+    if not full or shows.shows == SCORE_VIEW:
+        return _resolved(game, table_id, kind)
+    if shows.shows == FULL_DMD:
         return _resolved(game, table_id, full) or _resolved(game, table_id, kind)
-    return _resolved(game, table_id, kind)
+    if shows.shows == REAL_DMD:
+        standard, color = _REAL_KINDS[kind]
+        ordered = (standard, color) if shows.real_dmd_priority == "standard" \
+            else (color, standard)
+        return next((found for one in ordered
+                     if (found := _resolved(game, table_id, one))), "")
+    return ""
 
 
-def screen_payload(game: GameRecord, shows: str) -> dict[str, str | None]:
+def screen_payload(game: GameRecord, shows: Shows) -> dict[str, str | None]:
     """The score view's two fields of a contract 1 row, for the table the row stands for."""
     return {_PAYLOAD_KEY[kind]: screen_file(game, "", kind, shows) or None
             for kind in SCORE_VIEW_FULL_KIND}
@@ -78,7 +100,8 @@ def _resolved_pages(game: GameRecord, table_id: str, kind: str) -> list[str]:
     return [first] if first else []
 
 
-def resolved_kinds(game: GameRecord, table_id: str = "", shows: str | None = None) -> list[str]:
+def resolved_kinds(game: GameRecord, table_id: str = "",
+                   shows: Shows | None = None) -> list[str]:
     """The kinds a table has a file for, in spec order. Names, never paths.
 
     With `shows`, the score view's kinds are listed by what the screen would play.
@@ -116,7 +139,7 @@ def table_filename(game: GameRecord, table_id: str) -> str:
 
 
 def media_path(games: Sequence[Any], table_id: str, kind: str, page: int = 1,
-               shows: str | None = None) -> Path | None:
+               shows: Shows | None = None) -> Path | None:
     """The file behind /media/<table_id>/<kind>, or None if there is not one.
 
     `page` counts from 1 and means something only for a paged kind; page 1 is the file

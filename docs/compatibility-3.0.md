@@ -1753,18 +1753,17 @@ section and `_page_holding` answers with the first page holding one, so a sectio
 pages puts a failing check's badge on the wrong page five times out of six. Covered by
 `tests/invariants/test_config_conventions.py` and `tests/manager/test_system.py`.
 
-**PAR-116 - A theme asking for the score view gets what the screen shows, and VPinMediaDB's DMD arrives as Full DMD.**
-A new setting, `presentation.scoreview_shows` (Score View Shows), is `full_dmd` by default.
-Under it, `scoreview` and `scoreview_video` answer with the table's Full DMD file where it has
-one and its DMD file otherwise; under `scoreview` (DMD) they answer with the DMD file alone, and under `nothing` with no file.
+**PAR-116 - A theme asking for the score view gets what the device's Score View Shows says.**
+A setting, `presentation.scoreview_shows` (Score View Shows), is `scoreview` by default. Under
+it, `scoreview` and `scoreview_video` answer with the table's Score View file alone. Under
+`full_dmd` they answer with its Full DMD file where it has one and its Score View file
+otherwise; under `real_dmd` with its Real DMD file alone, in the order Real DMD Media
+Priority says and never falling back to a picture; under `nothing` with no file.
 The contract 1 `DMDImagePath` and `DMDVideoPath`, the contract 2 `media` list and
 `/media/<table id>/<kind>` follow the same rule, and `full_dmd` asked for by name is always
-that file. VPinMediaDB's `dmd` and `dmd_video` now download as `full_dmd` and
-`full_dmd_video`; the first time a library's sources are checked, a `dmd.*` VPinFE downloaded
-and the person never changed moves to `fulldmd.*`, and a file the person added or changed
-stays.
-*Why:* VPinMediaDB's `dmd` is the whole score area with its art, not the dots, and a theme
-that plays the score view should play it. The DMD slot stays for the dots alone, which is what
-a real DMD or a Record Media recording of the DMD produces. Covered by
-`tests/games/test_score_view_shows.py`, `tests/games/test_full_dmd_migration.py` and
-`tests/media/test_vpsdb_media.py`.
+that file. VPinMediaDB's `dmd` and `dmd_video` download as `scoreview` and `scoreview_video`,
+named `(ScoreView)`; files named `(DMD)` are still read as Score View and are renamed only
+when the person presses Rename on the Overview row that counts them.
+*Why:* the score view window is the whole score area, so a Score View file is what it plays
+by default, and what the person wants it to play instead is theirs to pick per device.
+Covered by `tests/games/test_score_view_shows.py` and `tests/media/test_vpsdb_media.py`.

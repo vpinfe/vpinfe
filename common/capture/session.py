@@ -23,6 +23,7 @@ from . import adapters, commands, geometry, pipeline, placing, proposals, settin
 from .adapters import Output, Recording
 from .placing import Placing
 from .settings import Settings
+from .settings import read as read_settings
 
 logger = logging.getLogger("vpinfe.common.capture.session")
 
@@ -41,17 +42,22 @@ AUDIO = "audio"
 # launch of its own, since the other kinds are the table's own view.
 FSS = "playfield_fss"
 FULL_DMD = ("full_dmd", "full_dmd_video")
+REAL_DMD = ("real_dmd", "real_dmd_video")
+SAVES_AS = {"scoreview": KINDS[adapters.SCOREVIEW], "full_dmd": FULL_DMD,
+            "real_dmd": REAL_DMD}
+
+
+def saves_as(config: Any) -> str:
+    """What the score view is saved as on this device, whatever it shows."""
+    return read_settings(config).scoreview_saves_as
 
 
 def kinds_for(config: Any) -> dict[str, tuple[str, str]]:
-    """Each window's picture and video kinds. The score view's follow Score View Shows, and
-    under Nothing it has none."""
-    shows = MediaConfig.from_config(config).scoreview_shows
-    if shows == "nothing":
+    """Each window's picture and video kinds. The score view's are what Save As names, and
+    it has none where Score View Shows is Nothing."""
+    if MediaConfig.from_config(config).scoreview_shows == "nothing":
         return {window: pair for window, pair in KINDS.items() if window != adapters.SCOREVIEW}
-    if shows_dots(config):
-        return dict(KINDS)
-    return {window: FULL_DMD if window == adapters.SCOREVIEW else pair
+    return {window: SAVES_AS[saves_as(config)] if window == adapters.SCOREVIEW else pair
             for window, pair in KINDS.items()}
 
 
@@ -69,8 +75,8 @@ def ticked(chosen: Settings, config: Any) -> list[str]:
 
 
 def shows_dots(config: Any) -> bool:
-    """Whether Score View Shows is DMD: the score view's recording is the dots alone."""
-    return MediaConfig.from_config(config).scoreview_shows == "scoreview"
+    """Whether the score view is saved as Real DMD: the recording is the DMD by itself."""
+    return saves_as(config) == "real_dmd"
 
 
 def recordable(config: Any) -> frozenset[str]:
@@ -179,7 +185,7 @@ class Session:
         self.wanted = set(target.kinds)
         self.kinds = {adapters.PLAYFIELD: (FSS, "")} if target.view == VIEW_FSS \
             else kinds_for(config)
-        self.dots = shows_dots(config) and bool(self.wanted & set(KINDS[adapters.SCOREVIEW]))
+        self.dots = shows_dots(config) and bool(self.wanted & set(REAL_DMD))
         self.screens = dict(screens)
         self.dropped: set[str] = set()
         self.sound = AUDIO in self.wanted

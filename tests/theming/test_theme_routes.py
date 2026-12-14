@@ -24,6 +24,7 @@ from starlette.testclient import TestClient
 from common import i18n
 from common.games.export_bundle import bundle_paths
 from common.games.library_folders import Location
+from common.games.media_lookup import Shows
 from common.media import sized_media
 from frontend import theme_routes
 from httpapi import scopes
@@ -310,13 +311,14 @@ class SizedMediaTests(unittest.TestCase):
 
     def test_the_score_view_is_asked_for_what_the_screen_shows_and_other_kinds_for_themselves(
             self) -> None:
-        with mock.patch("frontend.config_api.get_scoreview_shows", return_value="scoreview"), \
+        shows = Shows("full_dmd")
+        with mock.patch("frontend.config_api.get_scoreview_shows", return_value=shows), \
                 mock.patch("common.games.media_lookup.media_path",
                            return_value=self.wheel) as lookup:
             self.client.get("/media/t1/scoreview")
             self.client.get("/media/t1/wheel")
 
-        self.assertEqual([call.args[-1] for call in lookup.call_args_list], ["scoreview", None])
+        self.assertEqual([call.args[-1] for call in lookup.call_args_list], [shows, None])
 
 
 if __name__ == "__main__":

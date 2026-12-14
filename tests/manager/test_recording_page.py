@@ -131,6 +131,7 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(PAGE[3], ("capture",))
         self.assertEqual(headings, [t("config.group.recorder"),
                                     t("config.group.what_to_record"),
+                                    t("config.group.score_view"),
                                     t("config.group.timing"), t("config.group.video"),
                                     t("config.group.screen_recording")])
 

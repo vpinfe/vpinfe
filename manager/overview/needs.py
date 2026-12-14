@@ -24,7 +24,8 @@ from manager.system import jobs_list
 DANGER, WARM, ACCENT, MUTED = "danger", "warm", "accent", "muted"
 
 # What a click does that is not opening a grid on a filter. `FOLDERS` opens the list of
-# folders `Opens.keys["folders"]` names: "unreadable", "unwritten" or "older_format".
+# folders `Opens.keys["folders"]` names: "unreadable", "unwritten", "older_format" or
+# "score_names".
 REVIEW, RETRY, FOLDERS = "review", "retry", "folders"
 
 # The rows an extension raises are keyed `ext:<extension>:<kind>`.
@@ -47,6 +48,7 @@ ASKED = "asked:"
 
 # A fix VPinFE can do itself, the first entry of the row's menu.
 GET_MEDIA, UPDATE, UPGRADE = "get_media", "update", "upgrade"
+RENAME_SCORE_VIEW = "rename_score_view"
 TURN_ON_LOGGING = "turn_on_logging"
 ALLOW_TABLE_FOCUS = "allow_table_focus"
 UPDATE_EXTENSIONS, REINSTALL_EXTENSION, UNINSTALL_EXTENSION, GET_DEPENDENCIES = (
@@ -515,6 +517,14 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
                          older, _UNIT_GAMES,
                          Fix(UPGRADE, t("word.upgrade"), t("manager.sections.backup_note"))))
 
+    if named := tuple(sorted(str(one) for one in metadata.get("older_score_view_games") or ())):
+        rows.append(Need("score_names", t("manager.needs.score_names"),
+                         t("manager.needs.score_names.tip"), MUTED, verbs.OLDER_FORMAT,
+                         Opens(then=FOLDERS, keys={"folders": "score_names"}),
+                         named, _UNIT_GAMES,
+                         Fix(RENAME_SCORE_VIEW, t("word.rename"),
+                             t("manager.needs.score_names.rename_tip"))))
+
     if written_later := int(metadata.get("newer_than_us") or 0):
         rows.append(Need("newer_build", t("manager.needs.newer_build"),
                          t("manager.needs.newer_build.tip"), MUTED, verbs.NEWER_BUILD,
@@ -552,7 +562,8 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
 ORDER = ("rom_missing", "wont_play", "launchers", "unreadable", "unmatched", "no_tables",
          "unsupported", "no_playfield",
          "no_backglass", "no_media", "fill_errors", "leftovers", "update", "recordings",
-         LOGGING, TABLE_FOCUS, "untied", "older_format", "no_year")
+         LOGGING, TABLE_FOCUS, "untied", "older_format", "no_year",
+         "score_names")
 
 # The rows about this install rather than the library. Their stop is this install's alone;
 # a library row's is the library's, as the Checks page already keeps it.
@@ -570,7 +581,8 @@ _ICONS = {"rom_missing": verbs.CANNOT_PLAY, "launchers": verbs.CANNOT_PLAY,
           "no_playfield": verbs.NO_ART, "no_backglass": verbs.NO_ART,
           "no_media": verbs.NO_MEDIA, "fill_errors": verbs.HAD_ERRORS,
           "leftovers": verbs.MOVE, "update": verbs.UPDATE, "recordings": verbs.REVIEW,
-          "older_format": verbs.OLDER_FORMAT, "untied": verbs.NO_MATCH,
+          "older_format": verbs.OLDER_FORMAT, "score_names": verbs.OLDER_FORMAT,
+          "untied": verbs.NO_MATCH,
           "no_year": verbs.NO_YEAR, WONT_PLAY: verbs.CANNOT_PLAY, UNSUPPORTED: verbs.NO_MEDIA,
           LOGGING: verbs.HAD_ERRORS, TABLE_FOCUS: verbs.HAD_ERRORS}
 
@@ -599,7 +611,7 @@ def blind(library: Any) -> set[str]:
     if all(row.get("rom_installed") is None for row in rows):
         out.add("rom_missing")
     if not library.metadata_state():
-        out |= {"unreadable", "older_format"}
+        out |= {"unreadable", "older_format", "score_names"}
     collected = library.kept_kinds()["media"]
     out |= {key for key, kind in sections.FILLS.items() if kind not in collected}
     if not collected:
@@ -623,6 +635,7 @@ def name_of(key: str) -> str:
             "leftovers": t("manager.needs.leftovers"),
             "update": t("manager.needs.update_unnamed"),
             "older_format": t("manager.needs.older_format"),
+            "score_names": t("manager.needs.score_names"),
             "untied": t("manager.needs.untied"),
             "recordings": t("manager.needs.recordings"),
             LOGGING: t("manager.needs.logging.name"),
@@ -654,6 +667,7 @@ def comes_back(key: str, need: Need | None = None) -> str:
             LOGGING: t("manager.needs.back.logging"),
             TABLE_FOCUS: t("manager.needs.back.table_focus"),
             "older_format": t("manager.needs.back.older_format"),
+            "score_names": t("manager.needs.back.score_names"),
             "untied": t("manager.needs.back.untied"),
             "no_year": t("manager.needs.back.no_year"),
             WONT_PLAY: t("manager.needs.back.wont_play"),

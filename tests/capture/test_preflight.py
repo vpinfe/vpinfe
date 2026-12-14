@@ -120,12 +120,12 @@ class ReportTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in said["tools"]],
                          ["ffmpeg", "grim", "wf_recorder"])
 
-    def test_the_score_view_records_what_score_view_shows_says(self) -> None:
-        for shows, kinds in (("scoreview", ["scoreview", "scoreview_video"]),
-                             ("full_dmd", ["full_dmd", "full_dmd_video"])):
-            with self.subTest(shows):
-                held = config()
-                held["presentation"] = {"scoreview_shows": shows}
+    def test_the_score_view_records_what_save_as_says(self) -> None:
+        for saves_as, kinds in (("scoreview", ["scoreview", "scoreview_video"]),
+                                ("full_dmd", ["full_dmd", "full_dmd_video"]),
+                                ("real_dmd", ["real_dmd", "real_dmd_video"])):
+            with self.subTest(saves_as):
+                held = config(scoreview_saves_as=saves_as)
 
                 screens = _by_window(report(held=held))
 
@@ -133,7 +133,7 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(screens["playfield"]["kinds"],
                                  ["playfield", "playfield_video"])
                 self.assertLessEqual(set(kinds), session.recordable(held))
-                left_out = ({"scoreview", "full_dmd"} - set(kinds))
+                left_out = ({"scoreview", "full_dmd", "real_dmd"} - set(kinds))
                 self.assertFalse(left_out & session.recordable(held))
 
     def test_under_nothing_the_score_view_is_not_offered_and_the_rest_is(self) -> None:
@@ -147,17 +147,20 @@ class ReportTests(unittest.TestCase):
         self.assertFalse({"scoreview", "scoreview_video", "full_dmd", "full_dmd_video"}
                          & session.recordable(held))
 
-    def test_an_app_that_cannot_show_the_dots_alone_says_so_on_the_score_view_only(self) -> None:
-        said = _by_window(report(shown=placing.Shown("Visual Pinball X", dots=False)))
+    def test_an_app_that_cannot_show_the_dmd_by_itself_says_so_on_a_real_dmd_recording_only(
+            self) -> None:
+        held = config(scoreview_saves_as="real_dmd")
+
+        said = _by_window(report(held=held,
+                                 shown=placing.Shown("Visual Pinball X", dots=False)))
 
         self.assertEqual(said["scoreview"]["note"],
                          {"key": preflight.EVERYTHING_ON_SCREEN, "params": {}})
         self.assertNotIn("note", said["playfield"])
-        self.assertNotIn("note", _by_window(report())["scoreview"])
+        self.assertNotIn("note", _by_window(report(held=held))["scoreview"])
 
-    def test_the_note_is_not_made_where_the_screen_shows_full_dmd(self) -> None:
+    def test_the_note_is_not_made_where_the_score_view_is_not_saved_as_real_dmd(self) -> None:
         held = config()
-        held["presentation"] = {"scoreview_shows": "full_dmd"}
 
         said = _by_window(report(held=held, shown=placing.Shown("Visual Pinball X", dots=False)))
 

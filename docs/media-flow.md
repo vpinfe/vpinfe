@@ -67,11 +67,13 @@ The token in brackets names the kind. Visual Pinball publishes these in its own 
 
 A video uses its image counterpart's token and is told apart by extension, so `(Topper) Name.png` and `(Topper) Name.mp4` are different kinds.
 
-The score view is Visual Pinball's ScoreView, and `(ScoreView)` is the name VPinFE writes for it. A file named `(DMD)`, which earlier 3.0 betas wrote, is still read, and placing a new score view file at the same tier replaces it.
+The score view is the screen that shows the score, and `(ScoreView)` is its name. A file named `(DMD)`, which earlier 3.0 betas wrote, is still read as a score view, and placing a new score view file at the same tier replaces it. An Overview row counts the games that have one and renames them to `(ScoreView)` when the person presses Rename, after a confirm, keeping a copy and offering Undo; nothing renames them until then.
 
-The DMD is the dots alone. Full DMD is the score area with its art, and it is what VPinMediaDB's `dmd` and `dmd_video` are: they download as `fulldmd.png` and `fulldmd.mp4`, and the downloaded art for the DMD slot is only ever the person's own. An earlier 3.0 beta wrote those downloads as `dmd.*`. The first time a library's sources are checked, a `dmd.*` that VPinFE downloaded and the person has not changed moves to `fulldmd.*`; one the person added or changed stays where it is, and where the game already has its own Full DMD the downloaded copy is removed and that one stays.
+VPinMediaDB's `dmd` and `dmd_video` are score views: they download as `dmd.png` and `dmd.mp4`, named `(ScoreView)`. Full DMD is the score area with its art as a file of its own, and Real DMD is the DMD by itself.
 
-**Score View Shows**, in Settings > Frontend > Presentation, decides what the score view screen plays: *Full DMD*, the default, plays the Full DMD file and falls back to the DMD file, *DMD* plays the DMD file only and never a Full DMD, and *Nothing* plays no score view media and leaves the files as they are. A theme that asks for `scoreview` is handed what the screen shows, for images and videos alike (`docs/theme.md`, "Media kinds"), while the Manager and the HTTP API keep each kind as itself. The choice also decides where Record Media's DMD row saves: under Full DMD to `fulldmd.png` and `fulldmd.mp4`, under DMD to `dmd.png` and `dmd.mp4`, and under Nothing the DMD row is not offered. A DMD recording is the dots alone; where the player cannot draw them alone (Visual Pinball 10.8) it records everything on the screen, and the row says so.
+**Score View Shows**, in Settings > Frontend > Presentation, decides what the score view screen plays on this device: *Score View*, the default, plays the Score View file, *Full DMD* plays the Full DMD file and falls back to the Score View file, *Real DMD* plays only the Real DMD file, in the order Real DMD Media Priority says and never falling back to an image, and *Nothing* plays no score view media and leaves the files as they are. A theme that asks for `scoreview` is handed what the screen shows, for images and videos alike (`docs/theme.md`, "Media kinds"), while the Manager and the HTTP API keep each kind as itself.
+
+**Save As**, in Settings > Hardware > Recording, decides what Record Media saves a score view recording as, whatever Score View Shows says: *Score View*, the default, saves `dmd.png` and `dmd.mp4`, *Full DMD* saves `fulldmd.png` and `fulldmd.mp4`, and *Real DMD* saves `realdmd.png` and `realdmd.mp4`. Where Score View Shows is Nothing the score view row is not offered. Where the player cannot show the DMD by itself (Visual Pinball 10.8) a Real DMD recording is everything on the screen, and the row says so.
 
 The library importer fills Full DMD from PinballX's `FullDMD Videos` folder and Popper's `Menu` folder, an image or a video by extension. Popper calls the screen that `Menu` feeds Apron / FullDMD, so the importer assumes the folder holds Full DMD media; an Apron strip kept there arrives as a Full DMD file and is the person's to delete.
 
@@ -149,7 +151,7 @@ The HTTP server mount that makes this work is configured here:
 
 ## DMD Video Flow
 
-For `dmd.mp4` support specifically, the key flow is (a theme asking for `scoreview` gets `fulldmd.mp4` first where Score View Shows is Full DMD and the table has one, and `dmd.mp4` otherwise):
+For `dmd.mp4` support specifically, the key flow is (a theme asking for `scoreview` gets `dmd.mp4`, or `fulldmd.mp4` first where Score View Shows is Full DMD and the table has one):
 
 - [common/games/game_parser.py](../common/games/game_parser.py)
 - [frontend/api.py](../frontend/api.py)

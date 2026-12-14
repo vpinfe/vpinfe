@@ -653,7 +653,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
     data, and `table.play_recorded` is not announced. Its app's capture hook says how it
     is launched, told by `record_sound` whether the table's sound is recorded too and by
     `record_view` which view it starts in ("" for the app's own) and by `record_dots`
-    whether its score view shows the DMD's dots alone. With `drawn`, an app that draws its
+    whether its score view shows the DMD by itself. With `drawn`, an app that draws its
     recording itself is launched for it, and told what it printed and how it ended.
     """
     # Looked up here rather than in the signature so a test can patch it.
