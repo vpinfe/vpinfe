@@ -243,7 +243,7 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `playfield_variant` | choice (table, fss) | `table` | Which playfield image your library uses: the standard one, or the one captured in Full Single Screen mode |
+| `playfield_variant` | choice (table, fss, desktop) | `table` | Which playfield this device plays: Standard, Full Single Screen or Desktop |
 | `playfield_resolution` | choice (4k, 1k) | `4k` | The size of playfield images VPinFE downloads |
 | `playfield_video_resolution` | choice (4k, 1k) | `1k` | The size of playfield videos VPinFE downloads |
 | `preferred_picture` | choice (auto, png, webp, jpg) | `auto` | The format Convert starts with for images. Automatic follows its advice. |

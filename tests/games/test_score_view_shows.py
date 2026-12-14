@@ -87,8 +87,8 @@ class TheOneDecisionTests(_Tables):
     def test_nothing_hands_a_theme_no_score_view_file_and_keeps_the_files(self) -> None:
         for table in (self.both, self.only_full, self.only_score):
             with self.subTest(table=Path(str(table.full_path_game)).name):
-                self.assertEqual(media_lookup.screen_payload(table, OFF),
-                                 {"DMDImagePath": None, "DMDVideoPath": None})
+                shown = media_lookup.screen_payload(table, OFF)
+                self.assertEqual((shown["DMDImagePath"], shown["DMDVideoPath"]), (None, None))
                 self.assertFalse({"scoreview", "scoreview_video"}
                                  & set(media_lookup.resolved_kinds(table, shows=OFF)))
         self.assertIn("full_dmd", media_lookup.resolved_kinds(self.both))

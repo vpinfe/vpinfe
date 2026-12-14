@@ -826,7 +826,9 @@ def _media_names(policy: dict[str, Any], write: Callable[[dict], Any],
 
 # The kinds Visual Pinball's file layout says nothing about, so another frontend may not
 # show a file named this way.
-NO_VISUAL_PINBALL_NAME = frozenset({"cab", "logo", "playfield_fss", "rule_sheet"})
+NO_VISUAL_PINBALL_NAME = frozenset({
+    "cab", "logo", "playfield_fss", "playfield_fss_video", "playfield_desktop",
+    "playfield_desktop_video", "rule_sheet"})
 
 
 def _name_picker(kind: str, policy: dict[str, Any], write: Callable[[dict], Any],

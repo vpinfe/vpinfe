@@ -1,0 +1,43 @@
+"""Protects: (b) what a theme's playfield plays on a device, for each Playfield Media choice."""
+
+from __future__ import annotations
+
+import unittest
+
+from common.media.media_specs import playfield_pick
+
+ALL = {"playfield", "playfield_video", "playfield_fss", "playfield_fss_video",
+       "playfield_desktop", "playfield_desktop_video"}
+
+
+def _plays(view: str, held: set[str]) -> tuple[str | None, str | None]:
+    found = held.__contains__
+    return (playfield_pick(view, "playfield", lambda one: one if found(one) else None),
+            playfield_pick(view, "playfield_video", lambda one: one if found(one) else None))
+
+
+class PlayfieldViewTests(unittest.TestCase):
+    def test_each_view_plays_its_own_art_first(self) -> None:
+        self.assertEqual(_plays("table", ALL), ("playfield", "playfield_video"))
+        self.assertEqual(_plays("fss", ALL), ("playfield_fss", "playfield_fss_video"))
+        self.assertEqual(_plays("desktop", ALL), ("playfield_desktop", "playfield_desktop_video"))
+
+    def test_a_still_never_plays_under_another_views_video(self) -> None:
+        held = {"playfield", "playfield_video", "playfield_fss"}
+
+        self.assertEqual(_plays("fss", held), ("playfield_fss", None))
+
+    def test_desktop_falls_back_to_the_standard_playfield_and_not_to_fss(self) -> None:
+        self.assertEqual(_plays("desktop", {"playfield", "playfield_fss"}), ("playfield", None))
+        self.assertEqual(_plays("desktop", {"playfield_fss", "playfield_fss_video"}),
+                         (None, None))
+
+    def test_standard_falls_back_to_fss_when_it_has_nothing(self) -> None:
+        self.assertEqual(_plays("table", {"playfield_fss"}), ("playfield_fss", None))
+
+    def test_an_unknown_choice_plays_the_standard_view(self) -> None:
+        self.assertEqual(_plays("night", ALL), ("playfield", "playfield_video"))
+
+
+if __name__ == "__main__":
+    unittest.main()

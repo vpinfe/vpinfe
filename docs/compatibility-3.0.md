@@ -1654,6 +1654,16 @@ Every existing field is unchanged.
 *Why:* a table with no loading video can still show a picture while it starts. Covered by
 `tests/media/test_media_resolution.py` and `tests/invariants/test_parity.py`.
 
+**PAR-117 - Three playfield kinds: playfield_fss_video, playfield_desktop and playfield_desktop_video.**
+Themes gain three payload fields, `FSSVideoPath` (`fss.mp4`, token `(FSS)`), `DesktopImagePath`
+(`desktop.png`, token `(Desktop)`) and `DesktopVideoPath` (`desktop.mp4`); every existing field
+is unchanged. `[Media] playfieldvariant` takes `desktop` as a third choice and no longer
+names files: `table.png` is always the standard playfield and `fss.png` the Full Single Screen
+one, so a 2.x install set to `fss` plays what it did.
+*Why:* a device decides what plays, and a file's name says what it is.
+Covered by `tests/media/test_playfield_views.py`, `tests/media/test_media_resolution.py` and
+`tests/invariants/test_parity.py`.
+
 ## Explicitly *not* exceptions
 
 The theme-facing payload (`tables_json` keys, media path fields, stable values) and
@@ -1678,8 +1688,8 @@ theme or an API consumer breaks.
 
 **PAR-29 — Media kind names are snake_case, and the old spellings still answer.**
 The strings a theme passes to `vpin.getMedia(index, kind)` — and the ones `/api/v1` uses
-in `/games/{id}/media/{kind}` — are `playfield`, `playfield_fss`, `playfield_video`,
-`real_dmd`, `real_dmd_color`, `instruction_card`, `audio_launch` and `rule_sheet`.
+in `/games/{id}/media/{kind}` — are `playfield`, `playfield_fss`, `playfield_desktop`, `playfield_video`,
+`playfield_fss_video`, `playfield_desktop_video`, `real_dmd`, `real_dmd_color`, `instruction_card`, `audio_launch` and `rule_sheet`.
 `table`, `table_video`, `fss`, `realdmd`, `realdmd-color`, `realdmd_color`, `rulecard`,
 `audiolaunch` and `rulesheet` are accepted and map to them, so a theme written against any
 earlier build keeps resolving media.

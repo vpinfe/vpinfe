@@ -245,17 +245,15 @@ class WhatIsConvertedTests(ConvertCase):
         self.assertIsNone(unsupported_named("(Wheel) Doom.avi"))
         self.assertEqual([one["path"] for one in result["skipped"]], ["medias/(Wheel) Doom.avi"])
 
-    def test_the_playfield_is_named_by_the_variant_the_library_is_set_to(self) -> None:
+    def test_each_playfield_view_is_converted_under_its_own_name(self) -> None:
         _save(self.medias("desktop.tga"), "TGA")
         _save(self.medias("table.tga"), "TGA")
-        self.start(patch.object(media_convert.media_service, "media_settings",
-                                return_value=("desktop", None)))
 
         found = {item.path: item.action for item in
                  self.plan("medias/desktop.tga", "medias/table.tga").items}
 
         self.assertEqual(found, {"medias/desktop.tga": media_convert.CONVERT,
-                                 "medias/table.tga": media_convert.SKIP})
+                                 "medias/table.tga": media_convert.CONVERT})
 
     def test_a_file_not_named_for_a_kind_is_left_alone(self) -> None:
         self.medias("holiday.tga").write_bytes(b"x")

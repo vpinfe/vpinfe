@@ -13,6 +13,7 @@ const originalConsole = {
 const MEDIA_PATH_FIELDS = {
   playfield: "PlayfieldImagePath",
   playfield_fss: "FSSImagePath",
+  playfield_desktop: "DesktopImagePath",
   backglass: "BGImagePath",
   scoreview: "DMDImagePath",
   wheel: "WheelImagePath",
@@ -29,6 +30,8 @@ const MEDIA_PATH_FIELDS = {
 
 const MEDIA_VIDEO_PATH_FIELDS = {
   playfield: "PlayfieldVideoPath",
+  playfield_fss: "FSSVideoPath",
+  playfield_desktop: "DesktopVideoPath",
   backglass: "BGVideoPath",
   scoreview: "DMDVideoPath",
   loading: "LoadingVideoPath",
@@ -277,10 +280,7 @@ class ContractTwoReader {
     for (const want of order) {
       const url = want === "video"
         ? this.url(entry, VIDEO_KIND[kind] || `${kind}_video`)
-        // The playfield falls back to its own FSS variant, which is why the two are
-        // named as a pair rather than as unrelated kinds.
-        : (this.url(entry, kind)
-           || (kind === "playfield" ? this.url(entry, "playfield_fss") : null));
+        : this.url(entry, kind);
       if (url) return { url, kind: want, priority, path: null };
     }
     return { url: MISSING_MEDIA_URL, kind: "missing", priority, path: null };
@@ -298,7 +298,8 @@ class ContractTwoReader {
   }
 }
 
-const VIDEO_KIND = { playfield: "playfield_video", backglass: "backglass_video",
+const VIDEO_KIND = { playfield: "playfield_video", playfield_fss: "playfield_fss_video",
+                     playfield_desktop: "playfield_desktop_video", backglass: "backglass_video",
                      scoreview: "scoreview_video", topper: "topper_video",
                      loading: "loading" };
 // A video is asked for by name: a kind that is an image (`wheel`) has no video to answer with.
@@ -350,10 +351,10 @@ const VPINFE_RENAMED_MEMBERS = {
 // tests/theming/test_media_kinds.py, because a name that drifts here fails silently:
 // a lookup for a kind nobody serves returns nothing rather than complaining.
 const MEDIA_KINDS = [
-  "backglass", "scoreview", "playfield", "playfield_fss", "wheel", "cab",
+  "backglass", "scoreview", "playfield", "playfield_fss", "playfield_desktop", "wheel", "cab",
   "real_dmd", "real_dmd_color", "real_dmd_video", "real_dmd_color_video",
   "full_dmd", "full_dmd_video", "flyer",
-  "playfield_video", "backglass_video", "scoreview_video", "audio", "instruction_card",
+  "playfield_video", "playfield_fss_video", "playfield_desktop_video", "backglass_video", "scoreview_video", "audio", "instruction_card",
   "topper", "topper_video", "loading", "loading_image", "audio_launch", "rule_sheet", "logo",
 ];
 
@@ -812,10 +813,9 @@ class ContractOneReader {
   imageVideo(game, kind, priority) {
     const image = this.field(game, MEDIA_PATH_FIELDS[kind]);
     const video = this.field(game, MEDIA_VIDEO_PATH_FIELDS[kind]);
-    const imagePath = kind === "playfield" ? (image || game.FSSImagePath) : image;
-    const candidates = priority === "image"
-      ? [{ kind: "image", path: imagePath }, { kind: "video", path: video }]
-      : [{ kind: "video", path: video }, { kind: "image", path: imagePath }];
+        const candidates = priority === "image"
+      ? [{ kind: "image", path: image }, { kind: "video", path: video }]
+      : [{ kind: "video", path: video }, { kind: "image", path: image }];
     const picked = candidates.find(c => !!c.path) || { kind: "missing", path: null };
     return { url: this.pathOrMissing(picked.path), kind: picked.kind, priority,
              path: picked.path || null };

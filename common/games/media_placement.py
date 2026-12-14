@@ -62,12 +62,10 @@ def _spec_of(kind: str) -> MediaSpec:
     return spec
 
 
-def _name(spec: MediaSpec, token: str | None, stem: str, page: int, extension: str,
-          variant: str = "table") -> str:
-    """The filename of one page at one tier, in one token and one extension. `variant` is
-    the playfield variant, which only the shared default's name depends on."""
+def _name(spec: MediaSpec, token: str | None, stem: str, page: int, extension: str) -> str:
+    """The filename of one page at one tier, in one token and one extension."""
     if stem == FIXED:
-        return fixed_page_name(spec, page, extension, variant)
+        return fixed_page_name(spec, page, extension)
     return f"{page_token(token or '', page)} {stem}{extension}"
 
 
@@ -128,7 +126,7 @@ def _names_in(folder: Path) -> dict[str, str]:
         return {}
 
 
-def _members(game_dir: Path, kind: str, stem: str, page: int = 1, variant: str = "table"
+def _members(game_dir: Path, kind: str, stem: str, page: int = 1
              ) -> Iterator[tuple[Path, str | None, str]]:
     """Every file serving one page of this kind at this stem's tier, as the path, the
     token it is spelled with (None at the shared default) and its extension, in the order
@@ -142,31 +140,30 @@ def _members(game_dir: Path, kind: str, stem: str, page: int = 1, variant: str =
     tokens = (None,) if stem == FIXED else (spec.token, *spec.alt_tokens)
     for token in tokens:
         for extension in spec.family:
-            wanted = _name(spec, token, stem, page, extension, variant).lower()
+            wanted = _name(spec, token, stem, page, extension).lower()
             for folder, names in folders:
                 if wanted in names:
                     yield folder / names[wanted], token, extension
 
 
-def _family_at_tier(game_dir: Path, kind: str, stem: str, page: int = 1,
-                    variant: str = "table") -> Iterator[Path]:
+def _family_at_tier(game_dir: Path, kind: str, stem: str, page: int = 1) -> Iterator[Path]:
     """Every file already serving this page at this stem's tier, whatever its token or
     extension. `(Flyer 2)` is not in page 1's family: each page has its own."""
-    for path, _token, _extension in _members(game_dir, kind, stem, page, variant):
+    for path, _token, _extension in _members(game_dir, kind, stem, page):
         yield path
 
 
-def held(game_dir: str | Path, kind: str, stem: str, variant: str = "table") -> Path | None:
+def held(game_dir: str | Path, kind: str, stem: str) -> Path | None:
     """The file serving page 1 of this kind at this stem's tier, in whatever spelling and
     extension it has, or None."""
-    return next(_family_at_tier(Path(game_dir), kind, stem, 1, variant), None)
+    return next(_family_at_tier(Path(game_dir), kind, stem, 1), None)
 
 
-def _present(game_dir: Path, kind: str, stem: str, variant: str = "table") -> list[int]:
+def _present(game_dir: Path, kind: str, stem: str) -> list[int]:
     """The page numbers with a file at this tier, ascending. A number can be missing from
     the run - a folder somebody else filled - so these are numbers, not positions."""
     spec = _SPEC_BY_KIND[kind]
-    first = [1] if next(_members(game_dir, kind, stem, 1, variant), None) is not None else []
+    first = [1] if next(_members(game_dir, kind, stem, 1), None) is not None else []
     if not spec.pages:
         return first
     listing = [name for folder in (game_dir / "medias", game_dir)
@@ -174,9 +171,9 @@ def _present(game_dir: Path, kind: str, stem: str, variant: str = "table") -> li
     return first + page_numbers(spec, None if stem == FIXED else stem, listing)
 
 
-def _pages(game_dir: Path, kind: str, stem: str, variant: str = "table") -> list[int]:
+def _pages(game_dir: Path, kind: str, stem: str) -> list[int]:
     """The numbers of the pages that show: none unless page 1 is there."""
-    present = _present(game_dir, kind, stem, variant)
+    present = _present(game_dir, kind, stem)
     return present if present[:1] == [1] else []
 
 
@@ -437,7 +434,7 @@ def record_origin(game_dir: str | Path, path: Path, host: str = "user",
 
 
 def removable(game_dir: str | Path, kind: str, stem: str,
-              page: int | None = None, variant: str = "table") -> list[Path]:
+              page: int | None = None) -> list[Path]:
     """The files a `remove` at this stem takes: one page's, or with no page every file the
     kind has at this tier - the flyer is its pages."""
     game_dir = Path(game_dir)
@@ -445,19 +442,19 @@ def removable(game_dir: str | Path, kind: str, stem: str,
     if not spec.token:
         raise RuntimeError(f"Cannot address {kind} by name")
     if page is None:
-        numbers = _present(game_dir, kind, stem, variant)
+        numbers = _present(game_dir, kind, stem)
         if 1 not in numbers:
             numbers = []
     else:
-        pages = _pages(game_dir, kind, stem, variant)
+        pages = _pages(game_dir, kind, stem)
         if not 1 <= page <= len(pages):
             raise UnplaceableError(t("error.games.no_such_page", slot=spec.label, page=page))
         numbers = [pages[page - 1]]
     return [path for number in numbers
-            for path in _family_at_tier(game_dir, kind, stem, number, variant)]
+            for path in _family_at_tier(game_dir, kind, stem, number)]
 
 
-def reached(game_dir: str | Path, kind: str, stem: str, variant: str = "table") -> str:
+def reached(game_dir: str | Path, kind: str, stem: str) -> str:
     """The stem a Remove at `stem` acts on. The folder's own tier, when it holds nothing
     and the shared default does: that file is what the game shows, and Remove takes what
     is shown. Any other stem, and a folder tier with a file in it, is returned as asked.
@@ -465,13 +462,12 @@ def reached(game_dir: str | Path, kind: str, stem: str, variant: str = "table") 
     game_dir = Path(game_dir)
     if stem.lower() != game_dir.name.lower() or not _spec_of(kind).token:
         return stem
-    if _pages(game_dir, kind, stem, variant):
+    if _pages(game_dir, kind, stem):
         return stem
-    return FIXED if next(_members(game_dir, kind, FIXED, 1, variant), None) else stem
+    return FIXED if next(_members(game_dir, kind, FIXED, 1), None) else stem
 
 
-def remove(game_dir: str | Path, kind: str, stem: str, page: int | None = None,
-           variant: str = "table") -> list[str]:
+def remove(game_dir: str | Path, kind: str, stem: str, page: int | None = None) -> list[str]:
     """Delete this kind's files at this stem's tier. Never touches another tier.
 
     With a page, only that page goes and the ones after it move down a number, so no gap
@@ -480,9 +476,9 @@ def remove(game_dir: str | Path, kind: str, stem: str, page: int | None = None,
     Raises the OSError of the first file that will not go, and leaves the rest.
     """
     game_dir = Path(game_dir)
-    before = _pages(game_dir, kind, stem, variant)
+    before = _pages(game_dir, kind, stem)
     removed = []
-    for path in removable(game_dir, kind, stem, page, variant):
+    for path in removable(game_dir, kind, stem, page):
         path.unlink()
         # Forward-slashed: this list is an API payload, and `os.path.relpath`
         # answers in the host's separator - so the same library reported

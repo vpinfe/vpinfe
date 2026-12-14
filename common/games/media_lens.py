@@ -74,7 +74,7 @@ _LOCK = threading.Lock()
 
 
 def _covered(game_dir: Path, files: set[str], medias: set[str], kind: str,
-             variant: str, sets: dict[str, str] | None, stem: str | None,
+             sets: dict[str, str] | None, stem: str | None,
              tiers: frozenset[str], winner: Path | None) -> list[Path]:
     """Files at this scope that the winner hides, each of which is a row of its own.
 
@@ -86,7 +86,7 @@ def _covered(game_dir: Path, files: set[str], medias: set[str], kind: str,
     if winner is None:
         return []
     return sorted((item.path
-                   for item in media_candidates(game_dir, files, medias, kind, variant,
+                   for item in media_candidates(game_dir, files, medias, kind,
                                                 stem, sets)
                    if item.tier in tiers and item.path != winner),
                   key=lambda path: path.name)
@@ -111,14 +111,13 @@ def _orphans(files: set[str], medias: set[str], known: set[str]) -> list[tuple[s
     return found
 
 
-def _unsupported(files: set[str], medias: set[str],
-                 variant: str) -> list[tuple[str, str, int, str]]:
+def _unsupported(files: set[str], medias: set[str]) -> list[tuple[str, str, int, str]]:
     """`(kind, stem, page, relative path)` for each file named for a kind in an extension
     its family does not hold but can be converted to. Judged from the name alone, in the two
     places `_orphans` looks."""
     found = []
     for name in sorted(files | {item for item in medias if "/" not in item}):
-        parsed = unsupported_named(name, variant)
+        parsed = unsupported_named(name)
         if parsed is not None:
             found.append((parsed.kind, parsed.stem, parsed.page,
                           name if name in files else f"medias/{name}"))
@@ -189,13 +188,13 @@ def _page_rows(game_id: str, row: dict, kind: str, table: str, table_file: str,
             for number, path in enumerate(pages[1:], 2)]
 
 
-def _game_rows(game_id: str, entry: Any, variant: str,
+def _game_rows(game_id: str, entry: Any,
                sets: dict[str, str] | None) -> list[dict] | None:
     """Every row of one game, of every kind, or None where its folder cannot be read."""
 
     def resolve(game_dir: Path, files: set[str], medias: set[str],
                 stem: str | None) -> dict:
-        return resolve_media_entries(game_dir, files, medias, variant, stem, sets)
+        return resolve_media_entries(game_dir, files, medias, stem, sets)
 
     found: list[dict] = []
     row = {**game_to_row(entry),
@@ -247,7 +246,7 @@ def _game_rows(game_id: str, entry: Any, variant: str,
             "standing_in": "",
         })
 
-    for kind, stem, page, relative in _unsupported(files, medias, variant):
+    for kind, stem, page, relative in _unsupported(files, medias):
         path = game_dir / relative
         found.append({
             **_row(game_id, row, kind, "", stem, page),
@@ -296,10 +295,10 @@ def _game_rows(game_id: str, entry: Any, variant: str,
             found.append(first)
             if shared_path is not None and hit is not None:
                 pages = resolve_media_pages(game_dir, files, medias, {slot: hit},
-                                            variant, None).get(slot, [])
+                                            None).get(slot, [])
                 found.extend(_page_rows(game_id, row, slot, "", "", first, pages,
                                         game_dir, recorded, hosts))
-            for covered in _covered(game_dir, files, medias, slot, variant, sets,
+            for covered in _covered(game_dir, files, medias, slot, sets,
                                     None, _SHARED_TIERS, shared_path):
                 found.append(_unused(game_id, row, slot, covered, game_dir,
                                      recorded, hosts))
@@ -323,10 +322,10 @@ def _game_rows(game_id: str, entry: Any, variant: str,
             }
             found.append(first)
             pages = resolve_media_pages(game_dir, files, medias, {slot: table["hit"]},
-                                        variant, table["stem"]).get(slot, [])
+                                        table["stem"]).get(slot, [])
             found.extend(_page_rows(game_id, row, slot, table["id"], table_file, first,
                                     pages, game_dir, recorded, hosts))
-            for covered in _covered(game_dir, files, medias, slot, variant, sets,
+            for covered in _covered(game_dir, files, medias, slot, sets,
                                     table["stem"], _TABLE_TIERS, own):
                 found.append(_unused(game_id, row, slot, covered, game_dir,
                                      recorded, hosts, table["id"],
@@ -334,9 +333,9 @@ def _game_rows(game_id: str, entry: Any, variant: str,
     return found
 
 
-def _library_rows(variant: str, sets: dict[str, str] | None) -> list[dict]:
+def _library_rows(sets: dict[str, str] | None) -> list[dict]:
     """Every game's rows, read again only for a game that has changed since."""
-    settings = (variant, tuple(sorted((sets or {}).items())))
+    settings = tuple(sorted((sets or {}).items()))
     catalog = game_repository.catalog()
     for gone in _HELD.keys() - catalog.keys():
         del _HELD[gone]
@@ -346,7 +345,7 @@ def _library_rows(variant: str, sets: dict[str, str] | None) -> list[dict]:
         stamp = (settings, table_lens.game_stamp(Path(entry.full_path_game or "")))
         held = _HELD.get(game_id)
         if held is None or held[0] is not entry or held[1] != stamp:
-            rows = _game_rows(game_id, entry, variant, sets)
+            rows = _game_rows(game_id, entry, sets)
             if rows is None:
                 _HELD.pop(game_id, None)
                 continue
@@ -359,9 +358,9 @@ def _library_rows(variant: str, sets: dict[str, str] | None) -> list[dict]:
 def library_rows() -> list[dict]:
     """`listing` for the whole library, in the order the games were read: for a caller that
     filters the rows and has no use for the sort that makes a page."""
-    variant, sets = media_service.media_settings()
+    sets = media_service.media_settings()[1]
     with _LOCK:
-        return _library_rows(variant, sets)
+        return _library_rows(sets)
 
 
 def read_ahead() -> None:
@@ -406,13 +405,13 @@ def listing(limit: int = 0, offset: int = 0, game: str = "",
 
     One game is always read from disk; its callers write next on what it says.
     """
-    variant, sets = media_service.media_settings()
+    sets = media_service.media_settings()[1]
     if game:
         entry = game_repository.catalog().get(game)
-        found = (_game_rows(game, entry, variant, sets) or []) if entry is not None else []
+        found = (_game_rows(game, entry, sets) or []) if entry is not None else []
     else:
         with _LOCK:
-            found = _library_rows(variant, sets)
+            found = _library_rows(sets)
     if kind:
         found = [item for item in found if item["kind"] == kind]
     found = sorted(found, key=lambda item: (collation.sort_key(item["game"]),

@@ -156,8 +156,8 @@ def all_games(reload: bool = False) -> list[Any]:
 
 def reread_media_settings() -> bool:
     """Read the library again if the media settings now in force differ from what its
-    games were resolved under: the playfield variant or the active wheel set. True when
-    it did. Left alone otherwise, because a rescan is the slow part on a network share."""
+    games were resolved under: the active wheel set. True when it did. Left alone otherwise,
+    because a rescan is the slow part on a network share."""
     store = get_ini_config()
     with _LOCK:
         changed = [parser.read_media_settings(store) for parser in _PARSERS.values()]

@@ -69,7 +69,7 @@ def register(app: FastAPI, mount_points: dict[str, str]) -> None:
         from frontend.config_api import get_scoreview_shows
         try:
             shows = (get_scoreview_shows(get_ini_config())
-                     if canonical_kind(kind) in media_lookup.SCORE_VIEW_FULL_KIND else None)
+                     if canonical_kind(kind) in media_lookup.SHOWN_KINDS else None)
             path = media_lookup.media_path(game_repository.all_games(), table_id, kind,
                                            _requested_page(request), shows)
         except Exception:

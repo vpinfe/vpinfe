@@ -19,8 +19,7 @@ TABLE = "Cactus Canyon (Bally 1998) - VPW 1.2"
 
 
 def _resolve(medias, root=(), stem=TABLE):
-    return resolve_media_files(f"/games/{FOLDER}", set(root), set(medias),
-                               "table", stem)
+    return resolve_media_files(f"/games/{FOLDER}", set(root), set(medias), stem)
 
 
 class TierTests(unittest.TestCase):
@@ -322,7 +321,7 @@ class WheelSetTests(unittest.TestCase):
 
     def _resolve_sets(self, medias, active=None, root=()):
         return resolve_media_files(f"/games/{FOLDER}", set(root), set(medias),
-                                   "table", TABLE,
+                                   TABLE,
                                    {"wheel": active} if active else None)
 
     def test_an_active_set_beats_the_plain_default(self) -> None:
@@ -425,18 +424,16 @@ class SpecCopyTests(unittest.TestCase):
             self.assertEqual(copy.supports_sets, original.supports_sets, original.kind)
             self.assertEqual(copy.attr, original.attr, original.kind)
 
-    def test_the_variant_changes_filenames_not_keys(self) -> None:
-        """The playfield key used to be renamed onto the variant's own name, which under
-        fss collided with the separate FSS spec - benign only because both pointed at the
-        same file. A key that says `playfield` cannot collide with a variant value."""
+    def test_each_playfield_view_has_its_own_fixed_name(self) -> None:
         from common.media.media_specs import media_filename_map
 
-        for variant, expected in (("table", "table.png"), ("fss", "fss.png")):
-            names = media_filename_map(variant)
+        names = media_filename_map()
 
-            self.assertEqual(names["playfield"], expected)
-            self.assertEqual(names["playfield_fss"], "fss.png",
-                             "the FSS render stays addressable under either variant")
+        self.assertEqual(
+            {kind: names[kind] for kind in names if kind.startswith("playfield")},
+            {"playfield": "table.png", "playfield_video": "table.mp4",
+             "playfield_fss": "fss.png", "playfield_fss_video": "fss.mp4",
+             "playfield_desktop": "desktop.png", "playfield_desktop_video": "desktop.mp4"})
 
     def test_the_video_copies_keep_the_video_family(self) -> None:
         from common.media.media_specs import MEDIA_SPECS, VIDEO_FAMILY
@@ -571,7 +568,7 @@ class ReportedTierTests(unittest.TestCase):
 
     def _entries(self, medias, root=(), stem=TABLE, active=None):
         return resolve_media_entries(f"/games/{FOLDER}", set(root), set(medias),
-                                     "table", stem,
+                                     stem,
                                      {"wheel": active} if active else None)
 
     def test_a_file_named_for_the_table_reports_table(self) -> None:

@@ -121,9 +121,9 @@ def _held_file(game: Game, kind: str, stem: str | None, name: str) -> Path | Non
     """The file of this name among those the slot holds, or None."""
     game_dir = _folder(game)
     files, medias = media_service.media_contents(game_dir)
-    variant, active_sets = media_service.media_settings()
+    active_sets = media_service.media_settings()[1]
     return next((item.path for item in media_candidates(
-        game_dir, files, medias, kind, variant, stem, active_sets)
+        game_dir, files, medias, kind, stem, active_sets)
         if item.path.name == name), None)
 
 
@@ -142,7 +142,7 @@ def overrides(game_id: str) -> dict:
     game = game_lens.game_or_refuse(game_id)
     game_dir = _folder(game)
     files, medias = media_service.media_contents(game_dir)
-    variant, active_sets = media_service.media_settings()
+    active_sets = media_service.media_settings()[1]
 
     found: dict[str, list[dict]] = {}
     for table in table_lens.table_rows(game, game_to_row(game)):
@@ -151,7 +151,7 @@ def overrides(game_id: str) -> dict:
             continue
         for spec in MEDIA_SPECS:
             own = next((item for item in media_candidates(
-                game_dir, files, medias, spec.kind, variant, stem, active_sets)
+                game_dir, files, medias, spec.kind, stem, active_sets)
                 if item.tier == "table"), None)
             if own is not None:
                 found.setdefault(spec.kind, []).append({
@@ -183,7 +183,7 @@ def _file_facts(path: Path) -> dict:
 
 
 def _shown_to(game: Game, game_dir: Path, files: set[str], medias: set[str], kind: str,
-              variant: str, active_sets: dict[str, str] | None) -> dict[Path, int]:
+              active_sets: dict[str, str] | None) -> dict[Path, int]:
     """How many of the game's tables each file is shown to for this kind."""
     from common.games import table_lens
 
@@ -192,17 +192,17 @@ def _shown_to(game: Game, game_dir: Path, files: set[str], medias: set[str], kin
         stem = Path(str(table.get("filename") or "")).stem
         if not table.get("id") or not stem:
             continue
-        hit = resolve_media_entries(game_dir, files, medias, variant, stem,
+        hit = resolve_media_entries(game_dir, files, medias, stem,
                                     active_sets).get(kind)
         if hit is not None and hit.path is not None:
             counted[hit.path] = counted.get(hit.path, 0) + 1
     return counted
 
 
-def _reached(game_dir: Path, kind: str, lens: str, variant: str) -> str:
+def _reached(game_dir: Path, kind: str, lens: str) -> str:
     """The stem a Remove at `lens` acts on: the default's only while the default is what
     the game shows, so a file a set or a logo hides is not taken unseen."""
-    reached = media_placement.reached(game_dir, kind, lens, variant)
+    reached = media_placement.reached(game_dir, kind, lens)
     if reached != lens:
         hit = media_service.resolved_media(game_dir).get(kind)
         if hit is None or hit.tier != "default":
@@ -211,16 +211,15 @@ def _reached(game_dir: Path, kind: str, lens: str, variant: str) -> str:
 
 
 def _after_remove(game_dir: Path, files: set[str], medias: set[str], kind: str,
-                  variant: str, active_sets: dict[str, str] | None,
+                  active_sets: dict[str, str] | None,
                   stem: str | None) -> Path | None:
     """The file this lens is shown once `remove` has taken the files at its tier."""
     at = game_dir.name if stem is None else stem
-    gone = media_placement.removable(game_dir, kind, _reached(game_dir, kind, at, variant),
-                                     variant=variant)
+    gone = media_placement.removable(game_dir, kind, _reached(game_dir, kind, at))
     left_in_root = files - {path.name for path in gone if path.parent == game_dir}
     left_in_medias = medias - {path.name for path in gone
                                if path.parent == game_dir / "medias"}
-    hit = resolve_media_entries(game_dir, left_in_root, left_in_medias, variant, stem,
+    hit = resolve_media_entries(game_dir, left_in_root, left_in_medias, stem,
                                 active_sets).get(kind)
     return hit.path if hit is not None else None
 
@@ -248,12 +247,12 @@ def detail(game_id: str, kind: str, table_id: str = "", page: int = 1) -> dict:
         path = pages[page - 1]
 
     files, medias = media_service.media_contents(game_dir)
-    variant, active_sets = media_service.media_settings()
+    active_sets = media_service.media_settings()[1]
     candidates: dict[Path, MediaCandidate] = {}
-    for item in media_candidates(game_dir, files, medias, kind, variant, stem, active_sets):
+    for item in media_candidates(game_dir, files, medias, kind, stem, active_sets):
         candidates.setdefault(item.path, item)
-    serves = _shown_to(game, game_dir, files, medias, kind, variant, active_sets)
-    after_remove = (_after_remove(game_dir, files, medias, kind, variant, active_sets, stem)
+    serves = _shown_to(game, game_dir, files, medias, kind, active_sets)
+    after_remove = (_after_remove(game_dir, files, medias, kind, active_sets, stem)
                     if page == 1 else (pages[page] if page < len(pages) else None))
     recorded = asset_origin.sources(game_dir)
     hosts = {key: str(source.get("host", "") or "").strip()
@@ -485,10 +484,8 @@ def remove(game_id: str, kind: str, table_id: str = "", page: int | None = None)
     game = game_lens.game_for_writing(game_id)
     game_dir = _folder(game)
     lens = stem_or_refuse(game, table_id) if table_id else game_dir.name
-    variant = media_service.media_settings()[0]
     try:
-        removed = media_placement.remove(game_dir, kind, _reached(game_dir, kind, lens, variant),
-                                         page, variant)
+        removed = media_placement.remove(game_dir, kind, _reached(game_dir, kind, lens), page)
     except media_placement.UnplaceableError as exc:
         raise service_errors.RefusedError(why(exc)) from exc
     except OSError as exc:

@@ -1191,7 +1191,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             group=setting_groups.PLAYFIELD_ARTWORK,
             type="choice",
             default="table",
-            choices=("table", "fss"),
+            choices=("table", "fss", "desktop"),
             legacy=(("Media", "playfieldvariant"),),
         ),
         ConfigOption(

@@ -170,14 +170,16 @@ class FillTests(_Library):
         self.assertEqual(placed[f"(Playfield) {FOLDER}.png"], _url("table-4k.png"))
         self.assertEqual(placed[f"(Playfield) {FOLDER}.mp4"], _url("table-1k.mp4"))
 
-    def test_under_fss_the_playfield_is_the_fss_render_with_no_video(self) -> None:
+    def test_a_device_that_plays_the_fss_view_still_gets_the_standard_playfield_and_video(
+            self) -> None:
         self.config.read_dict({"media": {"playfield_variant": "fss"}})
 
         media_fill.fill([self.folder])
 
         placed = self.placed()
-        self.assertEqual(placed[f"(Playfield) {FOLDER}.png"], _url("fss-4k.png"))
-        self.assertNotIn(f"(Playfield) {FOLDER}.mp4", placed)
+        self.assertEqual(placed[f"(Playfield) {FOLDER}.png"], _url("table-4k.png"))
+        self.assertEqual(placed[f"(Playfield) {FOLDER}.mp4"], _url("table-1k.mp4"))
+        self.assertEqual(placed[f"(FSS) {FOLDER}.png"], _url("fss-4k.png"))
 
     def test_a_game_with_no_match_fetches_nothing(self) -> None:
         folder = self.game(OTHER, "")
@@ -304,8 +306,8 @@ class AskedTests(_Library):
         listed = media_fill.offered_listing()
 
         wheel = next(one for one in listed["wheel"] if one["vps_id"] == "fathom")
-        self.assertEqual((wheel["kind"], wheel["source"], wheel["size"], wheel["take"]),
-                         ("wheel", "vpinmediadb", "", True))
+        self.assertEqual((wheel["kind"], wheel["source"], wheel["size"]),
+                         ("wheel", "vpinmediadb", ""))
         self.assertEqual(wheel["picture"], _url("wheel.png"))
         playfield = next(one for one in listed["playfield"] if one["vps_id"] == "fathom")
         self.assertEqual((playfield["size"], playfield["picture"]), ("4k", _url("table-4k.png")))
@@ -315,16 +317,6 @@ class AskedTests(_Library):
                      if one["vps_id"] == "fathom")
 
         self.assertEqual(video["picture"], "")
-        self.assertTrue(video["take"])
-
-    def test_under_fss_the_playfield_gap_cannot_be_filled_by_taking_the_plain_one(self) -> None:
-        self.config.read_dict({"media": {"playfield_variant": "fss"}})
-
-        playfield = next(one for one in media_fill.offered_listing()["playfield"]
-                         if one["vps_id"] == "fathom")
-
-        self.assertFalse(playfield["take"])
-        self.assertEqual(playfield["picture"], _url("fss-4k.png"))
 
     def test_each_game_is_listed_with_its_id_and_name_even_when_two_share_an_entry(self) -> None:
         twin = self.game("Fathom Twin", "fathom")
@@ -839,7 +831,7 @@ class BuildMetadataTests(_Replaced):
                      "year": 1981}]
         vps.vpinmediadbjson = REPLACED
         vps._media_downloader = VPSMediaDownloader(
-            REPLACED, playfieldvariant="table", playfieldresolution="4k",
+            REPLACED, playfieldresolution="4k",
             playfieldvideoresolution="4k", update_downloaded=update_downloaded_media)
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": f"{RENAMED}.vpx"}

@@ -426,7 +426,7 @@ def reopen_windows(iniconfig: ConfigStore, frontend_browser: ChromiumManager,
     The Manager writes through a store of its own, so what this process booted with is
     read again first - the screens, rotation, theme and Chromium settings all come from
     it, and the windows' own API answers from it too. The theme's wheel set is applied
-    again, and a library resolved under another set or variant is read once more.
+    again, and a library resolved under another set is read once more.
     """
     from common.config.paths import get_ini_config
     from common.games import game_repository, play_numbers

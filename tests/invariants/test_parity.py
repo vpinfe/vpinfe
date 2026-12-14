@@ -110,12 +110,14 @@ LEDGER_ALLOWS: dict[str, Any] = {
     "PAR-105": {"realDMDVideoPath", "realDMDColorVideoPath"},
     "PAR-113": {"fullDMDImagePath", "fullDMDVideoPath"},
     "PAR-115": {"LoadingImagePath"},
+    "PAR-117": {"DesktopImagePath", "DesktopVideoPath", "FSSVideoPath"},
 }
 
 # Every theme-payload key the ledger permits adding, across entries.
 ALLOWED_NEW_PAYLOAD_KEYS = (LEDGER_ALLOWS["PAR-11"] | LEDGER_ALLOWS["PAR-12"]
                             | LEDGER_ALLOWS["PAR-15"] | LEDGER_ALLOWS["PAR-105"]
-                            | LEDGER_ALLOWS["PAR-113"] | LEDGER_ALLOWS["PAR-115"])
+                            | LEDGER_ALLOWS["PAR-113"] | LEDGER_ALLOWS["PAR-115"]
+                            | LEDGER_ALLOWS["PAR-117"])
 
 
 def _capture_current() -> dict:

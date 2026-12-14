@@ -26,11 +26,11 @@ ACTIVE_SETS = (None, {"wheel": "classic"}, {"wheel": "logo"})
 class OnlySomeKinds(unittest.TestCase):
     def _each(self, listing, active):
         medias = set(listing)
-        whole = resolve_media_entries(f"/games/{FOLDER}", set(), medias, "table", TABLE,
+        whole = resolve_media_entries(f"/games/{FOLDER}", set(), medias, TABLE,
                                       active)
         for spec in MEDIA_SPECS:
             with self.subTest(kind=spec.kind, listing=listing, active=active):
-                part = resolve_media_entries(f"/games/{FOLDER}", set(), medias, "table",
+                part = resolve_media_entries(f"/games/{FOLDER}", set(), medias,
                                              TABLE, active, only=[spec.kind])
                 self.assertEqual(part, {spec.kind: whole[spec.kind]})
 

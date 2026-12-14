@@ -20,12 +20,15 @@ from common.media import sized_media
 from common.media.media_specs import (
     IMAGE_FAMILY,
     MEDIA_SPECS,
+    PLAYFIELD_KINDS,
+    PLAYFIELD_VIEWS,
     active_set_for,
     list_media_sets,
     media_attr_kind_map,
     media_family,
     media_filename_map,
     media_label_map,
+    playfield_pick,
     resolve_media_entries,
     resolve_media_files,
     resolve_media_pages,
@@ -41,11 +44,11 @@ THUMB_SIZE = (512, 512)
 THUMB_WARM_ROW_BATCH_SIZE = 25
 THUMB_WARM_CHUNK_SIZE = 8
 
-MEDIA_FILENAME_BY_KIND = media_filename_map("table")
+MEDIA_FILENAME_BY_KIND = media_filename_map()
 MEDIA_LABEL_BY_KIND = media_label_map()
 IMAGE_EXTENSIONS = set(IMAGE_FAMILY)
 
-GAME_ATTR_TO_MEDIA_KIND = media_attr_kind_map("table")
+GAME_ATTR_TO_MEDIA_KIND = media_attr_kind_map()
 
 
 def get_media_cache() -> list[dict] | None:
@@ -106,7 +109,8 @@ def wheel_sets() -> list[str]:
 
 
 def media_settings() -> tuple[str, dict[str, str] | None]:
-    """The playfield variant and any active media set, as the resolver takes them."""
+    """What the playfield plays and any active media set. Only the set decides which file
+    a kind resolves to."""
     media_cfg = MediaConfig.from_config(get_ini_config())
     wheelset = active_set_for("wheel", media_cfg.wheelset)
     return media_cfg.playfield_variant, ({"wheel": wheelset} if wheelset else None)
@@ -115,18 +119,16 @@ def media_settings() -> tuple[str, dict[str, str] | None]:
 def resolved_media(game_dir: Path, table_stem: str | None = None) -> dict:
     """Every media kind against the folder as it is right now."""
     files, medias = media_contents(game_dir)
-    variant, active_sets = media_settings()
-    return resolve_media_entries(game_dir, files, medias, variant,
-                                 table_stem, active_sets)
+    active_sets = media_settings()[1]
+    return resolve_media_entries(game_dir, files, medias, table_stem, active_sets)
 
 
 def resolved_pages(game_dir: Path, table_stem: str | None = None) -> dict[str, list[Path]]:
     """Each paged kind with two or more pages, as its files in page order."""
     files, medias = media_contents(game_dir)
-    variant, active_sets = media_settings()
-    resolved = resolve_media_entries(game_dir, files, medias, variant, table_stem,
-                                     active_sets)
-    return resolve_media_pages(game_dir, files, medias, resolved, variant, table_stem)
+    active_sets = media_settings()[1]
+    resolved = resolve_media_entries(game_dir, files, medias, table_stem, active_sets)
+    return resolve_media_pages(game_dir, files, medias, resolved, table_stem)
 
 
 def page_file(game_dir: Path, kind: str, page: int,
@@ -146,8 +148,6 @@ class ShownArt(NamedTuple):
     version: str
 
 
-CABINET_FALLS_TO = {"playfield": ("playfield_fss",)}
-
 
 def shown_media(game_dir: Path, kind: str, table_stem: str | None = None, *,
                 contents: tuple[set[str], set[str]] | None = None,
@@ -160,16 +160,20 @@ def shown_media(game_dir: Path, kind: str, table_stem: str | None = None, *,
     reads them once for many tables.
     """
     files, medias = contents if contents is not None else media_contents(game_dir)
-    variant, active_sets = settings if settings is not None else media_settings()
-    shown = (kind, *CABINET_FALLS_TO.get(kind, ()))
-    resolved = resolve_media_entries(game_dir, files, medias, variant,
-                                     table_stem, active_sets, only=shown)
-    for one in shown:
+    view, active_sets = settings if settings is not None else media_settings()
+    shown = (tuple(one for pair in PLAYFIELD_VIEWS.get(view, PLAYFIELD_VIEWS["table"])
+                   for one in pair) if kind in PLAYFIELD_KINDS else (kind,))
+    resolved = resolve_media_entries(game_dir, files, medias, table_stem, active_sets,
+                                     only=shown)
+
+    def held(one: str) -> ShownArt | None:
         hit = resolved.get(one)
         version = sized_media.version(hit.path) if hit is not None else None
-        if version:
-            return ShownArt(one, version)
-    return None
+        return ShownArt(one, version) if version else None
+
+    if kind in PLAYFIELD_KINDS:
+        return playfield_pick(view, kind, held)
+    return held(kind)
 
 
 def media_map(game_dir: Path, prefix: str, table_stem: str | None = None, *,
@@ -238,8 +242,7 @@ def source_media_path(game_dir: Path, kind: str,
             medias_contents = {e.name for e in entries if e.is_file()}
     except OSError:
         medias_contents = set()
-    resolved = resolve_media_files(root, game_contents, medias_contents,
-                                   "table", table_stem)
+    resolved = resolve_media_files(root, game_contents, medias_contents, table_stem)
     path = resolved.get(kind)
     return str(path) if path is not None else None
 

@@ -41,8 +41,8 @@ def _writes_vpinfes_names(case: unittest.TestCase) -> None:
 
 def _pages(medias, root=(), stem=TABLE, folder=FOLDER):
     game_dir = f"/games/{folder}"
-    entries = resolve_media_entries(game_dir, set(root), set(medias), "table", stem)
-    found = resolve_media_pages(game_dir, set(root), set(medias), entries, "table", stem)
+    entries = resolve_media_entries(game_dir, set(root), set(medias), stem)
+    found = resolve_media_pages(game_dir, set(root), set(medias), entries, stem)
     return {kind: [path.name for path in paths] for kind, paths in found.items()}
 
 
@@ -99,7 +99,7 @@ class ReadingTests(unittest.TestCase):
 
     def test_no_page_one_means_no_pages_and_no_flyer(self) -> None:
         medias = [f"(Flyer 2) {FOLDER}.png", "flyer 2.png"]
-        entries = resolve_media_entries(f"/games/{FOLDER}", set(), set(medias), "table", TABLE)
+        entries = resolve_media_entries(f"/games/{FOLDER}", set(), set(medias), TABLE)
 
         self.assertIsNone(entries["flyer"].path)
         self.assertEqual(_pages(medias), {})
@@ -359,12 +359,12 @@ class RemovingTests(OnDiskTests):
         media_placement.place(self.root, "wheel", FOLDER, self._source())
         self.assertEqual(media_placement.reached(self.root, "wheel", FOLDER), FOLDER)
 
-    def test_the_default_reached_is_the_one_the_playfield_variant_names(self) -> None:
+    def test_the_default_reached_is_the_one_the_playfield_names(self) -> None:
         (self.root / "medias" / "table.png").write_bytes(b"x")
 
-        self.assertEqual(media_placement.reached(self.root, "playfield", FOLDER, "table"),
+        self.assertEqual(media_placement.reached(self.root, "playfield", FOLDER),
                          media_placement.FIXED)
-        self.assertEqual(media_placement.reached(self.root, "playfield", FOLDER, "fss"), FOLDER)
+        self.assertEqual(media_placement.reached(self.root, "playfield_fss", FOLDER), FOLDER)
 
     def test_a_page_that_is_not_there_is_refused(self) -> None:
         self._flyer(1, 2)
