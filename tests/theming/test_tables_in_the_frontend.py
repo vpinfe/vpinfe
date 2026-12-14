@@ -1,6 +1,6 @@
 """Protects: (b) a theme gets the rows it asked for, and (d) a row launches its own table.
 
-Tables on the Wheel is One per Game or Every Table. A theme reads `entries`, `expanded` and
+Tables in the Frontend is One per Game or Every Table. A theme reads `entries`, `expanded` and
 a launch by position, so each of those has to agree with the setting.
 """
 
@@ -49,11 +49,11 @@ def _ini(setting: str | None) -> SimpleNamespace:
     parser.add_section("general")
     if setting:
         parser.add_section("behavior")
-        parser.set("behavior", "tables_on_wheel", setting)
+        parser.set("behavior", "tables_in_frontend", setting)
     return SimpleNamespace(config=parser, save=lambda: None)
 
 
-class TablesOnTheWheelTests(TempTree):
+class TablesInTheFrontendTests(TempTree):
     def setUp(self) -> None:
         super().setUp()
         self.store = CollectionStore(str(self.root / "collections.json"))
@@ -125,7 +125,7 @@ class TablesOnTheWheelTests(TempTree):
         self.assertFalse(resolver.expansion_changed())
 
         ini.config.add_section("behavior")
-        ini.config.set("behavior", "tables_on_wheel", "every_table")
+        ini.config.set("behavior", "tables_in_frontend", "every_table")
 
         self.assertTrue(resolver.expansion_changed())
         resolver.reload()

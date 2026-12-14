@@ -26,7 +26,7 @@
     "restore_last_table": "true",
     "splashscreen": "false",
     "startup_collection": "",
-    "tables_on_wheel": "one_per_game"
+    "tables_in_frontend": "one_per_game"
   },
   "browser": {
     "engine": "webkit"
