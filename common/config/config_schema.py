@@ -938,7 +938,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             legacy=(("Input", "pagingsize"),),
         ),
         ConfigOption(
-            "tables_on_wheel",
+            "tables_in_frontend",
             applies=APPLIES_WINDOWS,
             group=setting_groups.NAVIGATION,
             type="choice",

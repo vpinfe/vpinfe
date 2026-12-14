@@ -7,7 +7,7 @@ from frontend import theme_api
 from frontend.theme_contract import CURRENT_CONTRACT, declared_contract
 
 SECTION = "behavior"
-KEY = "tables_on_wheel"
+KEY = "tables_in_frontend"
 ONE_PER_GAME = "one_per_game"
 EVERY_TABLE = "every_table"
 
