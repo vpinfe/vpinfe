@@ -120,7 +120,9 @@ FRONTEND_SERVERS = ("frontend/theme_routes.py", "frontend/runtime.py")
 
 # What /api/v1/docs and discovery show, keyed by where the string sits: in the OpenAPI
 # document, or under `discovery.` in what GET /api/v1 answers.
-API_CABINET: dict[str, str] = {}
+API_CABINET: dict[str, str] = {
+    "components.schemas.CapturePlanTarget.description": "Visual Pinball's Cabinet view",
+}
 
 API_MACHINE = {
     "components.schemas.GameResource.description": "defines a game as the pinball machine",

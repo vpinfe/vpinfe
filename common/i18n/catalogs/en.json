@@ -224,6 +224,7 @@
   "capture.unsupported.no_session": "No desktop session to record",
   "capture.unsupported.no_way": "This desktop gives VPinFE no way to record its screens",
   "capture.view.no_fss": "This table has no Full Single Screen view",
+  "capture.view.same_as_playfield": "Recorded as the Playfield, which this table plays in Full Single Screen",
   "config.backups.folder.description": "Where VPinFE keeps its backups, including the ones Back Up Now makes. Changing it asks whether to move the backups already made.",
   "config.backups.folder.label": "Backups Folder",
   "config.behavior.attract_audio.label": "Play Game Sound",
@@ -8141,5 +8142,7 @@
   "config.capture.topper.choice.video": "Video Only",
   "config.capture.topper.choice.none": "Nothing",
   "config.capture.playfield_fss.choice.none": "Nothing",
-  "config.capture.playfield_fss.choice.image": "Image"
+  "config.capture.playfield_fss.choice.image": "Image Only",
+  "config.capture.playfield_fss.choice.video": "Video Only",
+  "config.capture.playfield_fss.choice.both": "Image and Video"
 }

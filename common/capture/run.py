@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from common import apps, events, service_errors
-from common.apps.contract import VIEW_FSS, Draws
+from common.apps.contract import VIEW_CABINET, VIEW_FSS, Draws
 from common.atomic_write import write_atomic
 from common.config.paths import CAPTURE_DIR, get_ini_config
 from common.devices import install_identity
@@ -78,6 +78,8 @@ PAUSED_SPACE = "capture.run.space"
 INTERRUPTED = "capture.run.interrupted"
 
 NO_FSS = "capture.view.no_fss"
+SAME_AS_PLAYFIELD = "capture.view.same_as_playfield"
+FSS_KINDS = session.PLAYFIELD_BY_VIEW[VIEW_FSS]
 
 
 @dataclass(frozen=True)
@@ -140,7 +142,7 @@ def _kinds(request: Request, report: Mapping[str, Any], chosen: settings.Setting
         chosen = replace(chosen, sound=request.sound)
     shown = {kind for screen in report["screens"] for kind in screen["kinds"]}
     return [kind for kind in session.ticked(chosen, get_ini_config())
-            if (kind in shown or kind in (session.AUDIO, session.FSS))
+            if (kind in shown or kind in (session.AUDIO, *FSS_KINDS))
             and _blocked(kind, report) is None]
 
 
@@ -149,8 +151,8 @@ def _blocked(kind: str, report: Mapping[str, Any]) -> dict[str, Any] | None:
     row is one a device that records nothing was asked for."""
     if kind == session.AUDIO:
         return report["sound"]["reason"]
-    if kind == session.FSS:
-        kind = session.KINDS[adapters.PLAYFIELD][0]
+    if kind in FSS_KINDS:
+        kind = session.KINDS[adapters.PLAYFIELD][FSS_KINDS.index(kind)]
     for screen in report["screens"]:
         picture, video = screen["kinds"]
         if kind in (picture, video):
@@ -177,30 +179,42 @@ def decide(existing: str, held: str | None, review: bool = False) -> str:
     return LEFT
 
 
-def _estimate(kinds: Sequence[str], at_once: bool, chosen: settings.Settings) -> int:
-    """Seconds for the launch of the table's own view and, where `kinds` has the FSS
-    picture, the launch of its own after it."""
-    own = [kind for kind in kinds if kind != session.FSS]
-    seconds = 0
-    if own:
-        screens = {_WINDOW_OF[kind] for kind in own if kind in _WINDOW_OF}
-        videos = sum(1 for kind in own if kind.endswith("_video"))
-        recording = chosen.length * (1 if at_once else max(1, videos))
-        filmed = {_WINDOW_OF[kind] for kind in own if kind.endswith("_video")}
-        encoding = (ENCODE_PER_SECOND * chosen.length * len(filmed)
-                    + ENCODE_SECONDS * len(screens - filmed))
-        seconds = START_SECONDS + chosen.wait + recording + CLOSE_SECONDS + round(encoding)
-    if session.FSS in kinds:
+def _split(recording: Sequence[str], blank: Sequence[str], plays: str
+           ) -> tuple[list[str], list[str], list[str]]:
+    """What a table's recording is made of: the black pictures that need no launch, the
+    kinds of one launch in the view it plays in, and the kinds that need a launch of their
+    own in Full Single Screen."""
+    black = [kind for kind in recording if kind in blank]
+    forced = [kind for kind in recording if kind in FSS_KINDS and plays != VIEW_FSS]
+    return black, [kind for kind in recording if kind not in black and kind not in forced], forced
+
+
+def _seconds(kinds: Sequence[str], at_once: bool, chosen: settings.Settings) -> int:
+    """Seconds for one launch of the table recording `kinds`."""
+    screens = {_WINDOW_OF[kind] for kind in kinds if kind in _WINDOW_OF}
+    filmed = {_WINDOW_OF[kind] for kind in kinds if kind.endswith("_video")}
+    videos = sum(1 for kind in kinds if kind.endswith("_video"))
+    recording = chosen.length * (1 if at_once else max(1, videos))
+    encoding = (ENCODE_PER_SECOND * chosen.length * len(filmed)
+                + ENCODE_SECONDS * len(screens - filmed))
+    return START_SECONDS + chosen.wait + recording + CLOSE_SECONDS + round(encoding)
+
+
+def _estimate(own: Sequence[str], forced: Sequence[str], at_once: bool,
+              chosen: settings.Settings) -> int:
+    """Seconds for the launch of the table's own view and, where there are kinds of the
+    Full Single Screen, the launch of its own after it."""
+    seconds = _seconds(own, at_once, chosen) if own else 0
+    if any(kind.endswith("_video") for kind in forced):
+        seconds += _seconds(forced, at_once, chosen)
+    elif forced:
         seconds += START_SECONDS + chosen.wait + CLOSE_SECONDS + ENCODE_SECONDS
     return seconds
 
 
-def _estimate_drawn(kinds: Sequence[str], chosen: settings.Settings) -> int:
-    """Seconds for a table drawn by the app that plays it: one launch for its videos, one
-    for its pictures, and one for the Full Single Screen picture."""
-    own = [kind for kind in kinds if kind != session.FSS]
-    videos = {_WINDOW_OF[kind] for kind in own if kind.endswith("_video")}
-    pictures = {_WINDOW_OF[kind] for kind in own if kind in _WINDOW_OF
+def _drawn_seconds(kinds: Sequence[str], chosen: settings.Settings) -> int:
+    videos = {_WINDOW_OF[kind] for kind in kinds if kind.endswith("_video")}
+    pictures = {_WINDOW_OF[kind] for kind in kinds if kind in _WINDOW_OF
                 and not kind.endswith("_video")}
     seconds = 0
     if videos:
@@ -208,15 +222,22 @@ def _estimate_drawn(kinds: Sequence[str], chosen: settings.Settings) -> int:
             chosen.length * (1 + DRAW_ENCODE_PER_SECOND * len(videos)))
     if pictures:
         seconds += DRAW_START_SECONDS + DRAW_PICTURE_SECONDS * len(pictures)
-    if session.FSS in kinds:
-        seconds += DRAW_START_SECONDS + DRAW_PICTURE_SECONDS
     return seconds
+
+
+def _estimate_drawn(own: Sequence[str], forced: Sequence[str],
+                    chosen: settings.Settings) -> int:
+    """Seconds for a table drawn by the app that plays it: one launch for its videos and
+    one for its pictures, and the same again for the Full Single Screen where it needs a
+    launch of its own."""
+    return _drawn_seconds(own, chosen) + _drawn_seconds(forced, chosen)
 
 
 _WINDOW_OF = {kind: window for window, pair in session.KINDS.items() for kind in pair}
 _WINDOW_OF.update({kind: adapters.SCOREVIEW
                    for kind in (*session.FULL_DMD, *session.REAL_DMD)})
-_WINDOW_OF[session.FSS] = adapters.PLAYFIELD
+_WINDOW_OF.update({kind: adapters.PLAYFIELD for pair in session.PLAYFIELD_BY_VIEW.values()
+                   for kind in pair})
 
 
 def _without_fss(game: Any, table: str | None) -> dict[str, Any] | None:
@@ -230,6 +251,22 @@ def _without_fss(game: Any, table: str | None) -> dict[str, Any] | None:
     return {"key": NO_FSS, "params": {}, "fix": tools.FIX_NONE, "remedy": None}
 
 
+def _app_says(game: Any, table: str | None, kinds: Sequence[str]
+              ) -> tuple[str, dict[str, Any] | None]:
+    """The view the app that plays this table plays it in, and why its score view is off
+    where it is; read only where the kinds asked for need either."""
+    playfield = {kind for pair in session.PLAYFIELD_BY_VIEW.values() for kind in pair}
+    scoreview = session.kinds_for(get_ini_config())[adapters.SCOREVIEW]
+    try:
+        here = launch.this_devices_copy(game)
+    except launch.LaunchUnavailableError:
+        return VIEW_CABINET, None
+    plays = placing.plays(here, table) if playfield & set(kinds) else VIEW_CABINET
+    off = placing.off(here, table).get(adapters.SCOREVIEW) \
+        if set(scoreview) & set(kinds) else None
+    return plays, off
+
+
 def _plan_one(game_id: str, table_id: str, request: Request, report: Mapping[str, Any],
               chosen: settings.Settings, kinds: Sequence[str]) -> dict[str, Any]:
     """What recording one game or table would do."""
@@ -239,46 +276,66 @@ def _plan_one(game_id: str, table_id: str, request: Request, report: Mapping[str
     # Only the app that draws can say its own windows are not shown; for a screen the
     # launcher's own answer decides which are filmed.
     unseen = unshown.of(game_id, game, key) if recorder == settings.SCREEN else {}
-    no_fss = _without_fss(game, key) if session.FSS in kinds else None
+    no_fss = _without_fss(game, key) if set(FSS_KINDS) & set(kinds) else None
+    plays, scoreview_off = _app_says(game, key, kinds)
     report = _view_of(report, chosen) if recorder == settings.DRAWN else report
+    filed = {kind: session.filed(kind, plays) for kind in kinds}
+    shown_as, shown_in = session.kinds_for(get_ini_config())[adapters.SCOREVIEW]
+    same: dict[str, Any] = {"key": SAME_AS_PLAYFIELD, "params": {}, "fix": tools.FIX_NONE,
+                            "remedy": None}
 
     def blocked_here(kind: str) -> dict[str, Any] | None:
+        if scoreview_off and kind == shown_as:
+            return None
+        if scoreview_off and kind == shown_in:
+            return scoreview_off
+        if plays == VIEW_FSS and kind in FSS_KINDS \
+                and session.KINDS[adapters.PLAYFIELD][FSS_KINDS.index(kind)] in kinds:
+            return same
         return (_blocked(kind, report) or unseen.get(_WINDOW_OF.get(kind, ""))
-                or (no_fss if kind == session.FSS else None))
+                or (no_fss if kind in FSS_KINDS else None))
 
-    open_kinds = [kind for kind in kinds if not blocked_here(kind)]
-    held = slots.serving_each(game_id, table_id, open_kinds) if open_kinds else {}
+    open_kinds = [filed[kind] for kind in kinds if not blocked_here(kind)]
+    held = slots.serving_each(game_id, table_id, list(dict.fromkeys(open_kinds))) \
+        if open_kinds else {}
     rows: list[dict[str, Any]] = []
     doing: list[str] = []
+    blank: list[str] = []
     for kind in kinds:
         blocked = blocked_here(kind)
-        serving = held.get(kind)
+        serving = held.get(filed[kind])
         source = slots.source(serving)
         what = LEFT if blocked else decide(request.existing, source, request.review)
-        rows.append({"kind": kind, "does": what, "source": source, "reason": blocked,
+        rows.append({"kind": kind, "files_as": filed[kind], "does": what, "source": source,
+                     "reason": blocked, "blank": bool(scoreview_off and kind == shown_as),
                      "file": serving["path"] if serving else None,
                      "goes": what in (REPLACED, PROPOSED) and slots.goes(serving, table_id)})
-        if what != LEFT:
-            doing.append(kind)
+        if what != LEFT and filed[kind] not in doing:
+            doing.append(filed[kind])
+            if scoreview_off and kind == shown_as:
+                blank.append(filed[kind])
     replacing: dict[str, int] = {}
     for row in rows:
         if row["does"] == REPLACED and row["goes"]:
             replacing[str(row["source"])] = replacing.get(str(row["source"]), 0) + 1
+    _, own, forced = _split(doing, blank, plays)
     return {"game_id": game_id, "table_id": table_id,
             "name": str(game_repository.game_to_row(game).get("name")
                         or getattr(game, "game_dir_name", "") or ""),
-            "kinds": rows, "recording": doing, "recorder": recorder,
+            "kinds": rows, "recording": doing, "blank": blank, "plays": plays,
+            "recorder": recorder,
             "fell_back": chosen.recorder == settings.DRAWN and recorder != settings.DRAWN,
             "replacing": sum(replacing.values()), "replacing_by_source": replacing,
             "estimate_seconds": 0 if not doing
-            else _estimate_drawn(doing, chosen) if recorder == settings.DRAWN
-            else _estimate(doing, bool(report["at_once"]), chosen)}
+            else _estimate_drawn(own, forced, chosen) if recorder == settings.DRAWN
+            else _estimate(own, forced, bool(report["at_once"]), chosen)}
 
 
-def _launches(kinds: Sequence[str]) -> int:
-    """How many times the table is launched to record these: once for the kinds of its own
-    view, and once more for the Full Single Screen picture."""
-    return int(any(kind != session.FSS for kind in kinds)) + int(session.FSS in kinds)
+def _launches(target: Mapping[str, Any]) -> int:
+    """How many times the table is launched to record it: once for the kinds of its own
+    view, and once more for those of the Full Single Screen that need one."""
+    _, own, forced = _split(target["recording"], target["blank"], target["plays"])
+    return int(bool(own)) + int(bool(forced))
 
 
 def _counted(kind: str, rows: Sequence[Mapping[str, Any]],
@@ -312,12 +369,12 @@ def _plan(request: Request, report: Mapping[str, Any],
     return {"games": len(targets), "targets": targets, "kinds": each,
             "fell_back": sum(1 for target in targets if target["fell_back"]),
             "recording": [kind for kind in kinds
-                          if any(kind in target["recording"] for target in targets)],
+                          if any(row["kind"] == kind and row["does"] != LEFT for row in rows)],
             "fills": sum(1 for row in rows if row["does"] == FILLED
                          or (row["does"] == REPLACED and not row["goes"])),
             "asks": sum(1 for row in rows if row["does"] == PROPOSED),
             "replacing": sum(replacing.values()), "replacing_by_source": replacing,
-            "launches": sum(_launches(target["recording"]) for target in targets),
+            "launches": sum(_launches(target) for target in targets),
             "at_once": bool(report["at_once"]),
             "estimate_seconds": sum(target["estimate_seconds"] for target in targets)}
 
@@ -758,8 +815,8 @@ def _record(planned: Mapping[str, Any], request: Request, report: Mapping[str, A
     except launch.LaunchUnavailableError as exc:
         raise service_errors.UnavailableError(why(exc)) from exc
     key = _launch_key(game, planned["table_id"])
-    propose = frozenset(row["kind"] for row in planned["kinds"] if row["does"] == PROPOSED)
-    replace = frozenset(row["kind"] for row in planned["kinds"] if row["does"] == REPLACED)
+    propose = frozenset(row["files_as"] for row in planned["kinds"] if row["does"] == PROPOSED)
+    replace = frozenset(row["files_as"] for row in planned["kinds"] if row["does"] == REPLACED)
     if planned["recorder"] == settings.DRAWN:
         return _drawn(planned, report, chosen, game, key, propose, replace, kit, progress)
     device = reach(report, game, key)
@@ -772,7 +829,20 @@ def _record(planned: Mapping[str, Any], request: Request, report: Mapping[str, A
             found=device.found, at_once=at_once, codec=codec, work=WORK,
             config=device.config, kit=kit, placed=device.placed, halt=_halt).run()
 
-    return _launches_in_turn(planned, launched, at_once)
+    return _launches_in_turn(planned, launched, _blanked(planned, game, key, propose,
+                                                         replace, kit), at_once)
+
+
+def _blanked(planned: Mapping[str, Any], game: Any, key: str | None,
+             propose: frozenset[str], replace: frozenset[str],
+             kit: session.Kit | None) -> Callable[[Sequence[str], bool], session.Result]:
+    """Black pictures for the windows the table's app turns off, placed with no launch."""
+    def blanked(kinds: Sequence[str], at_once: bool) -> session.Result:
+        target = session.Target(planned["game_id"], game, planned["table_id"], key,
+                                tuple(kinds), propose=propose, replace=replace)
+        return session.blank(target, kit or session.Kit(), WORK, at_once)
+
+    return blanked
 
 
 def _drawn(planned: Mapping[str, Any], report: Mapping[str, Any], chosen: settings.Settings,
@@ -800,25 +870,30 @@ def _drawn(planned: Mapping[str, Any], report: Mapping[str, Any], chosen: settin
             target, chosen, hears=capture.draw_heard, sizes=sizes, work=WORK,
             config=config, kit=kit, halt=_halt, progress=progress).run()
 
-    return _launches_in_turn(planned, launched, True)
+    return _launches_in_turn(planned, launched, _blanked(planned, game, key, propose,
+                                                         replace, kit), True)
 
 
 def _launches_in_turn(planned: Mapping[str, Any],
                       launched: Callable[[Sequence[str], str, bool], session.Result],
+                      blanked: Callable[[Sequence[str], bool], session.Result],
                       at_once: bool) -> session.Result:
-    """The table's own view in one launch and, where asked, the Full Single Screen picture
-    in a second after it."""
-    own = [kind for kind in planned["recording"] if kind != session.FSS]
-    if session.FSS not in planned["recording"]:
-        return launched(own, "", at_once)
-    first = launched(own, "", at_once) if own else None
-    if first is None:
-        return launched((session.FSS,), VIEW_FSS, at_once)
-    if first.state in (session.STOPPED, session.CLOSED):
-        return first
-    if _halt.is_set():
-        return _joined(first, session.Result(session.STOPPED, at_once=first.at_once))
-    return _joined(first, launched((session.FSS,), VIEW_FSS, first.at_once))
+    """The black pictures first, then the table's own view in one launch and, where asked,
+    the Full Single Screen in a second after it."""
+    black, own, forced = _split(planned["recording"], planned["blank"], planned["plays"])
+    done: session.Result | None = None
+    for kinds, view in ((black, None), (own, ""), (forced, VIEW_FSS)):
+        if not kinds:
+            continue
+        if done is not None:
+            if done.state in (session.STOPPED, session.CLOSED):
+                return done
+            if _halt.is_set():
+                return _joined(done, session.Result(session.STOPPED, at_once=done.at_once))
+        here = done.at_once if done is not None else at_once
+        found = blanked(kinds, here) if view is None else launched(kinds, view, here)
+        done = found if done is None else _joined(done, found)
+    return done if done is not None else session.Result(session.SKIPPED, at_once=at_once)
 
 
 def _joined(first: session.Result, second: session.Result) -> session.Result:

@@ -13,7 +13,7 @@ from starlette.testclient import TestClient
 
 import httpapi
 from common import events, service_errors
-from common.apps.contract import VIEW_FSS
+from common.apps.contract import VIEW_CABINET, VIEW_FSS
 from common.capture import adapters, placing, run, session
 from common.capture.run import Request
 from common.games import asset_origin
@@ -60,6 +60,10 @@ class _Library(TempTree):
         patcher = patch("common.capture.run.get_ini_config", return_value=config())
         patcher.start()
         self.addCleanup(patcher.stop)
+        for name, answer in (("plays", VIEW_CABINET), ("off", {})):
+            patcher = patch(f"common.capture.placing.{name}", return_value=answer)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.report = report()
 
     def plan(self, **kwargs) -> dict:

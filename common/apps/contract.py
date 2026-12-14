@@ -460,6 +460,9 @@ class Capability(Protocol):
 # --- capture ----------------------------------------------------------------------
 
 VIEW_FSS = "fss"
+# The views an entry plays in, as `Capture.plays_in` names them.
+VIEW_CABINET = "cabinet"
+VIEW_DESKTOP = "desktop"
 
 
 @runtime_checkable
@@ -488,6 +491,11 @@ class Capture(Protocol):
 
     `dots` asks that the score view screen show the live DMD by itself, which an app
     that cannot do so leaves as it is.
+
+    Two reads are optional, and an app that has neither is taken to play every entry in
+    `VIEW_CABINET` with every window on. `plays_in` answers the view the app plays this
+    entry in: `VIEW_CABINET`, `VIEW_DESKTOP` or `VIEW_FSS`. `off` answers the windows the
+    app turns off for the entry, which it shows nowhere.
     """
 
     def command(self, entry: Entry, settings: Mapping[str, Any], *, sound: bool,

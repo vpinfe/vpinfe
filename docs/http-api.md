@@ -1293,10 +1293,13 @@ order named, and answers `202` with the job (`Location` is where to watch it).
   The score view records as the one kind Save As names, and the others are not recordable,
   nor any of them where Score View Shows is Nothing. Left out, it is the kinds the device's
   What to Record ticks, `capture.playfield`, `backglass`, `scoreview`, `topper` (each
-  `both`, `image`, `video` or `none`) and `playfield_fss` (`image` or `none`), that this
+  `both`, `image`, `video` or `none`) and `playfield_fss` (the same four), that this
   device can record, with `audio` where `sound` - or where that is left out too, the Sound
   setting - says so. Every screen is `both` and Full Single Screen `none` until someone
-  changes them.
+  changes them. The Playfield's image and video are filed as the view the table plays in:
+  `playfield` in Cabinet, `playfield_desktop` in Desktop and `playfield_fss` in Full
+  Single Screen. A table whose score view is off gets a black image of the kind Save As
+  names, and no score view video.
 - `existing` is what happens to a slot that already has a file: `fill` (the default)
   records only what nothing serves; `replace_downloaded` also replaces a catalog's files;
   `replace_all` replaces whatever is there; `choose` records it and keeps the recording as
@@ -1325,7 +1328,9 @@ The plan has an entry in `targets` for each game or table: per kind what it `doe
 a recording is placed, and a `reason` where this device cannot record the kind - on a
 device that records nothing, the report's own reason for every kind named, and
 `capture.screen.not_shown_last` for a window the table's last recording found the app did
-not show (see below); then its `recording`, `replacing` (the files it deletes),
+not show (see below); `files_as` for the kind the recording is filed as and `blank` where it
+is a black picture; then its `recording` (the kinds as they are filed, `blank` naming the
+black ones), `plays` (the view the table plays in: `cabinet`, `desktop` or `fss`), `replacing` (the files it deletes),
 `replacing_by_source` and `estimate_seconds`. Over all of them it answers `games`, `kinds`
 as each kind's `reason` (the report's, or the targets' own where none of them can record
 it) and how many of the slots that can be recorded are `missing` a file and `have` one,

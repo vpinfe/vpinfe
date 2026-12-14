@@ -224,6 +224,7 @@
   "capture.unsupported.no_session": "Ñö đèšķţöþ šèššîöñ ţö řèçöřđ",
   "capture.unsupported.no_way": "Ţĥîš đèšķţöþ ĝîṽèš ṼÞîñƑÈ ñö ŵàý ţö řèçöřđ îţš šçřèèñš",
   "capture.view.no_fss": "Ţĥîš ţàƀŀè ĥàš ñö Ƒûŀŀ Šîñĝŀè Šçřèèñ ṽîèŵ",
+  "capture.view.same_as_playfield": "Řèçöřđèđ àš ţĥè Þŀàýƒîèŀđ, ŵĥîçĥ ţĥîš ţàƀŀè þŀàýš îñ Ƒûŀŀ Šîñĝŀè Šçřèèñ",
   "config.backups.folder.description": "Ŵĥèřè ṼÞîñƑÈ ķèèþš îţš ƀàçķûþš, îñçŀûđîñĝ ţĥè öñèš Ɓàçķ Ûþ Ñöŵ ɱàķèš. Çĥàñĝîñĝ îţ àšķš ŵĥèţĥèř ţö ɱöṽè ţĥè ƀàçķûþš àŀřèàđý ɱàđè.",
   "config.backups.folder.label": "Ɓàçķûþš Ƒöŀđèř",
   "config.behavior.attract_audio.label": "Þŀàý Ĝàɱè Šöûñđ",
@@ -8141,5 +8142,7 @@
   "config.capture.topper.choice.video": "Ṽîđèö Öñŀý",
   "config.capture.topper.choice.none": "Ñöţĥîñĝ",
   "config.capture.playfield_fss.choice.none": "Ñöţĥîñĝ",
-  "config.capture.playfield_fss.choice.image": "Îɱàĝè"
+  "config.capture.playfield_fss.choice.image": "Îɱàĝè Öñŀý",
+  "config.capture.playfield_fss.choice.video": "Ṽîđèö Öñŀý",
+  "config.capture.playfield_fss.choice.both": "Îɱàĝè àñđ Ṽîđèö"
 }

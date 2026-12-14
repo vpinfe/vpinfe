@@ -11,7 +11,7 @@ import json
 import os
 import re
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,8 @@ from common.apps.contract import (
     DRAW_DONE,
     DRAW_FAILED,
     DRAW_PROGRESS,
+    VIEW_CABINET,
+    VIEW_DESKTOP,
     VIEW_FSS,
     DrawEvent,
     Drawing,
@@ -65,6 +67,11 @@ DISPLAYS = {"playfield": ("Player.PlayfieldDisplay", ""),
             "topper": ("Topper.TopperDisplay", "Topper.TopperOutput")}
 # Output Mode 1, a window of its own. Unset and 0 are Disabled; 2 is inside the playfield.
 FLOATING = "1"
+DISABLED = ("", "0")
+# Player.BGSet: 1 plays the cabinet view and 2 the desktop view; 0, and a file that does not
+# say, the view the table is built for.
+BGSET = "Player.BGSet"
+CABINET_VIEW, DESKTOP_VIEW = "1", "2"
 TITLES = {"Visual Pinball Player": "playfield", "Visual Pinball Backglass": "backglass",
           "Visual Pinball Score View": "scoreview", "Visual Pinball Topper": "topper"}
 
@@ -235,7 +242,9 @@ class VPXCapture:
     def views(self, entry: Entry, settings: Mapping[str, Any]) -> frozenset[str]:
         return frozenset({VIEW_FSS}) if entry.table and fss_enabled(entry.table) else frozenset()
 
-    def outputs(self, entry: Entry, settings: Mapping[str, Any]) -> dict[str, str]:
+    def _layered(self, entry: Entry, settings: Mapping[str, Any]) -> Callable[[str], str]:
+        """The value of a setting for this table: its own file's where it may set it, else
+        the Settings File's."""
         app = read_file(settings_file(settings))
         table = read_file(table_layer(entry.table, profile_of(settings)))
 
@@ -243,6 +252,10 @@ class VPXCapture:
             said = table.value(key) if read_at_table(key) else None
             return (app.value(key) or "" if said is None else said).strip()
 
+        return value
+
+    def outputs(self, entry: Entry, settings: Mapping[str, Any]) -> dict[str, str]:
+        value = self._layered(entry, settings)
         found: dict[str, str] = {}
         for window, (display, mode) in DISPLAYS.items():
             if mode and value(mode) != FLOATING:
@@ -250,6 +263,19 @@ class VPXCapture:
             elif name := connector(value(display)):
                 found[window] = name
         return found
+
+    def off(self, entry: Entry, settings: Mapping[str, Any]) -> frozenset[str]:
+        value = self._layered(entry, settings)
+        return frozenset(window for window, (_, mode) in DISPLAYS.items()
+                         if mode and value(mode) in DISABLED)
+
+    def plays_in(self, entry: Entry, settings: Mapping[str, Any]) -> str:
+        said = self._layered(entry, settings)(BGSET)
+        if said == CABINET_VIEW:
+            return VIEW_CABINET
+        if said == DESKTOP_VIEW:
+            return VIEW_DESKTOP
+        return VIEW_FSS if entry.table and fss_enabled(entry.table) else VIEW_DESKTOP
 
     def window(self, app_id: str, title: str) -> str:
         return TITLES.get(str(title or "").strip(), "")

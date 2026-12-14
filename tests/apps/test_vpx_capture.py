@@ -10,7 +10,7 @@ from unittest.mock import patch
 from apps.vpx import ini as vini
 from apps.vpx.capture import VPXCapture, connector
 from apps.vpx.config import VPXConfig
-from common.apps.contract import VIEW_FSS, Entry, Program
+from common.apps.contract import VIEW_CABINET, VIEW_DESKTOP, VIEW_FSS, Entry, Program
 
 SETTINGS = """[Player]
 ; Synchronization:  [Default: 3, 0='No Sync', 1='Vertical Sync', 3='Frame Pacing']:
@@ -289,6 +289,27 @@ class OutputTests(unittest.TestCase):
         plain = self._outputs(SHOWN_ON_THREE)
 
         self.assertEqual((said["backglass"], plain["backglass"]), ("", "HDMI-A-1"))
+
+    def test_a_window_the_tables_file_turns_off_is_off_and_one_it_leaves_alone_is_not(self) -> None:
+        self.settings_file.write_text(SHOWN_ON_THREE, encoding="utf-8")
+        (self.game / "Example.ini").write_text("[ScoreView]\nScoreViewOutput = 0\n",
+                                               encoding="utf-8")
+
+        off = VPXCapture().off(Entry(table=str(self.table)),
+                               {"ini_path": str(self.settings_file)})
+
+        self.assertEqual(off, frozenset({"scoreview", "topper"}))
+
+    def test_the_view_a_table_plays_in_is_the_one_vpx_is_told_to_open(self) -> None:
+        for said, built_for_fss, expected in (
+                ("1", True, VIEW_CABINET), ("2", True, VIEW_DESKTOP), ("0", True, VIEW_FSS),
+                ("", True, VIEW_FSS), ("0", False, VIEW_DESKTOP), ("", False, VIEW_DESKTOP)):
+            with self.subTest(said=said, fss=built_for_fss), \
+                    patch("apps.vpx.capture.fss_enabled", return_value=built_for_fss):
+                self.settings_file.write_text(f"[Player]\nBGSet = {said}\n", encoding="utf-8")
+                self.assertEqual(
+                    VPXCapture().plays_in(Entry(table=str(self.table)),
+                                          {"ini_path": str(self.settings_file)}), expected)
 
     def test_each_window_is_known_by_the_title_vpx_gives_it(self) -> None:
         capture = VPXCapture()

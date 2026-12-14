@@ -484,15 +484,14 @@ class Recorder:
 def kinds_editor(option: dict, value: Any, save: Callable[[Any], Any], *,
                  writable: bool = True, **_: Any) -> Callable[[], None]:
     """A window's Image and Video, ticked each on its own: the choice it saves is Both,
-    Image, Video or None. The Full Single Screen has an Image only."""
-    image_only = option["key"] == FSS
+    Image, Video or None."""
     kept = str(value or option.get("default") or capture_settings.NONE)
     held = {"image": kept in (capture_settings.BOTH, capture_settings.IMAGE),
             "video": kept in (capture_settings.BOTH, capture_settings.VIDEO)}
 
     def draw() -> None:
         with ui.row().classes("items-center gap-4 no-wrap"):
-            for family in ("image",) if image_only else ("image", "video"):
+            for family in ("image", "video"):
                 async def ticked(event: Any, family: str = family) -> None:
                     held[family] = bool(event.value)
                     await save(chosen(held))

@@ -27,6 +27,7 @@
 - **Manager** - Every table has its own rating and tags, whether its game has one table or several, and adding or removing a table moves nothing. A table you have not rated shows the game's rating, and the game's tags show beside the table's own.
 - **Manager** - A PUP pack or music added as a folder keeps its folder, so it plays.
 - **Manager** - New score view pictures and videos are named (ScoreView), as Visual Pinball's own frontend names that screen. Files named (DMD) still show.
+- **Manager** - Record Media files the playfield by the view Visual Pinball plays the table in (Cabinet, Desktop or Full Single Screen), can record the Full Single Screen video as well as its picture, and saves a black picture as the score view of a table whose score view is switched off.
 - **Manager** - Rebuilding metadata skips a table whose .info can't be saved, carries on, and lists it at the end. (#142)
 - **Manager** - Send with Settings gives a mobile device on Visual Pinball 10.9 or later its settings files as they are, and its Profile Name picks the one it reads; older devices still get the mobile copy in place of theirs. The device's page shows its Visual Pinball version and Profile Name. (#144)
 - **Extensions** - Library Importer 1.1.0 imports the DMD, music and PUP folders a table's script names. (#134)
