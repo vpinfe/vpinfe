@@ -140,6 +140,7 @@ class VPXControls:
         qualified = f"{bindings.SECTION}.{bindings.PREFIX}{name}"
         held = bindings.parse(written, bindings.default_of(qualified))
         for chord in held.keys:
-            if len(chord) == 1:
+            # An Open Pinball Device's button is no key to send.
+            if len(chord) == 1 and not bindings.is_opd(chord[0]):
                 return chord[0], ""
         return "", NOT_A_KEY if held.keys or held.kept else UNMAPPED

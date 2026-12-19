@@ -1287,6 +1287,17 @@ Controller defaults are written against the standard layout, as `pad:standard/bu
 and apply only to a controller the browser reports as `mapping: "standard"`. A binding
 written `pad:<index>/button:<n>` applies to any pad, which is what a pinball encoder is.
 
+An Open Pinball Device, such as a Pinscape Pico, is read by VPinFE itself, so it works with
+its keyboard and gamepad interfaces off. Its pinball buttons are bound by what they are for,
+`opd:left_flipper`, `opd:start`, `opd:exit` and so on, and its generic buttons as
+`opd:button:<n>`, 1 to 32. Out of the box the flippers are `previous` and `next`, the
+MagnaSaves page, Start and Launch Ball are `select`, Exit is `back` tapped and `exit` held,
+Fire is `menu` and Extra Ball is `collection_menu`. A theme sees only the action, as for a
+key. The board is read through the hidapi the DOF bundle carries, on Linux, a Mac and Windows.
+It is let go before a table launches, as DOF is, so a board button does nothing in VPinFE
+during play, and is read again once the table exits. On Linux the user running VPinFE has to
+be able to read the board's `/dev/hidraw*` node.
+
 #### The hold ring
 
 While a held input is kept down core draws a ring in the middle of the window that fills over

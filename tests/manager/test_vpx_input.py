@@ -16,7 +16,7 @@ from apps.vpx import areas, bindings, controllers
 from apps.vpx.config import VPXConfig
 from common.apps.contract import SCOPE_LAUNCHER
 from common.i18n import t
-from manager.settings import vpx_input
+from manager.settings import opd_host, vpx_input
 from manager.workbench import all_settings
 from tests.support.clicks import press
 
@@ -123,6 +123,20 @@ class ThePage(_PageCase):
     def test_a_key_the_program_has_no_number_for_is_refused(self) -> None:
         self.assertEqual(self.page.refuse("key:IntlRo"),
                          t("manager.vpx_input.unknown_key"))
+
+    def test_an_open_pinball_device_s_button_is_mapped_with_or_without_joysticks(self) -> None:
+        self.assertEqual(self.page.refuse("opd:left_flipper"), "")
+        self.assertEqual(self.page.refuse("chord(key:KeyA+opd:button:2)"), "")
+        self.assertEqual(vpx_input._token(("opd:start",)), "opd:start")
+
+    async def test_an_open_pinball_device_s_button_is_written_as_the_program_numbers_it(
+            self) -> None:
+        await press(self.page.put, {"RightFlipper": ["key:ShiftRight", "opd:right_flipper"]})
+
+        self.assertEqual(self.library.calls,
+                         [{"Input.Mapping.RightFlipper": "Key;229 | OpenPinDev;10"}])
+        self.assertEqual(self.page.bound()["RightFlipper"], ["key:ShiftRight",
+                                                             "opd:right_flipper"])
 
     async def test_a_new_key_is_one_line_and_the_controller_button_stays(self) -> None:
         kept = await press(self.page.put, {"LeftFlipper": ["key:KeyA"]})
@@ -373,6 +387,28 @@ class TheTableTheyAreDrawnIn(_PageCase):
         self.tap = _Tap()
         self.listen = self.enterContext(patch.object(
             controllers, "listen", return_value=(self.tap, "")))
+        # Where VPinFE reads no Open Pinball Device, as on a Mac. Beside one, below.
+        self.opd = self.enterContext(patch.object(opd_host, "here", return_value=None))
+
+    async def test_an_open_pinball_device_is_heard_beside_the_programs_controllers(self) -> None:
+        board = opd_host.OpdHost(listen=lambda _heard: 1, unlisten=lambda _handle: None)
+        self.opd.return_value = board
+
+        await self.page._show(self.holder, True)
+
+        host = self.table.call_args.kwargs["host"]
+        self.assertIsInstance(host, opd_host.Joined)
+        self.assertEqual(host.hosts, (self.page.pads, board))
+        self.assertTrue(host.reads_pads)
+
+    async def test_an_open_pinball_device_is_heard_on_the_keys_only_page(self) -> None:
+        board = opd_host.OpdHost(listen=lambda _heard: 1, unlisten=lambda _handle: None)
+        self.opd.return_value = board
+        self.listen.return_value = (None, "no SDL library")
+
+        await self.page._show(self.holder, True)
+
+        self.assertIs(self.table.call_args.kwargs["host"], board)
 
     async def test_a_program_that_can_be_heard_gets_a_table_with_its_controllers(self) -> None:
         await self.page._show(self.holder, True)

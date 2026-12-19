@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+import unittest.mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -185,7 +186,9 @@ class ControllerTests(unittest.TestCase):
 
     def test_a_part_that_is_not_a_joystick_is_not_a_member(self) -> None:
         self.assertEqual(bindings.controller_member("Mouse;1"), "")
+        # An Open Pinball Device's is a member of its own, read with or without joysticks.
         self.assertEqual(bindings.controller_member("OpenPinDev;3"), "")
+        self.assertEqual(bindings.opd_member("OpenPinDev;3"), "opd:coin_1")
 
     def test_the_default_is_written_blank_with_a_controller_in_the_value(self) -> None:
         held = bindings.parse(f"Key;225 | {PAD};4", "Key;225", controllers=True)
@@ -194,6 +197,54 @@ class ControllerTests(unittest.TestCase):
             bindings.value_of([("ShiftLeft",)], f"Key;225 | {PAD};4", "Key;225",
                               controllers=True), "")
         self.assertEqual(held.kept, ())
+
+
+class OpenPinballDeviceTests(unittest.TestCase):
+    """`OpenPinDev;<n>`: n is a pinball button's bit, or 0x0100 | N for generic button N."""
+
+    def test_a_pinball_button_is_read_by_what_it_is_for(self) -> None:
+        self.assertEqual(bindings.opd_member("OpenPinDev;0"), "opd:start")
+        self.assertEqual(bindings.opd_member("OpenPinDev;9"), "opd:left_flipper")
+        self.assertEqual(bindings.opd_member(" OpenPinDev;26 "), "opd:volume_down")
+
+    def test_a_generic_button_is_read_by_its_number(self) -> None:
+        self.assertEqual(bindings.opd_member(f"OpenPinDev;{0x0100 | 1}"), "opd:button:1")
+        self.assertEqual(bindings.opd_member(f"OpenPinDev;{0x0100 | 32}"), "opd:button:32")
+
+    def test_an_element_that_is_no_button_is_not_a_member(self) -> None:
+        for part in ("OpenPinDev;27", "OpenPinDev;256", f"OpenPinDev;{0x0100 | 33}",
+                     "OpenPinDev;512", "OpenPinDev;x", "Key;30"):
+            self.assertEqual(bindings.opd_member(part), "", part)
+
+    def test_it_is_read_beside_the_keys_and_written_back_as_it_was(self) -> None:
+        value = "Key;225 | OpenPinDev;9 | OpenPinDev;258"
+        held = bindings.parse(value, "Key;225")
+
+        self.assertEqual(held.keys, (("ShiftLeft",), ("opd:left_flipper",), ("opd:button:2",)))
+        self.assertEqual(held.kept, ())
+        self.assertTrue(bindings.writable(("opd:left_flipper",)))
+        self.assertEqual(bindings.value_of(list(held.keys), value, "Key;225"), value)
+
+    def test_one_mapped_in_place_of_a_key_is_written_as_the_program_numbers_it(self) -> None:
+        self.assertEqual(bindings.value_of([("opd:start",), ("opd:button:5",)], "Key;30",
+                                           "Key;30"),
+                         f"OpenPinDev;0 | OpenPinDev;{0x0100 | 5}")
+
+    def test_its_names_are_the_ones_vpinfe_binds_by(self) -> None:
+        from common.config import input_registry
+
+        self.assertEqual(bindings.OPD_BUTTONS, input_registry.OPD_BUTTONS)
+        self.assertEqual(bindings.OPD_PREFIX, input_registry.OPD_PREFIX)
+
+    def test_a_remote_is_never_handed_one_as_a_key(self) -> None:
+        from apps.vpx import controls
+
+        with TemporaryDirectory() as tmp:
+            ini = Path(tmp) / "VPinballX.ini"
+            ini.write_text("[Input]\nMapping.LeftFlipper = OpenPinDev;9\n", encoding="utf-8")
+            settings = {"settings_file": str(ini)}
+            with unittest.mock.patch.object(controls, "settings_file", return_value=ini):
+                self.assertEqual(controls.VPXControls().key("left_flipper", settings), "")
 
 
 class DeviceRecordTests(unittest.TestCase):

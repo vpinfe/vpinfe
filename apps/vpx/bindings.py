@@ -6,6 +6,11 @@ together, each part `<device>;<id>`. Keys are read and written as sets of
 written too where the caller asks for it, as a member named `vpx:<device>;<id>`; without
 that, and for any other device, an alternative that is not keys is kept as it stands.
 
+An Open Pinball Device's button, `OpenPinDev;<n>`, is read and written always, as the
+member VPinFE binds it by: `opd:<function>` for pinball button n (0 to 26), and
+`opd:button:<N>` for generic button N, whose n is 0x0100 | N. VPinFE reads the board
+itself, so nothing about it depends on the program's own library loading.
+
 Blank means the program's default, so a value that says the default is written blank, and
 nothing can be written for an action that has a default and no key.
 """
@@ -27,6 +32,21 @@ _CONTROLLER_PART = re.compile(
     r"(SDLJoy_[0-9A-Fa-f]+_\d+);(\d+)(?:;([ox]);(-?\d+(?:\.\d+)?))?")
 CONTROLLER_PREFIX = "vpx:"
 JOYSTICK = 2
+_OPD_PART = re.compile(r"OpenPinDev;(\d+)")
+_OPD_DEVICE = "OpenPinDev"
+_OPD_GENERIC = 0x0100
+_OPD_GENERIC_COUNT = 32
+OPD_PREFIX = "opd:"
+_OPD_GENERIC_NAME = "button:"
+# The program's numbers for an Open Pinball Device's pinball buttons are their bits in its
+# report, so a name's place here is its number. VPinFE binds them by the same names.
+OPD_BUTTONS = (
+    "start", "exit", "extra_ball", "coin_1", "coin_2", "coin_3", "coin_4", "launch",
+    "fire", "left_flipper", "right_flipper", "left_flipper_2", "right_flipper_2",
+    "left_magna", "right_magna", "tilt", "slam_tilt", "coin_door", "service_cancel",
+    "service_down", "service_up", "service_enter", "left_nudge", "forward_nudge",
+    "right_nudge", "volume_up", "volume_down",
+)
 
 FLIPPERS = "flippers"
 PLAY = "play"
@@ -156,6 +176,42 @@ def controller_member(part: str) -> str:
     return controller_of(device, int(element), float(threshold or 0), side == "x")
 
 
+def opd_member(part: str) -> str:
+    """The member an `OpenPinDev;<n>` part names, or "" for any other part, and for an
+    element that is not one of its buttons."""
+    found = _OPD_PART.fullmatch(part.strip())
+    if not found:
+        return ""
+    element = int(found[1])
+    if element & _OPD_GENERIC:
+        number = element & ~_OPD_GENERIC
+        return (f"{OPD_PREFIX}{_OPD_GENERIC_NAME}{number}"
+                if 1 <= number <= _OPD_GENERIC_COUNT else "")
+    return f"{OPD_PREFIX}{OPD_BUTTONS[element]}" if element < len(OPD_BUTTONS) else ""
+
+
+def _opd_element(member: str) -> int | None:
+    """The program's number for an `opd:` member, or None for anything else."""
+    if not member.startswith(OPD_PREFIX):
+        return None
+    name = member[len(OPD_PREFIX):]
+    if name in OPD_BUTTONS:
+        return OPD_BUTTONS.index(name)
+    number = name[len(_OPD_GENERIC_NAME):] if name.startswith(_OPD_GENERIC_NAME) else ""
+    if number.isdigit() and 1 <= int(number) <= _OPD_GENERIC_COUNT:
+        return _OPD_GENERIC | int(number)
+    return None
+
+
+def is_opd(member: str) -> bool:
+    """Whether a member is an Open Pinball Device's button."""
+    return _opd_element(member) is not None
+
+
+def _opd_term(member: str) -> str:
+    return f"{_OPD_DEVICE};{_opd_element(member)}"
+
+
 def controller_part(member: str) -> tuple[str, int, float, bool]:
     """A controller member as its device, element number, threshold and whether the press
     is below the threshold rather than above it."""
@@ -191,6 +247,8 @@ def _chord(alternative: str, controllers: bool = False) -> Chord:
     for part in alternative.split("&"):
         found = _KEY_PART.fullmatch(part.strip())
         member = keys.code_of(int(found[1])) if found else ""
+        if not member:
+            member = opd_member(part)
         if not member and controllers:
             member = controller_member(part)
         if not member:
@@ -212,6 +270,8 @@ def parse(value: str, default: str = "", *, controllers: bool = False) -> Held:
 
 
 def _numbered(member: str) -> bool:
+    if is_opd(member):
+        return True
     if not is_controller(member):
         return member in _SCANCODES
     try:
@@ -228,6 +288,7 @@ def writable(chord: Chord) -> bool:
 
 def _term(chord: Chord) -> str:
     return _TOGETHER.join(_controller_term(member) if is_controller(member)
+                          else _opd_term(member) if is_opd(member)
                           else _key(_SCANCODES[member]) for member in chord)
 
 

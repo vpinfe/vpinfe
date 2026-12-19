@@ -82,7 +82,8 @@ logger =logging.getLogger("vpinfe.frontend.api")
 
 # A button or key in the form a Manager stores: `pad:standard/button:4`, `pad:2/button:0`,
 # `key:KeyN`.
-_INPUT_TOKEN = re.compile(r"pad:(?:standard|\d{1,3})/button:\d{1,3}|key:[A-Za-z0-9]{1,32}")
+_INPUT_TOKEN = re.compile(r"pad:(?:standard|\d{1,3})/button:\d{1,3}|key:[A-Za-z0-9]{1,32}"
+                          r"|opd:(?:[a-z0-9_]{1,24}|button:\d{1,2})")
 
 _FILTER_OPTION_KEYS = {
     "letters": "letters",

@@ -12,7 +12,7 @@ from typing import Any
 from common.config import input_registry, setting_groups
 from common.i18n import t
 from manager.kit import panel
-from manager.settings import pad_host
+from manager.settings import opd_host, pad_host
 from manager.settings.binding_table import Findings, Row, Table, opened_elsewhere, selectors
 
 KEY = "hardware.input"
@@ -60,7 +60,7 @@ def rows(schema: Sequence[dict], values: Mapping[str, Any], write: Write, *,
               findings_for=findings_for,
               source=t("manager.binding_table.vpinfe_defaults"),
               pads_when_heard=pads_when_heard, how_open=keep_intro_open or not mapped,
-              host=None if opened_elsewhere() else pad_host.here())
+              host=None if opened_elsewhere() else opd_host.joined(pad_host.here()))
 
     return [*([] if writable else [panel.intro(t("manager.settings.not_writable"))]),
             (panel.FULL, draw)]

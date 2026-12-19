@@ -6,7 +6,8 @@ none, and a press another row has offered as both. It writes this launcher's ini
 Where the program's own SDL library loads, its joysticks are heard through that library and
 mapped like keys, and the program's record of each joystick is written with them. Where it
 does not, the page is keys only and a controller button the file holds is shown and never
-touched.
+touched. An Open Pinball Device's buttons are mapped either way: VPinFE hears the board
+itself (`manager/settings/opd_host.py`).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from common.failures import why
 from common.i18n import t
 from manager.kit import panel
 from manager.kit.on_page import on_page
+from manager.settings import opd_host
 from manager.settings.binding_table import Kept, Row, Table, Words
 
 logger = logging.getLogger(__name__)
@@ -49,8 +51,8 @@ def applies(group: Any) -> bool:
 
 
 def _token(chord: bindings.Chord) -> str:
-    tokens = [one if bindings.is_controller(one) else f"{input_registry.KEY_PREFIX}{one}"
-              for one in chord]
+    tokens = [one if bindings.is_controller(one) or bindings.is_opd(one)
+              else f"{input_registry.KEY_PREFIX}{one}" for one in chord]
     if len(tokens) == 1:
         return tokens[0]
     return f"{input_registry.CHORD_PREFIX}{'+'.join(tokens)})"
@@ -64,6 +66,8 @@ def _chord(token: str, with_pads: bool = False) -> bindings.Chord:
     for one in members:
         if one.startswith(input_registry.KEY_PREFIX):
             out.append(one[len(input_registry.KEY_PREFIX):])
+        elif bindings.is_opd(one):
+            out.append(one)
         elif with_pads and bindings.is_controller(one):
             out.append(one)
         else:
@@ -179,10 +183,11 @@ class Page:
 
     def refuse(self, token: str) -> str:
         """Why a press cannot be mapped here, or "" where it can."""
+        if bindings.writable(_chord(token, self.v2)):
+            return ""
         if input_registry.is_pad(token):
             return t("manager.vpx_input.controllers_note")
-        return "" if bindings.writable(_chord(token, self.v2)) \
-            else t("manager.vpx_input.unknown_key")
+        return t("manager.vpx_input.unknown_key")
 
     @on_page
     async def put(self, changes: dict[str, list[str]]) -> bool:
@@ -251,7 +256,7 @@ class Page:
         Table(rows, bound, write=self.put, source=t("manager.vpx_input.defaults"),
               shares=True, refuses=self.refuse, how_open=(not mapped) if how else None,
               words=_PAD_WORDS if self.v2 else _WORDS if how else Words(),
-              host=self.pads if self.v2 else None)
+              host=opd_host.joined(self.pads if self.v2 else None))
 
 
 def entries(context: dict[str, Any], group: Any,

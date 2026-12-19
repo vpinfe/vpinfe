@@ -62,7 +62,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "settings": ("settings", "sections", "attract", "binding_editor", "binding_table",
                  "chrome_options", "commands", "displays", "dmd_panel", "dof", "folders",
                  "input_page", "library_folders", "input_relay", "linked", "loading_screen",
-                 "pad_host", "placement_panel", "presets",
+                 "opd_host", "pad_host", "placement_panel", "presets",
                  "recording", "screens",
                  "screens_picture", "shelves", "vpx_displays", "vpx_find", "vpx_input", "waiting"),
     "frontend": ("themes", "theme_card", "theme_sources", "launchers", "players",

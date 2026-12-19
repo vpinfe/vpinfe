@@ -43,15 +43,17 @@ class TestConfigStore(unittest.TestCase):
             self.assertTrue(config.config.has_section("input"))
             self.assertEqual(config.config.get("input", "previous"),
                              "key:ArrowLeft,key:ShiftLeft,"
-                             "pad:standard/button:14,pad:standard/button:6")
+                             "pad:standard/button:14,pad:standard/button:6,"
+                             "opd:left_flipper")
             self.assertEqual(config.config.get("input", "page_previous"),
                              "key:PageUp,key:ArrowUp,"
-                             "pad:standard/button:12,pad:standard/button:4")
+                             "pad:standard/button:12,pad:standard/button:4,"
+                             "opd:left_magna")
             self.assertEqual(config.config.get("input", "back"),
-                             "key:Escape,key:KeyB,pad:standard/button:1")
+                             "key:Escape,key:KeyB,pad:standard/button:1,opd:exit")
             self.assertEqual(config.config.get("input", "exit"),
                              "key:Escape@hold:1500,key:KeyQ,"
-                             "pad:standard/button:1@hold:1500")
+                             "pad:standard/button:1@hold:1500,opd:exit@hold:1500")
             self.assertEqual(config.config.get("input", "tutorial"), "key:KeyT")
 
     def test_adds_mainmenu_hide_quit_button_setting_default(self) -> None:

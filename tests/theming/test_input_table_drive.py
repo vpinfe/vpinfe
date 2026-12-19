@@ -437,9 +437,10 @@ class InputTableDrive(unittest.TestCase):
     def test_every_row_reads_what_it_ships_with(self) -> None:
         shipped = self.seen["shipped"]
         self.assertEqual(shipped["Previous"], ["Left Arrow", "Left Shift", "D-pad Left",
-                                               "Left Trigger"])
-        self.assertEqual(shipped["Back"], ["Esc", "B", "Button 1"])
-        self.assertEqual(shipped["Quit"], ["Esc, held 1.5s", "Q", "Button 1, held 1.5s"])
+                                               "Left Trigger", "Left Flipper"])
+        self.assertEqual(shipped["Back"], ["Esc", "B", "Button 1", "Exit"])
+        self.assertEqual(shipped["Quit"], ["Esc, held 1.5s", "Q", "Button 1, held 1.5s",
+                                           "Exit, held 1.5s"])
         self.assertEqual(shipped["Take Picture"], ["Nothing mapped"])
 
     def test_no_word_of_a_controller_is_the_layout_s_name(self) -> None:
@@ -498,7 +499,7 @@ class InputTableDrive(unittest.TestCase):
     def test_stopping_without_a_press_changes_nothing(self) -> None:
         self.assertEqual(self.seen["away_heading"]["stored"],
                          ["key:ArrowRight", "key:ShiftRight", "pad:standard/button:15",
-                          "pad:standard/button:7"])
+                          "pad:standard/button:7", "opd:right_flipper"])
 
     def test_a_click_on_another_row_moves_the_listening_to_it(self) -> None:
         self.assertEqual(self.seen["to_another_row"]["listening"], ["Menu"])

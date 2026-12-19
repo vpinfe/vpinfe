@@ -32,6 +32,7 @@ from frontend import (
     input_capture,
     input_events,
     library_resolver,
+    opd_input,
     play_events,
     preview,
     showing,
@@ -133,6 +134,7 @@ def create_api_instances(iniconfig: ConfigStore,
     input_capture.register(ws_bridge)
     key_reader.register()
     pad_reader.register()
+    opd_input.register(ws_bridge)
     metrics.register()
     freeze.register()
     showing.register(ws_bridge, shared_library)
