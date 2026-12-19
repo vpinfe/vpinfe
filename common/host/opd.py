@@ -19,6 +19,7 @@ Nothing here opens a device: that is `opd_reader`.
 from __future__ import annotations
 
 import struct
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from common.config import input_registry
@@ -62,7 +63,7 @@ class Report:
     plunger_speed: int = 0
 
 
-def _items(descriptor: bytes):
+def _items(descriptor: bytes) -> Iterator[tuple[int, int, int, int]]:
     """Each short item as (type, tag, value, size); a long item is stepped over."""
     at = 0
     while at < len(descriptor):
@@ -138,13 +139,17 @@ def layout(descriptor: bytes) -> Layout | None:
     return Layout(found[0], found[1], numbered)
 
 
+_FIRST_REPORT = Layout(1, 0)
+
+
 def is_opd(descriptor: bytes) -> bool:
     return layout(descriptor) is not None
 
 
-def parse(data: bytes, where: Layout = Layout(1, 0)) -> Report | None:
+def parse(data: bytes, where: Layout | None = None) -> Report | None:
     """The report in `data` as a device hands it over, its report id first where it numbers
-    them. None for a report that is not the struct's."""
+    them. None for a report that is not the struct's. With no layout, report id 1."""
+    where = where or _FIRST_REPORT
     data = bytes(data)
     if where.numbered:
         if not data or data[0] != where.report_id:

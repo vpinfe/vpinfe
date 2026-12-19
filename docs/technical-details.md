@@ -716,6 +716,24 @@ These are shared by every mobile device, under the **Sending** heading on a mobi
 
 A game can be packed into a `.vpxz` archive (a zip) through the API, `GET /api/v1/games/{id}/archive`, which carries the same files a send does. The Manager has no button for it.
 
+## Open Pinball Device
+
+VPinFE reads an Open Pinball Device board, such as a Pinscape Pico, itself, so the board's keyboard and gamepad interfaces can stay off. It reads it through the hidapi library that comes with DOF (`libhidapi-hidraw.so` on Linux, `libhidapi.dylib` on a Mac, `hidapi64.dll` on Windows), the same way on all three. Running from source, the DOF bundle has to be in `third_party/dof`, or in the folder `VPINFE_DOF_DIR` names; without it the board is not read, and the log says so once.
+
+Like DOF, the board is let go before a table launches and taken back once it exits, so Visual Pinball can talk to it while the table plays. A board button does nothing in VPinFE during play; map what it does there in Visual Pinball's own Input settings.
+
+### Permissions
+
+- **Linux**: the user running VPinFE has to be able to read the board's `/dev/hidraw*` node. VPinOS sets this up. Elsewhere, VPinFE logs the rule to add once, with the board's ids filled in. For a Pinscape Pico it is this line in `/etc/udev/rules.d/70-opd.rules`:
+
+  ```
+  SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="eaeb", TAG+="uaccess"
+  ```
+
+  The file's number has to be below 73: `73-seat-late.rules` is what turns the `uaccess` tag into access for the logged-in user, so a rule read after it does nothing. Then run `sudo udevadm control --reload` and `sudo udevadm trigger`, or plug the board in again.
+- **macOS**: macOS may ask to allow Input Monitoring for the app that started VPinFE (VPinFE itself, or the Terminal it was run from). Allow it in System Settings > Privacy & Security > Input Monitoring.
+- **Windows**: nothing to set up.
+
 # Enabling the Shutdown Feature
 If you plan on using the Shutdown/Reboot option in the frontend or in the remote you need to have the right permissions on some systems:
 

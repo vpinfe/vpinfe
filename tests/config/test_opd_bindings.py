@@ -137,5 +137,21 @@ class SettingsFileTests(unittest.TestCase):
         self.assertEqual(config.config.get("input", "next"), "key:ArrowRight")
 
 
+class EngineNumberingTests(unittest.TestCase):
+    """A Mac asks about pad buttons another engine may number differently; a board's are
+    named by what they do."""
+
+    def test_a_board_button_of_its_own_is_not_a_pad_the_engine_numbers(self) -> None:
+        self.assertFalse(input_registry.own_pad_bindings({"menu": ["opd:button:3"]}))
+        self.assertFalse(input_registry.own_pad_bindings({"back": "opd:tilt"}))
+
+    def test_a_pad_button_of_its_own_still_is(self) -> None:
+        self.assertTrue(input_registry.own_pad_bindings({"menu": ["pad:0/button:7"]}))
+
+    def test_a_chord_with_a_pad_button_in_it_still_is(self) -> None:
+        self.assertTrue(input_registry.own_pad_bindings(
+            {"menu": ["chord(opd:start+pad:0/button:7)"]}))
+
+
 if __name__ == "__main__":
     unittest.main()

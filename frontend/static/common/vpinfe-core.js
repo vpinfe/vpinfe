@@ -4537,7 +4537,8 @@ class VPinFECore {
   // An Open Pinball Device is read by the host and arrives here as its selector going
   // down and up, and from there it is a pad button in all but name: its actions, its
   // hold, its chords and the repeat while it is kept down. While a Manager captures, it
-  // goes there instead. While a table runs the host answers it, so nothing here acts.
+  // goes there instead. While a table runs the host has let the board go, as it does DOF,
+  // so the table can use it, and nothing arrives here.
 
   static ECHO_MS = 150;
 

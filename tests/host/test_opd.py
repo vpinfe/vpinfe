@@ -11,11 +11,11 @@ import os
 import queue
 import struct
 import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest import mock
 
 from common.config import input_registry
@@ -96,11 +96,14 @@ class ReportTests(unittest.TestCase):
 
         self.assertEqual(read, opd.Report(timestamp=1234, generic=7))
         # Half a field is no field.
-        self.assertEqual(opd.parse(whole[:15], opd.Layout(5)).pinball, 0)
+        half = opd.parse(whole[:15], opd.Layout(5))
+        assert half is not None
+        self.assertEqual(half.pinball, 0)
 
     def test_a_longer_report_reads_the_fields_it_knows(self) -> None:
         read = opd.parse(report(pinball=bit("exit")) + b"\x01\x02\x03\x04", opd.Layout(5))
 
+        assert read is not None
         self.assertEqual(read.pinball, bit("exit"))
 
     def test_another_report_on_the_interface_is_not_one(self) -> None:
@@ -110,6 +113,7 @@ class ReportTests(unittest.TestCase):
     def test_a_device_with_no_report_ids_is_read_from_the_first_byte(self) -> None:
         read = opd.parse(report(pinball=bit("fire"))[1:], opd.Layout(0, 0, False))
 
+        assert read is not None
         self.assertEqual(read.pinball, bit("fire"))
 
     def test_the_buttons_seen_on_a_real_board_have_their_names(self) -> None:
@@ -205,7 +209,7 @@ class LibraryTests(unittest.TestCase):
         keys = hidapi._DeviceInfo(path=b"/dev/hidraw1", usage_page=1, usage=6)
         dll = self._dll([pico, keys])
 
-        found = hidapi.Library(dll).enumerate()
+        found = hidapi.Library(cast(ctypes.CDLL, dll)).enumerate()
 
         self.assertEqual(found, [
             hidapi.Info(b"/dev/hidraw0", 0x1209, 0xEAEB, "PinscapePico", 5, 2),
@@ -214,12 +218,12 @@ class LibraryTests(unittest.TestCase):
 
     def test_a_mac_opens_devices_shared_so_visual_pinball_can_too(self) -> None:
         dll = self._dll([])
-        hidapi.Library(dll)
+        hidapi.Library(cast(ctypes.CDLL, dll))
         self.assertIn(("exclusive", 0), dll.calls)
 
     def test_a_device_that_will_not_open_says_why(self) -> None:
         with self.assertRaisesRegex(OSError, "Permission denied"):
-            hidapi.Library(self._dll([])).open(b"/dev/hidraw0")
+            hidapi.Library(cast(ctypes.CDLL, self._dll([]))).open(b"/dev/hidraw0")
 
 
 PICO = hidapi.Info(b"/dev/hidraw7", 0x1209, 0xEAEB, "PinscapePico", 5, 2)
@@ -276,7 +280,8 @@ class _Lib:
 class ReaderTests(unittest.TestCase):
     def setUp(self) -> None:
         self.heard: list[tuple[str, bool]] = []
-        self.lib = _Lib()
+        # Stands in for hidapi.Library.
+        self.lib: Any = cast(Any, _Lib())
         self.lib.infos = [PICO]
         self.reader = opd_reader.Reader(lambda selector, down: self.heard.append((selector, down)),
                                         hid=lambda: self.lib)
@@ -374,6 +379,8 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("/dev/hidraw7", said)
         self.assertIn('ATTRS{idVendor}=="1209", ATTRS{idProduct}=="eaeb"', said)
         self.assertIn('TAG+="uaccess"', said)
+        self.assertIn("/etc/udev/rules.d/70-opd.rules", said)
+        self.assertIn("udevadm trigger", said)
 
     def test_elsewhere_it_says_what_hidapi_said(self) -> None:
         self.lib.refuse = "Access denied"
@@ -426,10 +433,10 @@ class SharedTests(unittest.TestCase):
         self.addCleanup(opd_reader.reset_for_tests)
         self.made: list[_FakeReader] = []
 
-    def _make(self, heard) -> _FakeReader:
+    def _make(self, heard: opd_reader.Heard) -> opd_reader.Reader:
         reader = _FakeReader(heard)
         self.made.append(reader)
-        return reader
+        return cast(opd_reader.Reader, reader)
 
     def test_one_reader_serves_every_listener_and_stops_with_the_last(self) -> None:
         one: list[tuple[str, bool]] = []
@@ -482,7 +489,7 @@ class SharedTests(unittest.TestCase):
 
 
 class _FakeReader:
-    def __init__(self, heard) -> None:
+    def __init__(self, heard: opd_reader.Heard) -> None:
         self.heard = heard
         self.started = self.stopped = False
 
