@@ -173,11 +173,15 @@ class Reader:
         """Say why a Pinball Device will not open; on Linux, with the udev rule that fixes it."""
         where = info.path.decode("utf-8", "replace")
         if sys.platform.startswith("linux") and "denied" in repr(exc).lower():
+            # A uaccess tag is acted on by 73-seat-late.rules, so the rule's file has to sort
+            # ahead of it.
             logger.warning("Found an Open Pinball Device at %s (%s), but this user can't read "
-                           "it, so its buttons do nothing in VPinFE. To fix it, add a udev rule "
-                           'such as SUBSYSTEM=="hidraw", ATTRS{idVendor}=="%04x", '
-                           'ATTRS{idProduct}=="%04x", TAG+="uaccess" in /etc/udev/rules.d/, '
-                           "then plug the board in again", where, info.name or "unnamed",
+                           "it, so its buttons do nothing in VPinFE. To fix it, put the line "
+                           'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="%04x", '
+                           'ATTRS{idProduct}=="%04x", TAG+="uaccess" in '
+                           "/etc/udev/rules.d/70-opd.rules (the number has to be below 73), "
+                           "then run sudo udevadm control --reload and sudo udevadm trigger, or "
+                           "plug the board in again", where, info.name or "unnamed",
                            info.vendor, info.product)
             return
         logger.warning("Could not open the Pinball Device at %s (%s): %s", where,

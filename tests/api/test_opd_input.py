@@ -22,14 +22,16 @@ class _Bridge:
 
 
 class _Case(unittest.TestCase):
+    def _listen(self, heard: object) -> int:
+        self.listened.append(heard)
+        return len(self.listened)
+
     def setUp(self) -> None:
         self.bridge = _Bridge()
         opd_input.reset_for_tests()
         self.addCleanup(opd_input.reset_for_tests)
         self.listened: list[object] = []
-        for patch in (mock.patch.object(opd_reader, "listen",
-                                        side_effect=lambda heard: self.listened.append(heard)
-                                        or len(self.listened)),
+        for patch in (mock.patch.object(opd_reader, "listen", side_effect=self._listen),
                       mock.patch.object(opd_reader, "unlisten",
                                         side_effect=lambda _h: self.listened.pop())):
             patch.start()

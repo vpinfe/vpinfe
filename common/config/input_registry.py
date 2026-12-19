@@ -351,15 +351,22 @@ def from_legacy(action: InputAction, values: Iterable[tuple[str, str]],
 
 
 def own_pad_bindings(stored: Mapping[str, object] | None) -> bool:
-    """Whether any action holds a controller button the install did not ship for it."""
+    """Whether any action holds a pad button the install did not ship for it. A board's
+    buttons are named by what they do, not numbered by the engine, so they do not count."""
     shipped = defaults()
     for action, value in (stored or {}).items():
         listed = value.split(",") if isinstance(value, str) else value
         for item in listed if isinstance(listed, list | tuple) else ():
             binding = str(item).strip()
-            if binding and is_pad(binding) and binding not in shipped.get(action, ()):
+            if binding and _numbered_pad(binding) and binding not in shipped.get(action, ()):
                 return True
     return False
+
+
+def _numbered_pad(binding: str) -> bool:
+    """Whether a pad button, numbered by the engine, is one of what this presses."""
+    text = identity(binding)
+    return any(one.startswith(PAD_PREFIX) for one in chord_members(text) or (text,))
 
 
 def with_opd_defaults(stored: Mapping[str, Iterable[str]]) -> dict[str, list[str]]:

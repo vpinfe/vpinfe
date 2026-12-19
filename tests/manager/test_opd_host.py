@@ -44,8 +44,11 @@ class OpdHostTests(unittest.TestCase):
     def setUp(self) -> None:
         self.listening: dict[int, object] = {}
         self.relayed = False
-        self.host = opd_host.OpdHost(listen=self._listen, unlisten=self.listening.pop,
+        self.host = opd_host.OpdHost(listen=self._listen, unlisten=self._unlisten,
                                      relayed=lambda: self.relayed)
+
+    def _unlisten(self, handle: int) -> None:
+        self.listening.pop(handle)
 
     def _listen(self, heard) -> int:
         self.listening[7] = heard
@@ -116,6 +119,7 @@ class JoinedTests(unittest.TestCase):
         with unittest.mock.patch.object(opd_host, "here", return_value=self.board):
             self.assertIs(opd_host.joined(None), self.board)
             both = opd_host.joined(self.pads)
+        assert both is not None
         self.assertEqual(both.hosts, (self.pads, self.board))
         with unittest.mock.patch.object(opd_host, "here", return_value=None):
             self.assertIs(opd_host.joined(self.pads), self.pads)
