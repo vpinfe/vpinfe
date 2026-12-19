@@ -61,10 +61,18 @@ class WhatAWindowMaySend(unittest.TestCase):
                          ["key:KeyN", "key:ArrowUp", "key:Digit1", "key:ShiftLeft",
                           "key:Numpad0"])
 
+    def test_an_open_pinball_device_s_button_reaches_the_bus(self) -> None:
+        for token in ("opd:left_flipper", "opd:button:32"):
+            self.assertEqual(self.window.input_capture(token, "down"), {"relayed": True})
+
+        self.assertEqual([one["token"] for one in self.presses.seen],
+                         ["opd:left_flipper", "opd:button:32"])
+
     def test_something_that_is_not_a_button_or_key_is_refused(self) -> None:
         for token in ("", None, "pad", 7, "pad:x", "pad:standard/button:",
                       "pad:standard/button:4 ", "pad:1234/button:0", "key:", "key:Key N",
-                      "key:" + "A" * 33, "key:KeyN ", "keys:KeyN"):
+                      "key:" + "A" * 33, "key:KeyN ", "keys:KeyN", "opd:", "opd:Start",
+                      "opd:button:123", "opd:start@hold:1500"):
             self.assertEqual(self.window.input_capture(token, "down"), {"relayed": False})
 
     def test_a_phase_other_than_down_or_up_is_refused(self) -> None:

@@ -1,4 +1,4 @@
-"""DOF and real-DMD, driven by game lifecycle events.
+"""DOF, real-DMD and the Open Pinball Devices VPinFE reads, driven by game lifecycle events.
 
 Handing the peripherals over for a launch is a hook: VPX drives the same hardware, so
 releasing them is part of launching rather than a notification about it. Reacting
@@ -16,7 +16,7 @@ from common import events
 from common.config.config_store import ConfigStore
 from common.games.game import Game
 from common.games.game_metadata import game_frontend_dof_event
-from common.host import launch_state, real_dmd
+from common.host import launch_state, opd_reader, real_dmd
 from common.host.dof_service import (
     restart_dof_service_if_enabled,
     send_frontend_dof_event,
@@ -47,12 +47,14 @@ def release_for_launch(**_payload: Any) -> None:
     panel's service, before the panel is released."""
     stop_dof_service()
     stop_libdmdutil_service(clear=False)
+    opd_reader.release()
 
 
 def reacquire_after_exit(*, ini_config: ConfigStore | None = None,
                          **_payload: Any) -> None:
     """Take the peripherals back once the table has exited, and put the table's art on the
     panel again."""
+    opd_reader.reacquire()
     start_dof_service_if_enabled(ini_config)
     if _realdmd_updater is not None:
         _realdmd_updater.show_again()

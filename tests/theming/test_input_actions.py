@@ -811,13 +811,14 @@ class LegacyDefaultsTests(unittest.TestCase):
         found = input_registry.from_legacy(
             self._action("select"), [("keyselect", "Enter"), ("joyselect", "7")])
 
-        self.assertEqual(found, ["key:Enter", "pad:0/button:7"])
+        self.assertEqual(found, ["key:Enter", "pad:0/button:7", "opd:start", "opd:launch"])
 
     def test_keys_somebody_chose_do_not_cost_the_controller_its_defaults(self) -> None:
         found = input_registry.from_legacy(
             self._action("select"), [("keyselect", "Space"), ("joyselect", "")])
 
-        self.assertEqual(found, ["key:Space", "pad:standard/button:0"])
+        self.assertEqual(found, ["key:Space", "pad:standard/button:0", "opd:start",
+                                 "opd:launch"])
 
     def test_a_key_that_has_no_legacy_value_is_not_invented(self) -> None:
         self.assertEqual(

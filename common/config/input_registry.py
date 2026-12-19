@@ -14,6 +14,11 @@ An input has one press and one hold, so `key:Escape` and `key:Escape@hold:1500` 
 key without clashing, and two holds on one key do clash whatever their lengths.
 `pad:standard/button:<n>` is the standard layout's button n, for a pad the browser reports
 as standard only; the numbered form is for any pad.
+
+`opd:<function>` is a button of an Open Pinball Device - a cabinet board such as a Pinscape
+Pico that reports its pinball buttons by what they are for - and `opd:button:<n>` is one of
+its generic buttons, numbered 1 to 32. VPinFE reads the board itself (`common/host/opd.py`),
+so these are heard with no keyboard or gamepad interface turned on.
 """
 
 from __future__ import annotations
@@ -27,9 +32,23 @@ from common.i18n import t
 
 SECTION = "input"
 
-# Selector prefixes. A binding that starts with neither is not one we can read.
+# Selector prefixes. A binding that starts with none of them is not one we can read.
 KEY_PREFIX = "key:"
 PAD_PREFIX = "pad:"
+OPD_PREFIX = "opd:"
+
+# An Open Pinball Device's pinball buttons, in the order of their bits in its report, by
+# the names `opd:<name>` binds them under. Bit 0 is Start.
+OPD_BUTTONS = (
+    "start", "exit", "extra_ball", "coin_1", "coin_2", "coin_3", "coin_4", "launch",
+    "fire", "left_flipper", "right_flipper", "left_flipper_2", "right_flipper_2",
+    "left_magna", "right_magna", "tilt", "slam_tilt", "coin_door", "service_cancel",
+    "service_down", "service_up", "service_enter", "left_nudge", "forward_nudge",
+    "right_nudge", "volume_up", "volume_down",
+)
+# Its generic buttons, `opd:button:1` to `opd:button:32`.
+OPD_GENERIC = "button:"
+OPD_GENERIC_COUNT = 32
 
 # `pad:standard/button:<n>` is button n of the standard layout, and fires only on a pad the
 # browser reports as `mapping: "standard"`. `pad:<index>/button:<n>` fires on any pad: a
@@ -42,6 +61,10 @@ QUIT_HOLD_MS = 1500
 
 def _standard(button: int, hold: int = 0) -> str:
     return f"{STANDARD_PAD}/button:{button}" + (f"@hold:{hold}" if hold else "")
+
+
+def _opd(name: str, hold: int = 0) -> str:
+    return f"{OPD_PREFIX}{name}" + (f"@hold:{hold}" if hold else "")
 
 
 # The standard layout's buttons, by index.
@@ -107,19 +130,23 @@ class InputAction:
         return next((k for k in self.legacy if k.startswith("key")), "")
 
 
+# An Open Pinball Device's buttons stand where a cabinet's do in `CABINET_ROLES`, as Visual
+# Pinball maps the same board out of the box: the flippers step, MagnaSave pages, Start and
+# Launch select, Exit is Back and held is Quit, Fire is the menu and Extra Ball the
+# collections.
 INPUT_ACTIONS: tuple[InputAction, ...] = (
     InputAction(
         "previous",
         group=setting_groups.NAVIGATION,
         bindings=("key:ArrowLeft", "key:ShiftLeft",
-                  _standard(_DPAD_LEFT), _standard(_LEFT_TRIGGER)),
+                  _standard(_DPAD_LEFT), _standard(_LEFT_TRIGGER), _opd("left_flipper")),
         legacy=("joyleft", "keyleft"),
     ),
     InputAction(
         "next",
         group=setting_groups.NAVIGATION,
         bindings=("key:ArrowRight", "key:ShiftRight",
-                  _standard(_DPAD_RIGHT), _standard(_RIGHT_TRIGGER)),
+                  _standard(_DPAD_RIGHT), _standard(_RIGHT_TRIGGER), _opd("right_flipper")),
         legacy=("joyright", "keyright"),
     ),
     # up/down and pageup/pagedown were the same intent under two names: carousel-desktop
@@ -130,38 +157,38 @@ INPUT_ACTIONS: tuple[InputAction, ...] = (
         "page_previous",
         group=setting_groups.NAVIGATION,
         bindings=("key:PageUp", "key:ArrowUp",
-                  _standard(_DPAD_UP), _standard(_LEFT_SHOULDER)),
+                  _standard(_DPAD_UP), _standard(_LEFT_SHOULDER), _opd("left_magna")),
         legacy=("joypageup", "keypageup", "joyup", "keyup"),
     ),
     InputAction(
         "page_next",
         group=setting_groups.NAVIGATION,
         bindings=("key:PageDown", "key:ArrowDown",
-                  _standard(_DPAD_DOWN), _standard(_RIGHT_SHOULDER)),
+                  _standard(_DPAD_DOWN), _standard(_RIGHT_SHOULDER), _opd("right_magna")),
         legacy=("joypagedown", "keypagedown", "joydown", "keydown"),
     ),
     InputAction(
         "select",
         group=setting_groups.NAVIGATION,
-        bindings=("key:Enter", _standard(_FACE_0)),
+        bindings=("key:Enter", _standard(_FACE_0), _opd("start"), _opd("launch")),
         legacy=("joyselect", "keyselect"),
     ),
     InputAction(
         "back",
         group=setting_groups.NAVIGATION,
-        bindings=("key:Escape", "key:KeyB", _standard(_FACE_1)),
+        bindings=("key:Escape", "key:KeyB", _standard(_FACE_1), _opd("exit")),
         legacy=("joyback", "keyback"),
     ),
     InputAction(
         "menu",
         group=setting_groups.MENUS,
-        bindings=("key:KeyM", _standard(_START)),
+        bindings=("key:KeyM", _standard(_START), _opd("fire")),
         legacy=("joymenu", "keymenu"),
     ),
     InputAction(
         "collection_menu",
         group=setting_groups.MENUS,
-        bindings=("key:KeyC", _standard(_SELECT)),
+        bindings=("key:KeyC", _standard(_SELECT), _opd("extra_ball")),
         legacy=("joycollectionmenu", "keycollectionmenu"),
     ),
     InputAction(
@@ -174,7 +201,7 @@ INPUT_ACTIONS: tuple[InputAction, ...] = (
         "exit",
         group=setting_groups.NAVIGATION,
         bindings=(f"key:Escape@hold:{QUIT_HOLD_MS}", "key:KeyQ",
-                  _standard(_FACE_1, QUIT_HOLD_MS)),
+                  _standard(_FACE_1, QUIT_HOLD_MS), _opd("exit", QUIT_HOLD_MS)),
         legacy=("joyexit", "keyexit"),
     ),
     # Unbound out of the box: a key bound here is listened for from outside the page
@@ -318,6 +345,8 @@ def from_legacy(action: InputAction, values: Iterable[tuple[str, str]],
     out += [b for _, found in kept for b in found]
     if not pads_chosen:
         out += free(PAD_PREFIX)
+    # 2.x had no Open Pinball Device, so nobody chose its buttons.
+    out += free(OPD_PREFIX)
     return out
 
 
@@ -331,6 +360,24 @@ def own_pad_bindings(stored: Mapping[str, object] | None) -> bool:
             if binding and is_pad(binding) and binding not in shipped.get(action, ()):
                 return True
     return False
+
+
+def with_opd_defaults(stored: Mapping[str, Iterable[str]]) -> dict[str, list[str]]:
+    """The actions `stored` holds, with the Open Pinball Device buttons they ship with added,
+    for a settings file written before they shipped. A button another binding already wants,
+    on any action, is left where it is. Only an action that changes is returned."""
+    held = {name: [str(one) for one in bindings] for name, bindings in stored.items()}
+    wanted = {contention(one) for bindings in held.values() for one in bindings}
+    out: dict[str, list[str]] = {}
+    for action in INPUT_ACTIONS:
+        if action.name not in held:
+            continue
+        adding = [one for one in action.bindings
+                  if one.startswith(OPD_PREFIX) and contention(one) not in wanted]
+        if adding:
+            out[action.name] = [*held[action.name], *adding]
+            wanted.update(contention(one) for one in adding)
+    return out
 
 
 def keys_in(bindings: Iterable[str] | None) -> list[str]:
@@ -414,6 +461,8 @@ def describe(binding: str) -> str:
         if pad == "standard":
             return pad_name(int(button)) if button.isdigit() else text
         return t("input.pad.button", button=button)
+    if text.startswith(OPD_PREFIX):
+        return _opd_name(text)
     return text
 
 
@@ -430,9 +479,51 @@ def pad_name(button: int) -> str:
 
 
 def is_pad(binding: str) -> bool:
-    """Whether pressing this means pressing something on a controller."""
+    """Whether pressing this means pressing something on a controller: a pad, or an Open
+    Pinball Device."""
     text = identity(binding)
-    return any(one.startswith(PAD_PREFIX) for one in chord_members(text) or (text,))
+    return any(one.startswith((PAD_PREFIX, OPD_PREFIX))
+               for one in chord_members(text) or (text,))
+
+
+# The two button fields of an Open Pinball Device's report.
+OPD_PINBALL = "pinball"
+OPD_GENERIC_FIELD = "generic"
+
+
+def opd_selector(field: str, bit: int) -> str:
+    """The selector for one bit of an Open Pinball Device's report: a pinball button by
+    its name, generic bit n as button n + 1. "" for a bit with no meaning."""
+    if field == OPD_PINBALL and 0 <= bit < len(OPD_BUTTONS):
+        return f"{OPD_PREFIX}{OPD_BUTTONS[bit]}"
+    if field == OPD_GENERIC_FIELD and 0 <= bit < OPD_GENERIC_COUNT:
+        return f"{OPD_PREFIX}{OPD_GENERIC}{bit + 1}"
+    return ""
+
+
+def opd_bit(selector: str) -> tuple[str, int] | None:
+    """Which field and bit an `opd:` selector names, or None for anything else. A hold or a
+    chord is not one button, so it is None too."""
+    text = str(selector or "").strip()
+    if not text.startswith(OPD_PREFIX):
+        return None
+    name = text[len(OPD_PREFIX):]
+    if name in OPD_BUTTONS:
+        return OPD_PINBALL, OPD_BUTTONS.index(name)
+    number = name[len(OPD_GENERIC):] if name.startswith(OPD_GENERIC) else ""
+    if number.isdigit() and 1 <= int(number) <= OPD_GENERIC_COUNT:
+        return OPD_GENERIC_FIELD, int(number) - 1
+    return None
+
+
+def _opd_name(selector: str) -> str:
+    found = opd_bit(selector)
+    if found is None:
+        return selector
+    field, bit = found
+    if field == OPD_GENERIC_FIELD:
+        return t("input.opd.button", button=bit + 1)
+    return t(f"input.opd.{OPD_BUTTONS[bit]}")
 
 
 def hold_ms(binding: str) -> int:

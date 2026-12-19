@@ -39,11 +39,12 @@ SETTINGS_KEY = "settings"
 #   2  JSON. Keys are snake_case and each window has a section of its own.
 #   3  Recording's defaults moved (RECORDING_MOVES), Picture At went, and Quality became
 #      Convert's alone, as media.preferred_quality.
+#   4  The input actions hold an Open Pinball Device's buttons, as a fresh install does.
 #
 # The JSON side counted 1, 2, 3 during 3.0 development, one bump per shape change while
 # the format was being designed. None of those shipped, so they collapse into the single
 # generation users will actually receive.
-CONFIG_SCHEMA = 3
+CONFIG_SCHEMA = 4
 
 # (key, what generation 2 defaulted to, what it defaults to now) for [capture]. A file
 # older than generation 3 holding the old default moves to the new one; a value the
@@ -448,6 +449,22 @@ class ConfigStore:
                 logger.info("Recording defaults changed: moved to the new default: %s; "
                             "removed: %s", ", ".join(moved) or "none",
                             ", ".join(retired) or "none")
+            self._schema = CONFIG_SCHEMA
+            changed = True
+
+        # An Open Pinball Device works out of the box in a fresh install, so a file written
+        # before it did gets the same buttons, where nothing else already has them. Once:
+        # a button taken off afterwards stays off.
+        if self._loaded_schema < 4:
+            stored = {action.name: [one.strip() for one in self.config.get(
+                          input_registry.SECTION, action.name).split(',') if one.strip()]
+                      for action in input_registry.actions()
+                      if self.config.has_option(input_registry.SECTION, action.name)}
+            added = input_registry.with_opd_defaults(stored)
+            for name, bindings in added.items():
+                self.config.set(input_registry.SECTION, name, ','.join(bindings))
+            if added:
+                logger.info("Open Pinball Device buttons added to %s", ", ".join(added))
             self._schema = CONFIG_SCHEMA
             changed = True
 

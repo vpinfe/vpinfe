@@ -390,12 +390,14 @@ class RetiredInputDefaultsTests(ConfigStoreTests):
         text = self.TWO_X.replace("keyexit = Escape,q", "keyexit = Escape,q,F4")
 
         self.assertEqual(self._migrated(text, "exit"),
-                         "key:Escape,key:q,key:F4,pad:standard/button:1@hold:1500")
+                         "key:Escape,key:q,key:F4,pad:standard/button:1@hold:1500,"
+                         "opd:exit@hold:1500")
 
     def test_a_button_somebody_mapped_is_kept_and_the_standard_ones_stay_out(self) -> None:
         text = self.TWO_X.replace("joyselect =", "joyselect = 7")
 
-        self.assertEqual(self._migrated(text, "select"), "key:Enter,pad:0/button:7")
+        self.assertEqual(self._migrated(text, "select"),
+                         "key:Enter,pad:0/button:7,opd:start,opd:launch")
 
     def test_a_key_somebody_chose_outranks_a_default_on_another_action(self) -> None:
         """Esc kept on Quit by choice stays there; Back, unchanged, gives it up."""
@@ -405,8 +407,9 @@ class RetiredInputDefaultsTests(ConfigStoreTests):
         config = ConfigStore(str(self.ini)).config
 
         self.assertEqual(config.get("input", "exit"),
-                         "key:Escape,pad:standard/button:1@hold:1500")
-        self.assertEqual(config.get("input", "back"), "key:KeyB,pad:standard/button:1")
+                         "key:Escape,pad:standard/button:1@hold:1500,opd:exit@hold:1500")
+        self.assertEqual(config.get("input", "back"),
+                         "key:KeyB,pad:standard/button:1,opd:exit")
         self.assertEqual(input_registry.collisions(
             {name: value.split(",") for name, value in config.items("input")}), {})
 

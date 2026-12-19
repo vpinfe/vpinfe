@@ -428,6 +428,9 @@ function downToken(selector) {
   if (selector.startsWith("pad:") && selector.includes("/button:")) {
     return "pad:" + selector.split("/button:").pop().trim();
   }
+  if (selector.startsWith("opd:")) {
+    return "opd:" + selector.slice(4).trim().toLowerCase();
+  }
   return "";
 }
 
@@ -452,9 +455,13 @@ function parseHold(binding) {
 // `pad:<index>/button:<n>`: dispatch fires it only for a pad the browser reports as
 // `mapping: "standard"`, where a numbered one fires for any pad. Holds list the actions in
 // the order they were declared, which is the order a key's one hold is chosen in.
+//
+// `opd:<function>` and `opd:button:<n>` are an Open Pinball Device's buttons, which the host
+// reads and sends as `HostInput`; they are kept by the name after `opd:`.
 function buildBindingMaps(bindings) {
   const keys = {}, buttons = {}, chords = [];
   const keyHolds = {}, standard = {}, buttonHolds = {};
+  const opd = {}, opdHolds = {};
   for (const [action, list] of Object.entries(bindings || {})) {
     for (const binding of list || []) {
       if (typeof binding !== "string") continue;
@@ -478,10 +485,14 @@ function buildBindingMaps(bindings) {
         } else {
           (buttons[button] ||= []).push(action);
         }
+      } else if (plain.startsWith("opd:") && !plain.includes("@") && !plain.includes("+")) {
+        const name = plain.slice(4).trim().toLowerCase();
+        if (hold) (opdHolds[name] ||= []).push({ action, ms: hold.ms });
+        else (opd[name] ||= []).push(action);
       }
     }
   }
-  return {keys, buttons, chords, keyHolds, standard, buttonHolds,
+  return {keys, buttons, chords, keyHolds, standard, buttonHolds, opd, opdHolds,
           members: new Set(chords.flatMap(one => one.members))};
 }
 
@@ -934,6 +945,9 @@ class VPinFECore {
     this.standardButtonMap = {}
     // A button's hold, whichever pad it is on: [{action, ms, standard}] by button.
     this.joyHoldMap = {}
+    // An Open Pinball Device's buttons, by the name after `opd:`, and their holds.
+    this.opdMap = {}
+    this.opdHoldMap = {}
     this.keyActionMap = {
       previous: ['arrowleft', 'shiftleft'],
       next: ['arrowright', 'shiftright'],
@@ -1904,6 +1918,12 @@ class VPinFECore {
     // the same path a keystroke reaches it.
     if (message.type === "InputAction") {
       if (this.isController()) this.#applyRemoteInput(message);
+      return;
+    }
+    // A button the host read itself - an Open Pinball Device's - going down or up, by the
+    // selector it is bound with. Core's, like a key: a theme sees only the action.
+    if (message.type === "HostInput") {
+      if (this.isController()) this.#applyHostInput(message);
       return;
     }
     // How a Take Picture the host answered came out, for the tone the page makes.
@@ -3918,6 +3938,9 @@ class VPinFECore {
       return;
     }
 
+    // A board that sends this key and reports the same button to the host as well has
+    // already been heard: one button, one press.
+    if (this.#echoed("key", action)) { this.#reconsiderChords(); return; }
     this.#dispatchAction(action);
     // A chord's members must not also walk the wheel for the length of the hold: what
     // the player asked for is the chord's action. Checked after reconsidering, because
@@ -4434,7 +4457,7 @@ class VPinFECore {
   // One call, one shape: every action and what is bound to it. The keyboard map and the
   // gamepad map used to arrive separately, with a table translating key* to joy* - which
   // existed only because a stored value could not name its own input.
-  const {keys, buttons, chords, members, keyHolds, standard, buttonHolds} =
+  const {keys, buttons, chords, members, keyHolds, standard, buttonHolds, opd, opdHolds} =
     buildBindingMaps(await this.call("get_bindings") || {});
   if (Object.keys(keys).length) {
     this.keyActionMap = keys;
@@ -4443,6 +4466,8 @@ class VPinFECore {
   this.joyButtonMap = buttons;
   this.standardButtonMap = standard;
   this.joyHoldMap = buttonHolds;
+  this.opdMap = opd;
+  this.opdHoldMap = opdHolds;
   this.chordBindings = chords;
   // Which single inputs belong to some chord. Held so a key press does not walk every
   // chord to find out it belongs to none.
@@ -4495,15 +4520,74 @@ class VPinFECore {
 
     // Every action bound to this button. The branching is #dispatchAction's, shared with
     // the keyboard so the two cannot drift apart again.
-    for (const action of presses) {
+    const fresh = presses.filter(action => !this.#echoed("pad", action));
+    for (const action of fresh) {
       this.#dispatchAction(action);
     }
     this.#reconsiderChords();
     const token = "pad:" + buttonIndex;
     if (this.#heldByChord(token)) return;
-    for (const action of presses) {
+    for (const action of fresh) {
       this.#startHold(action, token);
     }
+  }
+
+  // --- Buttons the host reads ------------------------------------------------------
+  //
+  // An Open Pinball Device is read by the host and arrives here as its selector going
+  // down and up, and from there it is a pad button in all but name: its actions, its
+  // hold, its chords and the repeat while it is kept down. While a Manager captures, it
+  // goes there instead. While a table runs the host answers it, so nothing here acts.
+
+  static ECHO_MS = 150;
+
+  // Whether `action` was just pressed by another kind of input than `kind`, one of them the
+  // host's. A cabinet board can send a key or a pad button and report the same button
+  // to the host as well; whichever arrives second is that same press again. Notes the press
+  // otherwise.
+  #echoed(kind, action) {
+    const now = Date.now();
+    const last = (this._pressedBy ||= {})[action];
+    if (last && last.kind !== kind && (last.kind === "host" || kind === "host")
+        && now - last.at < VPinFECore.ECHO_MS) {
+      return true;
+    }
+    this._pressedBy[action] = { kind, at: now };
+    return false;
+  }
+
+  #applyHostInput(message) {
+    const selector = String(message && message.token || "");
+    if (!selector.startsWith("opd:")) return;
+    const isDown = message.phase === "down";
+    if (this._captureArmed) {
+      this.#heldForCapture(selector, isDown);
+      this.callInternal("input_capture", selector, isDown ? "down" : "up").catch(() => {});
+      return;
+    }
+    const token = downToken(selector);
+    const name = token.slice(4);
+    const presses = [...new Set(this.opdMap[name] || [])];
+    const id = "host:" + token;
+    if (!isDown) {
+      this.#releaseInput(id);
+      this.#inputUp(token);
+      for (const action of presses) this.#endHold(action);
+      return;
+    }
+    if (!this.frontendInputEnabled) return;
+    this.#noteDown(token);
+    const hold = (this.opdHoldMap[name] || [])[0] || null;
+    if (hold) {
+      this.#awaitHold(id, presses, hold);
+      this.#reconsiderChords();
+      return;
+    }
+    const fresh = presses.filter(action => !this.#echoed("host", action));
+    for (const action of fresh) this.#dispatchAction(action);
+    this.#reconsiderChords();
+    if (this.#heldByChord(token)) return;
+    for (const action of fresh) this.#startHold(action, token);
   }
 
   // While a Manager page asks for them, the controller's buttons and the keys go to it and

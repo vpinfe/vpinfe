@@ -214,6 +214,10 @@ class Host(Protocol):
     `owns` says which binding members are the host's; `label` names one as a chip and a
     tooltip. `poll` returns the presses since the last call, as tokens the page relays,
     and whether device names appeared since, which redraws the chips.
+
+    A host may say `reads_pads = False`: it hears something the browser cannot, beside the
+    pads rather than in their place, so the browser's gamepad poll stays on. Without it a
+    host is taken to hear the pads.
     """
 
     def is_open(self) -> bool: ...
@@ -465,12 +469,13 @@ class Table:
         self.line.on("taken", self._taken, js_handler="(e) => emit()")
         self.line.on("visible", self._shown, js_handler="(e) => emit(e.detail)")
         self.line.on("touched", self._touched, js_handler="(e) => emit()")
+        pads_here = host is not None and getattr(host, "reads_pads", True)
         ui.run_javascript(_LIVE_JS % {"id": self.line.id, "pad_token": binding_editor.PAD_TOKEN_JS,
-                                      "no_pads": "true" if host is not None else "false"})
+                                      "no_pads": "true" if pads_here else "false"})
         if writable:
             self.line.on("listen", self._listening, js_handler="(e) => emit(e.detail)")
             self.line.on("captured", self._captured, js_handler="(e) => emit(e.detail)")
-            ui.run_javascript(binding_editor.listen_js(self.line.id, pads=host is None))
+            ui.run_javascript(binding_editor.listen_js(self.line.id, pads=not pads_here))
         input_relay.present(self._client)
         if host is not None:
             self._client.on_disconnect(self._release_host)
