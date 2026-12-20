@@ -12,7 +12,7 @@ palette in use and all four would come out the same.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from nicegui import ui
@@ -81,7 +81,7 @@ def swatch(mode: str) -> None:
 
 
 def tiles(option: dict[str, Any], value: Any, save: Callable[[Any], Any], *,
-          section: dict[str, Any] | None = None,
+          section: Mapping[str, Any] | None = None,
           writable: bool = True,
           refill: Callable[[], None] | None = None,
           **_: Any) -> Callable[[], None]:

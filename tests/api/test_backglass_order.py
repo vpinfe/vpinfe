@@ -81,7 +81,7 @@ class Settled(TempTree):
         self.running = launch_state.LaunchState()
         self.catalog_reads = 0
         game = self.game = fake_game(self.folder, FOLDER, meta=info)
-        for patcher in (
+        patchers: list[Any] = [
                 patch("common.games.game_repository.catalog", side_effect=self._catalog(game)),
                 patch("common.games.game_repository.all_games", return_value=[game]),
                 patch.object(sized_media, "ROOT", self.root / "sized"),
@@ -89,7 +89,8 @@ class Settled(TempTree):
                 patch.object(order_record, "PATH", self.root / "draw_order.json"),
                 patch.object(launch_state, "current", side_effect=lambda: self.running),
                 patch.object(backglass_ops, "_table_rows", side_effect=lambda *_a: self.rows),
-                *self.app()):
+                *self.app()]
+        for patcher in patchers:
             patcher.start()
             self.addCleanup(patcher.stop)
         jobs.reset_for_tests()
