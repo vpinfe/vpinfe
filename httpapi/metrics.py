@@ -58,8 +58,8 @@ def _with_holds(disks: list[dict[str, Any]],
     found = []
     for disk in disks:
         holds: list[dict[str, str]] = []
-        for path in [disk.get("path"), *(disk.get("also") or [])]:
-            holds += [one for one in held.get(str(path), []) if one not in holds]
+        for mount in [disk.get("path"), *(disk.get("also") or [])]:
+            holds += [one for one in held.get(str(mount), []) if one not in holds]
         found.append({**disk, "holds": holds})
     return found
 
