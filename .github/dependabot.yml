@@ -9,6 +9,10 @@ updates:
       time: "06:00"
       timezone: America/New_York
     open-pull-requests-limit: 5
+    # NiceGUI 4 renames every element's DOM id and changes the AG Grid markup the Manager reaches into.
+    ignore:
+      - dependency-name: "nicegui"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps"
       prefix-development: "deps-dev"
