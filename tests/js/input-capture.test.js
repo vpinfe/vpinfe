@@ -376,7 +376,8 @@ describe("a button held at the cabinet takes the buttons back", () => {
   });
 
   test("the line says to keep holding, with a bar, once it is held a moment", async () => {
-    const { arm, hold, words, card } = await quickController();
+    const { vpin, arm, hold, words, card } = await quickController();
+    vpin.constructor.CAPTURE_TAKE_MS = 2000;
     await arm(true, 6000, away);
 
     await hold(2, true);
