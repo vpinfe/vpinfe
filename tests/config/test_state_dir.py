@@ -83,7 +83,7 @@ class TestLogAndStateFiles(unittest.TestCase):
                 (Windows, "win32", None)):
             with self.subTest(platform=platform), \
                     patch("platformdirs.windows.get_win_folder", lambda name: "/appdata"), \
-                    patch.dict(os.environ, {}, clear=False):
+                    patch.dict(os.environ, {"HOME": str(home)}):
                 os.environ.pop("XDG_STATE_HOME", None)
                 os.environ.pop(ENV_VAR, None)
                 with (patch("platformdirs.user_config_dir",
