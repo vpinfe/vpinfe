@@ -71,7 +71,7 @@ def _broadcast(message: dict) -> None:
     if message.get("type") == "TableDataChange":
         _mark_views_stale()
     _bridge.send_event_all_with_iframe(message)
-    legacy = _LEGACY_MESSAGE_TYPES.get(message.get("type"))
+    legacy = _LEGACY_MESSAGE_TYPES.get(message.get("type", ""))
     if legacy is not None:
         _bridge.send_event_all_with_iframe({**message, "type": legacy})
 
