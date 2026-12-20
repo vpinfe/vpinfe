@@ -855,11 +855,11 @@ async def metadata_folders(library: Library, state: dict[str, Any], which: str,
 
     with frame.opened(title) as box:
         ui.label(intro).classes("manager-help")
-        for name, why in _folder_lines(rows, _FOLDERS_MOST):
+        for name, reason in _folder_lines(rows, _FOLDERS_MOST):
             with ui.column().classes("gap-0 w-full py-1"):
                 ui.label(name).classes("manager-setting")
-                if why:
-                    ui.label(why).classes("manager-help")
+                if reason:
+                    ui.label(reason).classes("manager-help")
         with frame.footer():
             frame.cancel(box.close, t("word.close"))
             if which == "older_format":
