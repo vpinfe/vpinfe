@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any
 
-from common.host import screen_names
+from common.host import screen_layout, screen_names
 
 logger = logging.getLogger("vpinfe.common.host.display_service")
 
@@ -49,7 +49,7 @@ def _query_monitors() -> list[Any]:
 
     from screeninfo import get_monitors
 
-    return get_monitors()
+    return screen_layout.laid_out(list(get_monitors()))
 
 
 def read_screens() -> list[Any]:
