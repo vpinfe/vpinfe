@@ -2,9 +2,9 @@ name: Lint
 
 on:
   push:
-    branches: [ master, vpinfe-3.0, publish ]
+    branches: [ master, publish ]
   pull_request:
-    branches: [ master, vpinfe-3.0 ]
+    branches: [ master ]
 
 # A tag run is exempt: cancelling one halfway leaves a partial release.
 concurrency:
