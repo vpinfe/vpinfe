@@ -178,6 +178,24 @@ const CAPABILITIES = {
     describe: "Core moves the selection on its own once nobody has pressed anything, "
             + "and puts it back when someone does.",
   },
+  core_collection_wheel: {
+    // On from contract 2, where core holds the lists and a theme draws whichever one the
+    // index messages name. Off, a tap of back on the game wheel is handed to the theme, for
+    // one that does not draw `activeList()` and so could not show the collections wheel.
+    default: false,
+    defaultFromContract: 2,
+    config: ["collection_wheel.enabled"],
+    describe: "A tap of back on the game wheel opens the collections wheel, and back on "
+            + "the collections wheel returns to the game wheel.",
+  },
+  core_collection_screens: {
+    // On by default. A theme with pages of its own for the other screens turns it off and
+    // dims them itself, or not at all.
+    default: true,
+    config: ["collection_screens.enabled"],
+    describe: "While the collections wheel is up, core dims every window that is not "
+            + "showing it: the backglass, the score view and the topper.",
+  },
   core_hold_ring: {
     // On by default: a hold that shows nothing is a key that appears to do nothing for
     // a second and a half. Styled by `.vpinfe-hold`, which a theme restyles; this is for
@@ -528,6 +546,7 @@ const INTERNAL_METHODS = new Set([
   "apply_filters",
   "apply_sort",
   "get_collection_picker_items",
+  "opens_on_collections",
   "get_current_filter_state",
   "get_current_sort_state",
   "get_current_order_state",
@@ -923,6 +942,7 @@ class VPinFECore {
     // Which collection the entry list came from. Seeded so a theme reading it before
     // the first payload gets the documented type rather than undefined.
     this.collection = "";
+    this._placeIn = new Map();   // collection name ("" for All Games) -> game last on
     this.groupBy = "";
     this.expanded = false;
     this._reader = new ContractOneReader(this);
@@ -1791,6 +1811,7 @@ class VPinFECore {
         if (!this._initialGameRestored) {
           this._initialGameRestored = true;
           await this.#restoreInitialGame();
+          this.#openCollectionsAtStart();
         }
         this.#selectionChanged();
       } else {
@@ -1803,6 +1824,18 @@ class VPinFECore {
       if (this._followedId) this.#follow(this._followedId);
       else this.#followIndex();
       this.#renderWindowMedia();
+    }
+  }
+
+  // A cabinet set to start on the collections wheel opens it once, with the first game
+  // list. A theme that turns the wheel off, or an older contract, stays on the game wheel.
+  // Not awaited by the caller: opening it is no reason to hold up the first list.
+  async #openCollectionsAtStart() {
+    if (this.contract < CURRENT_CONTRACT || !this.enabled("core_collection_wheel")) return;
+    try {
+      if (await this.callInternal("opens_on_collections")) await this.openCollectionPicker();
+    } catch (e) {
+      console.warn("[vpinfe] could not open the collections wheel at start:", e);
     }
   }
 
@@ -2002,6 +2035,7 @@ class VPinFECore {
     this.#syncSelectionFromMessage(message);
     this.#applyLoadingScreen(message);
     this.#applyLaunchDim(message.type);
+    this.#applyCollectionScreens(message);
     this.#applyLaunchIndicator(message.type);
     this.#applyLaunchQuiet(message.type);
     if (VPinFECore.SELECTION_MESSAGES.has(message.type)) this.#renderWindowMedia();
@@ -2433,6 +2467,22 @@ class VPinFECore {
     // dataset, like every other data-vpinfe-* this file sets.
     if (type === "TableLaunching") root.dataset.vpinfeLaunching = "true";
     else if (type === "TableLaunchComplete") delete root.dataset.vpinfeLaunching;
+  }
+
+  /**
+   * Step every window that is not showing the collections wheel aside while it is up.
+   *
+   * The index messages say which list moved, so the dim is on for one that names the
+   * collections and off for the next that names the games. The controller is the window
+   * showing the wheel and is never dimmed.
+   */
+  #applyCollectionScreens(message) {
+    if (message.type !== "TableIndexUpdate" || !message.kind) return;
+    if (!this.enabled("core_collection_screens") || this.isController()) return;
+    const root = document.documentElement;
+    if (!root) return;
+    if (message.kind === "collection") root.dataset.vpinfeCollections = "true";
+    else delete root.dataset.vpinfeCollections;
   }
 
   /**
@@ -3250,16 +3300,32 @@ class VPinFECore {
   // the bridge answers before the library has loaded, and the timer has to be running
   // by then.
   #attractMayStep() {
-    return this.tableData.length > 1 && this.atRoot && !this.overlay && this.inputMode === "navigation"
+    return this.tableData.length > 1 && this.atRoot && this.#attractQuiet();
+  }
+
+  // Nothing has asked for the person's attention, whichever list the cursor is on.
+  #attractQuiet() {
+    return !this.overlay && this.inputMode === "navigation"
       && !this.#pendingConfirm && !this.#preview && this.frontendInputEnabled
       && !this._attract.suspended.size;
+  }
+
+  // True with attract off too: the idle return still has to run so the dim never sticks.
+  #collectionIdleAllowed() {
+    return !!this._attract.settings && this.isController() && !this.atRoot
+      && this.activeList().kind === "collection";
+  }
+
+  #attractLeavesCollections() {
+    if (this.atRoot || this.activeList().kind !== "collection" || !this.#attractQuiet()) return;
+    this.#closeCollectionWheel();
   }
 
   #armAttract() {
     const state = this._attract;
     clearTimeout(state.timer);
     state.timer = null;
-    if (!this.#attractAllowed() || state.suspended.size) return;
+    if (!(this.#attractAllowed() || this.#collectionIdleAllowed()) || state.suspended.size) return;
     const wait = state.active ? state.settings.step_ms : state.settings.idle_ms;
     state.timer = setTimeout(() => this.#attractTick(), wait);
   }
@@ -3267,6 +3333,7 @@ class VPinFECore {
   #attractTick() {
     const state = this._attract;
     state.timer = null;
+    if (this.#attractAllowed() || this.#collectionIdleAllowed()) this.#attractLeavesCollections();
     if (this.#attractAllowed() && this.#attractMayStep()) {
       if (!state.active) {
         state.active = true;
@@ -3349,6 +3416,9 @@ class VPinFECore {
       this.#armCapture(false, 0);
       this.#setFrontendInputEnabled(false);
       this.suspendAttract("launch");
+      // A launch from the Manager or the Remote can arrive while the collections wheel
+      // is up, and the cabinet comes back to the wheel, not to the picker.
+      if (this.isController()) this.#closeCollectionWheel();
     } else if (message.type === "TableLaunchComplete" || message.type === "RemoteLaunchComplete") {
       this._launchInputSuppressedByLifecycle = false;
       this.#setFrontendInputEnabled(true);
@@ -3620,14 +3690,25 @@ class VPinFECore {
    * about - so a theme needs no mode flag of its own, and no `leaveCollectionMode`.
    */
   async openCollectionPicker() {
+    // Opening it again from inside it would stack a second copy on the first.
+    if (this._listStack.some((list) => list.kind === "collection")) return null;
     const rows = await this.callInternal("get_collection_picker_items");
-    if (!Array.isArray(rows) || rows.length < 2) return null;
+    // A second tap lands while the first is still asking, so the guard is read again.
+    if (!Array.isArray(rows) || rows.length < 2
+        || this._listStack.some((list) => list.kind === "collection")) return null;
     const allGames = this.t("frontend.collectionmenu.all_games", "All Games");
     const items = rows.map((row) => ({ ...row, label: row.name || allGames }));
-    return this.pushList(new NavigableList(items, {
+    const list = this.pushList(new NavigableList(items, {
       id: "collections", kind: "collection",
       cursor: Math.max(0, items.findIndex((row) => row.showing)),
     }));
+    this.#armAttract();
+    return list;
+  }
+
+  // Pop every collections wheel off the stack: the game wheel is what is left.
+  #closeCollectionWheel() {
+    while (this.activeList().kind === "collection") this.popList();
   }
 
   /**
@@ -3639,30 +3720,41 @@ class VPinFECore {
     const item = this.activeList().current;
     this.popList();
     if (!item) return true;
-    if (!item.name) {
-      await this.getTableData(true);
-      this.sendMessageToAllWindowsIncSelf({
-        type: "TableDataChange", index: 0, collection: "None", ...this.#firstGame(),
-      });
-      return true;
-    }
+    // The collection already showing is not reloaded, and the wheel stays where it is.
+    if (item.showing) return true;
 
-    // Three steps, and skipping either of the last two is why this looked wired and was
-    // not: the backend swaps the view, this window still holds the previous list, and
-    // the other windows have heard nothing at all.
-    await this.call("set_tables_by_collection", item.name);
-    await this.getTableData();
+    // Where the player is leaves with them: coming back to this collection later lands
+    // on the game they left it on.
+    const here = this.#identityAt(this._currentTableIndex);
+    if (here) this._placeIn.set(this.collection || "", here);
+    const target = item.name || "";
+
+    if (!target) {
+      await this.getTableData(true);
+    } else {
+      // The backend swaps the view, this window reloads its own list, and the other
+      // windows are told by the message below.
+      await this.call("set_tables_by_collection", target);
+      await this.getTableData();
+    }
+    const byName = await this.callInternal("get_current_sort_state") === "title";
+    const index = this.#landingIn(target, byName ? here : null);
+    const id = this.#identityAt(index);
     this.sendMessageToAllWindowsIncSelf({
-      type: "TableDataChange", index: 0, collection: item.name, ...this.#firstGame(),
+      type: "TableDataChange", index, collection: target || "None", ...(id ? { id } : {}),
     });
     return true;
   }
 
-  // The game a freshly loaded list opens on, named so a window with a different order
-  // lands on it and not on whatever its own first row is.
-  #firstGame() {
-    const id = this.#identityAt(0);
-    return id ? { id } : {};
+  // Where the wheel opens in the list just loaded: on the game the player last left this
+  // collection on, else on the game they were on (`from`, given only for a list sorted by
+  // name), else the first.
+  #landingIn(collection, from) {
+    for (const id of [this._placeIn.get(collection), from]) {
+      const at = this.#indexOfId(id);
+      if (at >= 0) return at;
+    }
+    return 0;
   }
 
   /** Come back out. Returns false at the root, where there is nothing to pop. */
@@ -4229,13 +4321,16 @@ class VPinFECore {
       if (action === "select") this.selectCurrent();
       else this.popList();
     }
-    // Back with nothing to go back from does nothing, and the theme is not handed it:
-    // leaving is exit's. Contract 2 only - below it back is the theme's own action - and
-    // only while navigating, because a dialog and a text field both mean back for dismiss.
+    // Back on the wheel goes up to the collections wheel, and with fewer than two
+    // collections to choose from does nothing: leaving is exit's. Contract 2 only - below
+    // it back is the theme's own action - and only while navigating, because a dialog and
+    // a text field both mean back for dismiss. A theme that turns the collections wheel
+    // off is handed the action instead.
     else if (action === "back" && this.inputMode === "navigation"
              && this.contract >= CURRENT_CONTRACT
              && this.enabled("core_navigation") && !overlay && this.isController()) {
-      return;
+      if (this.enabled("core_collection_wheel")) this.openCollectionPicker().catch(() => {});
+      else this.#triggerInputAction(action);
     }
     else this.#triggerInputAction(action);
   }

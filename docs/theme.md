@@ -173,6 +173,8 @@ it itself.
 | `core_launch_indicator` | `launch_indicator.enabled` | off | on | Draws a spinner in every window while a game launches. | You draw your own, see [Loading Overlay During Game Launch](#loading-overlay-during-game-launch). |
 | `core_loading_screen` | `loading_screen.enabled` | off | on | Shows the loading media the person chose over the controller window while a game launches, and plays the launch audio they chose. | Dim and spinner stay as they were, and you draw your own, see [Loading Screen](#loading-screen). |
 | `core_attract` | `attract.enabled` | off | on | Moves the selection on its own once nobody has pressed anything. | You run your own idle timer, see [Attract Mode](#attract-mode). |
+| `core_collection_wheel` | `collection_wheel.enabled` | off | on | A tap of Back on the game wheel opens the collections wheel, and Back on it returns. Select on it applies the collection. | A tap of Back reaches your `handleInput`, and `vpin.openCollectionPicker()` is yours to call. |
+| `core_collection_screens` | `collection_screens.enabled` | on | on | Dims every screen that is not showing the collections wheel while it is open, the backglass, score view and topper included. Today this option only controls the dimming. | The other screens keep the last game's art at full brightness. Core sets `data-vpinfe-collections` on `<html>` while the wheel is open, so you can dim your own pages. |
 | `core_launch_dim` | `launch_dim.enabled` | on | on | Dims each window while a game launches. | Your windows stay as they are. |
 | `core_launch_quiet` | `launch_quiet.enabled` | on | on | Pauses each window's playing video, sound and CSS animations while a game runs. | They keep running behind the game, see [Quiet While a Game Runs](#quiet-while-a-game-runs). |
 | `core_media_window` | `media_window.enabled` | on | on | Shows each display window the media named for it. | A window with no element for it shows nothing of its own. |
@@ -949,18 +951,20 @@ own from each step, sets `scrub_letter.enabled` or `scrub_place.enabled` to `fal
 ### Lists core holds
 
 Core can descend into a list of its own and move that instead of the wheel. Today that is
-the collection picker, opened with `vpin.openCollectionPicker()`.
+the collections wheel, opened by a tap of Back on the game wheel (while `core_collection_wheel`
+is on) or by `vpin.openCollectionPicker()`. Opening it while it is already open does nothing.
 
 While a list is open, `list` and `kind` on every index message say which list moved, and
 core owns `select` and `back` — select applies what the cursor is on and closes, back
 closes without applying. It has to own them: your theme cannot pop a stack it does not
 know about.
 
-The picker's items are the rows `get_collections_metadata` returns, with *All Games*
-first. Every item has a `label` to draw - the collection's name, or "All Games" in the
+The picker's items are the collections the cabinet shows, in the order the person set in the
+Manager, *All Games* first unless they moved it. A collection with no game in it is left off,
+unless it is the one showing. Every item has a `label` to draw - the collection's name, or "All Games" in the
 player's language - and `showing` is true on the one the frontend is showing now, which
-is where the picker opens. *All Games* has an empty `name` and `image_url`, and its own
-`table_count` and `game_wheel_urls`. `vpin.openCollectionPicker()` returns the list, and
+is where the picker opens. *All Games* has an empty `name`, its own `table_count`, and an
+`image_url` that is the picture the person set for it, empty until they set one. `vpin.openCollectionPicker()` returns the list, and
 its `items` are what to draw; it returns `null`, and opens nothing, when there are no
 collections to offer.
 
@@ -1279,9 +1283,9 @@ has one of each, so one that has a hold says nothing until it is released or the
 reached. Out of the box `Escape` is `joyback` when tapped and `joyexit` when held for 1.5
 seconds, and button 1 of a standard-layout controller does the same.
 
-On a contract 2 theme with core navigation on, a tap of `back` with nothing to go back from
-does nothing, and your handler is not called for it. Leaving is the hold, `q` and the menu's
-Quit.
+On a contract 2 theme with core navigation on, a tap of `back` on the game wheel opens the
+collections wheel, and your handler is not called for it. A tap never quits: leaving is the
+hold, `q` and the menu's Quit.
 
 Controller defaults are written against the standard layout, as `pad:standard/button:<n>`,
 and apply only to a controller the browser reports as `mapping: "standard"`. A binding
@@ -1580,7 +1584,7 @@ window is told through the `lifecycle.acting` event and cannot block it.
 | Method | Args | Returns | Description |
 |--------|------|---------|-------------|
 | `get_collections` | — | `array` | Returns the names of the collections `get_collections_metadata` returns. |
-| `get_collections_metadata` | — | `array` | Returns the collections the frontend offers, in the order they are arranged, each with `name`, `type`, `is_filter`, `image`, `image_url`, `in_frontend`, `table_count` and `game_wheel_urls`. `image_url` is a theme-server URL such as `/collection_icons/favorites.png`, or an empty string when no image is set. `table_count` is how many entries the collection shows, rules and limit included. `game_wheel_urls` is up to four wheel URLs of the games it holds, the same shape as `image_url`, for drawing a collection with no image of its own. A collection kept out of the frontend is left out unless it is the one showing, which comes with `in_frontend` false. On a device that reads its library from another (`network.library_url`), these are that device's collections, counted there, and both URLs are paths on this device's own `/library`, which fetches the image from that library. |
+| `get_collections_metadata` | — | `array` | Returns the collections the frontend offers, in the order they are arranged, each with `name`, `type`, `is_filter`, `image`, `image_url`, `in_frontend`, `table_count` and `game_wheel_urls`. `image_url` is a theme-server URL such as `/collection_icons/favorites.png`, or an empty string when no image is set. `table_count` is how many entries the collection shows, rules and limit included. `game_wheel_urls` is always an empty list: a collection with no image of its own is drawn by its name, not by the wheel of a game in it. A collection kept out of the frontend is left out unless it is the one showing, which comes with `in_frontend` false. On a device that reads its library from another (`network.library_url`), these are that device's collections, counted there, and both URLs are paths on this device's own `/library`, which fetches the image from that library. |
 | `get_collection_image_url` | `collection` | `string` | Returns the image URL for one collection, or an empty string when no image is set. |
 | `set_tables_by_collection` | `collection` | — | Shows the named collection: what it holds, in the order it stores. Works for a hand-picked collection and a filter-based one alike. |
 | `save_filter_collection` | `name`, `letter`, `theme`, `game_type`, `manufacturer`, `year`, `order_by`, `rating`, `rating_or_higher`, `direction` | `object` | Saves the current filter settings as a named collection. Every filter defaults to `"All"`. `rating` is whole stars, `"1"` to `"5"`. `order_by` is the sort (default `"title"`) and `direction` is `"asc"` or `"desc"` (default `"asc"`); `"Ascending"` and `"Descending"` are read the same way. Returns `{success, message}`, where `message` is in the player's language. |

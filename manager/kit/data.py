@@ -11,6 +11,7 @@ from typing import Any
 from common.config.labels import field_label
 from common.extensions import host
 from common.games import library_policy, ties
+from common.games.collection_store import BUILTIN_ALL
 from common.host import front_gnome
 from common.i18n import t
 from common.media import folder_browse
@@ -273,6 +274,8 @@ class Library:
         self.table_media: dict[tuple[str, str], dict[str, Any]] = {}
         self.tables: dict[str, list[dict[str, Any]]] = {}
         self._collections: list[dict[str, Any]] | None = None
+        self._all_games: dict[str, Any] = {}
+        self._all_games_at = 0
         # Each collection's stored membership, for the menus that say where a game is.
         self._held_members: dict[str, list[dict[str, Any]]] = {}
         self._metadata_state: dict[str, Any] | None = None
@@ -1904,7 +1907,12 @@ class Library:
         """Read the list, and which of them the cabinet opens on. Off the event loop, and
         again after any write."""
         if self._collections is None:
-            self._collections = self._client.collections()
+            listed = self._client.collections_and_library()
+            self._collections = [one for one in listed if one.get("name") != BUILTIN_ALL]
+            self._all_games = next((one for one in listed if one.get("name") == BUILTIN_ALL),
+                                   {})
+            self._all_games_at = next((at for at, one in enumerate(listed)
+                                       if one.get("name") == BUILTIN_ALL), 0)
             try:
                 behavior = self._client.config_values().get("behavior") or {}
                 self._opens_on = str(behavior.get("startup_collection") or "").strip()
@@ -1913,6 +1921,15 @@ class Library:
                                "opens on", exc_info=True)
                 self._opens_on = ""
         return self._collections
+
+    def all_games(self) -> dict[str, Any]:
+        """The whole library as `load_collections` last read it, which is a collection
+        with the picture, description and paging its owner gave it."""
+        return self._all_games
+
+    def all_games_at(self) -> int:
+        """Where the whole library sits among the collections: 0 is first."""
+        return self._all_games_at
 
     def opens_on(self) -> str:
         """The collection the cabinet opens on, read with the list. "" for all games."""

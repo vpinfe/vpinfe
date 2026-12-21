@@ -235,21 +235,13 @@ class CabinetCollectionRowsTests(_Library):
         self.assertEqual(self._row(rows, "Bally")["table_count"], 2)
         self.assertEqual(self._row(rows, "Short")["table_count"], 2)
 
-    def test_up_to_four_wheels_of_the_games_it_holds_skipping_games_with_none(self) -> None:
-        more = [_game(f"g{n}", f"Game {n}", {f"t{n}": _table(f"t{n}", f"G{n}.vpx")})
-                for n in range(5)]
-        for game in more:
-            game.wheel_image_path = f"{game.full_path_game}/medias/wheel.png"
+    def test_a_collection_lends_no_game_wheels_so_a_theme_draws_its_name(self) -> None:
         self.afm.wheel_image_path = "/games/Attack from Mars/medias/wheel.png"
-        self.collections.add_collection("Many", ["mm", "afm", *[g.meta_config["vpinfe"]
-                                                                ["game_id"] for g in more]])
-        self.collections.set_order("Many", "manual")
+        self.collections.add_collection("Many", ["mm", "afm"])
 
-        rows = self._api(self.games + more).get_collections_metadata()
+        rows = self._api().get_collections_metadata()
 
-        self.assertEqual(self._row(rows, "Many")["game_wheel_urls"],
-                         ["/media/a1/wheel", "/media/t0/wheel", "/media/t1/wheel",
-                          "/media/t2/wheel"])
+        self.assertEqual(self._row(rows, "Many")["game_wheel_urls"], [])
 
     def test_the_picker_leads_with_the_whole_library(self) -> None:
         self.collections.add_collection("Short", ["mm"])

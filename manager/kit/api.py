@@ -17,6 +17,7 @@ from requests.adapters import HTTPAdapter
 
 from common.config.paths import get_ini_config
 from common.devices import device_client, device_registry, launcher_wire, serving
+from common.games.collection_store import BUILTIN_ALL as _WHOLE_LIBRARY
 from common.i18n import t
 from common.security import http_client, pinned_certificates, sign_in
 from httpapi import auth, scopes
@@ -858,8 +859,15 @@ class ApiClient:
         return {"collections": list(said.get("collections") or []),
                 "taken_out": list(said.get("taken_out") or [])}
 
-    def collections(self) -> list[dict]:
+    def collections_and_library(self) -> list[dict]:
+        """Every collection in the order the cabinet shows them, the whole library among
+        them as `builtin:all`."""
         return list(self._get("/collections").get("collections") or [])
+
+    def collections(self) -> list[dict]:
+        """The collections someone made, which is not the whole library."""
+        return [one for one in self.collections_and_library()
+                if one.get("name") != _WHOLE_LIBRARY]
 
     def library_game_collections(self) -> dict[str, list[dict]]:
         """Game id to the collections holding it, for every game some collection holds."""

@@ -3,9 +3,14 @@
 ### New in 3.1
 
 ### What's New
+- **Frontend** - A tap of Back on the game wheel opens your collections, with All Games first. Select goes into one, and Back returns to where you were. The other screens dim while the collections are up.
+- **Frontend** - Open On, in Settings and on All Games, can start VPinFE on the collections.
+- **Manager** - All Games works like any other collection: it has its own Wheel picture and description, can be moved or taken off the cabinet, and sets its own Page By.
 - **Frontend** - An Open Pinball Device board, such as a Pinscape Pico, now works the wheel and menus, on Linux, Mac and Windows. Its buttons come bound already, and you can change them in Settings > Input.
 - **Manager** - The Visual Pinball Input page can set Open Pinball Device buttons.
 
 ### Changes you may notice
+- **Frontend** - A tap of Back on the game wheel no longer does nothing. Holding Back, or Quit in the menu, still leaves VPinFE.
+- **Manager** - The Remote's Collections button is now called Collection Menu, and its Back goes up like the cabinet's.
 - **Frontend** - An install that already has a settings file gets the board's bindings added once, so a board's flippers start moving the wheel. A button you already use for something else is left alone.
 - **Frontend** - Like DOF, the board is handed to Visual Pinball while a table plays, so its buttons do nothing in VPinFE until the table exits.

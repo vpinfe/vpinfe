@@ -13,6 +13,7 @@ from common.config import config_schema
 from common.failures import why
 from common.games.collection_filters import group_kind
 from common.games.collection_store import (
+    BUILTIN_ALL,
     DEFAULT_DIRECTION,
     DEFAULT_ORDER_BY,
     DIRECTION_WORDS,
@@ -43,11 +44,21 @@ from manager.workbench.core import _ADD_BOX, _KEEP_SCROLL, FULL, HEADING, _built
 
 
 async def _all_games_details(context: dict[str, Any]) -> None:
+    """The whole library as a collection of the cabinet: its picture, its description and
+    whether and how the cabinet offers it. It has no name to change, no rules and no
+    members."""
+    row = _collection(context)
     entries: list[tuple[Any, Any]] = [
+        (HEADING, t("manager.workbench.this_collection")),
+        (t("manager.workbench.description"), _text_control(context, row, "description",
+                lines=3)),
         (HEADING, t("manager.workbench.frontend")),
-        (t("manager.workbench.open_on"), _open_on(context, {"name": ""}, all_games=True)),
+        (t("manager.workbench.in_menu"), _in_frontend_switch(context, row)),
+        (t("manager.workbench.open_on"), _open_on(context, row, all_games=True)),
         panel.note(t("manager.workbench.open_on.help")),
-        panel.note(t("manager.workbench.all_games.paging")),
+        (t("manager.workbench.page_by"), _page_by(context, row)),
+        panel.note(t("manager.workbench.page_by.help")),
+        (FULL, partial(_image_slot, context, row)),
     ]
     with ui.column().classes("gap-0 manager-form"):
         _rows(ui, entries)
@@ -274,7 +285,8 @@ def _image_slot(context: dict[str, Any], row: dict[str, Any]) -> None:
     name = row.get("name") or ""
     library = context["library"]
     present = bool(row.get("image"))
-    stand_ins = [] if present else list(row.get("game_wheels") or [])
+    whole = name == BUILTIN_ALL
+    stand_ins = [] if present or whole else list(row.get("game_wheels") or [])
     label = t("manager.workbench.wheel")
 
     async def clear() -> None:
@@ -284,7 +296,7 @@ def _image_slot(context: dict[str, Any], row: dict[str, Any]) -> None:
     with ui.column().classes("w-full gap-1 manager-slot p-2 mt-3"):
         ui.label(label).classes("manager-card-title")
         with ui.element("div").classes("manager-slot-art manager-slot-art--wheel"):
-            if present:
+            if present or whole:
                 ui.image(art.collection(name, version=row.get("image_version"),
                                         size=art.PANEL)) \
                     .classes("manager-slot-image")

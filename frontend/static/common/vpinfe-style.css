@@ -182,6 +182,12 @@ html[data-vpinfe-launching][data-vpinfe-loading-screen] {
   background: #000;
 }
 
+/* The collections wheel is up on the controller window: the other screens stay legible
+   but step back. Before the launch rule, so a launch still takes them to black. */
+html[data-vpinfe-collections] body {
+  opacity: 0.25;
+}
+
 html[data-vpinfe-launching] body {
   opacity: 0;
 }

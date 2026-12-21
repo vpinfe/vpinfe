@@ -17,6 +17,7 @@ function controller(games = 5) {
   // Left unstubbed it rejects after the test has ended, which node reports as the whole
   // file failing rather than as an assertion.
   vpin.call = async () => null;
+  vpin.callInternal = async (name) => (name === "get_current_sort_state" ? "title" : null);
   vpin.tableData = Array.from({ length: games }, (_, i) => ({ id: `g${i}` }));
   const sent = [];
   vpin.sendMessageToAllWindowsIncSelf = (m) => sent.push(m);
@@ -169,6 +170,40 @@ describe("select and back while core holds a list", () => {
     assert.equal(vpin.atRoot, true);
   });
 
+  test("select on the collection already showing changes nothing", async () => {
+    const { vpin, sent } = controller();
+    const calls = [];
+    vpin.call = async (name, ...args) => { calls.push(name); return null; };
+    vpin.pushList(vpin.createList([{ name: "Favorites", showing: true }, { name: "Played" }],
+                                  { kind: "collection" }));
+    sent.length = 0;
+
+    assert.equal(await vpin.selectCurrent(), true);
+
+    assert.deepEqual(calls, [], "the wheel is not reloaded");
+    assert.equal(sent.some((m) => m.type === "TableDataChange"), false,
+                 "and no other window is told the list changed");
+    assert.equal(vpin.atRoot, true);
+  });
+
+  for (const [sort, landing] of [["title", "g2"], ["last_played", "g9"]]) {
+    test(`a first visit sorted by ${sort} lands on ${landing}`, async () => {
+      // Ranked, the top is what the collection is for; by name, the game the player was
+      // on keeps them in place.
+      const { vpin, sent } = controller();
+      vpin.tableData = ["g0", "g1", "g2"].map((id) => ({ meta: { VPXFile: { id } } }));
+      vpin._currentTableIndex = 2;
+      vpin.call = async (name) => (name === "get_tables"
+        ? JSON.stringify(["g9", "g1", "g2"].map((id) => ({ meta: { VPXFile: { id } } }))) : null);
+      vpin.callInternal = async (name) => (name === "get_current_sort_state" ? sort : null);
+      vpin.pushList(vpin.createList([{ name: "Played" }], { kind: "collection" }));
+
+      await vpin.selectCurrent();
+
+      assert.equal(sent.find((m) => m.type === "TableDataChange").id, landing);
+    });
+  }
+
   test("select at the root is the theme's, because launching lives there", async () => {
     const { vpin } = controller();
 
@@ -198,6 +233,43 @@ describe("the picker core opens", () => {
 
     assert.equal(list.cursor, 0);
     assert.deepEqual(list.items.map((item) => item.label), ["All Games", "Favorites", "Played"]);
+  });
+
+  test("opening it from inside it does not stack a second copy", async () => {
+    const { vpin } = controller();
+    vpin.callInternal = async () => rows("");
+    await vpin.openCollectionPicker();
+
+    assert.equal(await vpin.openCollectionPicker(), null);
+    vpin.popList();
+    assert.equal(vpin.atRoot, true);
+  });
+
+  test("a cabinet set to start on it opens it once, with the first list", async () => {
+    const { vpin } = controller();
+    vpin.contract = 2;
+    vpin._capabilities.core_collection_wheel = true;
+    vpin.call = async (method) => (method === "get_tables" ? '[{"id":"a"}]' : 0);
+    vpin.callInternal = async (method) =>
+      method === "opens_on_collections" ? true : rows("");
+
+    await vpin.getTableData();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(vpin.activeList().kind, "collection");
+  });
+
+  test("a theme that turns the wheel off stays on the game wheel at start", async () => {
+    const { vpin } = controller();
+    vpin.contract = 2;
+    vpin._capabilities.core_collection_wheel = false;
+    vpin.call = async (method) => (method === "get_tables" ? '[{"id":"a"}]' : 0);
+    vpin.callInternal = async () => true;
+
+    await vpin.getTableData();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(vpin.atRoot, true);
   });
 
   test("a picker holding only All Games pushes nothing", async () => {

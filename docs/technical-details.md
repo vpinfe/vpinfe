@@ -321,7 +321,7 @@ Owned by the VPinPlay extension. Declared here so a 2.x file converts, read once
 | `page_previous` | list | `key:PageUp,key:ArrowUp,pad:standard/button:12,pad:standard/button:4,opd:left_magna` | Page Previous |
 | `page_next` | list | `key:PageDown,key:ArrowDown,pad:standard/button:13,pad:standard/button:5,opd:right_magna` | Page Next |
 | `select` | list | `key:Enter,pad:standard/button:0,opd:start,opd:launch` | Select |
-| `back` | list | `key:Escape,key:KeyB,pad:standard/button:1,opd:exit` | Back |
+| `back` | list | `key:Escape,key:KeyB,pad:standard/button:1,opd:exit` | Closes a menu, or goes up to collections from the game wheel |
 | `menu` | list | `key:KeyM,pad:standard/button:9,opd:fire` | Menu |
 | `collection_menu` | list | `key:KeyC,pad:standard/button:8,opd:extra_ball` | Collection Menu |
 | `tutorial` | list | `key:KeyT` | Tutorial |

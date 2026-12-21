@@ -16,8 +16,8 @@ from urllib.parse import quote, urlencode, urljoin
 import requests
 
 from common.devices.device_registry import paired_header as _paired
-from common.games.collection_ops import wheel_paths
 from common.games.collection_resolver import Entry
+from common.games.collection_store import BUILTIN_ALL
 from common.games.wire_entry import WireGame, table_of
 from common.i18n import t
 from common.security import http_client
@@ -210,14 +210,22 @@ def metadata_row(resource: dict[str, Any]) -> dict[str, Any]:
         "in_frontend": bool(resource.get("in_frontend", True)),
         "game_count": resource.get("game_count"),
         "table_count": resource.get("count"),
-        "game_wheel_urls": [art_url(str(url)) for url in resource.get("game_wheels") or []],
+        "game_wheel_urls": [],
     }
 
 
+def whole_library_row() -> dict[str, Any]:
+    """The whole library as a row, for an install that does not list it. It carries no
+    counts, so this install's own glance of the library fills them in."""
+    row = metadata_row({"name": BUILTIN_ALL, "type": "filter"})
+    for key in ("game_count", "table_count", "game_wheel_urls"):
+        del row[key]
+    return row
+
+
 def glance(entries: list[Entry]) -> dict[str, Any]:
-    """How many `entries` that install sent, and addresses of the first few wheels."""
-    return {"table_count": len(entries),
-            "game_wheel_urls": [art_url(path) for path in wheel_paths(entries)]}
+    """How many `entries` that install sent."""
+    return {"table_count": len(entries), "game_wheel_urls": []}
 
 
 def fetch_pinmame_folder(library_url: str, *,

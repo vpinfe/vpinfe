@@ -313,18 +313,16 @@ class LibraryPickerTests(unittest.TestCase):
         self.assertEqual(favorites["table_count"], 2)
         self.assertEqual(favorites["image_url"],
                          "/library/api/v1/collections/Favorites/image?v=7")
-        self.assertEqual(favorites["game_wheel_urls"], [f"/library{self.WHEEL}"])
+        self.assertEqual(favorites["game_wheel_urls"], [])
         self.assertEqual(self._row("Hub Picks")["image_url"], "")
 
     def test_all_games_is_counted_and_drawn_from_the_whole_library(self) -> None:
-        wheels = [f"/library/api/v1/games/{title[:4]}/tables/t-{title[:4]}/media/wheel"
-                  for title in TITLES]
         game_state.apply_collection(self.api, "Hub Picks")
         self.assertEqual(len(self.api.library.entries), 1)
 
         whole = self._row("")
         self.assertEqual(whole["table_count"], len(TITLES))
-        self.assertEqual(whole["game_wheel_urls"], wheels)
+        self.assertEqual(whole["game_wheel_urls"], [])
 
     def test_a_collections_image_is_the_librarys(self) -> None:
         self.assertEqual(self.api.get_collection_image_url("Favorites"),

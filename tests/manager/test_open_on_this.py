@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from nicegui import run, ui
 
-from common.games.collection_store import LAST_COLLECTION
+from common.games.collection_store import COLLECTIONS_WHEEL, LAST_COLLECTION
 from common.i18n import t
 from manager.kit import panel
 from manager.workbench import collection, rail
@@ -114,11 +114,12 @@ class OpenOn(unittest.IsolatedAsyncioTestCase):
         options, value, on_change = drawn[0]
         return options, value, on_change, context
 
-    def test_all_games_row_offers_the_two_special_choices(self) -> None:
+    def test_all_games_row_offers_the_three_special_choices(self) -> None:
         options, value, _, _ = self._all_games_select("")
 
         self.assertEqual(
-            ({LAST_COLLECTION: t("manager.workbench.open_on.last_collection"),
+            ({COLLECTIONS_WHEEL: t("manager.workbench.open_on.collections"),
+              LAST_COLLECTION: t("manager.workbench.open_on.last_collection"),
               "": t("manager.workbench.open_on.all_games")}, ""), (options, value))
 
     def test_all_games_row_keeps_a_set_collection_on_the_list(self) -> None:
@@ -129,7 +130,7 @@ class OpenOn(unittest.IsolatedAsyncioTestCase):
     def test_all_games_row_shows_last_collection_when_that_is_set(self) -> None:
         options, value, _, _ = self._all_games_select(LAST_COLLECTION)
 
-        self.assertEqual((LAST_COLLECTION, 2), (value, len(options)))
+        self.assertEqual((LAST_COLLECTION, 3), (value, len(options)))
 
     async def _chosen(self, opens_on: str, picked: str) -> dict[str, Any]:
         _, _, on_change, context = self._all_games_select(opens_on)
@@ -143,6 +144,12 @@ class OpenOn(unittest.IsolatedAsyncioTestCase):
 
         context["library"].put_config.assert_called_once_with(
             {"behavior": {"startup_collection": LAST_COLLECTION}})
+
+    async def test_choosing_the_collections_writes_those_words(self) -> None:
+        context = await self._chosen("", COLLECTIONS_WHEEL)
+
+        context["library"].put_config.assert_called_once_with(
+            {"behavior": {"startup_collection": COLLECTIONS_WHEEL}})
 
     async def test_choosing_all_games_empties_the_setting(self) -> None:
         context = await self._chosen("Friday Night", "")

@@ -124,19 +124,29 @@ MANUAL_ORDER = "manual"
 # "Last 20 played" is an order plus this and nothing else.
 LIMIT_KEY = "limit"
 
-# The whole library, as a collection. Synthesized: the store answers for it and `save()`
-# never writes it, so no user's file gains a row to say what absence already said. It
-# constrains nothing, which is why the resolver needs no case for it - empty criteria
-# match every game, so the library comes back through the ordinary path.
+# The whole library, as a collection. It has no record in the collection list: the store
+# answers for it, and what its owner has set on it (picture, description, whether the
+# frontend offers it, how it pages, where it sits) is the `all_games` block, written only
+# while something in it differs from the default. It constrains nothing, which is why the
+# resolver needs no case for it - empty criteria match every game, so the library comes
+# back through the ordinary path.
 BUILTIN_ALL = "builtin:all"
+ALL_GAMES_KEY = "all_games"
+POSITION_KEY = "position"
 
 # What `behavior.startup_collection` holds to open on whichever collection the frontend
 # had open last. A setting value, not a collection: no collection can take the name.
 LAST_COLLECTION = "Last Collection"
+# What it holds to start on the collections wheel, over the whole library.
+COLLECTIONS_WHEEL = "Collections Wheel"
 
 
 def is_reserved_name(name: str) -> bool:
-    return name.strip().casefold() == LAST_COLLECTION.casefold()
+    wanted = name.strip().casefold()
+    return wanted in (LAST_COLLECTION.casefold(), COLLECTIONS_WHEEL.casefold())
+
+_ALL_GAMES_FIELDS = (COLLECTION_IMAGE_KEY, DESCRIPTION_KEY, IN_FRONTEND_KEY, ORDER_KEY,
+                     POSITION_KEY)
 
 BUILTIN_RECORDS = {
     BUILTIN_ALL: {"name": BUILTIN_ALL, "label": "All Games", "type": "filter",
@@ -292,6 +302,7 @@ class CollectionStore:
     def reload(self) -> None:
         """Load from disk, discarding unsaved changes."""
         self.records: list[dict] = []
+        self._all_games: dict = {}
         self._schema = COLLECTIONS_SCHEMA
         self._migrations: list[str] = []
         self._converted_from_ini = False
@@ -313,6 +324,10 @@ class CollectionStore:
         self._schema = int(data.get(SCHEMA_KEY, COLLECTIONS_SCHEMA) or COLLECTIONS_SCHEMA)
         self._migrations = [str(name) for name in data.get(MIGRATIONS_KEY) or []
                             if isinstance(name, str)]
+        own = data.get(ALL_GAMES_KEY)
+        if isinstance(own, dict):
+            self._all_games = {key: value for key, value in own.items()
+                               if key in _ALL_GAMES_FIELDS}
         records = data.get(COLLECTIONS_KEY)
         if not isinstance(records, list):
             return
@@ -356,7 +371,9 @@ class CollectionStore:
         # A fresh copy, so a reader that mutates what it is handed cannot make a builtin
         # differ between two calls. Writers go through _require_mutable, which refuses.
         builtin = self._builtins.get(name)
-        return dict(builtin) if builtin else None
+        if builtin is None:
+            return None
+        return {**builtin, **self._all_games} if name == BUILTIN_ALL else dict(builtin)
 
     def _require(self, name: str) -> dict:
         record = self._record(name)
@@ -364,11 +381,18 @@ class CollectionStore:
             raise KeyError(t("error.collections.not_found", name=name))
         return record
 
-    def _require_mutable(self, name: str) -> dict:
+    def _require_mutable(self, name: str, *, own: bool = False) -> dict:
         """The stored record to write to. A builtin has none - it is synthesized on read,
-        so an edit would be accepted and then vanish at the next call."""
+        so an edit would be accepted and then vanish at the next call.
+
+        `own` is for the fields every collection has and the library may set: its
+        picture, description, menu entry and order. They are written to the `all_games`
+        block. Rules, members and a name stay refused.
+        """
         record = self._require(name)
         if record.get("builtin") is True:
+            if own and name == BUILTIN_ALL:
+                return self._all_games
             raise ValueError(t("error.collections.locked", name=name))
         return record
 
@@ -376,11 +400,29 @@ class CollectionStore:
         return [r["name"] for r in self.records]
 
     def arrange(self, names: list[str]) -> None:
-        """Put the records in the order `names` gives, which must name each exactly once."""
-        if sorted(names) != sorted(self.get_collections_name()):
+        """Put the records in the order `names` gives, which must name each exactly once.
+
+        `BUILTIN_ALL` may be among them, and its place in the list is where the library
+        sits among the collections. Left out, it stays where it was.
+        """
+        kept = [name for name in names if name != BUILTIN_ALL]
+        if sorted(kept) != sorted(self.get_collections_name()):
             raise ValueError(t("error.collections.order_collections"))
-        place = {name: at for at, name in enumerate(names)}
+        place = {name: at for at, name in enumerate(kept)}
         self.records.sort(key=lambda record: place[record["name"]])
+        if BUILTIN_ALL in names:
+            at = names.index(BUILTIN_ALL)
+            if at:
+                self._all_games[POSITION_KEY] = at
+            else:
+                self._all_games.pop(POSITION_KEY, None)
+
+    def all_games_position(self) -> int:
+        """Where the whole library sits among the collections: 0 is first."""
+        try:
+            return max(0, int(self._all_games.get(POSITION_KEY, 0) or 0))
+        except (TypeError, ValueError):
+            return 0
 
     def schema_version(self) -> int:
         return self._schema
@@ -448,7 +490,9 @@ class CollectionStore:
         """
         record = self._require(section)
         stored = record.get(ORDER_KEY)
-        if isinstance(stored, dict) and str(stored.get(ORDER_BY_KEY, "") or "").strip():
+        # The whole library is ordered by the view's own sort; only its paging is stored.
+        if (section != BUILTIN_ALL and isinstance(stored, dict)
+                and str(stored.get(ORDER_BY_KEY, "") or "").strip()):
             raw = str(stored[ORDER_BY_KEY]).strip()
             direction = stored.get(ORDER_DIRECTION_KEY) or DEFAULT_DIRECTION
         else:
@@ -468,7 +512,7 @@ class CollectionStore:
         `paging_group` of None is not a value - it is the collection saying nothing, so
         it follows whatever the player has set.
         """
-        record = self._require_mutable(section)
+        record = self._require_mutable(section, own=True)
         record[ORDER_KEY] = {ORDER_BY_KEY: by,
                              ORDER_DIRECTION_KEY: normalize_direction(direction)}
         paging_group = normalize_paging_group(paging_group)
@@ -783,7 +827,7 @@ class CollectionStore:
     def set_description(self, section: str, text: str | None) -> None:
         """Say what it is for, or stop saying. Empty removes the key rather than
         storing a blank, the same way an empty membership does."""
-        record = self._require_mutable(section)
+        record = self._require_mutable(section, own=True)
         cleaned = str(text or "").strip()
         if cleaned:
             record[DESCRIPTION_KEY] = cleaned
@@ -794,7 +838,7 @@ class CollectionStore:
         return (self._record(section) or {}).get(IN_FRONTEND_KEY) is not False
 
     def set_in_frontend(self, section: str, shown: bool) -> None:
-        record = self._require_mutable(section)
+        record = self._require_mutable(section, own=True)
         if shown:
             record.pop(IN_FRONTEND_KEY, None)
         else:
@@ -806,7 +850,7 @@ class CollectionStore:
 
     def set_image(self, section: str, filename: str | None) -> None:
         """Set the collection's icon, or clear it when given nothing."""
-        record = self._require_mutable(section)
+        record = self._require_mutable(section, own=True)
         if filename:
             record[COLLECTION_IMAGE_KEY] = filename
         else:
@@ -930,6 +974,8 @@ class CollectionStore:
             # the file.
             payload = {SCHEMA_KEY: max(self._schema, COLLECTIONS_SCHEMA),
                        COLLECTIONS_KEY: self.records}
+            if self._all_games:
+                payload[ALL_GAMES_KEY] = self._all_games
             if self._migrations:
                 payload[MIGRATIONS_KEY] = self._migrations
             write_atomic(self.path,

@@ -64,7 +64,7 @@ LEDGER_ALLOWS: dict[str, Any] = {
     # PAR-88: one method added so the collection menu can say what a page press will do.
     # Additive, and refused to themes - it is core's own overlay asking.
     "PAR-88": {"get_paging_state"},
-    "PAR-95": {"get_collection_picker_items"},
+    "PAR-95": {"get_collection_picker_items", "opens_on_collections"},
     "PAR-96": {"keep_filter_collection"},
     "PAR-97": {"report_browser"},
     "PAR-99": {"take_picture", "resume_play"},

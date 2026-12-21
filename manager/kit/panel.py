@@ -25,7 +25,7 @@ from nicegui import background_tasks, ui
 
 from common import icons
 from common.config import path_state
-from common.games.collection_store import LAST_COLLECTION
+from common.games.collection_store import COLLECTIONS_WHEEL, LAST_COLLECTION
 from common.i18n import t
 from manager.kit import dropdown, game_tables, offload, place, tag_chips, thumbnails, verbs
 from manager.kit.on_page import on_page
@@ -1609,8 +1609,9 @@ def multi_select(options: Any, value: Sequence[str], on_change: Callable[[Any], 
 
 def open_on_choices() -> dict[str, str]:
     """What `behavior.startup_collection` can say besides a collection, by stored value."""
-    return {LAST_COLLECTION: t("manager.workbench.open_on.last_collection"),
-            "": t("manager.workbench.open_on.all_games")}
+    return {"": t("manager.workbench.open_on.all_games"),
+            COLLECTIONS_WHEEL: t("manager.workbench.open_on.collections"),
+            LAST_COLLECTION: t("manager.workbench.open_on.last_collection")}
 
 
 class DividedSelect(dropdown.Select):

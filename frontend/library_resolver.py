@@ -12,13 +12,11 @@ import logging
 import threading
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import quote
 
 from common.config.config_access import ConfigSource, NetworkConfig
 from common.games import (
     collection_filters,
     collection_resolver,
-    game_identity,
     rankings,
     remote_library,
 )
@@ -36,15 +34,14 @@ from common.games.collection_store import (
     public_name,
 )
 from common.games.collections_service import (
-    WHEELS_SHOWN,
     get_collection_image_url,
     get_collections_manager,
     get_frontend_collections,
+    get_picker_collections,
     offered,
     save_filter_collection,
 )
 from common.games.game_repository import all_games
-from common.games.media_lookup import resolved_kinds
 from common.i18n import t
 from common.service_errors import BlockedError, NotFoundError, ServiceError
 from common.values import is_truthy
@@ -215,8 +212,24 @@ class LibraryResolver:
         except Exception:
             logger.warning("Could not list the library's collections", exc_info=True)
             return []
-        return offered([remote_library.metadata_row(resource)
-                        for resource in resources], showing)
+        return offered([remote_library.metadata_row(resource) for resource in resources
+                        if resource.get("name") != BUILTIN_ALL], showing)
+
+    def picker(self, showing: str = "") -> list[dict[str, Any]]:
+        """What the collections wheel offers: `offered`, with the whole library among
+        the rows under `BUILTIN_ALL`. `showing` is a collection's name, and `BUILTIN_ALL`
+        when the whole library is."""
+        if not self._remote:
+            return get_picker_collections(showing)
+        try:
+            resources = remote_library.fetch_collections(self._library_url)
+        except Exception:
+            logger.warning("Could not list the library's collections", exc_info=True)
+            resources = []
+        rows = [remote_library.metadata_row(resource) for resource in resources]
+        if not any(row["name"] == BUILTIN_ALL for row in rows):
+            rows.insert(0, remote_library.whole_library_row())
+        return offered(rows, showing)
 
     def image_url(self, collection: str) -> str:
         if not self._remote:
@@ -337,7 +350,8 @@ class LibraryResolver:
                                            expanded=self._expanded)
 
     def glance(self, names: list[str]) -> dict[str, dict[str, Any]]:
-        """How many entries each collection resolves to here, and the first few wheels."""
+        """How many entries each collection resolves to here. `game_wheel_urls` stays empty: a
+        collection with no picture of its own is drawn by its name, not a game's wheel."""
         unknown: dict[str, Any] = {"table_count": None, "game_wheel_urls": []}
         found: dict[str, dict[str, Any]] = {}
         if self._remote:
@@ -353,14 +367,7 @@ class LibraryResolver:
             except collection_resolver.UnresolvableCollectionError:
                 found[name] = dict(unknown)
                 continue
-            wheels: list[str] = []
-            for entry in entries:
-                if len(wheels) == WHEELS_SHOWN:
-                    break
-                target = entry.table_id or game_identity.game_id(entry.game)
-                if target and "wheel" in resolved_kinds(entry.game, entry.table_id):
-                    wheels.append(f"/media/{quote(target, safe='')}/wheel")
-            found[name] = {"table_count": len(entries), "game_wheel_urls": wheels}
+            found[name] = {"table_count": len(entries), "game_wheel_urls": []}
         return found
 
     # -- staleness -----------------------------------------------------------
