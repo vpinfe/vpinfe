@@ -219,7 +219,6 @@
     "pictures_kept_per_game": "0",
     "refresh_minutes": "0",
     "show_updates": "true",
-    "update_downloaded_media": "true",
     "update_game_details": "false"
   }
 }

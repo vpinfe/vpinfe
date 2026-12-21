@@ -167,7 +167,6 @@ Runtime state written by VPinFE, not shown as a setting.
 | `match_new_games` | bool | `true` | Uses the game's folder name to find it |
 | `update_game_details` | bool | `false` | Your own edits stay |
 | `get_media_for_new_games` | bool | `true` | Never replaces your own media |
-| `update_downloaded_media` | bool | `true` | Never touches your own media |
 | `delete_pictures_older_than` | choice (0, 30, 90, 180, 365) | `0` | Kept pictures stay |
 | `pictures_kept_per_game` | choice (0, 1, 3, 5, 10) | `0` | Pictures Kept per Game |
 | `keep_jobs_for` | choice (7, 30, 90, 365) | `30` | Keep Jobs For |

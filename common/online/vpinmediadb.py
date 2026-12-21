@@ -70,6 +70,5 @@ SOURCE = Source(
     id=ID, name="VPinMediaDB", url="https://github.com/superhac/vpinmediadb",
     kinds=frozenset(vpsdb_media.MANIFEST_KINDS), refresh=warm, offers=_offers,
     upgrades=picture_changes.upgrades,
-    automatic=(("automatic", "get_media_for_new_games"),
-               ("automatic", "update_downloaded_media")),
+    automatic=(("automatic", "get_media_for_new_games"),),
     reachable=lambda: bool(_manifest()))

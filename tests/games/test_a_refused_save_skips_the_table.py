@@ -111,7 +111,6 @@ class RebuildKeepsGoingTests(TempTree):
     def rebuild(self, *, blocked: tuple[str, ...] = ()) -> dict[str, int]:
         config = configparser.ConfigParser()
         config["Settings"] = {"gamerootdir": str(self.root)}
-        config["automatic"] = {"update_downloaded_media": "false"}
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": "x.vpx"}
         games = [fake_game(folder, name) for name, folder in self.folders.items()]

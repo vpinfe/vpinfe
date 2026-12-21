@@ -1,10 +1,9 @@
 """Pictures VPinMediaDB has replaced since VPinFE placed them, as the last check found them.
 
-The daily check keeps its answer here whenever the automatic replacement is off, and pages
-read the answer and never the network. A change is a picture VPinFE placed, has not seen
-altered, and the source no longer publishes. What the answer holds is re-read against the
-file and the marks at every use, so a picture that was taken, edited or set aside stops
-being offered without waiting for the next check.
+The daily check keeps its answer here, and pages read the answer and never the network. A
+change is a picture VPinFE placed, has not seen altered, and the source no longer publishes.
+What the answer holds is re-read against the file and the marks at every use, so a picture
+that was taken, edited or set aside stops being offered without waiting for the next check.
 """
 
 from __future__ import annotations
@@ -18,8 +17,7 @@ from typing import Any
 
 from common import timestamps
 from common.atomic_write import write_atomic
-from common.config.config_access import cfg_bool
-from common.config.paths import CACHE_DIR, get_ini_config
+from common.config.paths import CACHE_DIR
 from common.online import sources, vps_marks
 from common.online.vpsdb_media import file_md5
 
@@ -27,8 +25,6 @@ logger = logging.getLogger("vpinfe.common.online.picture_changes")
 
 ANSWER_PATH = CACHE_DIR / "picture-changes.json"
 SCHEMA = 1
-# The setting by which a changed picture is replaced without being asked.
-AUTOMATIC = ("automatic", "update_downloaded_media")
 # What a change record holds, besides the file it describes.
 FIELDS = ("game_id", "vps_id", "name", "kind", "source", "size", "md5")
 
@@ -127,13 +123,11 @@ def pending(game_id: str = "", marks: vps_marks.Marks | None = None) -> list[dic
     """The pictures worth offering now, of the game `game_id` or of every game: the last
     check's answer less what has since changed under it and what the person set aside. A game's
     own are checked against the file's hash; all games' by the file's size and time. Empty
-    while VPinMediaDB is switched off, and while the replacement is automatic: a picture the
-    next check will replace is not for a person to decide."""
+    while VPinMediaDB is switched off."""
     from common.online import vpinmediadb
 
     kept = held()
-    if not kept or not sources.enabled(vpinmediadb.SOURCE) \
-            or cfg_bool(get_ini_config(), *AUTOMATIC, True):
+    if not kept or not sources.enabled(vpinmediadb.SOURCE):
         return []
     marks = marks or vps_marks.read()
     return [{**{name: one[name] for name in FIELDS}, "id": key(one["vps_id"], one["kind"])}

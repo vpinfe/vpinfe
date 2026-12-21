@@ -801,12 +801,6 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="true",
             legacy=(),
         ),
-        ConfigOption(
-            "update_downloaded_media",
-            type="bool",
-            default="true",
-            legacy=(),
-        ),
         # Days, and the reader takes the value as a number; 0 is never.
         ConfigOption(
             "delete_pictures_older_than",

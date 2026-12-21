@@ -1,4 +1,4 @@
-"""Getting a game the art it has no file for, and keeping the art we fetched current.
+"""Getting a game the art it has no file for, and noting when a source has a newer version.
 
 A slot is filled only when nothing serves it. What counts as wanted is Kinds and the
 online sources that are on; the size is the one the display settings name. A backglass
@@ -556,10 +556,6 @@ def _work(job: jobs.Job) -> dict[str, int]:
             totals[key] += value
 
 
-def update_enabled() -> bool:
-    return cfg_bool(get_ini_config(), "automatic", "update_downloaded_media", True)
-
-
 @dataclass(frozen=True)
 class Stale:
     """A picture VPinFE placed and has not seen altered that its source has since replaced:
@@ -611,35 +607,6 @@ def _stale(game_id: str, game: Any, vps_id: str, wanted: set[str],
     return found
 
 
-def _replace(game: Any, stale: Stale) -> bool:
-    """Put the replacement over the file and record it. False when the download fails."""
-    from common.games import media_placement
-    from common.online.vpsdb_media import replace_file
-
-    game_dir = Path(str(game.full_path_game))
-    try:
-        replace_file(stale.offer.url, game_dir / stale.path)
-    except Exception as exc:
-        logger.warning("Updating art: could not replace %s for %s: %s", stale.kind,
-                       game.game_dir_name, exc)
-        return False
-    media_placement.record_origin(game_dir, game_dir / stale.path, stale.host,
-                                  stale.offer.md5)
-    return True
-
-
-def _update_game(game_id: str, game: Any, vps_id: str, wanted: set[str],
-                 live: tuple[str, ...], media: MediaConfig) -> tuple[int, int]:
-    """Replace this game's stale art. Answers (updated, failed)."""
-    updated = failed = 0
-    for stale in _stale(game_id, game, vps_id, wanted, live, media):
-        if _replace(game, stale):
-            updated += 1
-        else:
-            failed += 1
-    return updated, failed
-
-
 def _change(game_id: str, game: Any, vps_id: str, stale: Stale) -> dict[str, Any]:
     """`picture_changes.record`'s entry for one stale picture."""
     from common.online import picture_changes
@@ -668,48 +635,28 @@ def _art_scope(config: ConfigStore, catalog: dict | None = None,
     return live, wanted, MediaConfig.from_config(config)
 
 
-def art_updater(config: ConfigStore, catalog: dict | None = None,
-                ) -> Callable[[str, Any, str], tuple[int, int]] | None:
-    """`_update_game` for one game at a time, as (game_id, game, vps_id), with the catalog
-    read again, or `catalog` where the caller holds a copy it has just read, and each
-    source asked once. None when nothing can be asked."""
-    scope = _art_scope(config, catalog)
-    if scope is None:
-        return None
-    live, wanted, media = scope
+def look_for_newer(reporter: JobReporter | None = None,
+                   proceed: Callable[[], bool] = lambda: True,
+                   job: jobs.Job | None = None) -> dict[str, int]:
+    """Keep, as the answer `picture_changes` reads, the art we downloaded that the catalog
+    has since replaced. No file is touched: replacing is the person's to do.
 
-    def update(game_id: str, game: Any, vps_id: str) -> tuple[int, int]:
-        return _update_game(game_id, game, vps_id, wanted, live, media)
-
-    return update
-
-
-def update_downloaded(reporter: JobReporter | None = None,
-                      proceed: Callable[[], bool] = lambda: True,
-                      replace: bool = True, job: jobs.Job | None = None) -> dict[str, int]:
-    """Replace art we downloaded that the catalog has since replaced, or with `replace`
-    False only look: the pictures that would be replaced are kept as the answer
-    `picture_changes` reads, and no file is touched.
-
-    Only a file whose recorded hash still matches it, of a kind the library keeps, from
-    a source that is on. `updated` and `failed` count files, `found` the pictures a look
-    kept; `skipped` counts games whose folder cannot be written to, which a look does not
-    leave, and `unread` the games a look could not read. The answer is replaced only by a run
-    that reached every game: one stopped early keeps the last, and a game that could not be
-    read keeps what the last said of it.
+    Only a file whose recorded hash still matches it, of a kind the library keeps, from a
+    source that is on. `found` counts the pictures kept and `unread` the games that could
+    not be read. The answer is replaced only by a run that reached every game: one stopped
+    early keeps the last, and a game that could not be read keeps what the last said of it.
     """
-    from common.games import game_repository, media_service
+    from common.games import game_repository
     from common.online import picture_changes
 
     _from_mediadb(job)
-    counts = {"games": 0, "updated": 0, "failed": 0, "skipped": 0, "found": 0, "unread": 0}
+    counts = {"games": 0, "found": 0, "unread": 0}
     kinds = media_label_map()
     scope = _art_scope(get_ini_config())
     if scope is None:
         return counts
     live, wanted, media = scope
     games = list(game_repository.catalog().items())
-    locked = _locked([game for _, game in games]) if replace else {}
     before = picture_changes.held()
     seen: list[dict[str, Any]] = []
     unread: set[str] = set()
@@ -718,57 +665,30 @@ def update_downloaded(reporter: JobReporter | None = None,
         if not proceed():
             finished = False
             break
-        if id(game) in locked:
-            counts["skipped"] += 1
-            continue
         name = str(game.game_dir_name or "")
         if reporter:
-            reporter.progress(index, len(games),
-                              t("said.media_update" if replace else "said.media_look",
-                                game=name))
+            reporter.progress(index, len(games), t("said.media_look", game=name))
         vps_id = effective_vps_id(normalize_meta(game.meta_config or {}))
         try:
             stale = _stale(game_id, game, vps_id, wanted, live, media)
         except Exception:
-            logger.exception("Updating art: could not read what %s has", name)
+            logger.exception("Checking art: could not read what %s has", name)
             counts["unread"] += 1
             unread.add(game_id)
             continue
         counts["games"] += 1
-        updated = 0
-        newer: list[str] = []
-        broke: list[str] = []
         for one in stale:
-            word = kinds.get(one.kind, one.kind)
-            if not replace:
-                seen.append(_change(game_id, game, vps_id, one))
-                newer.append(word)
-            elif _replace(game, one):
-                updated += 1
-                newer.append(word)
-            else:
-                counts["failed"] += 1
-                broke.append(word)
-        if job and (newer or broke):
-            label = game_label(game)
-            if newer:
-                job.add_item("game", label, id=game_id, note=newer)
-            if broke:
-                job.add_item("game", label, id=game_id, state=jobs.ITEM_FAILED,
-                             error=t("media_update.failed", kinds=", ".join(broke)))
-        if updated:
-            counts["updated"] += updated
-            media_service.invalidate_media_cache()
-            game_repository.refresh_game(Path(str(game.full_path_game)))
+            seen.append(_change(game_id, game, vps_id, one))
+        if job and stale:
+            job.add_item("game", game_label(game), id=game_id,
+                         note=[kinds.get(one.kind, one.kind) for one in stale])
     counts["found"] = len(seen)
     if finished:
         seen += [one for one in before if one["game_id"] in unread]
         picture_changes.record(seen)
         _told(_moved(before, seen))
-    logger.info("Updating art: %s file(s) %s across %s game(s), %s failed, %s left alone",
-                counts["updated"] if replace else counts["found"],
-                "replaced" if replace else "newer", counts["games"], counts["failed"],
-                counts["skipped"])
+    logger.info("Checking art: %s file(s) newer across %s game(s)", counts["found"],
+                counts["games"])
     return counts
 
 
@@ -789,31 +709,35 @@ def _told(vps_ids: Iterable[str]) -> None:
         sources.changed(vps_id)
 
 
+# The look is not blocked by these kinds, so the redraw it begins with stands down while one
+# runs: a file rewritten under a convert, a capture or a fill is overwritten by that job's result.
+_WRITES_MEDIA = (jobs.KIND_MEDIA_FILL, jobs.KIND_MEDIA_CAPTURE, jobs.KIND_MEDIA_CONVERT,
+                 jobs.KIND_MEDIA_ROTATE)
+
+
 def start_update() -> bool:
-    """Run `update_downloaded` as a job: a fill replacing stale art while `update_enabled`,
-    otherwise a look. False, and nothing asked of the network, while VPinMediaDB is off; false
-    too when a job of that kind is running."""
+    """Run `look_for_newer` as a job, after drawing again the backglass pictures made from a
+    backglass file that has since changed. False, and nothing asked of the network, while
+    VPinMediaDB is off; false too when a job of that kind is running."""
     from common.online import sources, vpinmediadb
 
     if not sources.enabled(vpinmediadb.SOURCE):
         return False
-    replace = update_enabled()
 
     def work(job: jobs.Job) -> dict[str, int]:
         from common.games import backglass_ops
 
         def proceed() -> bool:
-            return not shutdown.requested() and (not replace or update_enabled())
+            return not shutdown.requested()
 
-        if replace:
+        if not any(jobs.active(kind) for kind in _WRITES_MEDIA):
             redrawn = backglass_ops.redraw_all(proceed)
             if redrawn:
-                logger.info("Updating art: %s backglass picture(s) drawn again", redrawn)
-        return update_downloaded(job.reporter(), proceed, replace, job)
+                logger.info("Checking art: %s backglass picture(s) drawn again", redrawn)
+        return look_for_newer(job.reporter(), proceed, job)
 
     try:
-        jobs.submit(jobs.KIND_MEDIA_FILL if replace else jobs.KIND_MEDIA_LOOK, work,
-                    started_by=jobs.BY_SCHEDULE)
+        jobs.submit(jobs.KIND_MEDIA_LOOK, work, started_by=jobs.BY_SCHEDULE)
     except jobs.JobBusyError:
         return False
     return True

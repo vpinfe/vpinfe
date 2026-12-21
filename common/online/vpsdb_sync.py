@@ -78,8 +78,7 @@ def adopt_due(config: ConfigStore) -> bool:
 
 
 def art_due(now: float | None = None) -> bool:
-    """Whether downloaded art is owed its daily comparison with the catalog. Owed whatever
-    `update_downloaded_media` says: with it off the comparison still runs and only looks."""
+    """Whether downloaded art is owed its daily comparison with the catalog."""
     stamped = device_registry.get_device_registry().self_get(ART_KEY, "")
     was = timestamps.iso_to_epoch(str(stamped or "").strip())
     if was is None:
@@ -89,7 +88,7 @@ def art_due(now: float | None = None) -> bool:
 
 
 def update_art() -> bool:
-    """Start the art sweep and stamp it. False, and no stamp, when a fill is running."""
+    """Start the art sweep and stamp it. False, and no stamp, when the sweep did not start."""
     from common.games import media_fill
 
     if not media_fill.start_update():
