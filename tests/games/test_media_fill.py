@@ -79,7 +79,6 @@ class _Library(TempTree):
                 patch("common.security.http_client.download_file", self.downloads),
                 patch.object(vpinmediadb, "_MANIFEST", MANIFEST),
                 patch.object(media_fill, "get_ini_config", return_value=self.config),
-                patch.object(picture_changes, "get_ini_config", return_value=self.config),
                 patch.object(picture_changes, "ANSWER_PATH", self.root / "picture-changes.json"),
                 patch.object(vps_marks, "PATH", self.root / "marks.json"),
                 patch("common.games.media_service.media_settings",
@@ -683,135 +682,13 @@ class _Replaced(_Library):
         return str(asset_origin.sources(self.folder)[f"medias/{name}"]["hash"])
 
 
-class UpdateTests(_Replaced):
-    def test_ours_and_stale_is_replaced_at_the_configured_size(self) -> None:
-        self.ours(WHEEL, OLD_WHEEL)
-        self.ours(PLAYFIELD, OLD_TABLE)
-
-        result = media_fill.update_downloaded()
-
-        placed = self.placed()
-        self.assertEqual(placed[WHEEL], _url("wheel-new.png"))
-        self.assertEqual(placed[PLAYFIELD], _url("table-4k-new.png"))
-        self.assertEqual(self.recorded(WHEEL), "wheel-new-md5")
-        self.assertEqual(result["updated"], 2)
-
-    @needs_posix_permissions
-    def test_a_folder_that_cannot_be_written_is_left_and_said_once(self) -> None:
-        self.ours(WHEEL, OLD_WHEEL)
-        self.locked(self.folder)
-
-        with self.assertLogs("vpinfe.common.games.media_fill", "WARNING") as logged:
-            result = media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
-        self.assertEqual((result["updated"], result["failed"], result["skipped"]), (0, 0, 1))
-        self.assertEqual(len(logged.records), 1)
-
-    def test_the_catalog_is_read_afresh(self) -> None:
-        self.ours(WHEEL, OLD_WHEEL)
-        held = {"fathom": {"wheel": _url("wheel.png"), "wheel_md5": _md5(OLD_WHEEL)}}
-
-        with patch.object(vpinmediadb, "_MANIFEST", held):
-            media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[WHEEL], _url("wheel-new.png"))
-
-    def test_ours_and_current_is_not_read(self) -> None:
-        self.load.return_value = {"fathom": {"wheel": _url("wheel.png"),
-                                             "wheel_md5": _md5(OLD_WHEEL)}}
-        self.ours(WHEEL, OLD_WHEEL)
-
-        with patch("common.online.vpsdb_media.file_md5") as hashed:
-            result = media_fill.update_downloaded()
-
-        hashed.assert_not_called()
-        self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
-        self.assertEqual(result["updated"], 0)
-
-    def test_art_still_published_at_another_size_is_left(self) -> None:
-        self.load.return_value = {"fathom": {
-            "1k": {"table": _url("table-1k.png"), "table_md5": _md5(OLD_TABLE)},
-            "4k": {"table": _url("table-4k-new.png"), "table_md5": "table-4k-new-md5"}}}
-        self.ours(PLAYFIELD, OLD_TABLE)
-
-        media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[PLAYFIELD], OLD_TABLE.decode())
-
-    def test_art_changed_since_it_was_recorded_is_left(self) -> None:
-        self.ours(WHEEL, b"drawn over", recorded=OLD_WHEEL)
-
-        media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[WHEEL], "drawn over")
-        self.downloads.assert_not_called()
-
-    def test_art_with_no_ledger_entry_is_left(self) -> None:
-        path = self.folder / "medias" / WHEEL
-        path.parent.mkdir(exist_ok=True)
-        path.write_bytes(OLD_WHEEL)
-
-        media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
-        self.downloads.assert_not_called()
-
-    def test_a_file_another_host_placed_is_never_replaced(self) -> None:
-        self.ours(PLAYFIELD, OLD_TABLE)
-        recording = self.ours(WHEEL, OLD_WHEEL)
-        media_placement.record_origin(self.folder, recording, asset_origin.RECORDED,
-                                      _md5(OLD_WHEEL))
-
-        media_fill.update_downloaded()
-
-        placed = self.placed()
-        self.assertEqual(placed[WHEEL], OLD_WHEEL.decode())
-        self.assertEqual(placed[PLAYFIELD], _url("table-4k-new.png"))
-
-    def test_a_kind_this_library_does_not_collect_is_left(self) -> None:
-        self.policy.set("hidden_media_kinds", ["wheel"])
-        self.ours(WHEEL, OLD_WHEEL)
-
-        media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
-
-    def test_a_source_switched_off_is_not_asked(self) -> None:
-        self.policy.set("hidden_sources", ["vpinmediadb"])
-        self.ours(WHEEL, OLD_WHEEL)
-
-        media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
-        self.downloads.assert_not_called()
-
-    def test_a_failed_download_keeps_the_file_and_its_record(self) -> None:
-        self.ours(WHEEL, OLD_WHEEL)
-        self.downloads.side_effect = OSError("offline")
-
-        result = media_fill.update_downloaded()
-
-        self.assertEqual(self.placed(), {WHEEL: OLD_WHEEL.decode()})
-        self.assertEqual(self.recorded(WHEEL), _md5(OLD_WHEEL))
-        self.assertEqual(result["failed"], 1)
-
-    def test_the_progress_says_what_the_job_is_doing(self) -> None:
-        reporter = MagicMock()
-
-        media_fill.update_downloaded(reporter)
-
-        self.assertEqual(reporter.progress.call_args.args[2],
-                         i18n.t("said.media_update", game=FOLDER))
-
-
 RENAMED = "Fathom VPW"
 OWN_WHEEL = b"the renamed table's own wheel"
 
 
 class BuildMetadataTests(_Replaced):
-    """The wheel this game launches with is its table's own; the folder-named one is
-    unused and ours."""
+    """Reading a table again fills a gap and leaves art it already placed as it is, whatever
+    the catalog now publishes."""
 
     launched_as = RENAMED
 
@@ -821,9 +698,8 @@ class BuildMetadataTests(_Replaced):
         self.own = self.folder / "medias" / f"(Wheel) {RENAMED}.png"
         self.own.write_bytes(OWN_WHEEL)
 
-    def build(self, update_downloaded_media: bool = True) -> None:
+    def build(self) -> None:
         self.config["Settings"] = {"gamerootdir": str(self.root)}
-        self.config["automatic"] = {"update_downloaded_media": str(update_downloaded_media)}
         game = next(iter(self.games.values()))
         game.wheel_image_path = str(self.own)
         vps = VPSdb.__new__(VPSdb)
@@ -831,8 +707,7 @@ class BuildMetadataTests(_Replaced):
                      "year": 1981}]
         vps.vpinmediadbjson = REPLACED
         vps._media_downloader = VPSMediaDownloader(
-            REPLACED, playfieldresolution="4k",
-            playfieldvideoresolution="4k", update_downloaded=update_downloaded_media)
+            REPLACED, playfieldresolution="4k", playfieldvideoresolution="4k")
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": f"{RENAMED}.vpx"}
         with patch("common.games.game_repository.all_games", return_value=[game]), \
@@ -840,17 +715,13 @@ class BuildMetadataTests(_Replaced):
                 patch.object(metadata_service, "VPXParser", return_value=parser):
             metadata_service.build_metadata(update_all=True, iniconfig=self.config)
 
-    def test_stale_art_named_as_the_folder_is_replaced(self) -> None:
+    def test_stale_art_named_as_the_folder_is_left(self) -> None:
         self.build()
 
-        self.assertEqual(self.placed()[WHEEL], _url("wheel-new.png"))
-        self.assertEqual(self.recorded(WHEEL), "wheel-new-md5")
-
-    def test_the_catalog_the_downloader_holds_is_the_one_the_update_reads(self) -> None:
-        with patch("common.online.vpsdb_cache.VPinMediaDatabase.load") as load:
-            self.build()
-
-        load.assert_not_called()
+        self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
+        self.assertEqual(self.recorded(WHEEL), _md5(OLD_WHEEL))
+        fetched = [call.args[0] for call in self.downloads.call_args_list]
+        self.assertNotIn(_url("wheel-new.png"), fetched)
 
     def test_the_tables_own_wheel_is_left_byte_for_byte(self) -> None:
         self.build()
@@ -858,22 +729,16 @@ class BuildMetadataTests(_Replaced):
         self.assertEqual(self.own.read_bytes(), OWN_WHEEL)
         self.assertNotIn(f"medias/{self.own.name}", asset_origin.sources(self.folder))
 
-    def test_with_updates_off_stale_art_is_left(self) -> None:
-        self.build(update_downloaded_media=False)
-
-        self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
-
 
 class LookTests(_Replaced):
-    """The daily comparison while the automatic replacement is off: it only looks."""
+    """The daily comparison only looks: nothing it finds is replaced."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.config.read_dict({"automatic": {"update_downloaded_media": "false"}})
         self.game_id = next(iter(self.games))
 
     def look(self, proceed: Any = lambda: True) -> dict:
-        return media_fill.update_downloaded(None, proceed, replace=False)
+        return media_fill.look_for_newer(None, proceed)
 
     def test_a_stale_picture_is_kept_as_a_change_and_the_file_is_left(self) -> None:
         self.ours(WHEEL, OLD_WHEEL)
@@ -883,7 +748,7 @@ class LookTests(_Replaced):
         self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
         self.assertEqual(self.recorded(WHEEL), _md5(OLD_WHEEL))
         self.downloads.assert_not_called()
-        self.assertEqual((result["found"], result["updated"]), (1, 0))
+        self.assertEqual(result["found"], 1)
         (change,) = picture_changes.pending()
         self.assertEqual({name: change[name] for name in ("game_id", "vps_id", "kind", "source",
                                                           "md5", "id")},
@@ -917,15 +782,6 @@ class LookTests(_Replaced):
 
         self.assertEqual(picture_changes.pending(), [])
 
-    def test_a_change_goes_when_the_picture_is_taken(self) -> None:
-        self.ours(WHEEL, OLD_WHEEL)
-        self.look()
-
-        media_fill.update_downloaded()
-
-        self.assertEqual(self.placed()[WHEEL], _url("wheel-new.png"))
-        self.assertEqual(picture_changes.pending(), [])
-
     def test_ignore_updates_sets_the_picture_aside(self) -> None:
         self.ours(WHEEL, OLD_WHEEL)
         self.look()
@@ -953,13 +809,6 @@ class LookTests(_Replaced):
         self.ours(WHEEL, OLD_WHEEL)
         self.look()
         vps_marks.mark(vps_marks.IGNORED, vps_marks.GAME, "fathom")
-
-        self.assertEqual(picture_changes.pending(), [])
-
-    def test_nothing_is_offered_while_the_replacement_is_automatic(self) -> None:
-        self.ours(WHEEL, OLD_WHEEL)
-        self.look()
-        self.config.read_dict({"automatic": {"update_downloaded_media": "true"}})
 
         self.assertEqual(picture_changes.pending(), [])
 
@@ -1003,18 +852,19 @@ class LookTests(_Replaced):
 
         told.assert_called_once_with("fathom")
 
-    def test_the_daily_sweep_with_the_setting_off_only_looks(self) -> None:
+    def test_the_daily_sweep_only_looks(self) -> None:
         self.ours(WHEEL, OLD_WHEEL)
         with patch.object(jobs, "submit",
                           side_effect=lambda kind, work, **_: work(MagicMock())), \
                 patch.object(backglass_ops, "redraw_all") as redrawn:
             self.assertTrue(media_fill.start_update())
 
-        redrawn.assert_not_called()
+        redrawn.assert_called_once()
+        self.downloads.assert_not_called()
         self.assertEqual(self.placed()[WHEEL], OLD_WHEEL.decode())
         self.assertEqual(len(picture_changes.pending()), 1)
 
-    def test_the_daily_sweep_is_owed_with_the_setting_off(self) -> None:
+    def test_the_daily_sweep_is_owed_each_day(self) -> None:
         was = timestamps.iso_to_epoch("2026-01-01T00:00:00Z") or 0
         with patch.object(vpsdb_sync.device_registry, "get_device_registry") as registry:
             registry.return_value.self_get.return_value = "2026-01-01T00:00:00Z"
@@ -1022,33 +872,54 @@ class LookTests(_Replaced):
             self.assertFalse(vpsdb_sync.art_due(was + 3600))
             self.assertTrue(vpsdb_sync.art_due(was + 86400 + 1))
 
-    def test_a_look_is_its_own_kind_of_job_and_a_replacement_is_not(self) -> None:
+    def test_the_daily_sweep_is_a_look_job(self) -> None:
         kinds: list[str] = []
         with patch.object(jobs, "submit", side_effect=lambda kind, work, **_: kinds.append(kind)):
             media_fill.start_update()
-            self.config.read_dict({"automatic": {"update_downloaded_media": "true"}})
-            media_fill.start_update()
 
-        self.assertEqual(kinds, [jobs.KIND_MEDIA_LOOK, jobs.KIND_MEDIA_FILL])
+        self.assertEqual(kinds, [jobs.KIND_MEDIA_LOOK])
+
+    def test_a_file_another_host_placed_is_not_a_change(self) -> None:
+        recording = self.ours(WHEEL, OLD_WHEEL)
+        media_placement.record_origin(self.folder, recording, asset_origin.RECORDED,
+                                      _md5(OLD_WHEEL))
+
+        self.assertEqual(self.look()["found"], 0)
+
+    def test_a_kind_this_library_does_not_collect_is_not_a_change(self) -> None:
+        self.policy.set("hidden_media_kinds", ["wheel"])
+        self.ours(WHEEL, OLD_WHEEL)
+
+        self.assertEqual(self.look()["found"], 0)
+
+    def test_a_current_picture_is_not_read(self) -> None:
+        self.load.return_value = {"fathom": {"wheel": _url("wheel.png"),
+                                             "wheel_md5": _md5(OLD_WHEEL)}}
+        self.ours(WHEEL, OLD_WHEEL)
+
+        with patch("common.online.vpsdb_media.file_md5") as hashed:
+            self.look()
+
+        hashed.assert_not_called()
+
+    def test_the_progress_says_what_the_job_is_doing(self) -> None:
+        reporter = MagicMock()
+
+        media_fill.look_for_newer(reporter)
+
+        self.assertEqual(reporter.progress.call_args.args[2],
+                         i18n.t("said.media_look", game=FOLDER))
 
     def test_with_the_source_off_nothing_is_asked_and_no_job_is_made(self) -> None:
         self.policy.set("hidden_sources", ["vpinmediadb"])
         with patch.object(vpinmediadb, "refresh_manifest") as asked, \
                 patch.object(jobs, "submit") as submitted:
             self.assertFalse(media_fill.start_update())
-            result = media_fill.update_downloaded(None, replace=False)
+            result = media_fill.look_for_newer()
 
         asked.assert_not_called()
         submitted.assert_not_called()
         self.assertEqual(result["games"], 0)
-
-    def test_a_replacement_stopped_early_keeps_the_answer_a_look_left(self) -> None:
-        self.ours(WHEEL, OLD_WHEEL)
-        self.look()
-
-        media_fill.update_downloaded(None, lambda: False, replace=True)
-
-        self.assertEqual(len(picture_changes.pending()), 1)
 
     @needs_posix_permissions
     def test_a_look_reads_a_folder_that_cannot_be_written(self) -> None:
@@ -1057,7 +928,7 @@ class LookTests(_Replaced):
 
         result = self.look()
 
-        self.assertEqual((result["found"], result["skipped"]), (1, 0))
+        self.assertEqual((result["found"], result["unread"]), (1, 0))
 
     def test_a_game_a_look_could_not_read_keeps_what_the_last_look_said_of_it(self) -> None:
         self.ours(WHEEL, OLD_WHEEL)
@@ -1069,7 +940,7 @@ class LookTests(_Replaced):
         self.assertEqual((result["unread"], result["games"]), (1, 0))
         self.assertEqual(len(picture_changes.pending()), 1)
 
-    def test_a_game_the_look_read_is_replaced_whatever_another_could_not_be(self) -> None:
+    def test_a_game_the_look_read_is_cleared_whatever_another_could_not_be(self) -> None:
         self.ours(WHEEL, OLD_WHEEL)
         self.look()
         self.load.return_value = {"fathom": {"wheel": _url("wheel.png"),

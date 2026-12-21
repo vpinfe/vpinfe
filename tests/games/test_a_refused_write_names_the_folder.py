@@ -22,7 +22,6 @@ from common.games.game_service import replace_table
 from common.games.info_migration import replace_atomic, write_json_atomic
 from common.i18n import t
 from common.kept_copies import RESTORE, copy_aside, write_backup
-from common.online import vpsdb_media
 from common.uploads.asset_analyzer_service import analyze_path
 from common.uploads.asset_import_service import (
     build_import_plan,
@@ -127,12 +126,6 @@ class RefusedWriteTests(TempTree):
 
         self._assert_names_the_folder(lambda: self._import(
             {"mm_105.bin": b"rom", "mm_snd.u7": b"rom", "mm.cpu": b"rom"}), roms)
-
-    def test_art_updated_from_vpinmediadb(self) -> None:
-        with mock.patch.object(vpsdb_media, "download_file",
-                               side_effect=lambda url, dest: dest.write_bytes(b"art")):
-            self._assert_names_the_folder(lambda: vpsdb_media.replace_file(
-                "https://example.invalid/wheel.png", self.folder / "wheel.png"))
 
 
 class NothingStaysBehindTests(TempTree):

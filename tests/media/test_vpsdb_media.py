@@ -5,9 +5,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-import requests
-
-from common.games import asset_origin
 from common.online import cache_stamps
 from common.online.vpsdb_cache import VPSDatabaseCache
 from common.online.vpsdb_media import (
@@ -94,11 +91,11 @@ class OwnershipTests(unittest.TestCase):
 OLD = b"\x89PNG the wheel vpinmediadb used to publish"
 
 
-class UpdateDownloadedTests(unittest.TestCase):
-    """Art we placed is replaced when the catalog replaces it, and nothing else is."""
+class StaleArtTests(unittest.TestCase):
+    """A slot with a file is never overwritten by a download: the file stays, and is
+    recorded as ours only when it is the very one the catalog publishes."""
 
-    def _run(self, on_disk: bytes, recorded: str, *, update: bool = True,
-             published: tuple[str, ...] = (), fails: bool = False):
+    def _run(self, on_disk: bytes):
         """Returns (result, bytes on disk after)."""
         with TemporaryDirectory() as tmp:
             wheel = Path(tmp) / "wheel.png"
@@ -106,58 +103,33 @@ class UpdateDownloadedTests(unittest.TestCase):
             dl = VPSMediaDownloader(
                 {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                            "wheel_md5": _md5(OURS)}},
-                playfieldresolution="1k",
-                playfieldvideoresolution="1k", update_downloaded=update)
+                playfieldresolution="1k", playfieldvideoresolution="1k")
 
-            def fetch(url, dest):
-                if fails:
-                    raise requests.ConnectionError("offline")
-                Path(dest).write_bytes(OURS)
-
-            with mock.patch("common.online.vpsdb_media.download_file", side_effect=fetch):
+            with mock.patch("common.online.vpsdb_media.download_file",
+                            side_effect=lambda url, dest: Path(dest).write_bytes(OURS)) as got:
                 result = dl.download_media("vps-1", dl.media_index["vps-1"], "wheel",
-                                           str(wheel), str(wheel), recorded_md5=recorded,
-                                           published=published)
+                                           str(wheel), str(wheel))
             leftovers = sorted(path.name for path in Path(tmp).iterdir())
             self.assertEqual(leftovers, ["wheel.png"])
+            got.assert_not_called()
             return result, wheel.read_bytes()
 
-    def test_ours_and_current_is_kept(self) -> None:
-        result, on_disk = self._run(OURS, _md5(OURS))
+    def test_a_file_that_is_the_published_one_is_confirmed(self) -> None:
+        result, on_disk = self._run(OURS)
         self.assertEqual(result[1], _md5(OURS))
         self.assertEqual(on_disk, OURS)
 
-    def test_ours_and_stale_is_replaced(self) -> None:
-        result, on_disk = self._run(OLD, _md5(OLD))
-        self.assertEqual(on_disk, OURS)
-        self.assertEqual(result[1], _md5(OURS), "the new hash is what gets recorded")
+    def test_a_file_the_catalog_has_since_replaced_is_left_as_it_is(self) -> None:
+        result, on_disk = self._run(OLD)
+        self.assertIsNone(result)
+        self.assertEqual(on_disk, OLD)
 
-    def test_art_edited_since_it_was_recorded_is_left(self) -> None:
-        result, on_disk = self._run(THEIRS, _md5(OLD))
+    def test_a_file_the_person_changed_is_left_as_it_is(self) -> None:
+        result, on_disk = self._run(THEIRS)
         self.assertIsNone(result)
         self.assertEqual(on_disk, THEIRS)
 
-    def test_art_with_no_ledger_entry_is_left(self) -> None:
-        result, on_disk = self._run(OLD, "")
-        self.assertIsNone(result)
-        self.assertEqual(on_disk, OLD)
-
-    def test_the_switch_off_leaves_stale_art(self) -> None:
-        result, on_disk = self._run(OLD, _md5(OLD), update=False)
-        self.assertIsNone(result)
-        self.assertEqual(on_disk, OLD)
-
-    def test_art_the_catalog_still_publishes_at_another_size_is_left(self) -> None:
-        result, on_disk = self._run(OLD, _md5(OLD), published=(_md5(OLD),))
-        self.assertIsNone(result)
-        self.assertEqual(on_disk, OLD)
-
-    def test_a_failed_replacement_keeps_the_file(self) -> None:
-        result, on_disk = self._run(OLD, _md5(OLD), fails=True)
-        self.assertIsNone(result)
-        self.assertEqual(on_disk, OLD)
-
-    def test_the_game_download_reads_the_recorded_hash(self) -> None:
+    def test_the_game_download_leaves_a_stale_file_and_records_nothing(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "Cactus Canyon (Bally 1998)"
             (root / "medias").mkdir(parents=True)
@@ -168,36 +140,14 @@ class UpdateDownloadedTests(unittest.TestCase):
             dl = VPSMediaDownloader(
                 {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                            "wheel_md5": _md5(OURS)}},
-                playfieldresolution="1k",
-                playfieldvideoresolution="1k", update_downloaded=True)
+                playfieldresolution="1k", playfieldvideoresolution="1k")
             meta = mock.Mock()
             with mock.patch("common.online.vpsdb_media.download_file",
-                            side_effect=lambda url, dest: Path(dest).write_bytes(OURS)):
-                dl.download_media_for_game(_game_at(root), "vps-1", meta)
-
-            self.assertEqual((root / "medias" / "wheel.png").read_bytes(), OURS)
-            meta.add_asset.assert_called_once_with(
-                str(root / "medias" / "wheel.png"), "vpinmediadb", _md5(OURS))
-
-    def test_a_file_another_host_placed_is_never_replaced(self) -> None:
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp) / "Cactus Canyon (Bally 1998)"
-            (root / "medias").mkdir(parents=True)
-            (root / "medias" / "wheel.png").write_bytes(OLD)
-            (root / f"{root.name}.info").write_text(json.dumps({"assets": {
-                "medias/wheel.png": {"source": {"host": asset_origin.RECORDED,
-                                                "hash": _md5(OLD)}}}}), encoding="utf-8")
-            dl = VPSMediaDownloader(
-                {"vps-1": {"wheel": "https://example.invalid/wheel.png",
-                           "wheel_md5": _md5(OURS)}},
-                playfieldresolution="1k",
-                playfieldvideoresolution="1k", update_downloaded=True)
-            meta = mock.Mock()
-            with mock.patch("common.online.vpsdb_media.download_file",
-                            side_effect=lambda url, dest: Path(dest).write_bytes(OURS)):
+                            side_effect=lambda url, dest: Path(dest).write_bytes(OURS)) as got:
                 dl.download_media_for_game(_game_at(root), "vps-1", meta)
 
             self.assertEqual((root / "medias" / "wheel.png").read_bytes(), OLD)
+            got.assert_not_called()
             meta.add_asset.assert_not_called()
 
 
@@ -268,7 +218,7 @@ class RemoteVocabularyTests(unittest.TestCase):
                 {"vps-1": {"wheel": "https://example.invalid/wheel.png",
                            "wheel_md5": "new"}},
                 playfieldresolution="1k",
-                playfieldvideoresolution="1k", update_downloaded=True)
+                playfieldvideoresolution="1k")
             with mock.patch.object(dl, "download_media_file") as fetch:
                 dl.download_media_for_game(_game_at(root), "vps-1", kinds={"wheel"})
 

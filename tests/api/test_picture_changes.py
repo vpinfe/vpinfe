@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import configparser
 import json
 import os
 import unittest
@@ -26,8 +25,6 @@ def _change(folder: Path, *, game_id: str = "g1", kind: str = "wheel", md5: str 
 class _Kept(TempTree):
     def setUp(self) -> None:
         super().setUp()
-        self.config = configparser.ConfigParser()
-        self.config.read_dict({"automatic": {"update_downloaded_media": "false"}})
         self.folder = self.root / "Alpha"
         (self.folder / "medias").mkdir(parents=True)
         self.file = self.folder / "medias" / "wheel.png"
@@ -35,7 +32,6 @@ class _Kept(TempTree):
         self.placed = picture_changes.file_md5(self.file)
         for patcher in (
                 patch.object(picture_changes, "ANSWER_PATH", self.root / "picture-changes.json"),
-                patch.object(picture_changes, "get_ini_config", return_value=self.config),
                 patch.object(vps_marks, "PATH", self.root / "marks.json"),
                 patch.object(sources, "enabled", return_value=True)):
             patcher.start()
@@ -86,12 +82,6 @@ class AnswerTests(_Kept):
         self.keep(_change(self.folder, have=self.placed))
         with patch.object(picture_changes, "SCHEMA", 2):
             self.assertEqual(picture_changes.pending(), [])
-
-    def test_the_replacement_being_automatic_offers_nothing(self) -> None:
-        self.keep(_change(self.folder, have=self.placed))
-        self.config.read_dict({"automatic": {"update_downloaded_media": "true"}})
-
-        self.assertEqual(picture_changes.pending(), [])
 
     def test_a_changes_list_that_is_not_a_list_reads_as_none(self) -> None:
         for broken in ("a string", {"g1": 1}, 7, None):
@@ -145,15 +135,13 @@ class AnswerTests(_Kept):
         self.assertEqual(picture_changes.upgrades({"game_id": "g1"}, "flyer"), {})
         self.assertEqual(picture_changes.upgrades({"game_id": "g2"}, "wheel"), {})
 
-    def test_a_game_with_no_change_is_answered_without_reading_the_settings(self) -> None:
+    def test_a_game_with_no_change_is_answered_without_asking_the_source(self) -> None:
         self.keep(_change(self.folder, have=self.placed))
 
-        with patch.object(picture_changes, "get_ini_config") as read, \
-                patch.object(sources, "enabled") as enabled:
+        with patch.object(sources, "enabled") as enabled:
             picture_changes.upgrades({"game_id": "g2"}, "wheel")
             picture_changes.upgrades({"game_id": "g1"}, "flyer")
 
-        read.assert_not_called()
         enabled.assert_not_called()
 
     def test_a_rewritten_answer_is_read_again(self) -> None:

@@ -440,23 +440,38 @@ class BackglassFileAsPicture(BackglassRoutes):
         with patch.object(backglass_ops, "redraw", side_effect=OSError("gone")):
             self.assertEqual(0, backglass_ops.redraw_all())
 
-    def test_updating_art_runs_the_sweep_first(self) -> None:
+    def test_the_daily_check_runs_the_sweep_first(self) -> None:
         from common.games import media_fill
         from common.runtime import jobs
 
         order: list[str] = []
         with patch.object(jobs, "submit",
                           side_effect=lambda kind, work, **_: work(MagicMock())), \
-                patch.object(media_fill, "update_enabled", return_value=True), \
                 patch.object(backglass_ops, "redraw_all",
                              side_effect=lambda _proceed: order.append("sweep") or 0,  # type: ignore[func-returns-value]
                              ), \
-                patch.object(media_fill, "update_downloaded",
+                patch.object(media_fill, "look_for_newer",
                              side_effect=lambda *_: order.append("update") or {},  # type: ignore[func-returns-value]
                              ):
             self.assertTrue(media_fill.start_update())
 
         self.assertEqual(["sweep", "update"], order)
+
+    def test_the_daily_check_does_not_redraw_while_a_job_writes_media(self) -> None:
+        from common.games import media_fill
+        from common.runtime import jobs
+
+        with patch.object(jobs, "submit",
+                          side_effect=lambda kind, work, **_: work(MagicMock())), \
+                patch.object(jobs, "active",
+                             side_effect=lambda kind=None: (
+                                 [object()] if kind == jobs.KIND_MEDIA_CONVERT else [])), \
+                patch.object(backglass_ops, "redraw_all") as sweep, \
+                patch.object(media_fill, "look_for_newer", return_value={}) as looked:
+            self.assertTrue(media_fill.start_update())
+
+        sweep.assert_not_called()
+        looked.assert_called_once()
 
     def _b2spro(self, **drawn) -> None:
         (self.folder / "t1.b2spro").write_bytes(_directb2s(**drawn))

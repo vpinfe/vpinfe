@@ -348,7 +348,7 @@ class TheAutomaticPage(unittest.TestCase):
         [updates] = [block for block in schema if block["name"] == "automatic"]
 
         self.assertEqual(["refresh_minutes", "match_new_games", "update_game_details",
-                          "get_media_for_new_games", "update_downloaded_media",
+                          "get_media_for_new_games",
                           "delete_pictures_older_than", "pictures_kept_per_game",
                           "keep_jobs_for"],
                          [one["key"] for one in updates["options"]])

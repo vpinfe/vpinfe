@@ -214,7 +214,6 @@ class RebuildTests(TempTree):
         folder = write_game(self.root, FOLDER, info=info)
         config = configparser.ConfigParser()
         config["Settings"] = {"gamerootdir": str(self.root)}
-        config["automatic"] = {"update_downloaded_media": "false"}
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": f"{FOLDER}.vpx"}
         with patch("common.games.game_repository.all_games",
@@ -653,7 +652,6 @@ class StrandedReleaseTests(TempTree):
         vps = _catalog(*self.catalog)
         config = configparser.ConfigParser()
         config["Settings"] = {"gamerootdir": str(self.root)}
-        config["automatic"] = {"update_downloaded_media": "false"}
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": f"{FOLDER}.vpx"}
         with patch("common.games.game_repository.all_games", return_value=[self.game()]), \

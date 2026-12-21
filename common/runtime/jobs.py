@@ -78,8 +78,9 @@ KIND_DEVICE_SEND = "device.send"
 # Filling a new game's empty media slots from the online sources. One at a time: two
 # fills of the same game would both see the slot empty and both write it.
 KIND_MEDIA_FILL = "library.media_fill"
-# The daily comparison of the pictures placed with the ones a source now publishes, when it
-# only looks. Its own kind so that a clean look is never taken for the outcome of a fill.
+# The daily comparison of the pictures placed with the ones a source now publishes. It only
+# looks, apart from drawing again the backglass pictures made from a file that has changed.
+# Its own kind so that a clean look is never taken for the outcome of a fill.
 KIND_MEDIA_LOOK = "library.media_look"
 # Recording the cabinet's screens into media slots.
 KIND_MEDIA_CAPTURE = "media.capture"

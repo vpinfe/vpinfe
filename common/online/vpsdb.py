@@ -7,7 +7,7 @@ import re
 from difflib import SequenceMatcher
 from typing import Any
 
-from common.config.config_access import MediaConfig, cfg_bool
+from common.config.config_access import MediaConfig
 from common.config.config_store import ConfigStore
 from common.config.paths import CACHE_DIR
 from common.games.game import Game
@@ -119,8 +119,6 @@ class VPSdb:
             self.vpinmediadbjson,
             playfieldresolution=self.playfieldresolution,
             playfieldvideoresolution=self.playfieldvideoresolution,
-            update_downloaded=cfg_bool(self._vpinfe_config_store, "automatic",
-                                       "update_downloaded_media", True),
         )
 
     def _write_manufacturer_reference(self) -> None:

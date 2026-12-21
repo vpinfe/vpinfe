@@ -7,11 +7,10 @@ import os
 from collections.abc import Callable
 
 from common import service_errors
-from common.config.config_access import cfg_bool
 from common.config.config_store import ConfigStore
 from common.config.paths import get_ini_config
 from common.failures import why
-from common.games import game_identity, game_repository, info_files, library_folders, media_fill
+from common.games import game_repository, info_files, library_folders
 from common.games.formats.vpx_parser import VPXParser
 from common.games.game_metadata import effective_vps_id, record_vps_match, vps_matched_by
 from common.games.info_file import MetaConfig
@@ -64,11 +63,6 @@ def build_metadata(
 
     vps = VPSdb(config)
     log(f"Found {len(vps)} tables in VPSdb")
-
-    refresh_art = None
-    if (download_media and update_all and not user_media
-            and cfg_bool(config, "automatic", "update_downloaded_media", True)):
-        refresh_art = media_fill.art_updater(config, vps.vpinmediadbjson)
 
     to_write = [game for game in games
                 if update_all or not os.path.exists(info_files.info_path_of(game))]
@@ -148,15 +142,6 @@ def build_metadata(
                     log("Downloaded media")
                 except KeyError:
                     log("No media found")
-                if refresh_art:
-                    try:
-                        updated, _failed = refresh_art(game_identity.game_id(game), game, art_for)
-                    except Exception:
-                        logger.exception("Updating art: could not read what %s has",
-                                         game.game_dir_name)
-                    else:
-                        if updated:
-                            log("Updated downloaded media")
         except (OSError, service_errors.BlockedError) as exc:
             said = why(exc)
             log(f"  - Could not save {game.game_dir_name}: {said}")

@@ -10,8 +10,7 @@ from pathlib import Path
 
 import requests
 
-from common.atomic_write import staged_for
-from common.games import asset_origin, media_placement
+from common.games import media_placement
 from common.games.game import Game
 from common.games.info_file import MetaConfig
 from common.media.media_specs import default_media_path
@@ -91,21 +90,6 @@ def published_url(media_index: dict | None, vps_id: str, kind: str,
     return pick["url"], pick["md5"]
 
 
-def went_stale(local_md5: str, recorded_md5: str, published: Collection[str]) -> bool:
-    """Placed by us, unchanged since, and no longer among the `published` hashes."""
-    return bool(recorded_md5) and local_md5 == recorded_md5 and recorded_md5 not in published
-
-
-def published_md5s(entry: dict | None) -> set[str]:
-    """Every hash an entry carries, of any kind and size."""
-    found: set[str] = set()
-    for bucket in (entry or {}, *((entry or {}).get(size) for size in MANIFEST_SIZES)):
-        if isinstance(bucket, dict):
-            found |= {str(value) for key, value in bucket.items()
-                      if key.endswith("_md5") and value}
-    return found
-
-
 def file_md5(path: str | Path) -> str:
     """The file's own hash, or "" when it cannot be read."""
     try:
@@ -119,22 +103,15 @@ def file_md5(path: str | Path) -> str:
         return ""
 
 
-def replace_file(url: str, target: Path) -> None:
-    """Download over `target`, which stays as it was if the download raises."""
-    with staged_for(target) as staged:
-        download_file(url, staged)
-
-
 class VPSMediaDownloader:
     """Downloads a game's media from VPinMediaDB."""
 
     def __init__(
             self, media_index: dict | None, *, playfieldresolution: str,
-            playfieldvideoresolution: str, update_downloaded: bool = False) -> None:
+            playfieldvideoresolution: str) -> None:
         self.media_index = media_index or {}
         self.playfieldresolution = playfieldresolution
         self.playfieldvideoresolution = playfieldvideoresolution
-        self.update_downloaded = update_downloaded
 
     def new_file(self, game_dir: str, kind: str) -> Path:
         """Where art the game has none of goes: the game folder's tier, named as every other
@@ -167,21 +144,11 @@ class VPSMediaDownloader:
         except requests.RequestException as exc:
             logger.warning("Failed to download %s for table %s: %s", filename, game_id, exc)
 
-    def replace_media_file(self, game_id: str, url: str, filename: str) -> bool:
-        try:
-            replace_file(url, Path(filename))
-        except (requests.RequestException, OSError) as exc:
-            logger.warning("Failed to update %s for table %s: %s", filename, game_id, exc)
-            return False
-        logger.info("Updated %s from VPinMediaDB", filename)
-        return True
-
     def download_media(self, game_id: str, metadata: dict | None, key: str,
                        filename: str | None, default_filename: str,
-                       recorded_md5: str = "",
-                       published: Collection[str] = ()) -> tuple[str, str] | None:
-        """Fill the slot, or replace art we placed that went stale; None for anything
-        declined, so nothing declined is recorded as ours."""
+                       ) -> tuple[str, str] | None:
+        """Fill the slot, or confirm the file already there is the one published; None for
+        anything declined, so nothing declined is recorded as ours."""
         if not metadata or key not in metadata:
             return None
 
@@ -191,16 +158,9 @@ class VPSMediaDownloader:
             actual_path = default_filename
 
         if actual_path:
-            local_md5 = file_md5(actual_path)
-            if remote_md5 and local_md5 == remote_md5:
+            if remote_md5 and file_md5(actual_path) == remote_md5:
                 return actual_path, remote_md5
-            if not (self.update_downloaded and remote_md5
-                    and went_stale(local_md5, recorded_md5, set(published) | {remote_md5})):
-                logger.debug("Leaving %s alone: not the file vpinmediadb publishes",
-                             actual_path)
-                return None
-            if self.replace_media_file(game_id, metadata[key], actual_path):
-                return actual_path, remote_md5
+            logger.debug("Leaving %s alone: not the file vpinmediadb publishes", actual_path)
             return None
 
         self.download_media_file(game_id, metadata[key], default_filename)
@@ -220,8 +180,6 @@ class VPSMediaDownloader:
         game_dir = str(game.full_path_game or "")
         medias_dir = os.path.join(game_dir, "medias")
         os.makedirs(medias_dir, exist_ok=True)
-        recorded = asset_origin.sources(game_dir) if self.update_downloaded else {}
-        published = published_md5s(game_media)
 
         def record(result: tuple[str, str] | None) -> None:
             """Only files we actually placed. download_media returns None for anything
@@ -239,13 +197,7 @@ class VPSMediaDownloader:
             if not self.file_exists(filename):
                 filename = self.held_file(game_dir, kind)
             default_filename = str(self.new_file(game_dir, kind))
-            on_disk = filename if filename and self.file_exists(filename) else default_filename
-            held = recorded.get(asset_origin.path_of(game_dir, Path(on_disk))) or {}
-            ours = str(held.get("host", "") or "") == PUBLISHER
-            record(self.download_media(game_id, metadata, key, filename, default_filename,
-                                       recorded_md5=str(held.get("hash", "") or "")
-                                       if ours else "",
-                                       published=published))
+            record(self.download_media(game_id, metadata, key, filename, default_filename))
 
         process("backglass", game_media.get("1k"), REMOTE_KEYS["backglass"],
                 game.bg_image_path)

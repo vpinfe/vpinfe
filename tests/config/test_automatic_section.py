@@ -19,7 +19,7 @@ from common.settings import config_service
 from manager.kit import deeplink
 
 CHANGED = {"refresh_minutes": "360", "match_new_games": "false", "update_game_details": "true",
-           "get_media_for_new_games": "false", "update_downloaded_media": "false",
+           "get_media_for_new_games": "false",
            "ask_where_new_games_go": "false", "download_spreadsheet": "weekly"}
 
 
