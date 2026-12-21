@@ -9,7 +9,7 @@ from common.config.config_access import SettingsConfig, cfg_get
 from common.config.config_store import ConfigStore
 from common.devices import device_registry
 from common.games.collection_resolver import Entry
-from common.games.collection_store import LAST_COLLECTION, public_name
+from common.games.collection_store import COLLECTIONS_WHEEL, LAST_COLLECTION, public_name
 from common.games.game import GameRecord
 from common.games.game_identity import game_id
 
@@ -75,6 +75,12 @@ def _asks_for_last(ini_config: ConfigStore) -> bool:
     return wanted.casefold() == LAST_COLLECTION.casefold()
 
 
+def opens_on_collections(ini_config: ConfigStore) -> bool:
+    """Whether the frontend starts on the collections wheel, over the whole library."""
+    wanted = cfg_get(ini_config, "behavior", "startup_collection", "").strip()
+    return wanted.casefold() == COLLECTIONS_WHEEL.casefold()
+
+
 def remember_collection(ini_config: ConfigStore, name: str) -> None:
     """Persist the collection on screen, where `startup_collection` asks for Last Collection.
 
@@ -99,6 +105,8 @@ def opening_collection(ini_config: ConfigStore) -> str:
     Last Collection is the one saved when the frontend last showed one, and the whole
     library until it has shown any.
     """
+    if opens_on_collections(ini_config):
+        return ""
     if not _asks_for_last(ini_config):
         return cfg_get(ini_config, "behavior", "startup_collection", "").strip()
     return str(device_registry.get_device_registry().self_get(COLLECTION_KEY, "") or "").strip()

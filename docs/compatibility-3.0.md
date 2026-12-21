@@ -1440,7 +1440,11 @@ Refused to themes, like `get_paging_state`. A theme drawing its own collection m
 reads `get_collections` and `get_collections_metadata`, unchanged in name.
 *Why:* the picker had no way back to the whole library once a collection was chosen, and
 under a contract-1 theme the payload carries no collection name, so the browser could not
-tell which row to open on. Covered by `tests/js/list-stack.test.js`,
+tell which row to open on. The rows now follow the order the person set in the Manager,
+All Games included, and leave out a collection with no game in it unless it is showing.
+*Also added:* `opens_on_collections`, which tells core whether this cabinet starts on the
+collections wheel. Refused to themes, like `get_collection_picker_items`.
+Covered by `tests/js/list-stack.test.js`,
 `tests/theming/test_collection_view.py` and `tests/invariants/test_theme_api_surface.py`.
 
 **PAR-96 - A collection can be kept once per set of rules, under a free name.**

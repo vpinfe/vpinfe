@@ -117,7 +117,7 @@ ATTENTION = states.Table(
 COLUMNS = [
     grid.identifier("name", t("word.name"), 240, pinned="left",
                     help=t("manager.collections.name.help"),
-                    **{":rowDrag": "params => !params.data.pinned", ":cellRenderer": _NAME}),
+                    **{":rowDrag": "params => true", ":cellRenderer": _NAME}),
     grid.column("kind", t("word.kind"), 120, help=t("manager.collections.kind.help"),
                 **{**grid.choice_filter([{"value": kind, "label": word}
                                          for kind, word in _KIND_WORDS.items()]),
@@ -141,7 +141,8 @@ COLUMNS = [
     grid.column("limit", t("manager.collections.limit"),
                 help=grid.NO_HELP,
                 **{**_NUMERIC, ":valueFormatter": "params => params.value || (params.data && "
-                   f"params.data.pinned ? '' : {json.dumps(t('word.all'))})"}),
+                   f"params.data.id === {json.dumps(BUILTIN_ALL)} ? '' "
+                   f": {json.dumps(t('word.all'))})"}),
     grid.column("missing", t("manager.collections.missing"), **_NUMERIC,
                 help=t("manager.collections.missing.help")),
     grid.column("hidden", t("word.hidden"), **_NUMERIC,
@@ -149,12 +150,6 @@ COLUMNS = [
     IN_MENU.column("in_menu", t("manager.collections.in_menu"), 110),
     ATTENTION.column("attention", t("manager.collections.needs_attention"), 150),
 ]
-
-# Keeps the All Games row first however the grid is sorted.
-_KEEP_FIRST = """params => {
-  const at = params.nodes.findIndex(node => node.data && node.data.pinned);
-  if (at > 0) params.nodes.unshift(...params.nodes.splice(at, 1));
-}"""
 
 _ARRANGEMENT = """(() => {
   const api = getElement(%d).api;
@@ -242,15 +237,20 @@ def rows(collections: list[dict[str, Any]], opens_on: str = "",
     return built
 
 
-def all_games_row(count: int, opens_on: str = "") -> dict[str, Any]:
-    """The whole library as the first row: not a collection anyone stores, so it has no
-    members, no rules and no order to edit. Its panel is the one place to say whether the
-    frontend opens on it."""
+def all_games_row(count: int, opens_on: str, raw: dict[str, Any],
+                  art: bool = False) -> dict[str, Any]:
+    """The whole library as a row among the others: it has a picture, a place in the
+    order and a say in whether the cabinet offers it, and no members, rules or deletion.
+    `raw` is what the library reports for it."""
     return {"id": BUILTIN_ALL, "name": t("manager.collections.all_games"), "kind": "",
+            **({thumbnails.FIELD: thumbnails.collection({"name": BUILTIN_ALL, **raw})}
+               if art else {}),
             "count": count, "games_said": str(count), "missing_said": "", "hidden_said": "",
             "added": 0, "matched": 0, "excluded": 0, "missing": 0, "hidden": 0,
-            "attention": "", "opens_on": not opens_on, "in_frontend": True, "in_menu": MENU_IN,
-            "unsaved": False, "order": "", "limit": None, "pinned": True, "_raw": {},
+            "attention": "", "opens_on": not opens_on,
+            "in_frontend": raw.get("in_frontend") is not False,
+            "in_menu": MENU_IN if raw.get("in_frontend") is not False else "",
+            "unsaved": False, "order": "", "limit": None, "_raw": raw,
             grid.NO_DROP: True}
 
 
@@ -279,19 +279,23 @@ def build(collections: list[dict[str, Any]], library: Any,
     state = state if state is not None else {}
     look = library.thumbnail_look()
     def with_all_games(real: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return [all_games_row(len(library.games), library.opens_on()), *real]
+        placed = list(real)
+        placed.insert(min(library.all_games_at(), len(placed)), all_games_row(
+            len(library.games), library.opens_on(), library.all_games(),
+            look is not None))
+        return placed
 
     built = with_all_games(rows(collections, library.opens_on(),
                                 state.get("unsaved_rules") or set(), look is not None))
 
     def collections_only() -> list[dict[str, Any]]:
         """`built` without the All Games row: what counts, moves and is selected."""
-        return [row for row in built if not row.get("pinned")]
+        return [row for row in built if row["id"] != BUILTIN_ALL]
 
     columns = grid.with_art(COLUMNS, look)
     fields = [definition["field"] for definition in columns]
 
-    arrangement: dict[str, Any] = {"shown": [row["id"] for row in collections_only()],
+    arrangement: dict[str, Any] = {"shown": [row["id"] for row in built],
                                    "sorted": ""}
     hint: dict[str, Any] = {}
 
@@ -343,8 +347,11 @@ def build(collections: list[dict[str, Any]], library: Any,
         count.text = said()
 
     def on_context(row: dict | None) -> None:
-        if not row or row["id"] == BUILTIN_ALL:
+        if not row:
             menu.clear()
+            return
+        if row["id"] == BUILTIN_ALL:
+            panel.verb_menu(menu, row["name"], panel.for_selection(moves(BUILTIN_ALL), 1))
             return
         on = grid.menu_rows(table, row)
         panel.verb_menu(
@@ -360,11 +367,9 @@ def build(collections: list[dict[str, Any]], library: Any,
     with ui.element("div").classes("w-full grow min-h-0 flex flex-col"):
         table: ui.aggrid = grid.build(columns, built, SCOPE, on_selected,
                                       on_context, on_header_context, view_of=showing,
-                                      rows_without_a_menu=[BUILTIN_ALL],
                                       rows_not_selectable=[BUILTIN_ALL])
         menu = ui.context_menu()
     table.options["rowDragManaged"] = True
-    table.options[":postSortRows"] = _KEEP_FIRST
     table.options[":rowDragText"] = "params => params.rowNode.data.name"
 
     async def redrawn(then: str | None) -> None:
@@ -395,7 +400,7 @@ def build(collections: list[dict[str, Any]], library: Any,
         shown = arrangement["shown"]
         if arrangement["sorted"] or name not in shown:
             return None
-        order = [row["id"] for row in collections_only()]
+        order = [row["id"] for row in built]
         at = shown.index(name)
         if where == "top":
             if order[0] == name:
@@ -425,13 +430,13 @@ def build(collections: list[dict[str, Any]], library: Any,
     @on_page
     async def dragged() -> None:
         drawn = await ui.run_javascript(_ARRANGEMENT % table.id)
-        await arrange([one for one in (drawn or {}).get("shown") or [] if one != BUILTIN_ALL])
+        await arrange(list((drawn or {}).get("shown") or []))
 
     async def counted() -> None:
         drawn = await ui.run_javascript(_ARRANGEMENT % table.id) or {}
-        arrangement["shown"] = [one for one in drawn.get("shown") or [] if one != BUILTIN_ALL]
+        arrangement["shown"] = list(drawn.get("shown") or [])
         arrangement["sorted"] = str(drawn.get("sorted") or "")
-        shown["rows"] = len(arrangement["shown"])
+        shown["rows"] = len([one for one in arrangement["shown"] if one != BUILTIN_ALL])
         count.text = said()
         hint["label"].text = sorted_said() if arrangement["sorted"] else ""
         hint["label"].set_visibility(bool(arrangement["sorted"]))

@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from common.config.paths import COLLECTIONS_PATH, get_ini_config
 from common.devices.device_registry import get_device_registry
-from common.games.collection_store import CollectionStore
+from common.games.collection_store import BUILTIN_ALL, CollectionStore
 from common.i18n import t
 from common.media.media_specs import IMAGE_FAMILY
 from common.values import is_truthy
@@ -150,6 +150,30 @@ def get_collections_metadata() -> list[dict]:
     return rows
 
 
+def all_games_row(manager: CollectionStore | None = None) -> dict:
+    """The whole library as a row of `get_collections_metadata`, with what its owner has
+    set on it."""
+    manager = manager or get_collections_manager()
+    image = manager.get_image(BUILTIN_ALL)
+    return {
+        "name": BUILTIN_ALL,
+        "type": "filter",
+        "is_filter": True,
+        "image": image,
+        "image_url": collection_icon_url(image),
+        "in_frontend": manager.get_in_frontend(BUILTIN_ALL),
+        "game_count": 0,
+    }
+
+
+def with_all_games(rows: list[dict], manager: CollectionStore | None = None) -> list[dict]:
+    """`rows` with the whole library put in its place among them."""
+    manager = manager or get_collections_manager()
+    placed = list(rows)
+    placed.insert(min(manager.all_games_position(), len(placed)), all_games_row(manager))
+    return placed
+
+
 def offered(rows: list[dict], showing: str = "") -> list[dict]:
     """The rows the frontend offers, and `showing` whether offered or not."""
     return [row for row in rows
@@ -159,6 +183,12 @@ def offered(rows: list[dict], showing: str = "") -> list[dict]:
 def get_frontend_collections(showing: str = "") -> list[dict]:
     """The collections the frontend offers, and `showing` whether offered or not."""
     return offered(get_collections_metadata(), showing)
+
+
+def get_picker_collections(showing: str = "") -> list[dict]:
+    """What the collections wheel offers, the whole library among them in its place.
+    `showing` is a collection name, `BUILTIN_ALL` for the whole library."""
+    return offered(with_all_games(get_collections_metadata()), showing)
 
 
 def save_filter_collection(

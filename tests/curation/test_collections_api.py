@@ -112,7 +112,7 @@ class CollectionsApiTests(TempTree):
                   for one in self.client.get("/collections").json()["collections"]}
 
         self.assertFalse(kept.json()["in_frontend"])
-        self.assertEqual({"Favorites": True, "Workbench": False}, listed)
+        self.assertEqual({"builtin:all": True, "Favorites": True, "Workbench": False}, listed)
 
     def test_the_frontend_leaves_it_out(self) -> None:
         from common.games.collections_service import get_frontend_collections
@@ -153,9 +153,37 @@ class CollectionsApiTests(TempTree):
                                      json={"order": ["EMs", "Favorites", "Tournament"]})
 
         self.assertEqual(200, answered.status_code)
-        self.assertEqual(["EMs", "Favorites", "Tournament"],
+        self.assertEqual(["builtin:all", "EMs", "Favorites", "Tournament"],
                          [one["name"] for one in answered.json()["collections"]])
-        self.assertEqual(["EMs", "Favorites", "Tournament"], self._names())
+        self.assertEqual(["builtin:all", "EMs", "Favorites", "Tournament"], self._names())
+
+    def test_all_games_leads_until_it_is_moved(self) -> None:
+        for name in ("Favorites", "EMs"):
+            self.client.post("/collections", json={"name": name})
+
+        self.assertEqual("builtin:all", self._names()[0])
+
+        self.client.patch("/collections",
+                          json={"order": ["Favorites", "builtin:all", "EMs"]})
+
+        self.assertEqual(["Favorites", "builtin:all", "EMs"], self._names())
+
+    def test_all_games_takes_a_description_a_picture_slot_and_a_place_on_the_cabinet(self) -> None:
+        patched = self.client.patch(
+            "/collections/builtin:all",
+            json={"description": "Everything", "in_frontend": False})
+
+        self.assertEqual(200, patched.status_code)
+        held = self.client.get("/collections/builtin:all").json()
+        self.assertEqual(("Everything", False), (held["description"], held["in_frontend"]))
+
+    def test_all_games_has_no_rules_no_members_and_no_new_name(self) -> None:
+        for changes in ({"name": "Everything"}, {"games": [GAME_ID]},
+                        {"filters": {"manufacturer": ["Bally"]}}):
+            with self.subTest(changes=changes):
+                refused = self.client.patch("/collections/builtin:all", json=changes)
+
+                self.assertEqual(400, refused.status_code, refused.text)
 
     def test_an_order_leaving_one_out_is_refused_and_nothing_moves(self) -> None:
         for name in ("Favorites", "Tournament", "EMs"):
@@ -165,7 +193,7 @@ class CollectionsApiTests(TempTree):
 
         self.assertEqual(400, refused.status_code)
         self.assertEqual(["Tournament"], refused.json()["error"]["details"]["missing"])
-        self.assertEqual(["Favorites", "Tournament", "EMs"], self._names())
+        self.assertEqual(["builtin:all", "Favorites", "Tournament", "EMs"], self._names())
 
     def test_an_order_naming_one_twice_is_refused(self) -> None:
         for name in ("Favorites", "EMs"):
@@ -175,7 +203,7 @@ class CollectionsApiTests(TempTree):
             "/collections", json={"order": ["EMs", "Favorites", "Favorites"]})
 
         self.assertEqual(400, refused.status_code)
-        self.assertEqual(["Favorites", "EMs"], self._names())
+        self.assertEqual(["builtin:all", "Favorites", "EMs"], self._names())
 
     def test_a_collection_called_order_is_still_its_own_address(self) -> None:
         self.client.post("/collections", json={"name": "order"})
@@ -524,7 +552,7 @@ class CollectionsApiTests(TempTree):
         listed = self.client.get("/collections").json()["collections"]
         one = self.client.get("/collections/Favorites").json()
 
-        self.assertEqual([row["name"] for row in listed], ["Favorites"])
+        self.assertEqual([row["name"] for row in listed], ["builtin:all", "Favorites"])
         self.assertEqual(one["links"]["games"], "/api/v1/collections/Favorites/games")
 
     def test_resolved_membership_answers_for_both_kinds(self) -> None:

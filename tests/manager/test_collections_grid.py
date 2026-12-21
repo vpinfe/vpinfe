@@ -103,18 +103,20 @@ class TheRows(unittest.TestCase):
 
 class TheAllGamesRow(unittest.TestCase):
     def test_it_is_the_whole_library_and_is_not_a_collection(self) -> None:
-        row = collections.all_games_row(149)
+        row = collections.all_games_row(149, "", {})
 
-        self.assertEqual((BUILTIN_ALL, t("manager.collections.all_games"), 149, True),
-                         (row["id"], row["name"], row["count"], row["pinned"]))
+        self.assertEqual((BUILTIN_ALL, t("manager.collections.all_games"), 149),
+                         (row["id"], row["name"], row["count"]))
 
     def test_it_carries_the_home_mark_only_while_the_frontend_opens_on_all_games(self) -> None:
-        self.assertTrue(collections.all_games_row(3, "")["opens_on"])
-        self.assertFalse(collections.all_games_row(3, "Friday Night")["opens_on"])
+        self.assertTrue(collections.all_games_row(3, "", {})["opens_on"])
+        self.assertFalse(collections.all_games_row(3, "Friday Night", {})["opens_on"])
+        self.assertFalse(collections.all_games_row(3, "Collections Wheel", {})["opens_on"])
 
-    def test_it_is_not_drawn_with_a_drag_handle_and_only_it_is_kept_first(self) -> None:
-        self.assertIn("pinned", str(_column("name")[":rowDrag"]))
-        self.assertIn("pinned", collections._KEEP_FIRST)
+    def test_taken_off_the_cabinet_it_says_so(self) -> None:
+        row = collections.all_games_row(3, "", {"in_frontend": False})
+
+        self.assertEqual((False, ""), (row["in_frontend"], row["in_menu"]))
 
     def test_collection_rows_do_not_include_it(self) -> None:
         self.assertNotIn(BUILTIN_ALL, [one["id"] for one in collections.rows([_SMART])])
@@ -133,7 +135,7 @@ class TheColumns(unittest.TestCase):
         shown = _column("limit")[":valueFormatter"]
 
         self.assertIn(t("word.all"), shown)
-        self.assertIn("pinned ? ''", shown)
+        self.assertIn(BUILTIN_ALL, shown)
 
     def test_smart_wears_its_mark_and_the_one_the_cabinet_opens_on_wears_its_own(self) -> None:
         self.assertIn(verbs.SMART, _column("kind")[":cellRenderer"])
@@ -181,7 +183,7 @@ class _Client:
     def __init__(self) -> None:
         self.opens_on = "Friday Night"
 
-    def collections(self) -> list[dict]:
+    def collections_and_library(self) -> list[dict]:
         return [_GONE]
 
     def config_values(self) -> dict:

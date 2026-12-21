@@ -2311,8 +2311,7 @@ def _add_to_collection(game: dict[str, Any], state: dict[str, Any], sheet: Any,
 
 
 # What each button asks for, in the words a person would use rather than the vocabulary
-# the wire carries. `collection_menu` is the wheel's list of collections; on screen it is
-# what that list is called.
+# the wire carries.
 BUTTON_WORDS = {
     "select": t("manager.remote.select"),
     "back": t("word.back"),

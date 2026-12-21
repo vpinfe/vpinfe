@@ -172,6 +172,7 @@ API_INTERNAL_METHODS = {
     'apply_filters',
     'library_waiting',
     'get_collection_picker_items',
+    'opens_on_collections',
     'apply_sort',
     'get_current_filter_state',
     'get_current_sort_state',
@@ -542,6 +543,10 @@ class API:
         return last_game.resolve_last_table_index(self._ini_config, self.entries)
 
 
+    def opens_on_collections(self) -> bool:
+        """Whether this cabinet starts on the collections wheel."""
+        return last_game.opens_on_collections(self._ini_config)
+
     def get_collections(self) -> list[str]:
         return [row["name"] for row in
                 self.library.offered(public_name(self.current_collection))]
@@ -550,11 +555,20 @@ class API:
         return self._glanced(self.library.offered(public_name(self.current_collection)))
 
     def get_collection_picker_items(self) -> list[dict]:
-        """All Games, then what `get_collections_metadata` offers."""
+        """What the collections wheel offers, in the cabinet's order: every collection
+        with a game in it, the whole library among them (named "" here, as everywhere
+        in this API), and the one on screen whether it has games or not."""
         showing = public_name(self.current_collection)
-        whole = {"name": "", "image": "", "image_url": ""}
-        rows = self._glanced([whole, *self.library.offered(showing)])
-        return [row | {"showing": row["name"] == showing} for row in rows]
+        rows = self._glanced(self.library.picker(showing or BUILTIN_ALL))
+        # The library narrowed by the menu's controls or re-sorted is a view of its own, so
+        # choosing All Games from here puts the whole library back.
+        adjusted = (self.current_collection == BUILTIN_ALL and (
+            self.current_filters != game_state.default_filter_state()
+            or (self.current_sort, self.current_order) != (DEFAULT_ORDER_BY, DEFAULT_DIRECTION)))
+        return [row | {"name": public_name(row["name"]),
+                       "showing": public_name(row["name"]) == showing and not adjusted}
+                for row in rows
+                if row.get("table_count") != 0 or public_name(row["name"]) == showing]
 
     def _glanced(self, rows: list[dict]) -> list[dict]:
         names = [row["name"] or BUILTIN_ALL for row in rows]

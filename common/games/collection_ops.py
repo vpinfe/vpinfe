@@ -59,12 +59,14 @@ from common.games.collection_store import (
 )
 from common.games.collections_service import (
     WHEELS_SHOWN,
+    all_games_row,
     collection_icon_path,
     follow_rename_in_settings,
     forget_in_settings,
     get_collections_manager,
     get_collections_metadata,
     save_collection_icon,
+    with_all_games,
 )
 from common.games.game_repository import collections_by_game_id, game_to_row
 from common.games.media_lookup import resolved_kinds
@@ -243,6 +245,14 @@ def _row_or_refuse(name: str) -> dict:
         t("error.collections.not_found", name=(name)))
 
 
+def _own_row_or_refuse(name: str) -> dict:
+    """`_row_or_refuse`, and the whole library too: it answers for the fields every
+    collection has, and refuses the ones it cannot."""
+    if name == BUILTIN_ALL:
+        return all_games_row(get_collections_manager())
+    return _row_or_refuse(name)
+
+
 def _named_or_refuse(manager: CollectionStore, name: str) -> None:
     if name not in manager.get_collections_name():
         raise service_errors.NotFoundError(
@@ -300,11 +310,12 @@ def _holding_or_refuse(name: str, manager: CollectionStore | None = None) -> Hol
 
 
 def listing() -> dict:
-    return {"collections": [_resource_for(row) for row in get_collections_metadata()]}
+    return {"collections": [_resource_for(row)
+                            for row in with_all_games(get_collections_metadata())]}
 
 
 def resource(name: str) -> dict:
-    return _resource_for(_row_or_refuse(name))
+    return _resource_for(_own_row_or_refuse(name))
 
 
 def games_in(name: str) -> dict:
@@ -315,7 +326,7 @@ def games_in(name: str) -> dict:
     nothing launchable still belongs here. Sharing the resolver is what stops this
     answering in one order while the frontend answers in another.
     """
-    _row_or_refuse(name)
+    _own_row_or_refuse(name)
     by_collection = collections_by_game_id()
     resources = [game_lens.game_resource(game_to_row(game, by_collection),
                                          game_identity.game_id(game))
@@ -520,7 +531,7 @@ def entries_of(name: str, expanded: bool = False) -> dict:
     One entry per game, unless `expanded`: then a game named as a whole contributes every
     table it offers. The theme payload is this same resolution, serialized differently.
     """
-    _row_or_refuse(name)
+    _own_row_or_refuse(name)
     entries = _resolved(name, expanded)
     # The same group the theme payload stamps. A caller rendering a wheel needs to know
     # which letter or year it is sitting in, and deriving it a second way is how the two
@@ -538,7 +549,7 @@ def entries_of(name: str, expanded: bool = False) -> dict:
 def image_path(name: str, size: int | None = None) -> sized_media.Served:
     """The file behind a collection's icon, at `size` if one is asked for, or a
     refusal."""
-    row = _row_or_refuse(name)
+    row = _own_row_or_refuse(name)
     size = sized_media.size_or_refuse(size, "image")
     here = collection_icon_path(row.get("image"))
     if here is None:
@@ -717,7 +728,7 @@ def unexclude(name: str, game_id: str, table: str | None = None) -> None:
 
 def set_image(name: str, filename: str, content: bytes) -> dict:
     """Store an icon and hang it on this collection."""
-    _row_or_refuse(name)
+    _own_row_or_refuse(name)
     if not content:
         raise service_errors.RefusedError(t("error.collections.file_empty"))
     try:
@@ -732,7 +743,7 @@ def set_image(name: str, filename: str, content: bytes) -> dict:
 def clear_image(name: str) -> None:
     """The file stays on disk - another collection may be using it, and an icon nobody
     references costs a few kilobytes against deleting one somebody still shows."""
-    _row_or_refuse(name)
+    _own_row_or_refuse(name)
     with get_collections_manager().mutate() as manager:
         manager.set_image(name, None)
 
@@ -797,10 +808,16 @@ def patch(name: str, *, new_name: str | None = None, games: Iterable[str] | None
     """
     if clear_criteria and criteria is not None:
         raise service_errors.RefusedError(t("error.collections.rules_conflict"))
+    whole = name == BUILTIN_ALL
+    if whole and (games is not None or criteria is not None or clear_criteria
+                  or limit is not None or clear_limit or new_name is not None):
+        raise service_errors.RefusedError(
+            t("error.collections.locked", name=t("manager.collections.all_games")))
     final = name
     renamed_from: str | None = None
     with get_collections_manager().mutate() as manager:
-        _named_or_refuse(manager, name)
+        if not whole:
+            _named_or_refuse(manager, name)
 
         if games is not None:
             _known_games_or_refuse(games)
@@ -934,12 +951,14 @@ def arrange_collections(names: list[str]) -> dict:
     with get_collections_manager().mutate() as manager:
         stored = manager.get_collections_name()
         sent = [str(name) for name in names]
-        if sorted(sent) != sorted(stored):
+        # The whole library may be named, once, to say where it sits; left out, it stays.
+        counted = [one for one in sent if one != BUILTIN_ALL]
+        if sorted(counted) != sorted(stored) or sent.count(BUILTIN_ALL) > 1:
             raise service_errors.RefusedError(
                 t("error.collections.order_collections"),
-                details={"missing": sorted(set(stored) - set(sent)),
-                         "unknown": sorted(set(sent) - set(stored)),
-                         "sent": len(sent), "collections": len(stored)})
+                details={"missing": sorted(set(stored) - set(counted)),
+                         "unknown": sorted(set(counted) - set(stored)),
+                         "sent": len(counted), "collections": len(stored)})
         manager.arrange(sent)
     return listing()
 

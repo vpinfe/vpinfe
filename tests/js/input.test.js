@@ -653,12 +653,13 @@ describe("stepping and paging are one capability at contract 2", () => {
 });
 
 
-describe("a tap of back at the root does nothing", () => {
-  // Leaving is exit's - a held Escape or button 1, q, the menu's Quit - so back at the root
-  // is swallowed whichever way Confirm Before Exit is set.
+describe("a tap of back at the root goes up to the collections", () => {
+  // Leaving is exit's - a held Escape or button 1, q, the menu's Quit - so a tap of back
+  // never quits, whichever way Confirm Before Exit is set.
   const atRoot = (contract, { confirm = false } = {}) => {
     const { vpin, browser, press, release } = navigating();
     vpin.contract = contract;
+    vpin._capabilities.core_collection_wheel = contract >= 2;
     // Recorded and then let through, so a request that did go out would reach the
     // confirm dialog when the setting is on rather than stop at a stub.
     const asked = [];
@@ -676,6 +677,9 @@ describe("a tap of back at the root does nothing", () => {
       }
       return true;
     };
+    vpin.callInternal = async (method) => method === "get_collection_picker_items"
+      ? [{ name: "", showing: true }, { name: "Friday Night", showing: false }]
+      : null;
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
     const dialog = () =>
       browser.document.body.children.find(el => el.className === "vpinfe-confirm");
@@ -685,25 +689,41 @@ describe("a tap of back at the root does nothing", () => {
   for (const confirm of [false, true]) {
     const setting = confirm ? "on" : "off";
 
-    test(`a contract 2 theme asks for nothing with the confirm ${setting}`, async () => {
+    test(`a contract 2 theme opens the collections wheel with the confirm ${setting}`, async () => {
       const { vpin, press, release, asked, sent, settle, dialog } = atRoot(2, { confirm });
       const seen = [];
       vpin.inputHandlers.push((a) => seen.push(a));
 
       await press("b");
       await release("b");
-      // Escape waits for its release to say whether it was a tap, so a press alone
-      // would leave this looking at a key that is still down.
+      await settle();
+      assert.equal(vpin.activeList().kind, "collection", "the collections wheel is open");
+      // Back on the collections wheel returns to the game wheel; Escape waits for its
+      // release to say whether it was a tap.
       await press("Escape");
       await release("Escape");
       await settle();
 
+      assert.equal(vpin.atRoot, true, "and back closes it again");
       assert.deepEqual(asked, [], "no lifecycle request");
       assert.deepEqual(sent, [], "and nothing sent to the bridge for one");
       assert.equal(dialog(), undefined, "no confirm dialog is put up either");
-      assert.deepEqual(seen, [], "the theme is not handed a back that core declined");
+      assert.deepEqual(seen, [], "the theme is not handed a back that core took");
     });
   }
+
+  test("a theme that turns the collections wheel off is handed back", async () => {
+    const { vpin, press, asked } = atRoot(2);
+    vpin._capabilities.core_collection_wheel = false;
+    const seen = [];
+    vpin.inputHandlers.push((a) => seen.push(a));
+
+    await press("b");
+
+    assert.equal(vpin.atRoot, true);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(seen, ["back"]);
+  });
 
   test("q still quits from the same place", async () => {
     const { press, asked } = atRoot(2);

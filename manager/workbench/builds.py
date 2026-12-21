@@ -907,15 +907,26 @@ async def _draw_collection(container: ui.column, title: ui.column, library: Libr
 async def _draw_all_games(container: ui.column, title: ui.column, library: Library,
                           state: dict[str, Any]) -> None:
     settings = await run.io_bound(library.config_values)
+    await offload.io(library.load_collections)
     container.clear()
     title.clear()
     with container:
         _title(title, t("manager.collections.all_games"),
                t("manager.workbench.all_games.count", count=len(library.games)))
         _note_unsaved(state, set())
-        context: dict[str, Any] = {"library": library, "collection": {"name": BUILTIN_ALL},
+        context: dict[str, Any] = {"library": library,
+                                   "collection": {"name": BUILTIN_ALL, **library.all_games()},
                                    "settings": settings or {}, "state": state,
-                                   "redraws": [], "dock": None}
+                                   "draft": {}, "redraws": [], "dock": None}
+
+        @on_page
+        async def reload() -> None:
+            """The panel's copy of the whole library read again where it stands."""
+            await offload.io(library.load_collections)
+            context["collection"].clear()
+            context["collection"].update({"name": BUILTIN_ALL, **library.all_games()})
+
+        context["reload"] = reload
         context["rebuild"] = _rebuilds(
             context, "collection:all",
             lambda: build_all_games(container, title, library, state))

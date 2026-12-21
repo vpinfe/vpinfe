@@ -20,6 +20,7 @@ from nicegui import ui
 from common.config import config_schema
 from common.config.config_access import cfg_bool, cfg_get
 from common.config.paths import get_ini_config
+from common.games.collection_store import BUILTIN_ALL
 from manager.kit import art, dropdown
 
 # The row field holding the address, "" where the row has none. A row without the field
@@ -138,8 +139,9 @@ def address(row: dict[str, Any]) -> str:
 
 
 def collection(row: dict[str, Any]) -> str:
-    """Where a collection's own picture is served at list size, or "" where it has none."""
-    if not row.get("image"):
+    """Where a collection's own picture is served at list size, or "" where it has none.
+    The whole library always has one: its own, or the one built in."""
+    if not row.get("image") and row.get("name") != BUILTIN_ALL:
         return ""
     return art.collection(str(row.get("name") or ""), version=row.get("image_version"),
                           size=art.CELL)

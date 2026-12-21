@@ -43,6 +43,7 @@ describe("vpin.call refuses core's own methods", () => {
       "input_capture_release",
       "keep_filter_collection",
       "library_waiting",
+      "opens_on_collections",
       "record_media",
       "recording_offer",
       "report_browser",
