@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ master, vpinfe-3.0, publish ]
+    branches: [ master, publish ]
   pull_request:
-    branches: [ master, vpinfe-3.0 ]
+    branches: [ master ]
 
 # One run per branch. A second push supersedes the first rather than queueing behind
 # it - a tag run is exempt, because cancelling one halfway leaves a partial release.

@@ -2,10 +2,10 @@ name: Build VPinFE (Cross-Platform)
 
 on:
   push:
-    branches: [ master, vpinfe-2.0, vpinfe-3.0 ]
+    branches: [ master, vpinfe-2.0 ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, vpinfe-2.0, vpinfe-3.0 ]
+    branches: [ master, vpinfe-2.0 ]
   # Run the build by hand, on any branch, from the Actions tab. Nothing about the
   # packaging is exercised by the test suite - a wrong --add-data path is a missing
   # splash in a release artifact, not a red test - so being able to produce real
