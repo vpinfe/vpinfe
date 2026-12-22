@@ -67,7 +67,7 @@ class TheSettingTests(unittest.TestCase):
             option.choice_labels)
 
     def test_its_own_words_are_in_the_catalog(self) -> None:
-        for said in ("label", "description", "choice.none"):
+        for said in ("label", "choice.none"):
             with self.subTest(said=said):
                 key = f"config.manager.thumbnail.{said}"
                 self.assertNotEqual(key, t(key))

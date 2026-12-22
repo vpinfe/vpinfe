@@ -104,11 +104,10 @@ class TheStoredArrangement(unittest.TestCase):
         self.assertEqual(list(shelves.IDS), shelves.shown(None))
         self.assertEqual(list(shelves.IDS), shelves.shown(mock.Mock()))
 
-    def test_every_shelf_has_a_name_and_a_description_in_the_catalog(self) -> None:
+    def test_every_shelf_has_a_name_in_the_catalog(self) -> None:
         for shelf in shelves.SHELVES:
             with self.subTest(shelf=shelf.id):
                 self.assertNotEqual(shelf.name, t(shelf.name))
-                self.assertNotEqual(shelf.description, t(shelf.description))
 
 
 class HomeLeavesOutTheUpdatesShelfWhileUpdatesAreOff(unittest.IsolatedAsyncioTestCase):
@@ -290,7 +289,7 @@ class TheSettingsList(unittest.IsolatedAsyncioTestCase):
                 draw(block)
         return body
 
-    async def test_every_shelf_is_a_row_with_its_name_its_description_and_a_switch(self) -> None:
+    async def test_every_shelf_is_a_row_with_its_name_and_a_switch(self) -> None:
         body = self._drawn(self._block())
 
         words = words_of(body)
@@ -299,7 +298,6 @@ class TheSettingsList(unittest.IsolatedAsyncioTestCase):
         for shelf in shelves.SHELVES:
             with self.subTest(shelf=shelf.id):
                 self.assertIn(t(shelf.name), words)
-                self.assertIn(t(shelf.description), words)
         self.assertTrue(all(one.value for one in switches))
 
     async def test_the_rows_follow_the_stored_order_and_a_hidden_shelf_is_off(self) -> None:
@@ -321,7 +319,6 @@ class TheSettingsList(unittest.IsolatedAsyncioTestCase):
         words = words_of(body)
         switches = [one for one in body.descendants() if isinstance(one, ui.switch)]
         self.assertIn(t("manager.settings.shelf.updates.held"), words)
-        self.assertNotIn(t(shelves.BY_ID[shelves.UPDATES].description), words)
         self.assertEqual([False] + [True] * (len(switches) - 1), [one.value for one in switches])
         self.assertEqual([True] + [False] * (len(switches) - 1),
                          [not one.enabled for one in switches])
@@ -435,7 +432,7 @@ class TheSettingsList(unittest.IsolatedAsyncioTestCase):
         self.redraw.assert_called_once()
         self.refresh.assert_called_once()
 
-    async def test_the_group_is_a_heading_a_line_and_the_list_from_the_settings_read(
+    async def test_the_group_is_a_heading_and_the_list_from_the_settings_read(
             self) -> None:
         state: dict[str, Any] = {}
         regions: list[mock.Mock] = []
@@ -448,9 +445,9 @@ class TheSettingsList(unittest.IsolatedAsyncioTestCase):
             entries = settings_shelves.entries(
                 self.library, state, {"manager": {"hidden_discovery_shelves": ["new"]}})
 
-        self.assertEqual(3, len(entries))
+        self.assertEqual(2, len(entries))
         self.assertIs(settings_shelves.panel.HEADING, entries[0][0])
-        self.assertIs(settings_shelves.panel.FULL, entries[2][0])
+        self.assertIs(settings_shelves.panel.FULL, entries[1][0])
         self.assertEqual(["new"], state[settings_shelves.KEY].off)
         self.library.manager_policy.assert_not_called()
         block = state[settings_shelves.KEY]

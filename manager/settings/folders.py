@@ -139,15 +139,12 @@ def state_chip(folder: Folder) -> tuple[str, str, str] | None:
 
 
 def chip_tip(folder: Folder) -> str:
-    """What the New games chip says on hover, with what happens while its folder is away."""
-    where = t("manager.folders.new_games_help")
+    """What the New games chip says on hover while its folder is away or read-only, else nothing."""
     if folder.state == path_state.READ_ONLY:
-        return t("manager.folders.chip_then", where=where,
-                 then=t("manager.folders.chip_read_only"))
+        return t("manager.folders.chip_read_only")
     if not folder.reachable:
-        return t("manager.folders.chip_then", where=where,
-                 then=t("manager.folders.chip_away"))
-    return where
+        return t("manager.folders.chip_away")
+    return ""
 
 
 def first_sentence(said: str) -> str:
@@ -403,9 +400,10 @@ def _caption(block: Folders, folder: Folder) -> None:
             else:
                 ui.label(said).classes("manager-member-table")
         if takes_new:
-            ui.label(t("manager.folders.new_games")) \
-                .classes("manager-member-chip manager-chip-quiet") \
-                .tooltip(chip_tip(folder))
+            chip = ui.label(t("manager.folders.new_games")) \
+                .classes("manager-member-chip manager-chip-quiet")
+            if tip := chip_tip(folder):
+                chip.tooltip(tip)
 
 
 

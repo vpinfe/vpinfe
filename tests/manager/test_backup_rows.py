@@ -32,8 +32,8 @@ class Said(unittest.TestCase):
         self.assertEqual(backup_rows._none_said(backup_rows.Unreadable("disk gone")), "disk gone")
 
     def test_the_count_is_a_plural_in_the_catalog(self) -> None:
-        self.assertEqual(backup_rows.count_said([_copy("2026-10-02T01:02:03Z")]), "1 copy")
-        self.assertEqual(backup_rows.count_said([_copy("a"), _copy("b", "d")]), "2 copies")
+        self.assertEqual(backup_rows.count_said([_copy("2026-10-02T01:02:03Z")]), "1 backup")
+        self.assertEqual(backup_rows.count_said([_copy("a"), _copy("b", "d")]), "2 backups")
 
     def test_one_copy_says_when_and_many_say_which_is_the_newest(self) -> None:
         one = backup_rows.latest_said([_copy(_ago(hours=3))])

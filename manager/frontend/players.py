@@ -49,7 +49,7 @@ SCOPE = "manager.players.columns"
 
 OWNER, GUEST = "owner", "guest"
 
-KINDS = {OWNER: ("manager.players.owner", "manager.players.owner.help"),
+KINDS = {OWNER: ("manager.players.owner", ""),
          GUEST: ("manager.players.guest", "manager.players.guest.help")}
 
 # The account acts core knows by key. Every extension offering an account uses this
@@ -62,7 +62,8 @@ CARD_FILES = (".svg", "image/svg+xml", ".json", ".txt")
 _ESCAPE = ("const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
            ".replace(/\"/g, '&quot;');")
 
-_CHIPS = {kind: {"label": t(label), "tip": t(tip)} for kind, (label, tip) in KINDS.items()}
+_CHIPS = {kind: {"label": t(label), "tip": t(tip) if tip else ""}
+          for kind, (label, tip) in KINDS.items()}
 
 PERSON = "person"
 
@@ -77,7 +78,8 @@ _NAME = (
     " let lines = esc(params.value == null ? '' : params.value);"
     " const kind = kinds[d.kind];"
     " if (kind) lines += ' <span class=\"manager-member-chip manager-cell-chip"
-    " manager-chip-quiet\" title=\"' + esc(kind.tip) + '\">' + esc(kind.label) + '</span>';"
+    " manager-chip-quiet\"' + (kind.tip ? ' title=\"' + esc(kind.tip) + '\"' : '') + '>'"
+    " + esc(kind.label) + '</span>';"
     " if (d.up) lines += ' <span class=\"manager-member-chip manager-cell-chip"
     " manager-tier manager-tier--on\""
     " title=\"' + upTip + '\">' + up + '</span>';"
@@ -1007,8 +1009,7 @@ def _choose_or_card(context: dict[str, Any], account: dict[str, Any]) -> None:
     with ui.element("div").classes("manager-slot-actions"):
         panel.action(t("manager.players.choose_id"),
                      lambda: choose_user_id(context, account), icon=verbs.CHOOSE,
-                     hint=t("manager.players.choose_id.help",
-                            service=str(account.get("label") or account["extension"])))()
+                     hint=t("manager.players.choose_id.help"))()
         _card_picker(t("manager.players.use_card"),
                     lambda event: use_card(context, account, event),
                     hint=t("manager.players.use_card.help"))

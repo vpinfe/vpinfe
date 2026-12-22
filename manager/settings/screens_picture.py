@@ -45,10 +45,9 @@ _TURNS = ((270, "manager.screens.turn_left", verbs.ROTATE_LEFT),
           (90, "manager.screens.turn_right", verbs.ROTATE_RIGHT))
 _WAYS = {270: "manager.screens.way_left", 180: "manager.screens.way_around",
          90: "manager.screens.way_right"}
-# The chip a turned answer wears, and what it says on hover.
-_TURNED = {90: ("manager.screens.turned_right", "manager.screens.turned_right.help"),
-           180: ("manager.screens.turned_around", "manager.screens.turned_around.help"),
-           270: ("manager.screens.turned_left", "manager.screens.turned_left.help")}
+# The chip a turned answer wears.
+_TURNED = {90: "manager.screens.turned_right", 180: "manager.screens.turned_around",
+           270: "manager.screens.turned_left"}
 
 # Where the panel is: before the card is asked for, with it up, with it gone and no answer
 # given, after it looked right.
@@ -280,7 +279,7 @@ class Picture:
                             self._identify()
                         if self.presets is not None:
                             panel.action(t("manager.presets.button"), self.presets,
-                                         icon=verbs.TUNE, hint=t("manager.presets.button.help"))()
+                                         icon=verbs.TUNE, hint=panel.NO_HINT)()
             with ui.element("div").classes(
                     "manager-screens" + ("" if self.cabinet else " manager-screens--desk")):
                 if self.cabinet:
@@ -605,9 +604,8 @@ class Picture:
                 ui.icon(verbs.SCREEN_ROTATION).classes("manager-rotation-icon")
                 ui.label(t("manager.screens.rotation")).classes("manager-rotation-title")
                 if self.rotation:
-                    chip, hint = _TURNED[self.rotation]
-                    ui.label(t(chip)).classes("manager-tier manager-tier--unknown") \
-                        .tooltip(t(hint))
+                    ui.label(t(_TURNED[self.rotation])) \
+                        .classes("manager-tier manager-tier--unknown")
             if self.phase == _CHECKING:
                 self._checking()
             elif self.phase == _ASKING:
@@ -651,7 +649,7 @@ class Picture:
                              hint=t(_WAYS[degrees]), enabled=not self.opening)()
         with ui.element("div").classes("manager-rotation-wide"):
             panel.action(t("manager.screens.looks_right"), self._looks_right,
-                         icon=verbs.DONE, hint=t("manager.screens.looks_right.help"),
+                         icon=verbs.DONE, hint=panel.NO_HINT,
                          enabled=not self.opening)()
 
     def _done(self) -> None:

@@ -390,8 +390,7 @@ class Drawn(unittest.IsolatedAsyncioTestCase):
         await _settle()
 
         tips = [one.text for one in body.descendants() if isinstance(one, ui.tooltip)]
-        self.assertIn("Your backglass of Zeta isn't matched to a VPS release, so VPinFE "
-                      "can't tell whose it is. Match it in the game's pane.", tips)
+        self.assertIn("Your backglass isn't matched to a VPS release", tips)
 
     async def test_the_count_follows_what_the_wall_shows_after_typing(self) -> None:
         body, narrow = self._draw()

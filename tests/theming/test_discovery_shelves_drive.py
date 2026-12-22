@@ -145,12 +145,11 @@ class DiscoveryShelvesDrive(unittest.TestCase):
         self.assertFalse(self.seen["fresh"].get(shelves.ORDER_KEY))
         self.assertFalse(self.seen["fresh"].get(shelves.HIDDEN_KEY))
 
-    def test_every_shelf_is_a_row_with_its_name_and_description_in_the_built_order(self) -> None:
+    def test_every_shelf_is_a_row_with_its_name_in_the_built_order(self) -> None:
         self.assertEqual(len(shelves.SHELVES), len(self.seen["rows"]))
         for row, shelf in zip(self.seen["rows"], shelves.SHELVES, strict=True):
             with self.subTest(shelf=shelf.id):
                 self.assertIn(t(shelf.name), row)
-                self.assertIn(t(shelf.description), row)
 
     def test_every_switch_starts_on(self) -> None:
         self.assertEqual([True] * len(shelves.SHELVES), self.seen["switches"])

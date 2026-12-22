@@ -1951,11 +1951,6 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         """
         title = place_name()
         purpose = t(f"manager.purpose.{state['view']}")
-        listed = community_page.find(state["view"], state["extensions"])
-        if listed is not None:
-            purpose = t("manager.purpose.community.held" if listed[1].get("relation")
-                        else "manager.purpose.community",
-                        name=str(listed[0].get("display_name") or listed[0].get("name")))
         paged = ext_pages.find(state["view"], state["extensions"])
         if paged is not None:
             purpose = t("manager.purpose.page",

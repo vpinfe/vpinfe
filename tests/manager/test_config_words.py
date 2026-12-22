@@ -11,7 +11,6 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from common.i18n import t
 from manager.kit import panel
 from manager.workbench import all_settings
 
@@ -79,26 +78,6 @@ class ClearHintTests(unittest.TestCase):
             with self.subTest(whose=whose):
                 self.assertEqual(all_settings._clear_hint(held, _ViewMode, "Visual Pinball X"),
                                  "Reset to the author's setting")
-
-
-class SwitchedOffTests(unittest.TestCase):
-    ONE = {"launcher_id": "a", "app": "vpx", "enabled": True, "display_name": "Wide"}
-    TWO = {"launcher_id": "b", "app": "vpx", "enabled": True, "display_name": "Narrow"}
-
-    def test_it_names_where_the_tables_go(self) -> None:
-        self.assertEqual(all_settings._switched_off_goes_to(self.ONE, [self.ONE, self.TWO]),
-                         "Narrow")
-
-    def test_the_note_calls_the_name_a_launcher_so_any_name_reads_as_one(self) -> None:
-        self.assertEqual(t("manager.workbench.off_note", name="true"),
-                         "Off, its tables play with the launcher “true” instead")
-
-    def test_nothing_is_said_where_nothing_could_take_them(self) -> None:
-        other_app = dict(self.TWO, app="fp")
-        switched_off = dict(self.TWO, enabled=False)
-        for held in ([self.ONE], [self.ONE, other_app], [self.ONE, switched_off]):
-            with self.subTest(held=held):
-                self.assertEqual(all_settings._switched_off_goes_to(self.ONE, held), "")
 
 
 class MarkTests(unittest.TestCase):

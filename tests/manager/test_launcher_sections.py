@@ -1003,7 +1003,7 @@ class TableSettingsTitleTests(unittest.TestCase):
         note = app_settings.shared_note({"shared_with_game": True}, 3)
 
         self.assertIsNotNone(note)
-        self.assertIn("the other 2 tables", _said(note))
+        self.assertIn("2 other tables", _said(note))
 
     def test_nothing_is_said_where_the_file_is_the_table_s_alone(self) -> None:
         self.assertIsNone(app_settings.shared_note({"shared_with_game": False}, 3))
@@ -1836,8 +1836,8 @@ class CopyFromGameTests(unittest.IsolatedAsyncioTestCase):
     def test_it_says_how_many_do_not_reach_the_table(self) -> None:
         entries = app_settings._from_game_entries({"playing": False}, self.REACH)
 
-        self.assertEqual(_said(entries[0]), "2 of this game's settings do not apply to "
-                                            "this table with its own file")
+        self.assertEqual(_said(entries[0]), "2 game settings do not apply to "
+                                            "this table's own file")
 
     async def test_copying_writes_them_at_the_table_s_own_scope(self) -> None:
         inner: dict[str, Any] = {"library": Mock(), "launcher": {"launcher_id": "l1"},

@@ -32,7 +32,7 @@ def entries(state: dict[str, Any], device: str, set_up: Callable[[], Any],
         out.append(panel.lede(t("manager.authenticator.none")))
         out.append((panel.FULL, panel.action(t("manager.authenticator.set_up"), set_up,
                                              icon=verbs.ADD,
-                                             hint=t("manager.authenticator.set_up_hint"))))
+                                             hint=panel.NO_HINT)))
         return out
     out.append(panel.lede(t("manager.authenticator.on")))
     out.append((t("manager.authenticator.screen_codes", device=device),

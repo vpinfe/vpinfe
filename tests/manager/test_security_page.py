@@ -146,14 +146,13 @@ class WhatTheSectionShows(unittest.TestCase):
 
 
 class TheHelpLine(unittest.TestCase):
-    def test_it_says_where_the_code_is_shown_and_when_a_browser_signs_out(self) -> None:
+    def test_it_says_how_long_a_browser_stays_signed_in(self) -> None:
         said = security.lede_for([IPHONE], "0.0.0.0")
 
-        self.assertIn("VPinFE device's screen", said)
         self.assertIn("90 days", said)
 
     def test_it_is_there_before_anyone_has_signed_in(self) -> None:
-        self.assertIn("VPinFE device's screen", security.lede_for([], "0.0.0.0"))
+        self.assertIn("90 days", security.lede_for([], "0.0.0.0"))
 
     def test_with_nobody_able_to_reach_us_it_is_only_the_rule_for_what_is_signed_in(self) -> None:
         said = security.lede_for([IPHONE], "127.0.0.1")

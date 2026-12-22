@@ -264,7 +264,6 @@ class SystemIndexTests(unittest.TestCase):
 
         self.assertIn(settings_page.DISCOVERY_PAGE, library)
         self.assertIn(settings_page.DISCOVERY_PAGE, settings_page.PAGES)
-        self.assertIn(settings_page.DISCOVERY_PAGE, settings_page.PAGE_NOTES)
 
     def test_identity_survives_an_install_that_is_for_nothing(self) -> None:
         """The whole point of `core`: the screen that switches a feature back on is the

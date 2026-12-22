@@ -286,18 +286,11 @@ def _each_said(said: Sequence[tuple[Any, str]], of: int) -> str:
 
 
 def _facts(field: Any) -> str:
-    """What a setting may be and what it is without a value, for the end of its help line:
-    `0 to 2, default 1`. Nothing for a setting that has neither."""
-    range_said = ""
-    if getattr(field, "type", "") in TYPED:
-        range_said = settings_page.range_short(getattr(field, "minimum", None),
-                                               getattr(field, "maximum", None))
-    default = _said_value(field, str(field.default or "")) if field.default else ""
-    if range_said and default:
-        return t("manager.workbench.help_range_default", range=range_said, value=default)
-    if default:
-        return t("manager.workbench.help_default", value=default)
-    return range_said
+    """What a setting is without a value, for the end of its help line: `Default 1`.
+    Nothing for a setting with no default."""
+    if not field.default:
+        return ""
+    return t("manager.workbench.help_default", value=_said_value(field, str(field.default)))
 
 
 def _with_facts(said: str, facts: str) -> str:
@@ -1361,14 +1354,6 @@ async def _agreed_to_switch_off(library: Any, launcher: dict[str, Any]) -> bool:
 
 # Every launcher's own fields follow its app's, and they are the commands.
 COMMANDS_FROM = OWN_FIELDS[0].key
-
-
-def _switched_off_goes_to(launcher: dict[str, Any], held: list[dict[str, Any]]) -> str:
-    """The launcher its tables would use with this one off, or empty where none would."""
-    found = next((one for one in held
-                  if one.get("app") == launcher.get("app") and one.get("enabled")
-                  and one.get("launcher_id") != launcher.get("launcher_id")), None)
-    return str(found.get("display_name") or found.get("app_name") or "") if found else ""
 
 
 def _why_not_the_default(launcher: dict[str, Any]) -> str:

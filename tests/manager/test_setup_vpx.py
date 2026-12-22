@@ -141,7 +141,7 @@ class AskProgramTests(unittest.TestCase):
                          [call.kwargs["to"] for call in link.call_args_list])
         self.assertIn("sign in", link.call_args_list[1].kwargs["hint"])
         texts = [one.text for one in holder.descendants() if isinstance(one, ui.label)]
-        self.assertEqual(["The rest of this step waits for it, in Launchers › Visual Pinball X"],
+        self.assertEqual(["Set it up later in Launchers › Visual Pinball X"],
                          texts)
 
 

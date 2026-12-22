@@ -1898,7 +1898,7 @@ class _PlayerPicture(_Image):
                     t("manager.players.picture_from_service", service=name),
                     partial(self._copied, str(service["extension"])),
                     icon=verbs.FROM_ONLINE,
-                    hint=t("manager.players.picture_from_service.help", service=name))()
+                    hint=t("manager.players.picture_from_service.help"))()
 
     @on_page
     async def _copied(self, extension: str) -> None:

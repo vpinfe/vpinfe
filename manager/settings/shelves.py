@@ -135,8 +135,7 @@ def entries(library: Library, state: dict[str, Any],
         rows()
         slot()
 
-    return [(panel.HEADING, t("manager.settings.heading_shelves")),
-            panel.lede(t("manager.settings.shelves_note")), (panel.FULL, both)]
+    return [(panel.HEADING, t("manager.settings.heading_shelves")), (panel.FULL, both)]
 
 
 def draw(block: Shelves) -> None:
@@ -162,8 +161,8 @@ def _row(block: Shelves, shelf: discovery_shelves.Shelf, at: int, of: int) -> No
             .props("tabindex=0 role=button").tooltip(t("manager.workbench.drag_hint"))
         with ui.column().classes("gap-0 grow min-w-0"):
             ui.label(t(shelf.name)).classes("manager-fact-value truncate min-w-0")
-            ui.label(t("manager.settings.shelf.updates.held") if held
-                     else t(shelf.description)).classes("manager-member-table")
+            if held:
+                ui.label(t("manager.settings.shelf.updates.held")).classes("manager-member-table")
         _moves(block, shelf.id, at, of)
         panel.switch(shelf.id not in block.off and not held, _flipper(block, shelf.id),
                      disabled=held, hint=t(shelf.name))()

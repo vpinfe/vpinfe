@@ -176,10 +176,7 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
         await saved(True)
 
         self.assertEqual(self.line.return_value.set_text.call_args.args[0],
-                         t("manager.settings.described_default",
-                           description=t("config.capture.sound.description"),
-                           default=t("manager.settings.community_standard_is",
-                                     value=t("word.off"))))
+                         t("manager.settings.community_standard_is", value=t("word.off")))
 
     async def test_automatic_says_what_it_records_here(self) -> None:
         label = t("config.capture.video_codec.label")

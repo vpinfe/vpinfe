@@ -1,9 +1,8 @@
 """The shelves of Discovery's Home, and the arrangement a person has made of them.
 
-A shelf is a stable id, the catalog key of its heading and the key of the line that says
-what it holds. Two settings arrange them: the order, and the shelves switched off. Both
-are read the way the library's other lists are, so a shelf added in a later version arrives
-switched on, beside the shelf it follows by default.
+A shelf is a stable id and the catalog key of its heading. Two settings arrange them: the
+order, and the shelves switched off. Both are read the way the library's other lists are,
+so a shelf added in a later version arrives switched on, beside the shelf it follows by default.
 
 `SHELVES` is in the order Home draws them until a person changes it. Drawing a shelf is
 `discovery_home.fill`'s `draws`, which has to name the same ids.
@@ -38,29 +37,24 @@ VIEWS = "views"
 @dataclass(frozen=True)
 class Shelf:
     """`id` is written into the settings file, so it is never renamed. `name` is the
-    catalog key of the heading Home draws, `description` of the line Settings shows."""
+    catalog key of the heading Home draws."""
 
     id: str
     name: str
-    description: str
 
 
 SHELVES: tuple[Shelf, ...] = (
-    Shelf(UPDATES, "manager.discovery.updates", "manager.settings.shelf.updates.description"),
-    Shelf(NEW, "manager.discovery.new_shelf", "manager.settings.shelf.new.description"),
-    Shelf(WANTED, "manager.discovery.mark.wanted", "manager.settings.shelf.wanted.description"),
-    Shelf(MISSING, "manager.discovery.missing_from",
-          "manager.settings.shelf.missing.description"),
-    Shelf(DONT_HAVE, "manager.discovery.dont_have",
-          "manager.settings.shelf.dont_have.description"),
-    Shelf(OTHER_VERSIONS, "manager.discovery.family",
-          "manager.settings.shelf.other_versions.description"),
-    Shelf(MATCH, "manager.discovery.unmatched", "manager.settings.shelf.match.description"),
-    Shelf(HEALTH, "manager.discovery.health", "manager.settings.shelf.health.description"),
-    Shelf(OPENED, "manager.discovery.opened_games",
-          "manager.settings.shelf.opened.description"),
-    Shelf(AUTHORS, "manager.discovery.authors", "manager.settings.shelf.authors.description"),
-    Shelf(VIEWS, "manager.discovery.views", "manager.settings.shelf.views.description"),
+    Shelf(UPDATES, "manager.discovery.updates"),
+    Shelf(NEW, "manager.discovery.new_shelf"),
+    Shelf(WANTED, "manager.discovery.mark.wanted"),
+    Shelf(MISSING, "manager.discovery.missing_from"),
+    Shelf(DONT_HAVE, "manager.discovery.dont_have"),
+    Shelf(OTHER_VERSIONS, "manager.discovery.family"),
+    Shelf(MATCH, "manager.discovery.unmatched"),
+    Shelf(HEALTH, "manager.discovery.health"),
+    Shelf(OPENED, "manager.discovery.opened_games"),
+    Shelf(AUTHORS, "manager.discovery.authors"),
+    Shelf(VIEWS, "manager.discovery.views"),
 )
 
 IDS = tuple(shelf.id for shelf in SHELVES)

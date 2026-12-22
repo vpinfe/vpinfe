@@ -87,8 +87,7 @@ COLUMNS: list[dict[str, Any]] = [
 
 LAUNCHER_VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=("name", "tables", "state", "default"),
-        help=t("manager.view.launchers.help")),
+        columns=("name", "tables", "state", "default")),
 }
 
 
