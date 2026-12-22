@@ -50,6 +50,11 @@ tests = ["tests/invariants/test_mac_signing_outcomes.py"]
 paths = ["tests/protects_baseline.txt"]
 tests = ["tests/invariants/test_a_new_test_module_says_what_it_protects.py"]
 
+# The help lines allowed to stay longer than the limit.
+[[area]]
+paths = ["tests/help_length_baseline.txt"]
+tests = ["tests/invariants/test_copy_full_stops.py"]
+
 # The Node tests and the files they load.
 [[area]]
 paths = ["tests/js/*"]
