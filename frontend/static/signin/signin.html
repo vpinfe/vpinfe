@@ -33,7 +33,6 @@
       border: 0.3vmin solid rgba(148, 163, 184, 0.28);
       border-radius: 2.5vmin;
       box-shadow: 0 1vmin 4vmin rgba(0, 0, 0, 0.8);
-      transform-origin: center center;
     }
 
     .heading {
@@ -140,7 +139,6 @@
     }
 
     const stage = document.getElementById('stage');
-    const card = document.getElementById('card');
     const heading = document.getElementById('heading');
     const digits = document.getElementById('digits');
     const from = document.getElementById('from');
@@ -168,15 +166,6 @@
 
     function vpin() {
       return window.parent.vpin;
-    }
-
-    function turn() {
-      try {
-        const angle = Number(vpin().layout.uprightRotation) || 0;
-        card.style.transform = angle ? `rotate(${angle}deg)` : '';
-      } catch (_e) {
-        card.style.transform = '';
-      }
     }
 
     function drawExpiry() {
@@ -305,7 +294,6 @@
       if (!same) cursor = 0;
       cursor = Math.min(cursor, row.length - 1);
       focusRow();
-      turn();
       stage.hidden = false;
       clearInterval(countdown);
       countdown = setInterval(() => { if (!expires.hidden) drawExpiry(); }, 15000);
