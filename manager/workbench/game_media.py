@@ -179,8 +179,6 @@ async def _media_block(context: dict[str, Any]) -> None:
                     # "beside" either: this region moves depending on the width.
                     with ui.column().classes("manager-dock-empty items-center gap-1"):
                         ui.label(t("manager.workbench.no_media")).classes("manager-empty-title")
-                        ui.label(t("manager.workbench.media_hint")) \
-                            .classes("manager-help")
 
     async def written() -> None:
         await draw()

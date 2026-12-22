@@ -110,12 +110,11 @@ _QUIET = tuple(one for one in _SHOWN if one != "status")
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=_SHOWN, help=t("manager.view.themes_everything.help")),
+        columns=_SHOWN),
     "manager.view.themes_installed": views.Preset(
         columns=_SHOWN, filters={"status": {"values": [ACTIVE, UPDATE, INSTALLED]}}),
     "manager.view.updates": views.Preset(
-        columns=_QUIET, filters={"status": {"values": [UPDATE]}},
-        help=t("manager.view.themes_updates.help")),
+        columns=_QUIET, filters={"status": {"values": [UPDATE]}}),
     "manager.view.themes_available": views.Preset(
         columns=_QUIET, filters={"status": {"values": [AVAILABLE]}}),
 }

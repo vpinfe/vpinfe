@@ -203,7 +203,7 @@ class AssetAnalyzerTests(unittest.TestCase):
         from common.uploads.asset_analyzer_service import rar_tool_hint
         with mock.patch.object(vpinos, "detected", return_value=False):
             for here, says in ((tools.WINDOWS, "7-Zip"), (tools.DARWIN, "brew install unar"),
-                               (tools.LINUX, "package manager")):
+                               (tools.LINUX, "Install unar or unrar")):
                 with mock.patch.object(tools, "here", return_value=here):
                     self.assertIn(says, rar_tool_hint())
                     self.assertIn("RAR Tool Path", rar_tool_hint())

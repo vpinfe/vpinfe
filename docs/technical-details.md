@@ -23,22 +23,22 @@ uses an old spelling both still load.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int | `0` | Screen |
-| `orientation` | choice (landscape, portrait) | `landscape` | How the playfield screen is physically mounted in the cabinet. This rotates nothing by itself - it tells themes what shape to lay out for. |
-| `rotation` | choice (0, 90, 180, 270) | `0` | How far VPinFE turns its own display so it faces the player, on top of any turn your operating system already makes |
+| `orientation` | choice (landscape, portrait) | `landscape` | Tells themes the screen's shape, and rotates nothing |
+| `rotation` | choice (0, 90, 180, 270) | `0` | On top of any turn your operating system makes |
 
 ### `windows.backglass`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
-| `override` | string |  | Position and size for this window, as x,y,width,height. Empty means no override. |
+| `override` | string |  | As x, y, width, height, or empty for none |
 
 ### `windows.scoreview`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
-| `override` | string |  | Position and size for this window, as x,y,width,height. Empty means no override. |
+| `override` | string |  | As x, y, width, height, or empty for none |
 
 ### `windows.topper`
 
@@ -62,9 +62,9 @@ Runtime state written by VPinFE, not shown as a setting.
 | `hidden_asset_kinds` | list |  | Kinds of supporting file this library does not collect - an all-EM library has no ROMs. A table that will not launch still says so. |
 | `hidden_sources` | list |  | Online sources VPinFE does not search for files |
 | `hidden_checks` | list |  | Library checks that stay quiet. A check left on reports every table it finds a gap in. |
-| `pinmame_folder` | string |  | Where PinMAME looks for tables that have no pinmame folder of their own |
-| `flyer_name` | choice (visual_pinball, vpinfe) | `visual_pinball` | A new flyer is named this. Visual Pinball's is what other frontends look for. |
-| `instruction_card_name` | choice (visual_pinball, vpinfe) | `visual_pinball` | Name for a new instruction card. Visual Pinball's is what other frontends use. |
+| `pinmame_folder` | string |  | For tables without a pinmame folder of their own |
+| `flyer_name` | choice (visual_pinball, vpinfe) | `visual_pinball` | Other frontends look for Visual Pinball's name |
+| `instruction_card_name` | choice (visual_pinball, vpinfe) | `visual_pinball` | Other frontends look for Visual Pinball's name |
 
 ### `extensions`
 
@@ -77,16 +77,16 @@ Runtime state written by VPinFE, not shown as a setting.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `timeout` | int | `15` | Give Each Command |
-| `on_vpinfe_start` | text |  | One command per line, run as VPinFE starts and before its services do. Arguments split the way a shell splits them; for a pipe, point at a script. |
-| `on_vpinfe_exit` | text |  | Run last. These run even if VPinFE is stopping because something went wrong. |
+| `on_vpinfe_start` | text |  | One command per line, run before VPinFE's services start |
+| `on_vpinfe_exit` | text |  | Run last, even when VPinFE stops because of an error |
 
 ### `table_commands`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `on_start` | text |  | Run before every table, whichever launcher plays it, and before that launcher's own commands |
-| `on_exit` | text |  | Run after every table. They run whenever the ones above ran, even if the table never started. |
-| `start_required` | bool | `false` | On, a command that fails before a table starts stops it launching. Off, the failure is noted and the table starts anyway. |
+| `on_start` | text |  | Run before every table and before its launcher's own commands |
+| `on_exit` | text |  | Run after every table, even one that never started |
+| `start_required` | bool | `false` | When off, the table starts anyway |
 
 ### `browser`
 
@@ -98,26 +98,26 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `path` | string |  | The browser the frontend's windows open in |
-| `defaults` | bool | `true` | Full screen, autoplay, no Chrome prompts. Off leaves only what positions a window. |
+| `path` | string |  | Browser Program |
+| `defaults` | bool | `true` | Full screen and autoplay, without Chrome's prompts |
 | `options_exclude` | text |  | Built-in options to drop, named without their value |
-| `options` | text |  | Added after the defaults. Where one sets the same option, yours is used. A wrong option can stop the browser starting. For example, --ozone-platform=x11. |
+| `options` | text |  | A wrong option can stop the browser starting |
 
 ### `manager`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `appearance` | choice (synthwave, dark, light, system) | `synthwave` | How the Manager and remote look |
-| `thumbnail` | choice (none, wheel, backglass, playfield, logo) | `wheel` | The image beside a game, table or collection's name in the Manager's lists |
+| `appearance` | choice (synthwave, dark, light, system) | `synthwave` | Appearance |
+| `thumbnail` | choice (none, wheel, backglass, playfield, logo) | `wheel` | Show |
 | `thumbnail_shape` | choice (auto, square, wide) | `auto` | Automatic draws wheels square and the rest wide |
-| `thumbnail_height` | choice (small, medium, large) | `small` | Taller grid rows show bigger images and fit fewer on a screen |
-| `thumbnail_frame` | bool | `true` | A dark tile behind each image keeps light images readable in the light theme |
+| `thumbnail_height` | choice (small, medium, large) | `small` | Height |
+| `thumbnail_frame` | bool | `true` | Keeps light images readable on a light background |
 | `thumb_cache_max_mb` | int | `500` | Thumbnail Cache Limit |
 | `dates` | choice (language, iso, mm/dd/yyyy, dd/mm/yyyy, dd.mm.yyyy, yyyy/mm/dd) | `language` | Date Format |
 | `times` | choice (24h, 12h) | `24h` | Time Format |
-| `relative_dates` | bool | `true` | Anything from the last month says how long ago it was, whatever the format |
+| `relative_dates` | bool | `true` | Shows recent dates as “3 days ago” |
 | `units` | choice (region, cm, in) | `region` | Units |
-| `open_links` | choice (new, reuse) | `new` | Where a link to another site opens. Your browser picks tab or window. |
+| `open_links` | choice (new, reuse) | `new` | Open Links In |
 | `hidden_overview` | list |  | Overview rows that stay quiet. A row left on reports whatever it finds. |
 | `discovery_shelf_order` | list |  | Top to bottom order of Discovery's Home shelves. Set on the Discovery page. |
 | `hidden_discovery_shelves` | list |  | Shelves Discovery's Home leaves out. Set on the Discovery page. |
@@ -146,15 +146,15 @@ Runtime state written by VPinFE, not shown as a setting.
 | `scoreview` | choice (both, image, video, none) | `both` | Score View |
 | `topper` | choice (both, image, video, none) | `both` | Topper |
 | `playfield_fss` | choice (both, image, video, none) | `none` | Full Single Screen |
-| `sound` | bool | `false` | Record the table's sound as a file of its own |
-| `sound_source` | string |  | A sound source by name |
-| `scoreview_saves_as` | choice (scoreview, full_dmd, real_dmd) | `scoreview` | What a Score View recording is saved as |
+| `sound` | bool | `false` | Sound |
+| `sound_source` | string |  | Sound From |
+| `scoreview_saves_as` | choice (scoreview, full_dmd, real_dmd) | `scoreview` | Save As |
 | `length` | int | `30` | Length |
 | `wait` | int | `30` | Wait |
 | `fps` | choice (30, 60) | `30` | Frame Rate |
 | `size` | choice (1920, screen) | `screen` | Size |
 | `video_codec` | choice (auto, h264, vp9) | `auto` | Video Format |
-| `playfield_orientation` | choice (bottom_right, bottom_left, upright) | `bottom_right` | Which way round the playfield is stored |
+| `playfield_orientation` | choice (bottom_right, bottom_left, upright) | `bottom_right` | Playfield Orientation |
 | `record_command` | string |  | Record Command |
 | `encode_command` | string |  | Turns each recording into the stored file |
 
@@ -162,50 +162,50 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `refresh_minutes` | choice (0, 60, 360, 1440) | `0` | Reloads every game folder on this schedule, so games added or removed outside VPinFE show up on their own. Slow over a network share. |
-| `match_new_games` | bool | `true` | When you add a game, finds it on the Virtual Pinball Spreadsheet by its folder name and fills in its title, maker, year, type and themes |
-| `update_game_details` | bool | `false` | When a newer spreadsheet downloads, copies its changes to the title, maker, year, type, themes and guides of your matched games. Your own edits stay. |
-| `get_media_for_new_games` | bool | `true` | When you add a game, downloads the media it is missing once it is matched, and takes its backglass image from its backglass file. Never replaces your media. |
-| `update_downloaded_media` | bool | `true` | Once a day, replaces media from VPinMediaDB when it has a newer version. Never touches your own media. |
-| `delete_pictures_older_than` | choice (0, 30, 90, 180, 365) | `0` | Once a day, deletes pictures older than this. Kept pictures stay. |
-| `pictures_kept_per_game` | choice (0, 1, 3, 5, 10) | `0` | Once a day, deletes a game's oldest pictures beyond this many. Kept ones stay. |
-| `keep_jobs_for` | choice (7, 30, 90, 365) | `30` | How far back Jobs reaches. Older jobs are removed. |
-| `ask_where_new_games_go` | bool | `true` | On, adding a game asks which folder it goes to. Off, it goes to the folder marked for them. |
-| `new_games_location` | string |  | One of the library's folders |
-| `download_spreadsheet` | choice (never, daily, weekly, monthly) | `daily` | Downloads the latest copy on this schedule. Matching, game details and new VPS releases all read it. |
-| `show_updates` | bool | `true` | Shows the menu number, the Updates shelf and the notices on a game |
+| `refresh_minutes` | choice (0, 60, 360, 1440) | `0` | Slow over a network share |
+| `match_new_games` | bool | `true` | Uses the game's folder name to find it |
+| `update_game_details` | bool | `false` | Your own edits stay |
+| `get_media_for_new_games` | bool | `true` | Never replaces your own media |
+| `update_downloaded_media` | bool | `true` | Never touches your own media |
+| `delete_pictures_older_than` | choice (0, 30, 90, 180, 365) | `0` | Kept pictures stay |
+| `pictures_kept_per_game` | choice (0, 1, 3, 5, 10) | `0` | Pictures Kept per Game |
+| `keep_jobs_for` | choice (7, 30, 90, 365) | `30` | Keep Jobs For |
+| `ask_where_new_games_go` | bool | `true` | When off, games go to the folder marked for them |
+| `new_games_location` | string |  | New Games Folder |
+| `download_spreadsheet` | choice (never, daily, weekly, monthly) | `daily` | Used for matching, game details and new VPS releases |
+| `show_updates` | bool | `true` | On the menu, in Discovery and on each game |
 
 ### `presentation`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `cab_mode` | bool | `false` | Presents VPinFE for playing standing at a cabinet: larger text and targets, and no controls that need a mouse. It does not rotate anything. |
+| `cab_mode` | bool | `false` | Larger text, and no controls that need a mouse |
 | `playfield_media_rotation` | choice (auto, 0, 90, 180, 270) | `auto` | Playfield Media Rotation |
 | `playfield_media_priority` | choice (video, image) | `video` | Playfield Media Priority |
 | `backglass_media_priority` | choice (video, image) | `video` | Backglass Media Priority |
 | `scoreview_media_priority` | choice (video, image) | `video` | Score View Media Priority |
-| `scoreview_shows` | choice (scoreview, full_dmd, real_dmd, nothing) | `scoreview` | What the score view plays. Full DMD falls back to Score View. Real DMD plays only Real DMD files, by Real DMD Media Priority. Nothing leaves it alone. |
+| `scoreview_shows` | choice (scoreview, full_dmd, real_dmd, nothing) | `scoreview` | Full DMD falls back to Score View |
 | `real_dmd_media_priority` | choice (color, standard) | `color` | Real DMD Media Priority |
-| `play_numbers` | choice (game, table, launcher) | `game` | Whose play numbers the wheel, sorting and themes use |
+| `play_numbers` | choice (game, table, launcher) | `game` | Used for sorting and by themes |
 
 ### `behavior`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `paging_group` | choice (sort, count) | `sort` | A collection can set its own |
+| `paging_group` | choice (sort, count) | `sort` | Page By |
 | `paging_size` | int | `10` | Games per Page |
 | `tables_in_frontend` | choice (one_per_game, every_table) | `one_per_game` | Tables in the Frontend |
 | `startup_collection` | string |  | Open On |
 | `restore_last_table` | bool | `true` | Select the Last Table Played |
-| `splashscreen` | bool | `false` | The VPinFE intro, played while the theme loads |
+| `splashscreen` | bool | `false` | Splash Screen |
 | `on_frontend_quit` | choice (quit, keep) | `quit` | When the Frontend Quits |
 | `confirm` | bool | `false` | Closing the frontend never asks |
 | `hide_quit_button` | bool | `false` | Hide Quit from the Main Menu |
 | `mute_audio` | bool | `false` | Tables still play their own sound |
-| `attract_enabled` | bool | `true` | Move through the games on its own while nobody is pressing buttons |
+| `attract_enabled` | bool | `true` | Run When Idle |
 | `attract_idle` | int | `60` | Start After |
 | `attract_step_time` | int | `8` | Show Each Game For |
-| `attract_order` | choice (random, in_order) | `random` | Random shows every game once before any repeats |
+| `attract_order` | choice (random, in_order) | `random` | Order |
 | `attract_on_return` | choice (restore, stay) | `restore` | When a Button Is Pressed |
 | `attract_audio` | bool | `false` | Play Game Sound |
 | `loading_screen` | choice (table_video, table_image, table_playfield, theme_video, theme_image, my_video, my_image, spinner, off) | `table_video` | Loading Screen |
@@ -222,9 +222,9 @@ Runtime state written by VPinFE, not shown as a setting.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `active` | string | `Revolution` | Active Theme |
-| `registries` | list | `https://raw.githubusercontent.com/vpinfe/themes/main/themes.json` | Most trusted first. Only themes from the VPinFE Theme List are installed on their own. |
-| `repositories` | list |  | One repository each. If a Theme List has a theme of the same name, this one is used. None is installed on its own. |
-| `refresh` | choice (never, daily, weekly, monthly) | `daily` | How often to check for new themes and updates |
+| `registries` | list | `https://raw.githubusercontent.com/vpinfe/themes/main/themes.json` | Only the VPinFE Theme List adds themes on its own |
+| `repositories` | list |  | Used over a Theme List's theme of the same name |
+| `refresh` | choice (never, daily, weekly, monthly) | `daily` | Check Sources |
 
 ### `logger`
 
@@ -237,7 +237,7 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `folder` | string |  | Where VPinFE keeps its backups, including the ones Back Up Now makes. Changing it asks whether to move the backups already made. |
+| `folder` | string |  | Changing it asks whether to move the backups already made |
 
 ### `media`
 
@@ -249,9 +249,9 @@ Runtime state written by VPinFE, not shown as a setting.
 | `preferred_picture` | choice (auto, png, webp, jpg) | `auto` | The format Convert starts with for images. Automatic follows its advice. |
 | `preferred_sound` | choice (auto, mp3, ogg) | `auto` | The format Convert starts with for sounds. Automatic follows its advice. |
 | `preferred_quality` | choice (standard, high) | `standard` | Quality |
-| `keep_originals` | choice (auto, keep, discard) | `auto` | Whether Convert copies each original to Backups first. Automatic keeps them. |
+| `keep_originals` | choice (auto, keep, discard) | `auto` | Copies each original to Backups first |
 | `manufacturer_logos_dir` | string |  | Put one image per manufacturer here, named for the manufacturer |
-| `wheelset` | string |  | Shows an alternate wheel style, from a folder under medias/wheels/ in each game. A game without it keeps its own wheel. A theme can override this. |
+| `wheelset` | string |  | Games without this style keep their own wheel |
 
 ### `device`
 
@@ -259,28 +259,28 @@ Runtime state written by VPinFE, not shown as a setting.
 | --- | --- | --- | --- |
 | `setup_pending` | bool | `false` | Written true on this device's first save. Setup clears it when it finishes. |
 | `name` | string |  | Defaults to its hostname |
-| `features` | list | `library,frontend,devices,overview` | Each one you turn on adds its pages to the Manager |
-| `language` | choice (auto, en) | `auto` | What language VPinFE speaks. Your library's own words - table names and the rest - are never translated. |
+| `features` | list | `library,frontend,devices,overview` | Features |
+| `language` | choice (auto, en) | `auto` | Your table names are never translated |
 | `start_with` | choice (frontend, manager, background) | `frontend` | When VPinFE Starts |
-| `update_channel` | choice (stable, beta) | `stable` | Stable is for everyday use. Beta may be unstable but gets updates first. |
+| `update_channel` | choice (stable, beta) | `stable` | Beta gets updates first and may be unstable |
 
 ### `network`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `http_port` | int | `8001` | Where the Manager, the Remote, the API and the frontend's windows connect |
-| `http_bind` | choice (0.0.0.0, 127.0.0.1) | `0.0.0.0` | Which devices can open VPinFE. This Device Only shuts out the Remote too. |
-| `ws_port` | int | `8002` | Port the frontend windows and the theme use to talk to VPinFE. Reachable from this device only. |
+| `http_port` | int | `8001` | Port |
+| `http_bind` | choice (0.0.0.0, 127.0.0.1) | `0.0.0.0` | This Device Only shuts out the Remote too |
+| `ws_port` | int | `8002` | Used only on this device |
 | `library_url` | string |  | Which device this one reads its library from |
-| `verify_shared_library` | bool | `false` | On startup, check that the library this device reads is the one on disk here, by comparing file hashes. Reports what does not match, and changes nothing. |
+| `verify_shared_library` | bool | `false` | Compares files at startup and changes nothing |
 
 ### `dof`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enabled` | bool | `false` | Enable DOF |
-| `config_tool_api_key` | string |  | Downloads your DOF config. Sign in to the tool and copy the key from Cabinets. |
-| `download_config` | choice (never, daily, weekly, monthly) | `weekly` | How often to ask the DOF Config Tool for newer config |
+| `config_tool_api_key` | string |  | Copy it from Cabinets in the DOF Config Tool |
+| `download_config` | choice (never, daily, weekly, monthly) | `weekly` | Download Config |
 
 ### `real_dmd`
 
@@ -296,9 +296,9 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `chunk_size` | int | `1048576` | Files go across in pieces this size; lower it if sends fail on a weak connection |
-| `send_masked_config` | bool | `false` | With Send with Settings, a device on a VPX before 10.9 gets a game's mobile settings file in place of its own. VPX 10.9 and later get the files as they are. |
-| `config_mask` | string | `mobile` | The word that marks a settings file made for a device, added before .ini on a copy of a table's file |
+| `chunk_size` | int | `1048576` | Lower it if sends fail on a weak connection |
+| `send_masked_config` | bool | `false` | For devices on a Visual Pinball older than 10.9 |
+| `config_mask` | string | `mobile` | The word before .ini in a settings file made for a device |
 
 ### `vpinplay`
 
@@ -326,7 +326,7 @@ Owned by the VPinPlay extension. Declared here so a 2.x file converts, read once
 | `collection_menu` | list | `key:KeyC,pad:standard/button:8,opd:extra_ball` | Collection Menu |
 | `tutorial` | list | `key:KeyT` | Tutorial |
 | `exit` | list | `key:Escape@hold:1500,key:KeyQ,pad:standard/button:1@hold:1500,opd:exit@hold:1500` | Quit |
-| `take_picture` | list |  | Pauses the game. Press again to take a picture of the screens; Back resumes. |
+| `take_picture` | list |  | First press pauses, second takes a picture, Back resumes |
 
 ## Game Metadata File (based on the Zero install table format)
 When you run VPinFE with the `--buildmeta` option it recursively scans your game directory and attempts to match your games to their VPSDB id.  When matched, it will then parse the VPX for the game for more meta information and produce a `GAME FOLDER NAME(manufactuer year).info` in that game's directory.  Heres an example for the game 1-2-3:

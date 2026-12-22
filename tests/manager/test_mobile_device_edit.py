@@ -71,8 +71,6 @@ class OnAMobileDevicePanel(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((saved["value"], saved["placeholder"]),
                          ("Tablet", t("manager.devices.mobile_name")))
         self.assertEqual(_row(rows, t("word.name")), "field:0")
-        self.assertNotIn(t("manager.devices.name_note"),
-                         [v for _l, v in rows if isinstance(v, str)])
 
     async def test_a_cleared_name_is_stored_as_the_product_name(self) -> None:
         context = _context(MOBILE)

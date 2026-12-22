@@ -66,7 +66,6 @@ async def ask_where(games: list[dict[str, Any]],
     if not found:
         if not await confirm.ask(
                 t("manager.send_to_device.no_mobile"),
-                detail=t("manager.send_to_device.no_mobile_detail"),
                 confirm=t("manager.devices.add_mobile"), icon=verbs.ADD, danger=False):
             return
         added = await mobile_add.add_mobile()

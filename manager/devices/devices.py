@@ -797,19 +797,16 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         columns=("name", "kind", "state", "last_seen", "address", "version", "browser"),
         sort=(_SELF_FIRST,
               {"colId": "state", "sort": "asc", "sortIndex": 1},
-              {"colId": "name", "sort": "asc", "sortIndex": 2}),
-        help=t("manager.devices.all_view.help")),
+              {"colId": "name", "sort": "asc", "sortIndex": 2})),
     "manager.view.answering": views.Preset(
         columns=("name", "kind", "address", "version", "browser", "features"),
         sort=(_SELF_FIRST, {"colId": "name", "sort": "asc", "sortIndex": 1}),
-        filters={"state": {"values": [device_client.ANSWERING]}},
-        help=t("manager.devices.answering_view.help")),
+        filters={"state": {"values": [device_client.ANSWERING]}}),
     "manager.devices.not_answering": views.Preset(
         columns=("name", "kind", "state", "last_seen", "address"),
         sort=(_SELF_FIRST, {"colId": "last_seen", "sort": "asc", "sortIndex": 1}),
         filters={"state": {"values": [SILENT, device_client.UNREACHABLE,
-                                      device_client.UNASKABLE]}},
-        help=t("manager.devices.unreached_view.help")),
+                                      device_client.UNASKABLE]}}),
 }
 
 
@@ -1281,10 +1278,6 @@ def _send_picker(context: dict[str, Any], device: dict[str, Any],
     return draw
 
 
-# Why a device's settings are somewhere else. Said where somebody is looking for them,
-# because "not here" without a reason reads as something missing.
-SETTINGS_NOTE = "manager.devices.settings_note"
-
 # What is wrong when the door will not open. Both halves matter: one is a machine to go
 # and switch on, the other is an entry with nothing to dial.
 NO_DOOR = {
@@ -1346,7 +1339,7 @@ def settings_door(context: dict[str, Any]) -> list[tuple[Any, Any]]:
                          hint=panel.NO_HINT if here
                          else t("manager.devices.open_settings.help"))()
 
-    return [("", door), panel.note(t(stopped) if stopped else t(SETTINGS_NOTE))]
+    return [("", door), panel.note(t(stopped))] if stopped else [("", door)]
 
 
 async def _identity_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
@@ -1389,8 +1382,6 @@ async def _identity_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
         named = (panel.field(stored, rename, placeholder=_hostname_placeholder(device))
                  if library is not None else device_label(device))
     rows_out: list[tuple[Any, Any]] = [(t("word.name"), named)]
-    if not is_local(context) and not mobile:
-        rows_out.append(panel.note(t("manager.devices.name_note")))
     rows_out.append((t("manager.devices.features"), _feature_chips(device.get("features"))))
     if is_phone(context):
         rows_out += await _vpx_rows(context)

@@ -95,16 +95,12 @@ logger = logging.getLogger("vpinfe.manager.settings.settings")
 # "Virtual Pinball Spreadsheet" ellipses at the pane's width.
 RAIL_PX = 230
 
-KINDS_NOTE = (t("manager.settings.kinds_note"), t("manager.settings.kinds_names_note"))
 ASSETS_NOTE = t("manager.settings.assets_note")
 
 DISCOVERY_PAGE = "library.discovery"
 # The setting that shows updates: the number on the rail, the shelf and the notices.
 SHOW_COUNT = "show_updates"
 VERSION_WAIT = 2.0
-
-# This install's, unlike the checks: a device row is about the machine it is read on.
-OVERVIEW_NOTE = t("manager.settings.overview_note")
 
 
 class Refusal:
@@ -1139,15 +1135,7 @@ RESOLVES: dict[str, Callable[[dict[str, Any]], dict[str, str]]] = {
 PAGE_NOTES: dict[str, str] = {
     "vpinfe.commands": "manager.settings.commands_warning",
     "frontend.table_commands": "manager.settings.commands_warning",
-    "vpinfe.manager": "manager.settings.note_manager",
-    "vpinfe.logger": "manager.settings.note_logger",
-    "frontend.themes": "manager.settings.note_themes",
-    "hardware.output": "manager.settings.note_output",
-    "frontend.presentation": "manager.settings.note_presentation",
     "vpinfe.tools": "manager.settings.note_tools",
-    "library.automatic": "manager.settings.note_automatic",
-    folders.KEY: "manager.settings.note_folders",
-    DISCOVERY_PAGE: "manager.settings.note_discovery",
     "library.checks": "manager.settings.checks_note",
 }
 
@@ -1167,7 +1155,7 @@ def page_head(key: str, findings: Sequence[Callable[[], None]] = ()) -> None:
 # off, so a kind or a source added in a later version arrives switched on.
 KIND_PAGES: dict[str, tuple[str | tuple[str, ...], str, str,
                             Callable[[Any], dict[str, str]]]] = {
-    "media_kinds": (KINDS_NOTE, "", "hidden_media_kinds",
+    "media_kinds": ("", "", "hidden_media_kinds",
                     lambda _: dict(media_label_map())),
     "asset_kinds": (ASSETS_NOTE, "", "hidden_asset_kinds",
                     lambda _: {spec.kind: spec.label for spec in ASSET_SPECS
@@ -1177,7 +1165,7 @@ KIND_PAGES: dict[str, tuple[str | tuple[str, ...], str, str,
                                        if not s.get("always_on")}),
     "library_checks": ("", "", "hidden_checks",
                        lambda _: _check_labels()),
-    "overview_rows": (OVERVIEW_NOTE, "manager", "hidden_overview",
+    "overview_rows": ("", "manager", "hidden_overview",
                       lambda _: {key: needs.name_of(key) for key in needs.DEVICE_ROWS}),
 }
 
@@ -2732,7 +2720,6 @@ async def _identity_page(library: Library, reported: str,
                                           part.refill)
         entries += [
             (panel.HEADING, t("manager.settings.features")),
-            panel.intro(t("manager.settings.features_note")),
         ]
         for name in install_identity.FEATURES:
             entries.append((t(install_identity.LABELS[name]),

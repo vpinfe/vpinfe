@@ -454,9 +454,6 @@ class PageIndexTests(unittest.TestCase):
         draw.assert_awaited_once()
         self.assertTrue(callable(draw.await_args_list[0].args[3]))
 
-    def test_the_page_has_its_note(self) -> None:
-        self.assertIn(folders.KEY, settings_page.PAGE_NOTES)
-
 
 class DrawTests(unittest.TestCase):
     """The rows and lines the page puts on screen, read back from what was drawn."""

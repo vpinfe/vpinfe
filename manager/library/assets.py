@@ -151,13 +151,11 @@ VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.have": views.Preset(
         columns=("game", "label", "path", "source", "added", "used_by", "reason"),
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
-        filters={"reason": {"values": [file_states.IN_USE, ORPHAN, UNUSED]}},
-        help=t("manager.assets.have_view.help")),
+        filters={"reason": {"values": [file_states.IN_USE, ORPHAN, UNUSED]}}),
     "manager.view.missing": views.Preset(
         columns=("game", "label", "reason"),
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
-        filters={"reason": {"values": [MISSING]}},
-        help=t("manager.assets.missing_view.help")),
+        filters={"reason": {"values": [MISSING]}}),
     "manager.view.orphans": views.Preset(
         columns=("game", "label", "path", "reason"),
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
@@ -172,8 +170,7 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         columns=("game", "label", "path", "source", "added", "used_by", "match"),
         sort=({"colId": "source", "sort": "asc", "sortIndex": 0},
               {"colId": "game", "sort": "asc", "sortIndex": 1}),
-        filters={"reason": {"values": [file_states.IN_USE]}},
-        help=t("manager.assets.sources_view.help")),
+        filters={"reason": {"values": [file_states.IN_USE]}}),
     "manager.view.everything": views.Preset(
         columns=tuple(_ALL)),
 }

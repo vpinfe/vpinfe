@@ -97,8 +97,7 @@ _FIELDS = ("name", discovery_marks.FIELD, "kind", "version", "authors", "added",
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=_FIELDS, sort=_NEWEST,
-        help=t("manager.view.releases_everything.help")),
+        columns=_FIELDS, sort=_NEWEST),
 }
 
 

@@ -185,12 +185,10 @@ _FOCUS_ROW = """new Promise((done) => {
 
 COLLECTION_VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=("name", "kind", "count", "order"),
-        help=t("manager.view.collections_everything.help")),
+        columns=("name", "kind", "count", "order")),
     "manager.collections.needs_attention": views.Preset(
         columns=("name", "kind", "count", "added", "matched", "excluded", "missing", "hidden"),
-        filters={"attention": {"values": [ATTENTION_NEEDED]}},
-        help=t("manager.view.collections_needs_attention.help")),
+        filters={"attention": {"values": [ATTENTION_NEEDED]}}),
 }
 
 

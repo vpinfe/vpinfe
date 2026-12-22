@@ -151,11 +151,11 @@ class TheDiscoveryPage(_Offloaded):
             self) -> None:
         shown = await self._draw(EXTENSION, VPINMEDIADB)
 
-        self.assertEqual(["Updates", "Show Updates", "note", "Home Shelves", "lede", "full",
-                          "Sources"], shown[:7])
-        self.assertEqual("Virtual Pinball Spreadsheet", shown[7])
+        self.assertEqual(["Updates", "Show Updates", "note", "Home Shelves", "full",
+                          "Sources"], shown[:6])
+        self.assertEqual("Virtual Pinball Spreadsheet", shown[6])
         at = shown.index("sub Last Checked")
-        self.assertGreater(at, 7)
+        self.assertGreater(at, 6)
         self.assertEqual("rule", shown[at + 1])
 
     async def test_the_shelves_are_drawn_from_the_values_the_page_read(self) -> None:

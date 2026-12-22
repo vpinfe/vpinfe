@@ -426,7 +426,7 @@ class OpenSetupTests(_Fresh):
         host, _reload = self._opened(answers=True)
 
         self.assertEqual(host.call_args.kwargs["label"], "Setup")
-        self.assertEqual(host.call_args.kwargs["aside"], "Finish later")
+        self.assertEqual(host.call_args.kwargs["aside"], "Finish Later")
         self.assertTrue(host.call_args.kwargs["close_when_done"])
 
     def test_finishing_the_first_run_reloads_to_the_managers_usual_home(self) -> None:

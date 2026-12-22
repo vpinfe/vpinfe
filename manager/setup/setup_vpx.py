@@ -551,12 +551,10 @@ async def ask_glass(vpx: Vpx, config: Any) -> dict[str, Any]:
             drawn["filling"] = False
             says_angle()
 
-        ui.label(t("manager.setup.glass.later")).classes("manager-help")
         box = ui.element("div").classes("w-full")
         fill()
 
-    return {"title": t("manager.setup.glass.title"), "help": t("manager.setup.glass.lead"),
-            "draw": draw}
+    return {"title": t("manager.setup.glass.title"), "draw": draw}
 
 
 @on_page

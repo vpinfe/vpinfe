@@ -76,10 +76,9 @@ _SHOWN = ("tag", "description", "games", "tables", "source")
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=_SHOWN, help=t("manager.view.tags_everything.help")),
+        columns=_SHOWN),
     "manager.tageditor.unused": views.Preset(
-        columns=_SHOWN, filters={"use": {"values": [TAG_UNUSED]}},
-        help=t("manager.view.tags_unused.help")),
+        columns=_SHOWN, filters={"use": {"values": [TAG_UNUSED]}}),
     "manager.tageditor.two_spellings": views.Preset(
         columns=("tag", "same", *_SHOWN[1:]), filters={"spelling": {"values": [TAG_TWO]}},
         sort=({"colId": "same", "sort": "asc", "sortIndex": 0},

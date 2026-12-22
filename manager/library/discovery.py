@@ -159,7 +159,7 @@ _BY_NAME = ({"colId": "name", "sort": "asc", "sortIndex": 0},)
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
         columns=tuple(field for field in _ALL if field not in _NOT_EVERYWHERE),
-        sort=_BY_NAME, help=t("manager.view.discovery_everything.help")),
+        sort=_BY_NAME),
     "manager.view.missing_games": views.Preset(
         columns=("name", *_KIND_FIELDS, "gap"), sort=_BY_NAME,
         filters={"in_library": {"values": [YES]}, "gap": {"values": [MISSING]}},

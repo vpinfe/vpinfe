@@ -117,7 +117,6 @@ async def _asset_dock(context: dict[str, Any], found: dict[str, Any] | None,
         if found is None:
             with ui.column().classes("manager-dock-empty items-center gap-1"):
                 ui.label(t("manager.workbench.file_panel_empty")).classes("manager-empty-title")
-                ui.label(t("manager.workbench.file_hint")).classes("manager-help")
             return
         detail = await _asset_detail_of(library, game_id, found)
         await _asset_file_block({**context, "row": found, "kind": found["kind"], "detail": detail,

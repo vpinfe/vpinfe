@@ -490,7 +490,7 @@ def page(*, subject: Mapping[str, str], state: dict[str, Any],
                                                counted=counted)
                     tip = (t("manager.discovery.ask.have_other.help", names=", ".join(names))
                            if state_of == OTHER else
-                           t("manager.discovery.ask.have_unknown.help", game=row["name"],
+                           t("manager.discovery.ask.have_unknown.help",
                              kind=t(KIND_ONE[unmatched_kind(row, fitting, fields)]))
                            if state_of == UNKNOWN else "")
                     _tile(row, tile_line(row, fitting), (state_of, tip), partial(open_game, row))

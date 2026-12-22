@@ -167,45 +167,35 @@ _OWN_RECORDS = [kept_copies.KIND_SETTINGS, kept_copies.KIND_COLLECTIONS,
                 kept_copies.KIND_DEVICES, kept_copies.KIND_PLAYERS, kept_copies.KIND_RECORDS]
 
 
-def _by_kind(kinds: list[str], columns: tuple[str, ...], *, help: str) -> views.Preset:
+def _by_kind(kinds: list[str], columns: tuple[str, ...]) -> views.Preset:
     """The order of the columns is the grid's, so `columns` is a subsequence of `_ALL`."""
     return views.Preset(columns=columns, sort=_NEWEST_FIRST,
-                        filters={"kind": {"values": kinds}}, help=help)
+                        filters={"kind": {"values": kinds}})
 
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=("name", "kind", "taken", "reason", "size", "original"), sort=_NEWEST_FIRST,
-        help=t("manager.backups.everything_view.help")),
+        columns=("name", "kind", "taken", "reason", "size", "original"), sort=_NEWEST_FIRST),
     "manager.view.backups_deleted": views.Preset(
         columns=("name", "kind", "taken", "reason", "size"), sort=_NEWEST_FIRST,
-        filters={"original": {"values": [ORIGINAL_MISSING]}},
-        help=t("manager.backups.deleted_view.help")),
+        filters={"original": {"values": [ORIGINAL_MISSING]}}),
     "manager.view.backups_yours": _by_kind(
-        [kept_copies.KIND_ARCHIVE], ("name", "taken", "size", "original", "note"),
-        help=t("manager.backups.yours_view.help")),
+        [kept_copies.KIND_ARCHIVE], ("name", "taken", "size", "original", "note")),
     "manager.view.backups_games": _by_kind(
-        [kept_copies.KIND_GAME], ("name", "taken", "reason", "size", "original", "written_by"),
-        help=t("manager.backups.games_view.help")),
+        [kept_copies.KIND_GAME], ("name", "taken", "reason", "size", "original", "written_by")),
     "manager.view.backups_media": _by_kind(
-        [kept_copies.KIND_MEDIA], ("name", "taken", "reason", "size", "original", "file"),
-        help=t("manager.backups.media_view.help")),
+        [kept_copies.KIND_MEDIA], ("name", "taken", "reason", "size", "original", "file")),
     "manager.view.backups_assets": _by_kind(
-        [kept_copies.KIND_ASSET], ("name", "taken", "reason", "size", "original", "file"),
-        help=t("manager.backups.assets_view.help")),
+        [kept_copies.KIND_ASSET], ("name", "taken", "reason", "size", "original", "file")),
     "manager.view.backups_tables": _by_kind(
         [kept_copies.KIND_TABLE],
-        ("name", "table", "taken", "reason", "size", "original", "file"),
-        help=t("manager.backups.tables_view.help")),
+        ("name", "table", "taken", "reason", "size", "original", "file")),
     "manager.view.backups_launchers": _by_kind(
-        [kept_copies.KIND_LAUNCHER], ("name", "taken", "reason", "size", "original", "note"),
-        help=t("manager.backups.launchers_view.help")),
+        [kept_copies.KIND_LAUNCHER], ("name", "taken", "reason", "size", "original", "note")),
     "manager.view.backups_themes": _by_kind(
-        [kept_copies.KIND_THEME], ("name", "taken", "size", "original"),
-        help=t("manager.backups.themes_view.help")),
+        [kept_copies.KIND_THEME], ("name", "taken", "size", "original")),
     "manager.view.backups_vpinfe": _by_kind(
-        _OWN_RECORDS, ("kind", "taken", "reason", "size", "written_by"),
-        help=t("manager.backups.vpinfe_view.help")),
+        _OWN_RECORDS, ("kind", "taken", "reason", "size", "written_by")),
 }
 
 

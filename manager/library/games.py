@@ -193,26 +193,24 @@ def arrive_on(library: Any, key: str) -> None:
 GAME_VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.details": views.Preset(
         columns=("name", "table_count", "vps_match", "rating", "tags", "collections",
-                 "game_type", "themes", "manufacturer", "year"),
-        help=t("manager.view.details.help")),
+                 "game_type", "themes", "manufacturer", "year")),
     # Media and Assets are built from what the library reports it has, so both are
     # filled at render time. Two views, not one: they answer different questions - what
     # a game looks like, and what it needs to play as intended - and a matrix that mixes
     # them is neither.
-    _MEDIA: views.Preset(help=t("manager.view.game_media.help")),
-    _ASSETS: views.Preset(help=t("manager.view.game_assets.help")),
+    _MEDIA: views.Preset(),
+    _ASSETS: views.Preset(),
     NO_TABLES_VIEW: views.Preset(
         columns=("name", "table_count", "vps_match", "game_type", "manufacturer", "year"),
-        filters=NO_TABLES, help=t("manager.view.no_tables.help")),
+        filters=NO_TABLES),
     DUPLICATES_VIEW: views.Preset(
         columns=("name", "table_count", "vps_shared", "manufacturer", "year"),
         filters=DUPLICATES, help=t("manager.view.duplicates.help")),
     UNMATCHED_VIEW: views.Preset(
         columns=("name", "vps_match", "manufacturer", "year"),
-        filters=UNMATCHED, help=t("manager.view.unmatched.help")),
+        filters=UNMATCHED),
     "manager.view.frontend": views.Preset(
-        columns=("name", "collections", "hidden", "private"),
-        help=t("manager.view.frontend.help")),
+        columns=("name", "collections", "hidden", "private")),
 }
 
 _ALL = [definition["field"] for definition in COLUMNS]
@@ -352,11 +350,9 @@ def grid_presets(kinds: list[str], library: Any) -> dict[str, list[str] | views.
     """The built-in views, the media one showing the collected kinds some game has."""
     return {**GAME_VIEWS,
             _MEDIA: views.Preset(
-                columns=("name", *[f"media_{kind}" for kind in _collected(kinds, library)]),
-                help=t("manager.view.game_media.help")),
+                columns=("name", *[f"media_{kind}" for kind in _collected(kinds, library)])),
             _ASSETS: views.Preset(
-                columns=("name", *[f"asset_{key}" for key in folder_asset_keys(library)]),
-                help=t("manager.view.game_assets.help"))}
+                columns=("name", *[f"asset_{key}" for key in folder_asset_keys(library)]))}
 
 
 def _nothing_yet(words: str, library: Any, state: dict[str, Any],
@@ -992,24 +988,19 @@ TABLE_VIEWS: dict[str, list[str] | views.Preset] = {
     # both were app and on-disk state, which is whether this thing runs - so they are
     # Launch, once.
     "manager.game_tables.table_file": views.Preset(
-        columns=("game", "default_state", "hidden", "filename"),
-        help=t("manager.view.table_file.help")),
+        columns=("game", "default_state", "hidden", "filename")),
     "manager.game_tables.launch": views.Preset(
         columns=("game", "rom", "rom_state", "launcher", "settings",
-                 "default_state", "hidden", "missing", "filename"),
-        help=t("manager.view.launch.help")),
+                 "default_state", "hidden", "missing", "filename")),
     "manager.view.untied": views.Preset(
         columns=("game", "version", "release", "default_state", "hidden", "filename"),
-        filters={"release": {"values": [ties.UNTIED]}},
-        help=t("manager.view.untied.help")),
+        filters={"release": {"values": [ties.UNTIED]}}),
     "manager.view.ratings": views.Preset(
-        columns=("game", GAME_RATING, "rating", "tags"),
-        help=t("manager.view.ratings.help")),
+        columns=("game", GAME_RATING, "rating", "tags")),
     # Its own view, not seven more columns on Launch: this is a matrix, the same shape as
     # Media on the games grid, and Launch stays a list somebody can read across.
     _FEATURES_VIEW: views.Preset(
-        columns=("game", *[f"feature_{key}" for key in table_features.LABELS]),
-        help=t("manager.view.features.help")),
+        columns=("game", *[f"feature_{key}" for key in table_features.LABELS])),
 }
 
 
@@ -1335,8 +1326,7 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
         presets = {**TABLE_VIEWS,
                    _ASSETS: views.Preset(
                        columns=("game", "rom", "rom_state",
-                                *[f"asset_{key}" for key in table_asset_keys(library)]),
-                       help=t("manager.view.table_assets.help"))}
+                                *[f"asset_{key}" for key in table_asset_keys(library)]))}
 
         def annotate() -> None:
             """Every glyph column carries a key, including the state drawn as nothing,
@@ -1735,9 +1725,10 @@ def view_control(library: Any, scope: str,
         if box is None:
             return
         box.clear()
-        with box:
-            ui.label(getattr(current(), "help", "") or "") \
-                .classes("truncate manager-view-purpose-text")
+        said_help = getattr(current(), "help", "") or ""
+        if said_help:
+            with box:
+                ui.label(said_help).classes("truncate manager-view-purpose-text")
 
     def wire(table: ui.aggrid) -> None:
         def draw(shown: list[str]) -> None:

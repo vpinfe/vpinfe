@@ -94,13 +94,12 @@ _SHOWN = tuple(one for one in _ALL if one != "repository")
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=_SHOWN, help=t("manager.view.extensions_everything.help")),
+        columns=_SHOWN),
     "manager.view.extensions_installed": views.Preset(
         columns=_SHOWN,
         filters={"status": {"values": [ON, UPDATE, OFF, FAILED, CHANGED, NOT_TRUSTED]}}),
     "manager.view.updates": views.Preset(
-        columns=_SHOWN, filters={"status": {"values": [UPDATE]}},
-        help=t("manager.view.extensions_updates.help")),
+        columns=_SHOWN, filters={"status": {"values": [UPDATE]}}),
     "manager.view.extensions_available": views.Preset(
         columns=_SHOWN, filters={"status": {"values": [NOT_INSTALLED]}}),
 }

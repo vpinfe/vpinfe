@@ -48,6 +48,9 @@ CONVERTED = {
 }
 
 
+NEEDS_NO_WORDS = ("args", "bin_path", "ini_path", "on_start_required")
+
+
 class TestEveryRegistryResolves(unittest.TestCase):
     """A key with no entry comes back as itself, which is visible and ugly, not fatal."""
 
@@ -80,13 +83,12 @@ class TestEveryRegistryResolves(unittest.TestCase):
         self.assertEqual(missing, [], "a setting with no name of its own")
 
     def test_launcher_fields(self) -> None:
-        """Arguments may go without a description: the names they take and the Command
-        Line are drawn under them. The Program says what it is by its name."""
+        """A field may go without a description when its label says what it is."""
         described = [(f"{app.id}.{f.key}", f.key, apps.field_words(app.id, f))
                      for app in apps.all_apps() for f in (*app.fields, *OWN_FIELDS)]
         self.assertEqual([name for name, key, said in described
                           if not said["label_key"]
-                          or not (said["description"] or key in ("args", "bin_path"))], [],
+                          or not (said["description"] or key in NEEDS_NO_WORDS)], [],
                          "a launcher field with no words of its own")
 
     def test_tokens(self) -> None:

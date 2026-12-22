@@ -202,11 +202,11 @@ class HintTests(_OnLinux):
         with mock.patch.object(vpinos, "detected", return_value=True):
             said = tools.hint(_tool())
 
-        self.assertTrue(said.startswith("VPinOS doesn't include Thing yet"), said)
+        self.assertTrue(said.startswith("VPinOS doesn't include Thing"), said)
         self.assertNotIn("package manager", said)
 
     def test_elsewhere_on_linux_it_is_the_distribution_s(self) -> None:
-        self.assertIn("package manager", tools.hint(_tool()))
+        self.assertIn("Install unar or unrar", tools.hint(_tool()))
 
     def test_a_hint_names_the_setting_that_points_at_one(self) -> None:
         self.assertIn("RAR Tool Path", tools.hint(tools.RAR))

@@ -118,7 +118,7 @@ class LifecycleTests(unittest.TestCase):
             origin=self._at(lifecycle.SURFACE_FRONTEND)))
         # The broken one sits between the other two, so both running proves it neither
         # stopped the announcement nor stopped the action.
-        self.assertEqual(told, ["Power off", "system"])
+        self.assertEqual(told, ["Power Off", "system"])
         self.assertEqual(self.done, [(lifecycle.SYSTEM, lifecycle.STOP)])
 
     def test_nobody_is_told_about_something_that_was_declined(self) -> None:
@@ -162,7 +162,7 @@ class LifecycleTests(unittest.TestCase):
             (lifecycle.FRONTEND, lifecycle.RESTART): "Restart the Frontend",
             (lifecycle.VPINFE, lifecycle.STOP): "Quit VPinFE",
             (lifecycle.VPINFE, lifecycle.RESTART): "Restart VPinFE",
-            (lifecycle.SYSTEM, lifecycle.STOP): "Power off",
+            (lifecycle.SYSTEM, lifecycle.STOP): "Power Off",
             (lifecycle.SYSTEM, lifecycle.RESTART): "Reboot",
         }
         for (scope, action), wording in expected.items():

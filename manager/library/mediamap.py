@@ -225,7 +225,8 @@ def _tooltip(kind: str, entry: dict[str, Any], wont_play: Sequence[str] = (),
         label = media_label_map().get(kind, kind)
         return (t("manager.mediamap.tooltip_launch", kind=label, launch=launch) if launch
                 else t("manager.mediamap.no_kind", kind=label))
-    parts = [str(entry.get("file") or ""), t(media_ownership.phrase(entry.get("via"))),
+    parts = [str(entry.get("file") or ""),
+             t(media_ownership.phrase(entry.get("via")), kind=media_label_map().get(kind, kind)),
              *wont_play, launch]
     return "  ·  ".join(part for part in parts if part)
 

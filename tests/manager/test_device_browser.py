@@ -62,7 +62,6 @@ class GridTests(unittest.TestCase):
                        reverse=by_state["sort"] == "desc")
 
         self.assertEqual(order[0]["state"], device_client.ANSWERING)
-        self.assertEqual(t("manager.devices.all_view.help"), "Every device, answering first")
 
 
 class SoftwareTests(unittest.IsolatedAsyncioTestCase):

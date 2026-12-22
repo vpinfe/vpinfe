@@ -189,8 +189,7 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
         filters={"reason": {"values": [file_states.IN_USE, file_states.WONT_PLAY,
                                        file_states.ORPHAN, file_states.UNUSED,
-                                       file_states.UNSUPPORTED]}},
-        help=t("manager.media.view_have.help")),
+                                       file_states.UNSUPPORTED]}}),
     "manager.view.missing": views.Preset(
         columns=("game", "label", "reason"),
         sort=({"colId": "game", "sort": "asc", "sortIndex": 0},),
@@ -220,8 +219,7 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         columns=("game", "label", "path", "source", "added", "used_by", "match"),
         sort=({"colId": "source", "sort": "asc", "sortIndex": 0},
               {"colId": "game", "sort": "asc", "sortIndex": 1}),
-        filters={"reason": {"values": [file_states.IN_USE, file_states.WONT_PLAY]}},
-        help=t("manager.media.view_sources.help")),
+        filters={"reason": {"values": [file_states.IN_USE, file_states.WONT_PLAY]}}),
     "manager.view.everything": views.Preset(
         columns=tuple(_ALL)),
 }
