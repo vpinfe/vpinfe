@@ -177,7 +177,7 @@ def rows(block: Block, sources: dict[str, Any]) -> list[tuple[Any, Any]]:
     stock_missing = not any(online.is_stock(str(one["address"])) for one in lists)
 
     def strip() -> None:
-        with ui.row().classes("items-center gap-1 no-wrap"):
+        with ui.row().classes("items-center gap-2 no-wrap"):
             panel.action(t("manager.theme_sources.add"),
                          partial(add_source, block.library, block.rerender),
                          icon=verbs.ADD, hint=t("manager.theme_sources.add.help"))()

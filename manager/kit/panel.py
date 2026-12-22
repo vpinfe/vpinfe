@@ -564,6 +564,13 @@ def choice_buttons(options: Any, value: Any, on_change: Callable[[Any], Any], *,
     return draw
 
 
+def _state_label(text: str, level: str) -> Any:
+    """The normal state is plain text and only a state that needs something is a chip."""
+    if level == "on":
+        return ui.label(text).classes("manager-fact-value")
+    return ui.label(text).classes(f"manager-tier manager-tier--{level}")
+
+
 def state(text: str, level: str, *, beside: str = "", hint: str = "",
           glyph: str = "") -> Callable[[], None]:
     """A state the panel found and the user cannot set, as a chip.
@@ -585,7 +592,7 @@ def state(text: str, level: str, *, beside: str = "", hint: str = "",
                     ui.icon(glyph).classes("manager-tier-glyph")
                     ui.label(text)
             else:
-                chip = ui.label(text).classes(f"manager-tier manager-tier--{level}")
+                chip = _state_label(text, level)
             if hint:
                 chip.tooltip(hint)
 
@@ -598,7 +605,7 @@ def states(chips: Sequence[tuple[str, str, str]], note: str = "") -> Callable[[]
     def row() -> None:
         with ui.element("div").classes("manager-fact-edit flex-wrap"):
             for text, level, hint in chips:
-                chip = ui.label(text).classes(f"manager-tier manager-tier--{level}")
+                chip = _state_label(text, level)
                 if hint:
                     chip.tooltip(hint)
 
@@ -847,8 +854,9 @@ def add_action(choices: Any, *, empty: bool, heading: str = "",
             .props("flat dense round size=sm").classes("shrink-0 manager-action") \
             .tooltip(label)
 
-    if empty and after:
-        button = ui.button(items[0][0], icon="add").props("flat dense no-caps size=sm") \
+    if empty and (after or len(items) > 1):
+        said = items[0][0] if after else t("word.add")
+        button = ui.button(said, icon="add").props("flat dense no-caps size=sm") \
             .classes("shrink-0 manager-action")
     else:
         button = ui.button(icon="add").props("flat dense round size=sm") \

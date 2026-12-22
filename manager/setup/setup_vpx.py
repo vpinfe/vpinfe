@@ -205,6 +205,8 @@ async def ask_program(vpx: Vpx) -> dict[str, Any]:
                         NOT_INSTALLED: _none_detail},
         }],
         "gate": complete,
+        "gate_hint": lambda values: ""
+        if str(values.get(SOMEWHERE_ELSE) or "").strip() else t("manager.setup.vpx.gate_hint"),
     }
     if not vpx.finds:
         step["before"] = _missed
@@ -451,9 +453,9 @@ async def ask_glass(vpx: Vpx, config: Any) -> dict[str, Any]:
             holder = row(MEASURE, "straighten", t("manager.setup.glass.measured"))
             with holder:
                 with ui.element("div").classes("manager-glass-measure"):
-                    for at, label in enumerate(("long_side", "short_side")):
+                    for at, label in enumerate(("screen_long_side", "screen_short_side")):
                         with ui.element("div").classes("manager-glass-side"):
-                            ui.label(t(f"manager.vpx_displays.{label}"))
+                            ui.label(t(f"manager.screens.{label}"))
                             side = now["measured"][at]
                             ui.number(
                                 value=None if side is None else units.shown(side, now["units"]),

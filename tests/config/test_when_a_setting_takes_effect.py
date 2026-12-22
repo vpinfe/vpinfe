@@ -257,7 +257,7 @@ class HelpLineTests(unittest.TestCase):
     def _line(self, **option) -> str:
         base = {"key": "x", "type": "string", "default": "", "description": ""}
         with mock.patch.object(panel, "note", side_effect=lambda text: text):
-            _, note = settings_page._noted({**base, **option}, "", mock.Mock(), "")
+            _, note = settings_page._noted({**base, **option}, "", mock.Mock())
         return str(note or "")
 
     def test_the_line_under_a_setting_is_what_it_does_whatever_it_waits_for(self) -> None:

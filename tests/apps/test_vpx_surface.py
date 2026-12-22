@@ -138,7 +138,7 @@ BASELINE: dict[str, int] = {
     "manager/library/file_acts.py": 1,
     "manager/workbench/core.py": 1,
     "manager/workbench/file.py": 1,
-    "manager/workbench/game_assets.py": 5,
+    "manager/workbench/game_assets.py": 3,
     "manager/workbench/game_match.py": 1,
     "manager/workbench/game_play.py": 2,
     "manager/workbench/game_table.py": 21,

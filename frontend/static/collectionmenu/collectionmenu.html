@@ -35,7 +35,7 @@
     max-width: 100vw;
     max-height: 100vh;
     box-sizing: border-box;
-    padding: 18vh 13.5vw 5.5vh;
+    padding: 18vh 13.5vw 11vh;
     overflow: hidden;
   }
 
@@ -50,7 +50,7 @@
 
     ul.menu {
       list-style: none;
-      flex: 1 1 auto;
+      flex: 0 1 auto;
       min-height: 0;
       padding: clamp(3px, 0.45em, 8px);
       margin: 0;
@@ -146,11 +146,13 @@
     .table-count {
       flex: 0 0 auto;
       text-align: center;
-      font-size: clamp(9px, 1.1em, 17px);
-      padding: clamp(3px, 0.45em, 8px);
-      margin-top: clamp(3px, 0.45em, 8px);
-      color: #aaa;
+      font-size: clamp(10px, 1.4em, 21px);
+      line-height: 1.05;
+      padding: clamp(2px, 0.25em, 5px);
+      color: #9ed0ff;
     }
+
+    .table-count:empty { display: none; }
   </style>
 </head>
 
@@ -178,11 +180,11 @@
         <span class="dropdown-value" id="manufacturer-value" data-i18n="word.all">All</span>
       </li>
       <li class="menu-item" id="year-item">
-        <span class="dropdown-label" data-i18n="frontend.collectionmenu.year_2">Year:</span>
+        <span class="dropdown-label" data-i18n="frontend.collectionmenu.year_label">Year:</span>
         <span class="dropdown-value" id="year-value" data-i18n="word.all">All</span>
       </li>
       <li class="menu-item" id="rating-item">
-        <span class="dropdown-label" data-i18n="frontend.collectionmenu.rating_2">Rating:</span>
+        <span class="dropdown-label" data-i18n="frontend.collectionmenu.rating_label">Rating:</span>
         <span class="dropdown-value" id="rating-value" data-i18n="word.all">All</span>
       </li>
       <li class="menu-item" id="ratingmode-item">
@@ -278,12 +280,12 @@ function t(key, english, params) {
       'Or Higher': 'frontend.collectionmenu.higher',
       'Ascending': 'frontend.collectionmenu.ascending',
       'Descending': 'frontend.collectionmenu.descending',
-      'Title': 'frontend.collectionmenu.title', 'Year': 'frontend.collectionmenu.year_2',
+      'Title': 'frontend.collectionmenu.title', 'Year': 'word.year',
       'Date Added': 'frontend.collectionmenu.date_added',
       'Last Played': 'frontend.collectionmenu.last_played',
       'Play Count': 'frontend.collectionmenu.play_count',
       'Play Time': 'frontend.collectionmenu.play_time',
-      'Rating': 'frontend.collectionmenu.rating_2',
+      'Rating': 'word.rating',
       'Custom Order': 'frontend.collectionmenu.custom_order',
       'letter': 'frontend.collectionmenu.letter',
       'year': 'frontend.collectionmenu.year_2',

@@ -111,7 +111,8 @@ class RecordLinesDrive(unittest.TestCase):
                                                    timeout=60.0)
 
             async def open_tag(tag: str) -> None:
-                row = f".ag-row[row-id={json.dumps(tag)}] .ag-cell"
+                row = (f".ag-row[row-id={json.dumps(tag)}]"
+                       " .ag-cell:not([col-id=\"ag-Grid-SelectionColumn\"])")
                 await browser.wait_for(f"!!document.querySelector({json.dumps(row)})",
                                        timeout=60.0)
                 await walk.open_pane(lambda: browser.click(row))

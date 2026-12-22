@@ -38,7 +38,9 @@ DISPATCH = (
     " const scope = (params.context || {}).scope;"
     " const chosen = ((window.__vpinfeDrawAs || {})[scope] || {})[params.colDef.field];"
     " const draw = (window.__vpinfeDraw || {})[chosen || params.drawn];"
-    " return draw ? draw(params) : (params.value == null ? '' : String(params.value)); }"
+    " if (draw) return draw(params);"
+    " const plain = params.valueFormatted == null ? params.value : params.valueFormatted;"
+    " return plain == null ? '' : String(plain); }"
 )
 
 # Word -> how to draw it. The cell holds the word and the mark is drawn from it here;

@@ -137,9 +137,13 @@ def showing(state: dict[str, Any]) -> str:
         return ""
     if state.get("opened"):
         return "open"
-    picked = (state.get("game") or state.get("table") or state.get("ext_row")
-              or state.get("subject") or state.get(_PICKED_ON.get(state.get("view") or "", "")))
-    return "list" if picked else ""
+    return "list" if picked(state) else ""
+
+
+def picked(state: dict[str, Any]) -> Any:
+    """What the page has selected, or nothing."""
+    return (state.get("game") or state.get("table") or state.get("ext_row")
+            or state.get("subject") or state.get(_PICKED_ON.get(state.get("view") or "", "")))
 
 
 def _slot_kind(state: dict[str, Any]) -> str:

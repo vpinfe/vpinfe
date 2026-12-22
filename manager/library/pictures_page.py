@@ -184,6 +184,16 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
     on_screen: dict[str, Any] = {"ids": [row["id"] for row in built], "selected": 0}
     columns = grid_module.with_art(list(COLUMNS), LOOK)
 
+    if not built:
+        with body:
+            _empty()
+
+        async def first() -> None:
+            rerender()
+
+        state["pictures_arrived"] = first
+        return
+
     with body:
         with ui.row().classes(
                 "w-full items-center gap-2 px-3 py-2 mb-2 shrink-0 manager-panel manager-grid-bar"):
@@ -198,14 +208,6 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
                     t("manager.pictures.actions_selected"), lambda: picked(),
                     lambda chosen: acts(library, chosen, changes, shown_rows),
                     lambda: table.run_grid_method("deselectAll"))
-        if not built:
-            _empty()
-
-            async def first() -> None:
-                rerender()
-
-            state["pictures_arrived"] = first
-            return
 
         def counted_text() -> str:
             if on_screen["selected"]:

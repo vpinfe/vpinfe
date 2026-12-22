@@ -148,9 +148,10 @@ class ManagerWalk:
         await self.drawn()
 
     async def open_pane(self, action: Callable[[], Awaitable[Any]]) -> None:
-        """`action`, which selects a subject, until the side pane is a new one."""
+        """`action`, which selects a subject, until the side pane is a new one and shown."""
         await self.act(action, mark=f"window.__walkPane = {_PANE}",
-                       until=f"(p => p !== null && p !== window.__walkPane)({_PANE})")
+                       until=f"(p => p !== null && p !== window.__walkPane)({_PANE})"
+                             f" && !document.querySelector('.manager-pane-box.manager-no-pane')")
 
     async def sections(self) -> AsyncIterator[str]:
         """Open each row of the rail in turn, yielding its name once its section is

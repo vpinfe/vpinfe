@@ -11,7 +11,6 @@ from typing import Any
 
 from nicegui import background_tasks, run, ui
 
-from common.config.labels import humanize
 from common.devices import device_client, device_registry, install_identity
 from common.host import action_ops, addresses
 from common.i18n import t
@@ -44,14 +43,6 @@ IMPLIED_BY_KIND: dict[str, set[str]] = {
 }
 
 PRESENT, ABSENT, UNKNOWN = "present", "absent", "unknown"
-
-# What the absence costs, which is what the chip's color means everywhere else in the
-# Manager: an unoffered capability is ordinary, one nothing has asked about is not.
-_CHIP = {
-    PRESENT: ("manager.devices.available_2", "on"),
-    ABSENT: ("manager.devices.not_offered", "off"),
-    UNKNOWN: ("manager.devices.cannot_determined", "unknown"),
-}
 
 # A device there is no way to call back. Not the same as one that is down, and it says
 # which: an install announces the port it answers on, and this one never did.
@@ -753,13 +744,13 @@ KIND_LABELS = {"vpinfe": "VPinFE", "vpx_mobile": "VPX Mobile"}
 
 _KIND_CHOICES = [{"value": label, "label": label} for label in KIND_LABELS.values()]
 
-# A device the probes have not reached yet holds `UNASKED`, which is a ? until they land.
+# A device the probes have not reached yet holds `UNASKED` until they land.
 UNASKED = "unasked"
 REACH = states.Table(
     covers=t("manager.devices.state.help"),
     states=(
         states.State(device_client.ANSWERING, t(_REACH[device_client.ANSWERING][0]),
-                     t("manager.devices.state.answering"), glyph=states.TICK),
+                     t("manager.devices.state.answering")),
         states.State(SILENT, t(_REACH[SILENT][0]),
                      t("manager.devices.state.silent"), tone=states.QUIET),
         states.State(device_client.UNREACHABLE, t(_REACH[device_client.UNREACHABLE][0]),
@@ -767,7 +758,7 @@ REACH = states.Table(
         states.State(device_client.UNASKABLE, t(_REACH[device_client.UNASKABLE][0]),
                      t("manager.devices.state.unaskable"), tone=states.QUIET),
         states.State(UNASKED, t("manager.devices.not_asked"),
-                     t("manager.devices.state.unasked"), glyph=states.UNKNOWN)))
+                     t("manager.devices.state.unasked"), tone=states.QUIET)))
 
 COLUMNS: list[dict[str, Any]] = [
     # Never shown - it exists so every built-in view can sort this device to the top.
@@ -1401,8 +1392,6 @@ async def _identity_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
     if not is_local(context) and not mobile:
         rows_out.append(panel.note(t("manager.devices.name_note")))
     rows_out.append((t("manager.devices.features"), _feature_chips(device.get("features"))))
-    if device.get("features"):
-        rows_out.append(panel.note(t("manager.devices.features_note")))
     if is_phone(context):
         rows_out += await _vpx_rows(context)
     return rows_out
@@ -1563,20 +1552,6 @@ def _check_now(context: dict[str, Any], ask: Callable[..., Any]) -> Callable[[],
             await rebuild()
 
     return now
-
-
-def capability_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
-    device = _of(context)
-    out: list[tuple[Any, Any]] = []
-    for capability in context.get("device_capabilities") or []:
-        state = capability_state(device, capability,
-                                 context.get("local_device_id"),
-                                 context.get("local_capabilities") or set(),
-                                 context.get("reach"))
-        text, level = _CHIP[state]
-        text = t(text)
-        out.append((humanize(capability), panel.state(text, level)))
-    return out or [panel.intro(t("manager.devices.no_features"))]
 
 
 async def log_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:

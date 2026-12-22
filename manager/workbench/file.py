@@ -263,7 +263,7 @@ def _match_row(said: str, auto: bool = False) -> None:
             if auto:
                 ui.label(t("manager.game_tables.auto_matched")) \
                     .tooltip(t("manager.workbench.match_auto.help")) \
-                    .classes("manager-tier manager-tier--on")
+                    .classes("manager-help shrink-0")
         else:
             ui.icon("link_off").classes("manager-help")
             ui.label(t("manager.workbench.not_matched")).classes("manager-help truncate")

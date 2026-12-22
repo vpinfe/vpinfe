@@ -193,6 +193,8 @@ class RowDragDrive(unittest.TestCase):
                 " window.__dragImage = el.innerText; return real.call(this, el, x, y); };"
                 " })()")
             pinned = ".applyColumnState({state: [{colId: 'ag-Grid-SelectionColumn', pinned: %s}]})"
+            await walk.open_pane(lambda: browser.click(
+                ".ag-row[row-id=\"echo\"] .ag-cell:not([col-id=\"ag-Grid-SelectionColumn\"])"))
             await walk.act(lambda: browser.evaluate(API + pinned % "'left'"),
                            until=f"{PINNED_CELLS} > 0")
             x, y = await browser.evaluate(ELSEWHERE_IN_ROW % json.dumps("echo"))

@@ -32,11 +32,15 @@ class HiddenMemberTests(unittest.TestCase):
                           for one in (LOCKED_HIDDEN, FOLLOWING, TAKEN_OUT)])
 
     def test_the_heading_counts_the_hidden_rows_it_lists(self) -> None:
-        self.assertEqual(t("manager.workbench.count_hidden", count=0, hidden=1),
+        join = t("manager.workbench.list_join")
+        self.assertEqual(join.join((t("manager.workbench.count_games", count=0),
+                                    t("manager.workbench.count_hidden", count=1))),
                          collection._games_heading(0, 1, 0))
-        self.assertEqual(t("manager.workbench.count_both", count=1,
-                           hidden=1, taken=1),
-                         collection._games_heading(1, 1, 1))
+        self.assertEqual(join.join((t("manager.workbench.count_games", count=1),
+                                    t("manager.workbench.count_hidden", count=1),
+                                    t("manager.workbench.count_removed", count=1),
+                                    t("manager.workbench.count_missing", count=2))),
+                         collection._games_heading(1, 1, 1, 2))
         self.assertEqual(t("manager.workbench.count_games", count=2),
                          collection._games_heading(2, 0, 0))
 

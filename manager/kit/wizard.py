@@ -835,10 +835,12 @@ async def open_dialog(*, label: str, calls: Calls, under: str, mark: bool = Fals
             # the effect of a choice as it is made.
             changed: Callable[[dict[str, Any]], None] | None = found.get("changed")
             forward: list[Any] = []
+            hints: list[Any] = []
 
             def foot() -> None:
                 buttons.clear()
                 forward.clear()
+                hints.clear()
                 with buttons:
                     if aside:
                         frame.aside(aside, lambda: dialog.submit(False), icon=verbs.CLOSE)
@@ -849,6 +851,8 @@ async def open_dialog(*, label: str, calls: Calls, under: str, mark: bool = Fals
                             .classes(deeplink.BACK_STEP)
                     elif not aside and not walking:
                         frame.cancel(lambda: dialog.submit(False))
+                    hint = ui.label().classes("manager-help self-center") \
+                        if gate and found.get("gate_hint") else None
                     if summary:
                         go = frame.answer(str(found.get("confirm") or label or t("word.run")),
                                            _start, icon=verbs.RUN)
@@ -858,10 +862,21 @@ async def open_dialog(*, label: str, calls: Calls, under: str, mark: bool = Fals
                         go = frame.answer(t("word.next"), _next, icon=verbs.NEXT)
                     if not found.get("ready", True):
                         go.disable()
+                        if hint is not None:
+                            hint.set_visibility(False)
                     elif gate:
                         forward.append(go)
                         go.set_enabled(bool(gate(walk.values)))
+                        if hint is not None:
+                            hints.append(hint)
+                            say_why(hint, go)
                 go.classes(_FORWARD)
+
+            def say_why(hint: Any, go: Any) -> None:
+                said = found["gate_hint"]
+                text = str(said(walk.values) if callable(said) else said)
+                hint.set_text(text)
+                hint.set_visibility(bool(text) and not go.enabled)
 
             def regate() -> None:
                 if changed is not None:
@@ -870,6 +885,8 @@ async def open_dialog(*, label: str, calls: Calls, under: str, mark: bool = Fals
                     foot()
                 elif forward and gate:
                     forward[0].set_enabled(bool(gate(walk.values)))
+                    if hints:
+                        say_why(hints[0], forward[0])
             welcome = _greeting(found, scroll, crest, mark)
             if found.get("steps"):
                 with track:

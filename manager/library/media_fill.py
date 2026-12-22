@@ -74,6 +74,12 @@ async def ask(game_ids: list[str] | None, state: dict[str, Any],
     if not _anything_to_ask(found):
         ui.notify(t("manager.media_fill.no_sources"), type="warning")
         return
+    if not any(int(row.get("available") or 0) for row in found.get("kinds") or []):
+        unreachable = found.get("unreachable")
+        ui.notify(t("manager.media_fill.unreachable", sources=", ".join(unreachable))
+                  if unreachable else t("manager.media_fill.nothing_to_get"),
+                  type="warning" if unreachable else "info")
+        return
     kinds = await _choose(found, name)
     if kinds:
         await get(lambda: ApiClient().fill_media(game_ids, kinds), state, then)
@@ -149,7 +155,7 @@ def _unmatched(games: int, unmatched: int) -> list[str]:
 
 
 async def _choose(found: dict[str, Any], name: str) -> list[str]:
-    rows = list(found.get("kinds") or [])
+    rows = [row for row in found.get("kinds") or [] if int(row.get("available") or 0)]
     held = dict(remembered.get(TICKS) or {})
     chosen = ticked(rows, held)
     offered = {str(row["kind"]): int(row.get("available") or 0) for row in rows}
@@ -211,15 +217,8 @@ def _kind_row(row: dict[str, Any], label: str, chosen: dict[str, bool],
 
     box = ui.checkbox(label, value=chosen[kind]).props("dense")
     box.on_value_change(lambda event: picked(bool(event.value)))
-    box.set_enabled(available > 0)
-    if not missing:
-        ui.label(t("manager.media_fill.none_missing")).classes("manager-member-qualifier")
-        ui.element("div")
-        return
-    ui.label(t("manager.media_fill.missing", count=missing)) \
-        .classes("manager-member-qualifier")
-    ui.label(t("manager.media_fill.available", count=available) if available
-             else t("manager.media_fill.none_available")) \
+    ui.label(t("manager.media_fill.missing", count=missing)).classes("manager-member-qualifier")
+    ui.label(t("manager.media_fill.available", count=available)) \
         .classes("manager-member-qualifier")
 
 

@@ -388,7 +388,8 @@ class Picture:
                 slot = ui.element("div").classes(
                     "manager-part-slot" + (" manager-part-slot--filled" if screen else
                                            " manager-part-slot--inside" if inside else
-                                           " manager-part-slot--missing" if number else ""))
+                                           " manager-part-slot--missing"
+                                           if number and len(self.screens) > 1 else ""))
                 slot.on("dragover", js_handler=_DRAG_OVER)
                 slot.on("dragleave", js_handler=_DRAG_LEAVE)
                 slot.on("drop", lambda event, key=part.key: self._dropped(key, event),

@@ -133,7 +133,6 @@ def _draw_programs(tile: dict[str, Any], programs: list[dict[str, Any]] | None,
     tile["rows"].clear()
     with tile["rows"]:
         if programs is None:
-            ui.label(t("manager.metrics.collecting")).classes("text-xs opacity-40")
             return
         for one in programs:
             ui.label(str(one.get("name") or "")).classes("text-sm truncate")
@@ -345,8 +344,6 @@ def _spark(target: Any, series: list[tuple[float, float]],
     bars.clear()
     if len(series) < 2:
         _keep_marks(target, held, {})
-        with bars:
-            ui.label(t("manager.metrics.collecting")).classes("text-xs opacity-40")
         return
     # Every other point at most, so a ten-minute window is a readable width rather than
     # three hundred hairlines.
@@ -426,8 +423,8 @@ def _cpu_said(temperature: Any, load: Any) -> str:
 
 
 def _load_said(load: Any) -> str:
-    """Load average, where the platform has one. Windows does not, and that is a number
-    it does not have rather than one we failed to read."""
-    if not load:
+    """The five-minute load as a share of the processor, where the platform has one.
+    Windows has none, and says nothing."""
+    if load is None:
         return ""
-    return t("manager.metrics.load", figures=", ".join(f"{one:g}" for one in load))
+    return t("manager.metrics.load", value=load)

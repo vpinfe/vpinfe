@@ -315,11 +315,13 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
                 wire_views, _picker, showing, describe = view_control(
                     library, SCOPE, VIEWS, _ALL, columns, bar=bar)
                 describe()
-            with bar.top, panel.bar_end():
-                search = panel.search(t("manager.backups.search"))
-                search.value = find
+            if built:
+                with bar.top, panel.bar_end():
+                    search = panel.search(t("manager.backups.search"))
+                    search.value = find
             with bar.bottom, panel.bar_end():
-                count = ui.label(summary(built)).classes("text-xs manager-label")
+                if built:
+                    count = ui.label(summary(built)).classes("text-xs manager-label")
                 strip = [(t("manager.backups.take_now"), lambda: _ask_now(library, refresh))]
                 if backup_go_back.available(built):
                     strip.append((t("manager.backups.go_back"),

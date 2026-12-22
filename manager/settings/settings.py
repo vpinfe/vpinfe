@@ -61,6 +61,7 @@ from manager.kit import (
     offload,
     panel,
     undo,
+    units,
     verbs,
     when,
 )
@@ -519,7 +520,8 @@ def _range_hint(option: dict) -> str:
 
 def _unit_word(option: dict) -> str:
     """What a number counts, said beside it. A port is a number nobody counts with."""
-    return t("word.seconds") if option.get("unit") == config_schema.UNIT_SECONDS else ""
+    return {config_schema.UNIT_SECONDS: t("word.seconds"),
+            config_schema.UNIT_MEGABYTES: t("word.megabytes")}.get(str(option.get("unit")), "")
 
 
 def by_group(options: list[dict]) -> list[dict]:
@@ -1125,10 +1127,12 @@ FINDINGS: dict[str, Callable[[dict[str, Any], Library, Callable[[], None], dict]
                              Callable[[], None] | None]] = {
     recording.SECTION: recording.finding}
 
-# section -> the lines a setting at its default resolves to on this device, read from what
-# the page was offered: Automatic says what it records here.
+# section -> the word a setting left at its automatic default comes to on this device, read
+# from what the page was offered: Automatic (H.264). A page of another device has none.
 RESOLVES: dict[str, Callable[[dict[str, Any]], dict[str, str]]] = {
-    recording.SECTION: recording.resolved}
+    recording.SECTION: recording.resolved,
+    "manager": lambda offered: {
+        "units": t(f"manager.units.system.{units.resolved(units.BY_REGION)}")}}
 
 # page -> the line under its heading. Optional: a page whose name says the whole thing
 # takes none.
@@ -1916,32 +1920,30 @@ def value_words(option: dict, value: Any) -> str:
     return str(value)
 
 
-def default_said(option: dict, value: Any, resolved: str = "") -> str:
+def default_said(option: dict, value: Any) -> str:
     """The reminder of a setting's default, read from the schema's own value: whose it is,
-    and the value where this one is not it. `resolved` is what the default comes to on
-    this device, said instead while the setting is left there."""
+    and the value where this one is not it."""
     whose = str(option.get("default_is") or "")
     if whose not in config_schema.DEFAULTS_ARE:
         return ""
     default = value_for(option, option.get("default"))
     community = whose == config_schema.DEFAULT_COMMUNITY
     if value_for(option, value) == default:
-        return resolved or (t("manager.settings.community_standard") if community
-                            else t("manager.settings.vpinfe_default"))
+        return (t("manager.settings.community_standard") if community
+                else t("manager.settings.vpinfe_default"))
     shown = value_words(option, default)
     return (t("manager.settings.community_standard_is", value=shown) if community
             else t("manager.settings.vpinfe_default_is", value=shown))
 
 
 def _noted(option: dict, value: Any, save: Callable[[Any], Any],
-           resolved: str,
            ) -> tuple[Callable[[Any], Any], tuple[Any, Any] | None]:
     """The line under a setting - what it does and its default - and a `save` that keeps
     the default's half true as the value changes."""
     described = str(option.get("description") or "")
 
     def said(now: Any) -> str:
-        reminder = default_said(option, now, resolved)
+        reminder = default_said(option, now)
         if described and reminder:
             return t("manager.settings.described_default", description=described,
                      default=reminder)
@@ -2029,11 +2031,14 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
             entries += replaced
             continue
         value = current.get(option["key"], option.get("default"))
+        if (word := (resolved or {}).get(option["key"])) and option.get("type") == "choice":
+            option = {**option, "choice_labels": {
+                **(option.get("choice_labels") or {}),
+                str(option.get("default")): t("manager.settings.automatic_is", value=word)}}
         stays_up = section == "behavior" and option["key"] == "on_frontend_quit" \
             and _starts_without_frontend(values)
         refusal = Refusal() if option.get("unit") == config_schema.UNIT_PORT else None
-        save, note = _noted(option, value, saver(source, section, option["key"], refusal),
-                            (resolved or {}).get(option["key"], ""))
+        save, note = _noted(option, value, saver(source, section, option["key"], refusal))
         for one in linked:
             save = one.saves(option["key"], save)
         if option.get("cuts_off_manager") and from_elsewhere:

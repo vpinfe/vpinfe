@@ -52,12 +52,12 @@ def command_of(option: dict) -> str:
 
 
 def resolved(offered: dict[str, Any]) -> dict[str, str]:
-    """What Automatic records on this device, as the line under Video Format."""
+    """What Automatic records on this device, said in Video Format's own menu."""
     codec = report_of(offered).get("video_codec")
     if not codec:
         return {}
-    return {"video_codec": t("manager.recording.automatic_h264") if codec == H264
-            else t("manager.recording.automatic_vp9")}
+    named = H264 if codec == H264 else "vp9"
+    return {"video_codec": t(f"config.capture.video_codec.choice.{named}")}
 
 
 def command_editor(option: dict, value: Any, save: Callable[[Any], Any], *,

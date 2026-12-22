@@ -274,8 +274,9 @@ DEFAULT_COMMUNITY = "community"
 DEFAULT_VPINFE = "vpinfe"
 DEFAULTS_ARE = (DEFAULT_COMMUNITY, DEFAULT_VPINFE)
 UNIT_SECONDS = "seconds"
+UNIT_MEGABYTES = "megabytes"
 UNIT_PORT = "port"
-UNITS = (UNIT_SECONDS, UNIT_PORT)
+UNITS = (UNIT_SECONDS, UNIT_MEGABYTES, UNIT_PORT)
 
 # When a saved change takes effect. `table` is the next table to start, `windows` the
 # next time the frontend's windows open, `restart` the next time VPinFE starts.
@@ -454,6 +455,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             "timeout",
             type="int",
             default="15",
+            unit=UNIT_SECONDS,
             legacy=(),
         ),
         ConfigOption(
@@ -598,6 +600,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             "thumb_cache_max_mb",
             type="int",
             default="500",
+            unit=UNIT_MEGABYTES,
             group=setting_groups.THUMBNAILS,
             legacy=(("Media", "thumbcachemaxmb"), ("media", "thumb_cache_max_mb")),
         ),

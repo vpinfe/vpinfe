@@ -580,7 +580,7 @@ class Table:
                     chip.tooltip(one.tip)
         if not held and not row.kept:
             ui.label(t("manager.binding_table.nothing_mapped")) \
-                .classes("manager-member-chip manager-tier manager-tier--warn") \
+                .classes("manager-binding-empty") \
                 .tooltip(t("manager.binding_table.nothing_mapped.help"))
 
     def _chip(self, row: Row, binding: str, claimed_by: list[str]) -> None:

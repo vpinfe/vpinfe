@@ -82,8 +82,9 @@ def _asset_kinds_in_the_tables_grid(library: Library) -> set[str]:
 
 def _asset_kinds_in_the_table_panel(library: Library) -> set[str]:
     labels = {core._asset_name(kind): kind for kind in (*HIDDEN_ASSETS, *KEPT_ASSETS)}
-    named = (core._asset_name(kind)
-             for kind, _draw in game_assets._asset_sections(_panel_context(library), []))
+    context = _panel_context(library)
+    named = {core._asset_name(kind) for kind, _draw in game_assets._asset_sections(context, [])}
+    named |= {name for name, _open in game_assets._addable(context)}
     return {labels[name] for name in named if name in labels}
 
 

@@ -1124,7 +1124,7 @@ class NamedValuesTests(_TableCase):
 
         offered = {f["key"]: f for g in got.json()["groups"] for f in g["settings"]}
         self.assertEqual(offered["Player.MaxFramerate"]["named"],
-                         [["-1", "Match the Display"], ["0", "No Limit"]])
+                         [["-1", "Match the Screen"], ["0", "No Limit"]])
         self.assertEqual(offered["Player.FXAA"]["named"], [])
 
 

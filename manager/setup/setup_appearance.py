@@ -33,7 +33,6 @@ async def ask() -> dict[str, Any]:
     question = t("manager.setup.appearance.title")
     return {
         "title": question,
-        "help": t("manager.setup.appearance.lead"),
         "fields": [{
             "key": KEY, "type": "choice", "label": question,
             "value": appearance.configured_mode(),

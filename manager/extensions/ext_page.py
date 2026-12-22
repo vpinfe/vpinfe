@@ -255,7 +255,10 @@ def findings(extension: dict, open_this_device: Callable[[], None],
             if extension.get("reason_key") == host.LACKS_FEATURES else None
         return [finding(t("manager.ext_page.cannot_run"), said, fix)]
     if state in STATE_WORDS:
-        return [finding(t(STATE_WORDS[str(state)]), said)]
+        log = panel.link_action(t("manager.ext_page.open_log"), icon=verbs.GO,
+                                to="/manager?" + deeplink.query({"view": "logs"}))
+        pointer = extension.get("reason_key") == "extension.reason.start_failed"
+        return [finding(t(STATE_WORDS[str(state)]), "" if pointer else said, log)]
     return []
 
 

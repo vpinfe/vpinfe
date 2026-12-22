@@ -558,7 +558,9 @@ _STRUCTURE = """
 
   /* How far a label column may grow before a long label wraps instead. One long label
      should cost its own row two lines, not push every control on the page away from the
-     label naming it. The pane's labels sit under this and never wrap. */
+     label naming it. The pane's labels sit under this and never wrap. The column is never
+     narrower than the min, so a page of short labels starts its controls where the rest do. */
+  --label-min: 128px;
   --label-max: 200px;
 
   /* How wide the content of a panel or a page may be: everything drawn in the scroller,

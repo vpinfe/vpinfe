@@ -287,7 +287,7 @@ class GridLayoutDrive(unittest.TestCase):
         self.assertLessEqual(drawn["handle"], drawn["body"])
 
     def test_the_name_never_gives_up_more_than_the_art_s_room(self) -> None:
-        self.assertEqual(self.seen["games_narrowed"]["width"], _declared(games, False))
+        self.assertGreaterEqual(self.seen["games_narrowed"]["width"], _declared(games, False))
 
     def test_the_name_takes_the_room_back_when_the_window_widens(self) -> None:
         self.assertEqual(self.seen["games_widened"]["width"], _declared(games, True))

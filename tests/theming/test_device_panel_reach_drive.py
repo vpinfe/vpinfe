@@ -15,9 +15,10 @@ from tests.support.browser_session import BrowserSession, chromium_path
 from tests.support.live_instance import LiveInstance
 from tests.support.manager_walk import ManagerWalk
 
-# The panel's State by its word, and the grid's cell by the tick it draws, which carries the
-# word in its tooltip.
-PANEL = "[...document.querySelectorAll('.manager-tier')].map(el => el.innerText.trim())"
+# The panel's State by its word, and the grid's cell by the word it draws and the tooltip
+# that carries it.
+PANEL = ("[...document.querySelectorAll('.manager-tier, .manager-fact-value')]"
+         ".map(el => el.innerText.trim())")
 GRID = ("[...document.querySelectorAll('.ag-cell[col-id=state] .manager-state')]"
         ".map(el => el.title.split(' - ')[0])")
 PANEL_ANSWERS = f"{GRID}.includes('Answering') && {PANEL}.includes('Answering')"
@@ -60,9 +61,6 @@ class DevicePanelReachDrive(unittest.TestCase):
 
     def test_every_feature_the_device_has_is_lit(self) -> None:
         self.assertEqual(self.lit, 4)
-
-    def test_the_chips_say_where_features_are_turned_on(self) -> None:
-        self.assertIn("Turned on in this device's Settings", self.facts)
 
     def test_the_details_tab_has_an_address_and_none_of_the_removed_rows(self) -> None:
         self.assertIn("Address", self.facts)

@@ -26,7 +26,7 @@ from manager.workbench.file import (
     _served,
 )
 from manager.workbench.game_media import _kept_kinds, _pick_slot
-from manager.workbench.game_table import _add_action, _extract_script, _rom_state, _state
+from manager.workbench.game_table import _add_opener, _extract_script, _rom_state, _state
 
 _CHOSEN = "manager-source-row--chosen"
 
@@ -79,9 +79,17 @@ async def _assets_block(context: dict[str, Any]) -> None:
                 rows.clear()
                 holder.clear()
                 with holder:
-                    for _kind, section in _asset_sections(
-                            context, files, found,
-                            lambda key: partial(_pick_slot, context, key, pick), rows):
+                    sections = _asset_sections(
+                        context, files, found,
+                        lambda key: partial(_pick_slot, context, key, pick), rows)
+                    with ui.row().classes("items-center gap-2 w-full no-wrap manager-section-bar"):
+                        if sections:
+                            ui.element("div").classes("grow")
+                        else:
+                            ui.label(t("manager.workbench.no_files")).classes("manager-help grow")
+                        if addable := _addable(context):
+                            panel.add_action(addable, empty=not sections)
+                    for _kind, section in sections:
                         section()
             else:
                 for file_id, row in rows.items():
@@ -123,18 +131,41 @@ def _asset_sections(context: dict[str, Any], files: list[dict[str, Any]],
                     pick: Callable[[str], Callable[[], Any]] | None = None,
                     rows: dict[str, ui.element] | None = None
                     ) -> list[tuple[str, Callable[[], None]]]:
-    """One section for every type the library collects, in the order of the word each
-    shows, whether or not the game holds a file of it. A type the library does not
-    collect is left out entirely: a section saying an EM table has no ROM is not a fact
-    about that table, it is the list answering a question this library never asked."""
+    """One section for each type the library collects that the game holds something of,
+    in the order of the word each shows."""
     game = context["game"]
     kept = _kept_kinds(context, "asset")
     kinds = {*asset_resolver.PER_TABLE_KINDS, *(game.get("assets") or {}), "rom"}
     chosen = next((item for item in context["tables"]
                    if item.get("id") == context["lens"]), None)
+    shown = [one for one in kinds if _collects(one, kept)
+             and _holds(one, files, chosen)]
     return [(kind, _section(context, kind, files, chosen, found, pick, rows))
-            for kind in sorted((one for one in kinds if _collects(one, kept)),
-                               key=lambda one: collation.sort_key(_asset_name(one)))]
+            for kind in sorted(shown, key=lambda one: collation.sort_key(_asset_name(one)))]
+
+
+def _holds(kind: str, files: list[dict[str, Any]], chosen: dict[str, Any] | None) -> bool:
+    """Whether the game has something to show under this type: a file, the script its
+    table carries, or the ROM its table names."""
+    if any(one.get("kind") == kind and one.get("present") for one in files):
+        return True
+    if kind == "script":
+        return chosen is not None
+    return kind == "rom" and bool(_rom_named(chosen)[1])
+
+
+def _addable(context: dict[str, Any]) -> list[tuple[str, Callable[[], Any]]]:
+    """What the one Add offers: every type the library collects that a file can be put
+    under."""
+    kept = _kept_kinds(context, "asset")
+    kinds = {*asset_resolver.PER_TABLE_KINDS, *(context["game"].get("assets") or {}), "rom"}
+    out = []
+    for kind in sorted((one for one in kinds if _collects(one, kept) and one != "script"),
+                       key=lambda one: collation.sort_key(_asset_name(one))):
+        opens = _add_opener(context, kind)
+        if opens is not None:
+            out.append((_asset_name(kind), opens))
+    return out
 
 
 def _section(context: dict[str, Any], kind: str, files: list[dict[str, Any]],
@@ -155,8 +186,6 @@ def _section(context: dict[str, Any], kind: str, files: list[dict[str, Any]],
                     .classes("manager-card-title manager-fact-heading grow")
                 if scripted:
                     _extract_action(context, table)
-                elif kind != "script":
-                    _add_action(context, kind)
             for one in here:
                 key = f"{kind}:{str(one.get('file') or '').lower()}"
                 element = _file_row(kind, one, found is not None and one["id"] == found["id"],
@@ -177,18 +206,23 @@ def _extract_action(context: dict[str, Any], table: dict[str, Any]) -> None:
         .props("flat dense no-caps size=sm").classes("manager-action manager-action--inline")
 
 
+def _rom_named(chosen: dict[str, Any] | None) -> tuple[dict[str, Any], str]:
+    """What the viewed table says about its ROM, and the ROM's name."""
+    said = (chosen or {}).get("dependencies", {}).get("pinmame") or {}
+    return said, str(said.get("effective") or said.get("declared") or "")
+
+
 def _table_rom(chosen: dict[str, Any] | None, here: list[dict[str, Any]]) -> bool:
     """The ROM the viewed table names and whether it is installed, drawn when no file
     held under that name says so already."""
-    pinmame = (chosen or {}).get("dependencies", {}).get("pinmame") or {}
-    rom = str(pinmame.get("effective") or pinmame.get("declared") or "")
+    said, rom = _rom_named(chosen)
     if not rom or any(PurePosixPath(str(one.get("file") or "")).stem.lower() == rom.lower()
                       for one in here):
         return False
     with ui.row().classes("items-center gap-2 w-full no-wrap"):
-        said = _rom_state(pinmame, rom)
-        if callable(said):
-            said()
+        state = _rom_state(said, rom)
+        if callable(state):
+            state()
         else:
             ui.label(rom).classes("manager-slot-file truncate").tooltip(rom)
     return True

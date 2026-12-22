@@ -60,7 +60,7 @@ STATES = states.Table(
     covers=t("manager.launchers.state.help"),
     states=(
         states.State(STATE_READY, t("manager.launchers.ready"),
-                     t("manager.launchers.state.ready"), glyph=states.TICK),
+                     t("manager.launchers.state.ready")),
         states.State(STATE_OFF, t("manager.launchers.switched_off"),
                      t("manager.launchers.state.off"), tone=states.QUIET),
         states.State(STATE_NO_PROGRAM, t("manager.launchers.no_program"),

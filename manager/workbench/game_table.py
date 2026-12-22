@@ -867,7 +867,7 @@ def _details_differ(context: dict[str, Any],
         # its own - the same shape the fault list beside an icon uses.
         with ui.element("div").classes("manager-attention w-full"), \
                 ui.column().classes("gap-1 min-w-0 grow"):
-            ui.label(t("manager.workbench.spreadsheet_differs")) \
+            ui.label(t("manager.workbench.vps_differs")) \
                 .classes("manager-attention-line")
             for item in differs:
                 said = str(item.get("field") or "")
@@ -876,7 +876,7 @@ def _details_differ(context: dict[str, Any],
                     ui.label(str(item.get("ours") or "-")).classes("manager-diff-was")
                     ui.icon("arrow_forward").classes("manager-diff-arrow")
                     ui.label(str(item.get("theirs") or "-")).classes("manager-help truncate")
-            ui.button(t("manager.workbench.use_spreadsheet"),
+            ui.button(t("manager.workbench.use_vps"),
                 icon=verbs.ACCEPT, on_click=adopt) \
                 .props("flat dense no-caps size=sm").classes("manager-action")
 
