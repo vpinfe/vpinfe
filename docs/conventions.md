@@ -1723,6 +1723,12 @@ What's busy, puts them in a `.manager-tile-rows`: a name, a share and a size to 
   owner's file, and wherever the Manager draws a tooltip, a note, a state or a help line.
 - **The shortest true word wins.** A chip reads `Missing`, not "Not in this library"; the
   sentence goes in the tooltip where it costs nothing.
+- **Help is one sentence of twelve words or fewer, and is there only where a person
+  would go wrong without it.** A help line, a tooltip, a setting's description and an
+  extension's own all take the limit. An error, a confirmation and a state do not. The help already
+  over the limit is listed in `tests/help_length_baseline.txt`, each with a hash of its text:
+  a new line, or a listed one reworded, fails `tests/invariants/test_copy_full_stops.py`, and a
+  line cut to fit comes off the list.
 - **A grid marks the one column its rows are scanned by, and marks it on the column.**
   The body reads at `--ink-2` and that column reads at `--ink`, so the thing you scan for
   is the brightest thing in the row — a grid is most of the text on screen, and the top of
