@@ -13,10 +13,13 @@ from common.games import game_service, mods
 from tests.support.library import TempTree, fake_game, game_info, write_game
 
 TAF_PAGE = "https://virtualpinballspreadsheet.github.io/?game=vps-taf"
+BASE_PAGE = "https://host.example/base"
 
 CATALOG = [
     {"id": "vps-taf", "name": "The Addams Family", "tableFiles": [
-        {"id": "taf-base", "version": "1.2", "authors": ["VPW"]},
+        {"id": "taf-base", "version": "1.2", "authors": ["VPW"],
+         "urls": [{"url": "https://gone.example/base", "broken": True},
+                  {"url": "https://host.example/base"}]},
         {"id": "taf-fss", "version": "2.0", "authors": ["Modder"], "parentId": "taf-base",
          "features": ["MOD"], "comment": "FSS MOD"},
         {"id": "taf-room", "version": "1.0", "authors": ["Room builder"],
@@ -45,14 +48,20 @@ class Catalog(unittest.TestCase):
 
     def test_a_link_in_the_same_game_names_the_release_and_not_the_game(self) -> None:
         self.assertEqual({"vps_file_id": "taf-base", "version": "1.2", "authors": ["VPW"],
-                          "game": "", "url": TAF_PAGE, "note": "", "game_id": "",
-                          "table_id": ""},
+                          "game": "", "url": TAF_PAGE, "release_url": BASE_PAGE, "note": "",
+                          "game_id": "", "table_id": ""},
                          mods.mod_of("taf-fss"))
 
     def test_a_link_across_games_names_that_game(self) -> None:
         said = mods.mod_of("mm-over-taf") or {}
         self.assertEqual(("taf-base", "The Addams Family", TAF_PAGE),
                          (said["vps_file_id"], said["game"], said["url"]))
+
+    def test_the_base_releases_own_page_is_not_the_games(self) -> None:
+        said = mods.mod_of("mm-over-taf") or {}
+        self.assertEqual((TAF_PAGE, BASE_PAGE), (said["url"], said["release_url"]))
+        self.assertEqual("", (mods.mod_of("taf-room") or {})["release_url"])
+        self.assertEqual("", (mods.mod_of("taf-noted") or {})["release_url"])
 
     def test_a_mod_of_a_mod_names_only_the_one_it_is_based_on(self) -> None:
         self.assertEqual(("taf-fss", "2.0"),

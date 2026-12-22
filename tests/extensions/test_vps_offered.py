@@ -41,7 +41,9 @@ ENTRIES = [
                    "urls": [{"url": "https://host.example/b1"}]}]},
     {"id": MODS, "name": "Pinbot", "manufacturer": "Williams", "year": 1986, "type": "SS",
      "tableFiles": [
-         {"id": "m1", "version": "1", "authors": ["Cy"]},
+         {"id": "m1", "version": "1", "authors": ["Cy"],
+          "urls": [{"url": "https://gone.example/m1", "broken": True},
+                   {"url": "https://host.example/m1"}]},
          {"id": "m2", "version": "2", "parentId": "m1", "features": ["MOD"]},
          {"id": "m3", "version": "3", "features": ["MOD"], "comment": "tagged only"},
          {"id": "m4", "version": "4", "parentId": "nowhere"},
@@ -110,7 +112,8 @@ class VpsOfferedTests(unittest.TestCase):
 
         self.assertEqual(listed["m2"], {
             "vps_file_id": "m1", "version": "1", "authors": ["Cy"], "game": "",
-            "url": listed["m2"]["url"], "note": "", "game_id": "g1", "table_id": "tb1"})
+            "url": listed["m2"]["url"], "release_url": "https://host.example/m1",
+            "note": "", "game_id": "g1", "table_id": "tb1"})
         self.assertTrue(listed["m2"]["url"].endswith(MODS))
         self.assertEqual(listed["m5"]["game"], "Taxi")
         self.assertEqual(listed["m5"]["vps_file_id"], "t1")

@@ -9,47 +9,21 @@ from typing import Any
 
 from nicegui import ui
 
-from common import icons
 from common.failures import why
 from common.i18n import t
 from common.online import vps_kinds
 from manager.kit import (
-    candidates,
-    deeplink,
     game_tables,
     offload,
-    panel,
     table_features,
     verbs,
     when,
 )
 from manager.kit.on_page import on_page
-from manager.library import file_acts, release_match, vps_match
+from manager.library import file_acts, release_match
 from manager.workbench.core import _write
 
 logger = logging.getLogger("vpinfe.manager.workbench.game_match")
-
-
-def _based_on(mod: dict[str, Any] | None, classes: str = "") -> None:
-    """What a table's release is a mod of, one level up: the way to that table where the
-    library holds it, in whichever game, and Missing with the way to VPS where not."""
-    line = game_tables.mod_line(mod)
-    if not mod or not line:
-        return
-    with ui.row().classes(f"items-center gap-2 w-full no-wrap min-w-0 {classes}"):
-        if mod.get("table_id"):
-            panel.link(line, to="/manager?" + deeplink.query(
-                {"view": "tables", "game": str(mod.get("game_id") or ""),
-                 "table": str(mod["table_id"])}))()
-            return
-        ui.label(line).classes("manager-help truncate min-w-0")
-        if not mod.get("vps_file_id"):
-            return
-        word, why = game_tables.GONE_WORDS
-        ui.label(word).tooltip(why) \
-            .classes("manager-member-chip manager-tier manager-tier--off")
-        if mod.get("url"):
-            panel.out(to=str(mod["url"]), hint=t("manager.vps_match.open_in_vps"))()
 
 
 async def _match_line(context: dict[str, Any], kind: str, matched_to: Any,
@@ -198,39 +172,6 @@ def _yours(table: dict[str, Any]) -> release_match.Yours:
     return release_match.Yours(
         name=told or filename, file=filename, authors=authors,
         facts=game_tables.JOIN.join(part for part in facts if part), version=version)
-
-
-def _release_words(release: dict[str, Any]) -> tuple[str, str]:
-    """A build's name and the line under it: its version, then format, makers and date."""
-    meta = [str(release.get("format") or "")]
-    made_by = ", ".join(str(name) for name in (release.get("authors") or [])[:3])
-    if made_by:
-        meta.append(made_by)
-    if release.get("updated_at"):
-        meta.append(when.ago(release["updated_at"]))
-    name = str(release.get("version") or "") or t("manager.workbench.no_version")
-    return name, " \u00b7 ".join(part for part in meta if part)
-
-
-def _release_shown(release: dict[str, Any]) -> None:
-    """The build a table is matched to, in the shape the picker offered it."""
-    url = str(release.get("url") or "")
-
-    def end() -> None:
-        if url:
-            panel.out(to=url, hint=t("manager.workbench.open_release"))()
-
-    name, meta = _release_words(release)
-    candidates.choice(str(release.get("img_url") or ""), name, meta,
-                      glyph=icons.TABLES, trailing=end, entry=True,
-                      more=_mod_note(release), missing=vps_match.NO_PICTURE)
-
-
-def _mod_note(release: dict[str, Any]) -> tuple[str, ...]:
-    """The lines VPS's note adds under a mod's build row; none for any other release."""
-    comment = str(release.get("comment") or "").strip()
-    is_mod = release.get("mod_of") or "MOD" in (release.get("features") or [])
-    return (comment,) if comment and is_mod else ()
 
 
 async def _read_releases(context: dict[str, Any],

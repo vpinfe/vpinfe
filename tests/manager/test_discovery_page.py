@@ -303,7 +303,7 @@ class ChoosingBy(unittest.TestCase):
         record = {"features": ["MOD", "VR"], "mod_of": {"vps_file_id": "b", "version": "1.0",
                                                           "authors": ["Larouillas"]}}
 
-        self.assertEqual("Mod of 1.0 · Larouillas · VR",
+        self.assertEqual("Mod of 1.0 by Larouillas · VR",
                          vps_records.what_it_is(record, features=True))
 
     def test_a_list_that_hides_features_still_says_a_file_is_a_mod(self) -> None:

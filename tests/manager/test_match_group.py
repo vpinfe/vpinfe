@@ -84,15 +84,17 @@ class ATableWhoseReleasesCouldNotBeRead(unittest.IsolatedAsyncioTestCase):
 
 
 class ATableInTheGamesReleaseGroup(unittest.IsolatedAsyncioTestCase):
-    async def _rows(self, game: dict[str, Any], table: dict[str, Any]) -> list[Any]:
+    async def _rows(self, game: dict[str, Any], table: dict[str, Any], *,
+                    held: bool = True) -> list[Any]:
         library = Mock()
         library.vps_releases.return_value = []
-        library.vps_catalog_held.return_value = True
+        library.vps_catalog_held.return_value = held
+        self.change = Mock(return_value="change")
         with patch("manager.kit.offload.run.io_bound", new=_now), \
                 patch.object(panel, "state",
                              new=lambda text, level, hint="": (text, level, hint)), \
                 patch.object(panel, "intro", new=lambda text: ("intro", text)), \
-                patch.object(game_table, "change_match", return_value="change"):
+                patch.object(game_table, "change_match", new=self.change):
             return await game_table._release_match(
                 {"library": library, "game": game}, table)
 
@@ -102,33 +104,85 @@ class ATableInTheGamesReleaseGroup(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(rows, [])
 
-    async def test_a_matched_table_says_how_it_was_matched(self) -> None:
+    async def test_a_matched_table_says_how_in_the_row_with_the_button_and_no_label(self) -> None:
         rows = await self._rows(
             {"vps_id": "entry"},
             {"id": "t1", "available": True,
              "source": {"vps_file_id": "file-1", "vps_version": "1.3",
                         "authors": ["Burger"], "confirmed_by": "user"}})
 
-        how = [value for label, value in rows if label == t("manager.workbench.match_how")]
-        self.assertEqual([word for word, _, _ in how], [t("manager.games.release_user")])
+        word, level, _ = self.change.call_args.kwargs["chip"]
+        self.assertEqual((t("manager.games.release_user"), "off"), (word, level))
+        self.assertIsNotNone(self.change.call_args.args[0])
         self.assertEqual(rows[-1], (core.FULL, "change"))
+        self.assertNotIn(t("manager.workbench.match_vps"), [label for label, _ in rows])
+
+    async def test_a_table_with_no_release_is_unmatched_in_amber(self) -> None:
+        await self._rows({"vps_id": "entry"}, {"id": "t1", "available": True, "source": {}})
+
+        word, level, _ = self.change.call_args.kwargs["chip"]
+        self.assertEqual((t("manager.games.release_untied"), "warn"), (word, level))
+        self.assertFalse(self.change.call_args.kwargs["matched"])
 
     async def test_a_table_a_patch_made_says_nothing_to_match_as_the_grid_does(self) -> None:
-        rows = await self._rows(
+        await self._rows(
             {"vps_id": "entry"},
             {"id": "t1", "available": True, "source": {"patch": {"file": "p.vpx"}}})
 
-        self.assertEqual([word for _, (word, _, _) in rows[1:2]],
-                         [t("manager.games.release_none")])
+        word, level, _ = self.change.call_args.kwargs["chip"]
+        self.assertEqual((t("manager.games.release_none"), "off"), (word, level))
 
-    async def test_a_table_whose_file_is_gone_offers_no_match(self) -> None:
+    async def test_a_table_whose_file_is_gone_has_the_chip_and_no_button(self) -> None:
         rows = await self._rows(
             {"vps_id": "entry"},
             {"id": "t1", "available": False,
              "source": {"vps_file_id": "file-1", "vps_version": "1.3",
                         "authors": ["Burger"], "confirmed_by": "user"}})
 
-        self.assertNotIn((core.FULL, "change"), rows)
+        self.assertIsNone(self.change.call_args.args[0])
+        self.assertIsNotNone(self.change.call_args.kwargs["chip"])
+        self.assertEqual(rows[-1], (core.FULL, "change"))
+
+    async def test_a_release_vps_no_longer_lists_is_not_in_vps_in_amber_with_the_button(
+            self) -> None:
+        await self._rows({"vps_id": "entry"},
+                         {"id": "t1", "available": True, "source": {"vps_file_id": "gone"}})
+
+        word, level, _ = self.change.call_args.kwargs["chip"]
+        self.assertEqual((t("manager.workbench.not_listed"), "warn"), (word, level))
+        self.assertIsNotNone(self.change.call_args.args[0])
+
+    async def test_vps_not_downloaded_is_a_sentence_with_no_chip_and_no_button(self) -> None:
+        rows = await self._rows(
+            {"vps_id": "entry"},
+            {"id": "t1", "available": True, "source": {"vps_file_id": "gone"}}, held=False)
+
+        self.assertEqual(rows[1:], [("intro", t("manager.workbench.no_vps_data"))])
+        self.change.assert_not_called()
+
+    async def test_an_unmatched_table_with_vps_not_downloaded_has_no_chip_and_no_button(
+            self) -> None:
+        rows = await self._rows({"vps_id": "entry"},
+                                {"id": "t1", "available": True, "source": {}}, held=False)
+
+        self.assertEqual(rows[1:], [("intro", t("manager.workbench.no_vps_data"))])
+        self.change.assert_not_called()
+
+    async def test_the_card_is_titled_with_the_version_the_table_was_matched_to(self) -> None:
+        library = Mock()
+        library.vps_releases.return_value = [
+            {"vps_file_id": "file-1", "version": "1.4", "authors": ["Burger"]}]
+        library.vps_catalog_held.return_value = True
+        table = {"id": "t1", "available": True,
+                 "source": {"vps_file_id": "file-1", "vps_version": "1.3",
+                            "authors": ["Burger"]}}
+        with patch("manager.kit.offload.run.io_bound", new=_now), \
+                patch.object(game_table, "change_match", new=Mock()):
+            rows = await game_table._release_match(
+                {"library": library, "game": {"vps_id": "entry"}}, table)
+
+        card = next(draw for key, draw in rows if key is core.FULL)
+        self.assertEqual(card.args[0]["version"], "1.3")
 
 
 if __name__ == "__main__":

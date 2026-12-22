@@ -186,12 +186,10 @@ def _own_pick(found: dict[str, Any], *, cleared: bool, guessed: bool,
 
 
 def entry_row(row: dict[str, Any], *, pick: Callable[[], None] | None = None,
-               chosen: bool = False, bound: bool = False,
-               trailing: Callable[[], None] | None = None) -> None:
+               chosen: bool = False, bound: bool = False) -> None:
     """One VPS entry, in the shape the games grid draws a game in.
 
-    `pick` absent draws it without making it a target. `trailing` puts one control before
-    the way out to the catalog, which is always last.
+    `pick` absent draws it without making it a target.
     """
     said = game_tables.made(row)
     url = str(row.get("url") or "")
@@ -200,9 +198,6 @@ def entry_row(row: dict[str, Any], *, pick: Callable[[], None] | None = None,
         with ui.row().classes("items-center gap-2 no-wrap shrink-0"):
             if bound:
                 ui.label(t("manager.vps_match.matched_here")).classes("manager-matched-here")
-            if trailing is not None:
-                with ui.element("div").on("click.stop", lambda: None):
-                    trailing()
             if url:
                 # Or reading the entry would also pick it.
                 with ui.element("div").on("click.stop", lambda: None):

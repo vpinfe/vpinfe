@@ -158,6 +158,23 @@ def how_matched(game: dict[str, Any]) -> str:
     return str(game.get("vps_matched_by") or "") or "auto"
 
 
+def version_by(version: str, authors: list[str], *, named: int | None = None,
+               counted: bool = True) -> str:
+    """A release by its version and makers: "1.3 by VPW, Fluffhead35, nFozzy +20".
+
+    The authors alone where there is no version, the version alone where there are none,
+    "" for neither. `named` is how many authors are named, `None` for all of them; the rest
+    are counted unless `counted` is false.
+    """
+    names = [str(one) for one in authors if str(one).strip()]
+    shown = ", ".join(names if named is None else names[:named])
+    if counted and named is not None and len(names) > named:
+        shown = t("manager.release_match.and_more", names=shown, count=len(names) - named)
+    if version and shown:
+        return t("manager.release_match.version_by", version=version, authors=shown)
+    return version or shown
+
+
 def mod_of_said(mod: dict[str, Any] | None) -> str:
     """What a mod is based on, `""` for a release that is not one.
 
@@ -167,20 +184,24 @@ def mod_of_said(mod: dict[str, Any] | None) -> str:
     if not mod:
         return ""
     if mod.get("vps_file_id"):
-        made_by = ", ".join(str(name) for name in (mod.get("authors") or [])[:3])
-        told = JOIN.join(part for part in (str(mod.get("game") or ""),
-                                           str(mod.get("version") or ""), made_by) if part)
+        told = version_by(str(mod.get("version") or ""), mod.get("authors") or [], named=3,
+                         counted=False)
+        game = str(mod.get("game") or "")
+        told = t("manager.game_tables.mod_base", game=game, told=told) if game and told \
+            else game or told
         return told or t("manager.workbench.no_version")
     return str(mod.get("note") or "") or t("word.unknown")
 
 
 def mod_line(mod: dict[str, Any] | None) -> str:
     """`mod_of_said` as a line of its own. VPS's note follows Mod rather than Mod of,
-    because it describes the mod far more often than it names what the mod is of."""
+    because it describes the mod far more often than it names what the mod is of; a mod
+    with neither a base nor a note is a Mod."""
     if not mod:
         return ""
-    if not mod.get("vps_file_id") and mod.get("note"):
-        return t("manager.game_tables.mod_noted", note=mod_of_said(mod))
+    if not mod.get("vps_file_id"):
+        note = str(mod.get("note") or "")
+        return t("manager.game_tables.mod_noted", note=note) if note else t("manager.games.mod")
     return t("manager.game_tables.mod_of", told=mod_of_said(mod))
 
 

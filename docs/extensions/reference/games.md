@@ -394,8 +394,9 @@ A few of them need a word more:
   or the first where all are, and empty where there are none.  `mod_of` is `None` where the file
   is no mod.  Where it is one, `mod_of` says what of: `vps_file_id` (the file it is based on;
   empty where VPS does not say which, or names one the catalog cannot find), `version`,
-  `authors`, `game` (only where it is another game), `url`, `note` (VPS's own comment, on a mod
-  tagged without a link), and `game_id` and `table_id` for the table in this library matched to
+  `authors`, `game` (only where it is another game), `url` (that game's VPS page),
+  `release_url` (the file's own page, chosen as `url` is above, empty where there is none),
+  `note` (VPS's own comment, on a mod tagged without a link), and `game_id` and `table_id` for the table in this library matched to
   that file, empty where there is none.
 - Both read the catalog on disk and write nothing.  `vps_releases` also reads the library, to
   fill `mod_of`'s `game_id` and `table_id`.  They need `games:read`, as `vps_settle` does, and
