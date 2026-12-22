@@ -1,7 +1,8 @@
-"""Protects: (d) the menu and the quit question, a cabinet's way to quit, face the player.
+"""Protects: (d) the menu, the quit question and the sign-in card face the player.
 
 Opened in a real browser because the answer is geometry: the box the menu frame, the quit
-question and the notice end up in on screen after the quarter turn, in each of the cabinet setups.
+question and the notice end up in on screen after the quarter turn, in each of the cabinet setups,
+and that the sign-in card takes no turn of its own on top of the one its holder gives it.
 """
 
 from __future__ import annotations
@@ -67,6 +68,28 @@ SHOW_CORE_DRAWN = """
 })()
 """
 
+# The sign-in card, drawn in its own frame inside the holder that turns. Its own turn would be a
+# second one, so the card must read as not turned within its frame.
+SHOW_SIGN_IN = """
+(async () => {
+  await vpin.handleEvent({type: 'SignInRequest', request: {id: 'r1', address: '192.168.1.20',
+    state: 'shown', code: '482915', expires_in: 600, kind: 'pair'}});
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const drawn = () => {
+    const frame = document.getElementById('signin-frame');
+    const card = frame && frame.contentDocument && frame.contentDocument.getElementById('card');
+    return card && !frame.contentDocument.getElementById('stage').hidden ? [frame, card] : null;
+  };
+  for (let i = 0; i < 400 && !drawn(); i++) await wait(100);
+  const found = drawn();
+  if (!found) return null;
+  const [frame, card] = found;
+  const answer = frame.contentWindow.getComputedStyle(card).transform;
+  await vpin.handleEvent({type: 'SignInRequest', request: null});
+  return answer;
+})()
+"""
+
 SETUPS = {
     # The OS turned a portrait monitor, so nothing is turned here.
     "os_rotated_portrait": dict(viewport=(600, 1000), orientation="portrait",
@@ -102,9 +125,10 @@ class CoreOverlayTurnDriveTests(TempTree):
                 await browser.navigate(instance.theme_url("playfield"))
                 await browser.wait_for("document.body.dataset.ready === 'true'", timeout=90.0)
                 await browser.evaluate(STAGE.replace("%s", "true" if own_root else "false"))
+                sign_in = await browser.evaluate(SHOW_SIGN_IN)
                 await browser.evaluate(OPEN_MENU)
                 menu = await browser.wait_for(MEASURE, timeout=30.0)
-                return {**menu, **await browser.evaluate(SHOW_CORE_DRAWN)}
+                return {**menu, "sign_in": sign_in, **await browser.evaluate(SHOW_CORE_DRAWN)}
 
         settings = {("windows.playfield", "orientation"): setup["orientation"],
                     ("windows.playfield", "rotation"): setup["rotation"]}
@@ -127,6 +151,7 @@ class CoreOverlayTurnDriveTests(TempTree):
                 self.assertLessEqual(box["left"] + box["width"], screen_w + 1, msg=f"{box}")
                 self.assertLessEqual(box["top"] + box["height"], screen_h + 1, msg=f"{box}")
                 self._assert_core_drawn_faces_the_player(box, str(setup["rotation"]))
+                self.assertEqual(box["sign_in"], "none", msg="the sign-in card turns itself too")
 
     def test_a_menu_core_mounts_itself_faces_the_player_too(self) -> None:
         for name in ("app_rotated_90", "app_rotated_180", "app_rotated_270"):
