@@ -2085,7 +2085,8 @@ A release is a mod where VPS links it to the release it is based on (`parentId`)
 - `note` is then VPS's own comment on the mod, and empty where it has none, which makes it
   a mod of something unknown.
 - `game` is the name of the base's game only where that is another game than the mod's,
-  and `url` is that game's VPS page.
+  and `url` is that game's VPS page. `release_url` is the base release's own page, the first
+  link VPS lists for it that is not marked broken, and empty where VPS lists none.
 - `game_id` and `table_id` are the table in this library matched to the base, empty where
   there is none.
 

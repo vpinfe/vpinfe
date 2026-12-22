@@ -16,6 +16,7 @@ def _row(mod_of: dict[str, Any] | None) -> dict[str, Any]:
 
 def _mod(parent: str = "", **said: Any) -> dict[str, Any]:
     return {"vps_file_id": parent, "version": "", "authors": [], "game": "", "url": "",
+            "release_url": "",
             "note": "", "game_id": "", "table_id": "", **said}
 
 
@@ -23,7 +24,7 @@ class ModOfColumn(unittest.TestCase):
     def test_a_mod_says_what_it_is_a_mod_of_and_filters_as_one(self) -> None:
         row = _row(_mod("p", version="1.2", authors=["VPW"], game="Other Game"))
 
-        self.assertEqual((games._MOD, "Other Game · 1.2 · VPW"),
+        self.assertEqual((games._MOD, "Other Game 1.2 by VPW"),
                          (row["mod_of"], row["mod_of_said"]))
 
     def test_a_mod_with_nothing_to_go_on_is_still_one(self) -> None:

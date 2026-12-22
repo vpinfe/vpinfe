@@ -65,6 +65,20 @@ def entry(vps_id: str) -> dict[str, Any]:
     return _resource(_entry_or_refuse(vps_id))
 
 
+def release_links(release: dict) -> list[dict[str, Any]]:
+    """The web pages VPS lists for a release, each marked where VPS marks it broken."""
+    return [{"url": url, "broken": bool(item.get("broken"))}
+            for item in (release.get("urls") or [])
+            if sites.is_web(url := str(item.get("url") or "").strip())]
+
+
+def page_of(links: list[dict[str, Any]]) -> str:
+    """The page to send a person to: the first link not marked broken, else the first,
+    else ""."""
+    return next((one["url"] for one in links if not one["broken"]),
+                links[0]["url"] if links else "")
+
+
 def _release(release: dict, entry: dict) -> dict:
     """One build of a machine, in what somebody would recognize their own copy by.
 
@@ -72,9 +86,7 @@ def _release(release: dict, entry: dict) -> dict:
     compare against. Not a filename: VPS records one on almost no releases, so a surface
     built around matching names would be empty almost always.
     """
-    links = [{"url": url, "broken": bool(item.get("broken"))}
-             for item in (release.get("urls") or [])
-             if sites.is_web(url := str(item.get("url") or "").strip())]
+    links = release_links(release)
     return {
         "vps_file_id": str(release.get("id") or ""),
         "version": str(release.get("version") or ""),
@@ -84,8 +96,7 @@ def _release(release: dict, entry: dict) -> dict:
         "comment": str(release.get("comment") or ""),
         "img_url": str(release.get("imgUrl") or ""),
         "updated_at": _as_iso(release.get("updatedAt")),
-        "url": next((one["url"] for one in links if not one["broken"]),
-                    links[0]["url"] if links else ""),
+        "url": page_of(links),
         "urls": links,
         "mod_of": mods.based_on(release, entry),
     }

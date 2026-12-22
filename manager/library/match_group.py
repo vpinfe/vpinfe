@@ -7,6 +7,7 @@ one act over it. `pick_a_match` asks which entry the game is and writes the answ
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from nicegui import run, ui
@@ -16,7 +17,7 @@ from common.i18n import t
 from manager.kit import dialog as frame
 from manager.kit import game_tables, panel, verbs
 from manager.kit.on_page import on_page
-from manager.library import vps_match
+from manager.library import release_card, vps_match
 
 FULL = panel.FULL
 HEADING = panel.HEADING
@@ -45,18 +46,19 @@ def game_match_gap(vps_id: str, declared: bool, held: bool) -> tuple[str, str, s
 
 
 def match_rows(found: dict[str, Any], vps_id: str, declared: bool,
-               held: bool, how: str = "") -> list[tuple[Any, Any]]:
-    """The machine this game is matched to, and how the match was made."""
+               held: bool) -> list[tuple[Any, Any]]:
+    """The machine this game is matched to."""
     if found.get("name"):
-        return [(FULL, lambda: vps_match.entry_row(found, trailing=how_matched(how)))]
+        return [(FULL, partial(release_card.game, found))]
     return unmatched(game_match_gap(vps_id, declared, held))
 
 
 def how_matched(how: str) -> Callable[[], None] | None:
+    """How the match was made, as the state under the card."""
     if how not in game_tables.HOW_MATCHED:
         return None
     hint = t("manager.game_tables.auto_matched.help") if how == "auto" else ""
-    return panel.state(game_tables.HOW_MATCHED[how], "on", hint=hint)
+    return panel.state(game_tables.HOW_MATCHED[how], "off", hint=hint)
 
 
 def unmatched(gap: tuple[str, str, str], hint: str = "") -> list[tuple[Any, Any]]:
@@ -65,10 +67,12 @@ def unmatched(gap: tuple[str, str, str], hint: str = "") -> list[tuple[Any, Any]
     return rows + [panel.intro(t(under))] if under else rows
 
 
-def change_match(pick: Callable[[], Any], *, matched: bool,
-                 release: bool = False) -> Callable[[], None]:
+def change_match(pick: Callable[[], Any] | None, *, matched: bool, release: bool = False,
+                 chip: Callable[[], None] | None = None) -> Callable[[], None]:
     """The one act a Match group offers, named for whether there is a match to change.
-    `release` is the table's group, which matches a build rather than a game."""
+    `release` is the table's group, which matches a build rather than a game. `chip` is the
+    state of the match, drawn in the same row so the two wrap together. No `pick` draws the
+    state alone, for a table whose file is gone and has nothing to match."""
     said = t("manager.workbench.change_match") if matched \
         else t("manager.workbench.match_vps")
     if release:
@@ -78,8 +82,11 @@ def change_match(pick: Callable[[], Any], *, matched: bool,
         hint = panel.NO_HINT
 
     def draw() -> None:
-        with ui.element("div").classes("manager-slot-actions"):
-            panel.action(said, pick, icon=verbs.MATCH, hint=hint)()
+        with ui.element("div").classes("manager-slot-actions manager-match-row"):
+            if chip is not None:
+                chip()
+            if pick is not None:
+                panel.action(said, pick, icon=verbs.MATCH, hint=hint)()
 
     return draw
 

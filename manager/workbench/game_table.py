@@ -26,6 +26,7 @@ from manager.kit import (
     offload,
     panel,
     stars,
+    states,
     tag_chips,
     undo,
     verbs,
@@ -41,11 +42,13 @@ from manager.library import (
     getting_file,
     mediamap,
     mediasource,
+    release_card,
     vps_records,
 )
 from manager.library.match_group import (
     DETAIL_WORDS,
     change_match,
+    how_matched,
     match_rows,
     pick_a_match,
     unmatched,
@@ -68,12 +71,7 @@ from manager.workbench.core import (
     _table_address,
     _write,
 )
-from manager.workbench.game_match import (
-    _based_on,
-    _pick_a_release,
-    _read_releases,
-    _release_shown,
-)
+from manager.workbench.game_match import _pick_a_release, _read_releases
 from manager.workbench.launcher import _feature_chips, _launcher_report, _play_action
 
 logger = logging.getLogger("vpinfe.manager.workbench.game_table")
@@ -187,14 +185,25 @@ async def _release_match(context: dict[str, Any],
     async def pick() -> None:
         await _pick_a_release(context, table)
 
-    def acts(*, matched: bool) -> list[tuple[Any, Any]]:
-        return [(FULL, change_match(pick, matched=matched, release=True))] if can_match else []
+    def under(chip: Any = None, *, matched: bool) -> list[tuple[Any, Any]]:
+        if chip is None and not can_match:
+            return []
+        return [(FULL, change_match(pick if can_match else None, matched=matched,
+                                    release=True, chip=chip))]
 
+    how = game_states.release().state(ties.release_state(
+        {"game_vps_id": entry, "source": source}))
+    chip = panel.state(how.word, "warn" if how.tone == states.WARN else "off",
+                       hint=how.meaning) if how is not None else None
     if not bound:
-        none = game_states.release().state(ties.release_state(
-            {"game_vps_id": entry, "source": source}))
-        return rows + ([(FULL, panel.state(none.word, "off", hint=none.meaning))]
-                       if none else []) + acts(matched=False)
+        try:
+            held = await offload.io(context["library"].vps_catalog_held)
+        except Exception:
+            logger.warning("manager: could not read VPS for %s", entry, exc_info=True)
+            held = True
+        if not held:
+            return rows + [panel.intro(t("manager.workbench.no_vps_data"))]
+        return rows + under(chip, matched=False)
     releases, unread = await _read_releases(context, entry)
     release = next((one for one in releases
                     if str(one.get("vps_file_id") or "") == bound), None)
@@ -203,23 +212,23 @@ async def _release_match(context: dict[str, Any],
     if release is None and named is not None:
         release = {"version": named[0], "authors": source.get("authors")}
     if release is not None:
-        rows.append((FULL, partial(_release_shown, release)))
-        if source.get("mod_of"):
-            rows.append((FULL, partial(_based_on, source["mod_of"])))
-        how = game_states.release().state(ties.release_state(
-            {"game_vps_id": entry, "source": source}))
-        if how is not None:
-            rows.append((t("manager.workbench.match_how"),
-                         panel.state(how.word, "off", hint=how.meaning)))
-    else:
-        try:
-            held = not unread and await offload.io(context["library"].vps_catalog_held)
-        except Exception as exc:
-            logger.warning("manager: could not read VPS for %s", entry, exc_info=True)
-            held, unread = False, why(exc)
-        rows += unmatched(release_match_gap(entry, bound, held, read=not unread),
-                          hint=unread)
-    return rows + acts(matched=True)
+        shown = {**release, "mod_of": source.get("mod_of") or release.get("mod_of")}
+        if named is not None and named[0]:
+            shown["version"] = named[0]
+        rows.append((FULL, partial(release_card.release, shown)))
+        return rows + under(chip, matched=True)
+    try:
+        held = not unread and await offload.io(context["library"].vps_catalog_held)
+    except Exception as exc:
+        logger.warning("manager: could not read VPS for %s", entry, exc_info=True)
+        held, unread = False, why(exc)
+    if not unread and not held:
+        return rows + [panel.intro(t("manager.workbench.no_vps_data"))]
+    said, level, under_it = release_match_gap(entry, bound, held, read=not unread)
+    if unread:
+        return rows + unmatched((said, level, under_it), hint=unread) \
+            + under(matched=True)
+    return rows + under(panel.state(t(said), level, hint=t(under_it)), matched=True)
 
 
 def _override(effective: str, found: str | None, source: str,
@@ -382,9 +391,10 @@ def _game_entries(context: dict[str, Any], entry: dict[str, Any],
     vps_id = str(game.get("vps_id") or "")
     declared = (game.get("overrides") or {}).get("alt_vps_id", "") is None
     entries: list[tuple[Any, ...]] = [(HEADING, t("manager.workbench.vps_game"))]
-    entries += match_rows(entry, vps_id, declared, held, game_tables.how_matched(game))
-    entries.append((FULL, change_match(lambda: pick_a_match(context),
-                                       matched=bool(vps_id) or declared)))
+    entries += match_rows(entry, vps_id, declared, held)
+    entries.append((FULL, change_match(
+        lambda: pick_a_match(context), matched=bool(vps_id) or declared,
+        chip=how_matched(game_tables.how_matched(game)) if entry.get("name") else None)))
     entries.append((FULL, differing))
 
     ipdb = str(game.get("ipdb_id") or "")

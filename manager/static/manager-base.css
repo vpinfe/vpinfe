@@ -4207,6 +4207,46 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
 
 .manager-slot-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
 
+/* A match to VPS: the picture centered on its words, the note and the base under both at the
+   card's full width. The card is a container, so the gray line stacks by the card's width and
+   not the window's. */
+.manager-release {
+  container-type: inline-size; width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid var(--line-soft); border-radius: 6px; padding: 8px;
+}
+.manager-release-head { display: flex; align-items: center; gap: 12px; }
+.manager-release-head .manager-source-thumb > :first-child:not(.manager-source-thumb-glyph),
+.manager-release-head .manager-source-thumb img { width: 100%; height: 100%; }
+.manager-release-head .manager-source-thumb img { object-fit: cover; }
+.manager-release-body { flex: 1 1 auto; min-width: 0; }
+.manager-release-title-row { display: flex; align-items: flex-start; gap: 12px; }
+.manager-release-title {
+  flex: 1 1 auto; min-width: 0; color: var(--ink); line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.manager-release-title-row .manager-link-out--mark { margin-block: -4px; flex: none; }
+.manager-release-facts {
+  font-size: var(--fs-caption); line-height: 1.4; color: var(--ink-3); overflow-wrap: break-word;
+}
+.manager-release-facts > * { display: inline; }
+.manager-release-sep { white-space: pre; }
+.manager-release-note {
+  margin-top: 8px; font-size: var(--fs-caption); line-height: 1.4; color: var(--ink-2);
+  overflow-wrap: break-word; white-space: pre-line;
+}
+.manager-release-base {
+  display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid var(--line-soft); font-size: var(--fs-caption); line-height: 1.4;
+  color: var(--ink-2);
+}
+.manager-release-base-text { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.manager-release-base .manager-link-out--mark { margin-block: -4px; flex: none; }
+.manager-release-quiet { color: var(--ink-3); }
+@container (max-width: 360px) {
+  .manager-release-facts > * { display: block; }
+  .manager-release-sep { display: none !important; }
+}
+
 /* An extension's actions: one line for each, the whole line opens its dialog. */
 .manager-acts { display: flex; flex-direction: column; }
 .manager-act {

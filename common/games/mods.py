@@ -33,7 +33,8 @@ def based_on(release: dict, entry: dict) -> dict[str, Any] | None:
     A mod is linked to the release it is based on (`parentId`) or tagged `MOD`. A link to
     itself is no link, and neither is one the catalog cannot find. Where there is no link,
     `vps_file_id` is empty and `note` is VPS's own comment on a tagged mod, if it has one.
-    `game_id` and `table_id` stay empty until `hold` fills them.
+    `game_id` and `table_id` stay empty until `hold` fills them. `url` is the base game's
+    page, as documented to extensions; `release_url` is the base release's own page.
     """
     link = _link_of(release)
     linked = bool(link)
@@ -42,11 +43,12 @@ def based_on(release: dict, entry: dict) -> dict[str, Any] | None:
         return None
     parent, machine = find_vps_release_and_entry(link) if linked else ({}, {})
     said: dict[str, Any] = {"vps_file_id": "", "version": "", "authors": [], "game": "",
-                            "url": "", "note": "", "game_id": "", "table_id": ""}
+                            "url": "", "release_url": "", "note": "", "game_id": "",
+                            "table_id": ""}
     if not parent:
         said["note"] = str(release.get("comment") or "").strip() if tagged else ""
         return said
-    from common.online.vps_lens import entry_address
+    from common.online.vps_lens import entry_address, page_of, release_links
 
     machine_id = str(machine.get("id") or "")
     return {**said, "vps_file_id": link,
@@ -54,7 +56,8 @@ def based_on(release: dict, entry: dict) -> dict[str, Any] | None:
             "authors": [str(name) for name in (parent.get("authors") or [])],
             "game": (str(machine.get("name") or "")
                      if machine_id != str(entry.get("id") or "") else ""),
-            "url": entry_address(machine_id)}
+            "url": entry_address(machine_id),
+            "release_url": page_of(release_links(parent))}
 
 
 def hold(mods: Iterable[dict[str, Any] | None]) -> None:

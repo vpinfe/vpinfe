@@ -1814,9 +1814,10 @@ class ModOf(ApiModel):
     `vps_file_id` is empty where VPS does not say which release: tagged `MOD` with no
     link, or a link the catalog cannot find. `note` is then VPS's own comment, and empty
     too where VPS has none, which is a mod of something unknown. `game` names the game
-    only where it is another game than the mod's. `url` is that game's VPS page.
-    `game_id` and `table_id` are the table in this library matched to that release, empty
-    where there is none.
+    only where it is another game than the mod's. `url` is that game's VPS page and
+    `release_url` the release's own page, empty where VPS lists none. `game_id` and
+    `table_id` are the table in this library matched to that release, empty where there
+    is none.
     """
 
     vps_file_id: str = ""
@@ -1824,6 +1825,7 @@ class ModOf(ApiModel):
     authors: list[str] = []
     game: str = ""
     url: str = ""
+    release_url: str = ""
     note: str = ""
     game_id: str = ""
     table_id: str = ""

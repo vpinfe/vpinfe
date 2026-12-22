@@ -1107,6 +1107,15 @@ count of buttons built outside `panel.py` rises.
 `tests/invariants/test_links_go_through_the_constructors.py` fails on an anchor built
 anywhere but `panel.py`, and the nav rail in `page.py`.
 
+### A match to VPS is a card
+
+A table's release and a game's entry are drawn by `manager/library/release_card.py` and
+nowhere else: the picture, a title that wraps between words, the way out to VPS at the right
+edge, a gray line, and for a release VPS's note and what a mod is a mod of. The state of the
+match is a gray chip under the card, in the row that holds *Change Match*; amber is for
+*Unmatched* and *Not in VPS* only. The card's classes are `manager-release*` in
+`manager-base.css`, and the Change Match window keeps its own rows.
+
 ### Every button carries an icon
 
 - **An icon and its words.** The words may go only where the control repeats on every row
