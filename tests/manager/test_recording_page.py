@@ -139,15 +139,11 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
         entries = await self._drawn()
 
         self.assertEqual(self._under(entries, t("config.capture.length.label")),
-                         t("manager.settings.described_default",
-                           description=t("config.capture.length.description"),
-                           default=t("manager.settings.vpinfe_default")))
+                         t("manager.settings.vpinfe_default"))
         self.assertEqual(self._under(entries, t("config.capture.fps.label")),
                          t("manager.settings.community_standard"))
         self.assertEqual(self._under(entries, t("config.capture.wait.label")),
-                         t("manager.settings.described_default",
-                           description=t("config.capture.wait.description"),
-                           default=t("manager.settings.vpinfe_default")))
+                         t("manager.settings.vpinfe_default"))
 
     async def test_a_changed_setting_names_the_default_read_from_the_schema(self) -> None:
         self.served.put_config({"capture": {"length": 25, "fps": "60", "wait": 8}})
@@ -174,7 +170,7 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_line_follows_the_value_as_it_is_set(self) -> None:
         option = self._option("sound")
         save = AsyncMock(return_value=True)
-        saved, (_, draw) = settings._noted(option, False, save, "")  # type: ignore[misc]
+        saved, (_, draw) = settings._noted(option, False, save)  # type: ignore[misc]
         draw()
 
         await saved(True)
@@ -186,12 +182,18 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
                                      value=t("word.off"))))
 
     async def test_automatic_says_what_it_records_here(self) -> None:
-        h264 = self._under(await self._drawn(), t("config.capture.video_codec.label"))
-        self.report = self.plays_no_h264
-        vp9 = self._under(await self._drawn(), t("config.capture.video_codec.label"))
+        label = t("config.capture.video_codec.label")
+        for report_then, codec in ((self.report, "h264"), (self.plays_no_h264, "vp9")):
+            self.report = report_then
+            with patch.object(panel, "select") as select:
+                next(draw for one, draw in await self._drawn() if one == label)()
 
-        self.assertTrue(h264.endswith(t("manager.recording.automatic_h264")))
-        self.assertTrue(vp9.endswith(t("manager.recording.automatic_vp9")))
+            [menu] = [call.args[0] for call in select.call_args_list
+                      if "auto" in call.args[0]]
+            self.assertEqual(
+                menu["auto"],
+                t("manager.settings.automatic_is",
+                  value=t(f"config.capture.video_codec.choice.{codec}")))
 
     async def test_a_command_field_shows_what_runs_on_this_device(self) -> None:
         await self._drawn()

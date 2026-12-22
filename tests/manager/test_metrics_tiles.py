@@ -200,13 +200,13 @@ def _texts(body: ui.element) -> list[str]:
 
 class ProcessorLineTests(unittest.TestCase):
     def test_the_temperature_comes_before_the_load(self) -> None:
-        self.assertEqual("64°C, load 2.1, 1.8", metrics._cpu_said(64.2, [2.1, 1.8]))
+        self.assertEqual("64°C, 5 minute average 26%", metrics._cpu_said(64.2, 26))
 
     def test_a_platform_with_neither_says_nothing(self) -> None:
         self.assertEqual("", metrics._cpu_said(None, None))
 
     def test_the_load_alone_reads_as_it_did(self) -> None:
-        self.assertEqual("load 2.1", metrics._cpu_said(None, [2.1]))
+        self.assertEqual("5 minute average 0%", metrics._cpu_said(None, 0))
 
 
 class ProgramsTileTests(unittest.TestCase):
@@ -224,13 +224,8 @@ class ProgramsTileTests(unittest.TestCase):
         self.assertEqual(["VPinFE", "12.3%", "2.0 GB", "chrome", "0.4%", "512.0 MB"],
                          _texts(tile["rows"]))
 
-    def test_before_the_first_measurement_it_says_it_is_collecting(self) -> None:
-        tile = self._drawn(None)
-
-        self.assertEqual([t("manager.metrics.collecting")], _texts(tile["rows"]))
-
-    def test_a_measurement_that_found_nothing_is_not_called_collecting(self) -> None:
-        self.assertEqual([], _texts(self._drawn([])["rows"]))
+    def test_before_the_first_measurement_it_says_nothing(self) -> None:
+        self.assertEqual([], _texts(self._drawn(None)["rows"]))
 
     def test_the_same_programs_are_not_drawn_again(self) -> None:
         held: dict[str, Any] = {}

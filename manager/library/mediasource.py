@@ -1244,7 +1244,7 @@ def _list_file(sources: _Sources, item: dict[str, Any], commit: Callable[[], Any
     return taken
 
 
-def _keep_it(copies: bool, chosen: Callable[[bool], None]) -> None:
+def _keep_it(copies: bool, chosen: Callable[[bool], None], *, game: bool = True) -> None:
     """How a table file is kept, as radios with their descriptions: the descriptions are
     what the choice is made on. `chosen` hears each pick, the first included."""
     marks: dict[bool, Any] = {}
@@ -1260,8 +1260,10 @@ def _keep_it(copies: bool, chosen: Callable[[bool], None]) -> None:
     with ui.column().classes("w-full gap-0 manager-destination"):
         ui.label(t("manager.mediasource.keep_it")).classes("manager-pair-label")
         for option, name, help_ in (
-                (True, t("manager.mediasource.copy_in"),
-                 t("manager.mediasource.copy_in.help")),
+                (True, t("manager.mediasource.copy_in" if game
+                         else "manager.mediasource.copy_in_library"),
+                 t("manager.mediasource.copy_in.help" if game
+                   else "manager.mediasource.copy_in_library.help")),
                 (False, t("manager.mediasource.use_where"),
                  t("manager.mediasource.use_where.help"))):
             row = ui.row().classes("items-start gap-2 w-full no-wrap manager-placement")
@@ -1713,7 +1715,7 @@ class _Library(_ManyFiles):
 
     def choices(self) -> None:
         if self.tables and self.referenced is not None:
-            _keep_it(self.copies, lambda copies: setattr(self, "copies", copies))
+            _keep_it(self.copies, lambda copies: setattr(self, "copies", copies), game=False)
 
     def folder_entry(self, path: str) -> _Entry | None:
         return self.entry(self.folder_card(path), partial(self._take, path))

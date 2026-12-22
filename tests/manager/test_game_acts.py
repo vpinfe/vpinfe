@@ -76,12 +76,16 @@ class ForAGame(unittest.TestCase):
 
         self.assertTrue(next(one for one in verbs if one.label == "Launch").one)
 
-    def test_rating_is_offered_where_the_caller_can_write_one(self) -> None:
+    def test_rating_is_offered_for_several_games_where_the_caller_can_write_one(self) -> None:
         async def rate(_ids: list[str], _value: int) -> bool:
             return True
 
-        rated = game_acts.game_acts(_library(), [_game()], {}, _refresh, rate=rate)
-        unrated = game_acts.game_acts(_library(), [_game()], {}, _refresh)
+        several = [_game(), _game("medusa")]
+        rated = game_acts.game_acts(_library(), several, {}, _refresh, rate=rate)
+        unrated = game_acts.game_acts(_library(), several, {}, _refresh)
+        alone = game_acts.game_acts(_library(), [_game()], {}, _refresh, rate=rate)
+
+        self.assertNotIn("Rate…", _labels(alone))
 
         self.assertEqual("Rate…", _labels(rated)[1])
         self.assertNotIn("Rate…", _labels(unrated))

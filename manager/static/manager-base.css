@@ -838,7 +838,8 @@ body::before {
 .manager-binding-row--listening .manager-binding-field:hover {
   border-color: var(--accent); background: var(--accent-wash);
 }
-.manager-binding-row--listening .manager-binding-field .manager-tier--warn { display: none; }
+.manager-binding-empty { font-size: var(--fs-caption); color: var(--ink-3); }
+.manager-binding-row--listening .manager-binding-field .manager-binding-empty { display: none; }
 /* Fills while a press is kept down, and is full when it becomes a hold. */
 .manager-binding-ring { display: inline-flex; align-self: center; width: 16px; height: 16px; }
 .manager-binding-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -2452,6 +2453,9 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
 .manager-wizard-step--done::before { background: var(--accent); opacity: 0.55; }
 .manager-wizard-step--here::before { background: var(--accent); }
 .manager-wizard-step--here { color: var(--ink); font-weight: 600; }
+.manager-wizard-forward .q-btn__content { flex-wrap: nowrap; white-space: nowrap; }
+.manager-wizard-card .manager-dialog-footer { flex-wrap: nowrap; gap: 4px; }
+.manager-wizard-card .manager-dialog-footer .q-btn { padding-inline: 8px; }
 
 /* The welcome: centered, the title at display size. The scroll area centers it
    vertically with auto margins, which stay at the top once the content outgrows it. */
@@ -2484,7 +2488,7 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
 .manager-wizard-picks .manager-wizard-pick .manager-source-name {
   color: var(--ink); font-weight: 600; white-space: normal;
 }
-.manager-wizard-pick-text { text-align: left; }
+.manager-wizard-pick-text { text-align: left; min-width: 0; overflow-wrap: anywhere; }
 .manager-wizard-art { display: flex; flex: none; width: 64px; height: 48px; color: var(--ink-3); }
 .manager-wizard-art > svg { width: 100%; height: 100%; }
 .manager-wizard-icon { flex: none; width: 40px; font-size: var(--icon-slot); color: var(--ink-3); }
@@ -2978,7 +2982,7 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
    argument for the settings pages, so it gets a class rather than ad-hoc utilities. */
 .manager-help {
   font-size: var(--fs-caption); color: var(--ink-3); line-height: 1.4;
-  white-space: pre-line;
+  white-space: pre-line; overflow-wrap: anywhere;
 }
 /* A line with more to say than it shows ends in a mark, which opens what the line's
    hover shows. The padding is the target, taken back out of the line's height. */
@@ -3216,6 +3220,8 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   background: var(--resize-line);
 }
 .manager-dock-grip:hover::before { background: var(--accent); }
+.manager-has-dock:has(> .manager-dock .manager-dock-empty) > .manager-dock,
+.manager-has-dock:has(> .manager-dock .manager-dock-empty) > .manager-dock-grip { display: none; }
 /* The work region keeps its room whether or not anything is in it: collapsing it
    reflows browse under the cursor that just picked something. */
 /* Centered in the reserved room: text in the top corner reads as a mistake. */
@@ -3283,7 +3289,7 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
      is what keeps two fields apart, on every surface that draws facts. */
   grid-auto-rows: auto;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 16px;
   row-gap: 8px;
   width: 100%;
   /* Inset on the left only: the right edge is the content width's, which is where the
@@ -3293,6 +3299,7 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 /* A value's floor is the label column's ceiling: one that cannot shrink below its own
    width sets the value column's minimum, and the labels get whatever is left. */
 .manager-facts > :not(.manager-fact-label) { min-width: 0; }
+.manager-facts > .manager-fact-label { min-width: var(--label-min); }
 /* Dimmed, not also shrunk - which this file has said for a while and only half did. The
    value moved to body size and the label stayed a caption, so a label was a size below
    the value it names and only one step of grey from the help under it. Contrast is the
@@ -3316,6 +3323,7 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   padding-block: calc((var(--fact-row) - 1.3em) / 2);
 }
 .manager-fact-label:has(+ .manager-fact-edit .q-field--with-bottom),
+.manager-fact-label:has(+ .manager-fact-edit.nicegui-column),
 .manager-fact-label:has(+ .manager-fact-wrapped) { align-self: start; }
 /* Sized to its text: a tooltip anchors to its parent, and a full-width label puts the
    bubble beside the word rather than under it. `max-width` keeps the truncation. */
@@ -4088,7 +4096,8 @@ a.manager-tag:hover { background: var(--wash-hover); }
   position: relative; aspect-ratio: 1; width: 100%; max-width: 160px; align-self: center;
 }
 .manager-slot-art--person .manager-slot-blank {
-  border-radius: 50%; border-style: solid; background: var(--art-ground);
+  aspect-ratio: 1; height: auto; min-height: 0; flex: none;
+  border-radius: 50%; border-style: solid; background: var(--surface-sunken);
 }
 .manager-slot-art--person .manager-person-picture { position: absolute; inset: 0; }
 .manager-slot-art--person .manager-person-picture img {
@@ -4758,7 +4767,7 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
 .manager-prow-where { font-size: var(--fs-caption); white-space: nowrap; }
 .manager-prow-where--set { color: var(--accent); }
 .manager-prow-where--none { color: var(--ink-3); }
-.manager-prow-where--missing { color: var(--tier-table); }
+.manager-prow-where--missing { color: var(--ink-3); }
 .manager-screens-sentence { display: flex; flex-wrap: wrap; gap: 0 4px; align-items: baseline; }
 .manager-screens-same { font-size: var(--fs-caption); color: var(--ink-3); }
 
@@ -5104,10 +5113,10 @@ svg.manager-cell-noart {
 /* Hidden, not squeezed. A grid at 57px is not a rail - it is a grid with its toolbar
    wrapped into a column of single words. Nothing is stranded by this: the control that
    brings it back sits in the workbench header, which is always on screen. */
-/* No subject on this page, so no pane - not even the rail. A rail is a pane you can
-   bring back; there is nothing here to bring, and a strip whose only control reopens
-   an empty panel is a control charged for nothing. The user's own open/closed and
-   width are untouched, so returning to a page that has a subject restores them. */
+/* No subject on this page, or none picked yet, so no pane - not even the rail. A rail is
+   a pane you can bring back; there is nothing here to bring, and a strip whose only
+   control reopens an empty panel is a control charged for nothing. The user's own
+   width is untouched, so the panel comes back at the width it last had. */
 .manager-no-pane .q-splitter__after { display: none !important; }
 .manager-no-pane .q-splitter__separator { display: none !important; }
 .manager-no-pane .q-splitter__before {
@@ -5307,6 +5316,24 @@ svg.manager-cell-noart {
   }
   .manager-fact-aside, .manager-binding-aside { grid-column: 1; }
 }
+/* The same stacking for a panel narrowed by its splitter or a phone: the panel is a container
+   but not the named one above, which is only Settings' box. The first two rules repeat it. */
+@container (max-width: 419px) {
+  .manager-facts, .manager-facts.manager-bindings { grid-template-columns: minmax(0, 1fr); }
+  /* The two :has selectors repeat the ones that span a label over its control and its
+     aside, so this outranks them by coming later at equal weight. */
+  .manager-fact-label,
+  .manager-fact-label:has(+ :is(.manager-field-line, .manager-field-row)
+                          + .manager-fact-aside:not(.hidden)),
+  .manager-fact-label:has(+ :is(.manager-field-line, .manager-field-row)
+                          + .manager-fact-aside.hidden + .manager-fact-aside:not(.hidden)) {
+    grid-row: auto; align-self: start;
+    padding-block: 4px 0; margin-bottom: -4px;
+  }
+  .manager-fact-aside, .manager-binding-aside { grid-column: 1; }
+  /* A word and its chip or button each keep their own width instead of one being cut to "dev...". */
+  .manager-fact-edit:has(> .manager-tier, > .q-btn--rectangle) { flex-wrap: wrap; }
+}
 
 .manager-bar { height: 6px; border-radius: 3px; background: var(--bar-track); }
 .manager-bar > div { height: 100%; border-radius: 3px; background: var(--accent); }
@@ -5432,7 +5459,11 @@ svg.manager-cell-noart {
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere; min-width: 0;
 }
 
 /* A column lines its children up at the start, which sizes each to its text. Without a

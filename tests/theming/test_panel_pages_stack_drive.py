@@ -139,9 +139,10 @@ class PanelPagesStackDrive(unittest.TestCase):
             seen["arrow after nav and back"] = await browser.evaluate(PLACE)
 
             await window(WIDE)
+            await browser.wait_for(f"innerWidth === {WIDE}")
             await browser.wait_for(
-                f"innerWidth === {WIDE} && document.querySelector("
-                "'.manager-pane-box > .q-splitter__after').getBoundingClientRect().width > 0")
+                "document.querySelector('.manager-pane-box > .q-splitter__after')"
+                ".getBoundingClientRect().width > 0")
             seen["wide"] = await browser.evaluate(SHOWN)
         return seen
 

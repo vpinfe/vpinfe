@@ -1632,6 +1632,15 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             show_workbench(True)
         state["opened"] = True
         splitter.classes(add="manager-opened")
+        sync_pane()
+
+    def sync_pane() -> None:
+        """Which of the two the page shows; the panel goes entirely, rail included. A page
+        with a subject shows it once a row is picked. Devices arrives on its own device,
+        so its panel is there from the start."""
+        hidden = not has_pane() or (not state.get("opened") and state["view"] != "devices")
+        splitter.classes(add="manager-no-pane") if hidden \
+            else splitter.classes(remove="manager-no-pane")
 
     def has_pane() -> bool:
         """Whether this page has a subject for the panel to be about."""
@@ -1644,6 +1653,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         state["opened"] = False
         state["pane_pushed"] = False
         splitter.classes(remove="manager-opened")
+        sync_pane()
 
     def pick_row() -> None:
         """A row picked: the panel opens, and where it is the page that opening is a place
@@ -1672,6 +1682,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         which half shows only where they are not both."""
         was = deeplink.showing(state)
         state["stacked"] = bool(narrow)
+        if not narrow and not state.get("opened") and deeplink.picked(state):
+            open_pane()
         if deeplink.showing(state) != was and state["addressed"]:
             deeplink.sync(state)
 
@@ -1981,11 +1993,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         # names it for whichever page you have arrived at. Its width and whether it is
         # open are how the workspace is arranged, and rearranging it on every move
         # between sections is the shell taking a decision back.
-        #
-        # On a page with no subject it goes entirely, rail included. Nothing there can
-        # fill it, so the strip would be a control that reopens an empty panel.
-        splitter.classes(remove="manager-no-pane") if has_pane() \
-            else splitter.classes(add="manager-no-pane")
+        sync_pane()
         light_nav()
         uploads.drops_on(state["view"], content.client)
         if state["view"] == "jobs":

@@ -96,11 +96,6 @@ class CapabilityStateTests(unittest.TestCase):
         self.assertEqual(devices.capability_state(device, "capture", LOCAL, set()),
                          devices.ABSENT)
 
-    def test_every_state_has_a_chip(self) -> None:
-        """A state with no entry renders as a KeyError on somebody's screen."""
-        for state in (devices.PRESENT, devices.ABSENT, devices.UNKNOWN):
-            self.assertIn(state, devices._CHIP)
-
 
 class SectionsItServesTests(unittest.TestCase):
     """Logs are on a device's panel unless it is known not to serve them."""

@@ -486,8 +486,7 @@ class TheRealStepsTests(_Fresh):
                          [one.key for one in setup.STEPS])
         self.assertEqual(step["step"], setup.HOW)
         self.assertNotIn("confirm", step, "Visual Pinball's pages follow it")
-        self.assertEqual(["How you play", "Appearance", "Screens", "Controls", "Visual Pinball",
-                          "Tables"],
+        self.assertEqual(["Play", "Look", "Screens", "Controls", "Pinball", "Tables"],
                          [segment["label"] for segment in step["steps"]])
 
     def test_every_step_names_itself_for_the_row(self) -> None:

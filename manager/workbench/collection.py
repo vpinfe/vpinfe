@@ -383,7 +383,7 @@ async def _membership_changed(context: dict[str, Any], name: str) -> None:
 
 def _games_label(context: dict[str, Any]) -> str:
     got = (context.get("membership") or {}).get("playable")
-    return t("manager.workbench.games") if got is None \
+    return t("manager.workbench.games") if not got \
         else t("manager.workbench.games_counted", count=got)
 
 
@@ -992,7 +992,8 @@ def _list_heading(context: dict[str, Any], row: dict[str, Any]) -> None:
         ui.label(t("manager.workbench.games") if found.lens.get("error")
                  else _games_heading(playable,
                                      sum(1 for one in found.kept if _is_hidden(one)),
-                                     len(found.excluded))) \
+                                     len(found.excluded),
+                                     sum(1 for one in found.kept if _is_missing(one)))) \
             .classes("manager-card-title whitespace-nowrap")
         if found.live and int(row.get("count") or 0):
             with ui.element("span").classes("whitespace-nowrap"):
@@ -1106,20 +1107,22 @@ async def _reorder(context: dict[str, Any], members: list[dict], moved: Any) -> 
     await _written(context)
 
 
-def _games_heading(playable: int, hidden: int, taken: int) -> str:
-    if hidden and taken:
-        return t("manager.workbench.count_both", count=playable,
-                 hidden=hidden, taken=taken)
-    if hidden:
-        return t("manager.workbench.count_hidden", count=playable, hidden=hidden)
-    if taken:
-        return t("manager.workbench.count_removed", count=playable, taken=taken)
-    return t("manager.workbench.count_games", count=playable)
+def _games_heading(playable: int, hidden: int, taken: int, missing: int = 0) -> str:
+    parts = [t("manager.workbench.count_games", count=playable)]
+    for count, key in ((hidden, "count_hidden"), (taken, "count_removed"),
+                       (missing, "count_missing")):
+        if count:
+            parts.append(t(f"manager.workbench.{key}", count=count))
+    return t("manager.workbench.list_join").join(parts)
 
 
 def _is_hidden(member: dict[str, Any]) -> bool:
     return ((member.get("tables") or [{}])[0].get("origin") == "hidden"
             and member.get("origin") != "excluded")
+
+
+def _is_missing(member: dict[str, Any]) -> bool:
+    return member.get("origin") == "missing"
 
 
 def _locked_to(member: dict[str, Any]) -> str:
@@ -1152,14 +1155,16 @@ def _member_line(context: dict[str, Any], member: dict[str, Any], *,
         with thumbnails.beside(member.get(thumbnails.FIELD), icons.GAMES, look=look), \
                 ui.column().classes("gap-0 grow min-w-0"):
             with ui.row().classes("items-center gap-2 w-full no-wrap"):
-                ui.label(member.get("name") or member.get("game") or "") \
+                name = ui.label(member.get("name") or t("manager.workbench.game_gone")) \
                     .classes("manager-member-name manager-cell-identifier grow min-w-0 "
                              "truncate")
+                if origin == "missing":
+                    name.classes(add="text-warning").tooltip(game_tables.GONE_WORDS[1])
                 if smart and origin == "named":
                     ui.label(t("manager.workbench.held_manually_added")) \
                         .classes("manager-member-chip manager-tier manager-tier--off") \
                         .tooltip(t("manager.workbench.added_by_hand"))
-                if gone and origin != "excluded":
+                if gone and origin not in ("excluded", "missing"):
                     word, why = game_tables.GONE_WORDS
                     ui.label(word).tooltip(why) \
                         .classes("manager-member-chip manager-chip-warn")

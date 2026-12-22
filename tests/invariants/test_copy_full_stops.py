@@ -25,7 +25,7 @@ HELP_LEAVES = ("help", "description", "summary")
 BASELINE = ROOT / "tests" / "help_length_baseline.txt"
 # The list only shrinks: a line leaves it when it is cut, and a line is added to it only
 # by a maintainer, who raises this number in the same commit.
-BASELINE_CEILING = 225
+BASELINE_CEILING = 221
 
 # One sentence ending and the next beginning. A number before the stop is a step's
 # number ("1. Download it"), which starts a line and ends no sentence.

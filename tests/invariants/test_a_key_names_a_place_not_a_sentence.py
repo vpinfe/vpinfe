@@ -20,7 +20,6 @@ EXEMPT_PREFIXES = NAMED_BY_DATA + NAMED_BY_AN_OUTSIDE_CONTRACT
 # The id is what the VPX app declares for the value, or what a stored tip is filed under.
 EXEMPT_KEYS = frozenset({
     "app.vpx.from_the_screen.help",
-    "app.vpx.match_the_display",
     "manager.vpx_displays.in_the_playfield_window",
 })
 

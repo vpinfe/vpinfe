@@ -36,12 +36,6 @@ async def _device_software(context: dict[str, Any]) -> None:
         _rows(ui, await devices_page.software_rows(context))
 
 
-async def _device_capabilities(context: dict[str, Any]) -> None:
-    """What it can be asked for, as that install declares it."""
-    with ui.column().classes("gap-0 manager-form"):
-        _rows(ui, devices_page.capability_rows(context))
-
-
 async def _device_logs(context: dict[str, Any]) -> None:
     """What it has been writing down."""
     with ui.column().classes("gap-0 manager-form"):

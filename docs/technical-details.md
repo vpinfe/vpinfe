@@ -76,7 +76,7 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `timeout` | int | `15` | Seconds to wait for a command before giving up |
+| `timeout` | int | `15` | Give Each Command |
 | `on_vpinfe_start` | text |  | One command per line, run as VPinFE starts and before its services do. Arguments split the way a shell splits them; for a pipe, point at a script. |
 | `on_vpinfe_exit` | text |  | Run last. These run even if VPinFE is stopping because something went wrong. |
 
@@ -112,11 +112,11 @@ Runtime state written by VPinFE, not shown as a setting.
 | `thumbnail_shape` | choice (auto, square, wide) | `auto` | Automatic draws wheels square and the rest wide |
 | `thumbnail_height` | choice (small, medium, large) | `small` | Taller grid rows show bigger images and fit fewer on a screen |
 | `thumbnail_frame` | bool | `true` | A dark tile behind each image keeps light images readable in the light theme |
-| `thumb_cache_max_mb` | int | `500` | Disk space the Manager may use for the small images in its lists |
+| `thumb_cache_max_mb` | int | `500` | Thumbnail Cache Limit |
 | `dates` | choice (language, iso, mm/dd/yyyy, dd/mm/yyyy, dd.mm.yyyy, yyyy/mm/dd) | `language` | Date Format |
 | `times` | choice (24h, 12h) | `24h` | Time Format |
 | `relative_dates` | bool | `true` | Anything from the last month says how long ago it was, whatever the format |
-| `units` | choice (region, cm, in) | `region` | How the Manager writes a length. By default this device's country decides. |
+| `units` | choice (region, cm, in) | `region` | Units |
 | `open_links` | choice (new, reuse) | `new` | Where a link to another site opens. Your browser picks tab or window. |
 | `hidden_overview` | list |  | Overview rows that stay quiet. A row left on reports whatever it finds. |
 | `discovery_shelf_order` | list |  | Top to bottom order of Discovery's Home shelves. Set on the Discovery page. |
@@ -140,7 +140,7 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `recorder` | choice (screen, vpx) | `screen` | Visual Pinball draws the table itself: faster, all at once, as it plays here |
+| `recorder` | choice (screen, vpx) | `screen` | Record With |
 | `playfield` | choice (both, image, video, none) | `both` | Playfield |
 | `backglass` | choice (both, image, video, none) | `both` | Backglass |
 | `scoreview` | choice (both, image, video, none) | `both` | Score View |
@@ -149,11 +149,11 @@ Runtime state written by VPinFE, not shown as a setting.
 | `sound` | bool | `false` | Record the table's sound as a file of its own |
 | `sound_source` | string |  | A sound source by name |
 | `scoreview_saves_as` | choice (scoreview, full_dmd, real_dmd) | `scoreview` | What a Score View recording is saved as |
-| `length` | int | `30` | Seconds of each screen to record |
-| `wait` | int | `30` | Seconds after the table has started before recording begins |
+| `length` | int | `30` | Length |
+| `wait` | int | `30` | Wait |
 | `fps` | choice (30, 60) | `30` | Frame Rate |
 | `size` | choice (1920, screen) | `screen` | Size |
-| `video_codec` | choice (auto, h264, vp9) | `auto` | Automatic records a format this device's frontend can play |
+| `video_codec` | choice (auto, h264, vp9) | `auto` | Video Format |
 | `playfield_orientation` | choice (bottom_right, bottom_left, upright) | `bottom_right` | Which way round the playfield is stored |
 | `record_command` | string |  | Record Command |
 | `encode_command` | string |  | Turns each recording into the stored file |
@@ -180,7 +180,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `cab_mode` | bool | `false` | Presents VPinFE for playing standing at a cabinet: larger text and targets, and no controls that need a mouse. It does not rotate anything. |
-| `playfield_media_rotation` | choice (auto, 0, 90, 180, 270) | `auto` | How far to turn playfield media so it fills the screen |
+| `playfield_media_rotation` | choice (auto, 0, 90, 180, 270) | `auto` | Playfield Media Rotation |
 | `playfield_media_priority` | choice (video, image) | `video` | Playfield Media Priority |
 | `backglass_media_priority` | choice (video, image) | `video` | Backglass Media Priority |
 | `scoreview_media_priority` | choice (video, image) | `video` | Score View Media Priority |
@@ -243,12 +243,12 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `playfield_variant` | choice (table, fss, desktop) | `table` | Which playfield this device plays: Standard, Full Single Screen or Desktop |
-| `playfield_resolution` | choice (4k, 1k) | `4k` | The size of playfield images VPinFE downloads |
-| `playfield_video_resolution` | choice (4k, 1k) | `1k` | The size of playfield videos VPinFE downloads |
+| `playfield_variant` | choice (table, fss, desktop) | `table` | Playfield Media |
+| `playfield_resolution` | choice (4k, 1k) | `4k` | Playfield Resolution |
+| `playfield_video_resolution` | choice (4k, 1k) | `1k` | Playfield Video Resolution |
 | `preferred_picture` | choice (auto, png, webp, jpg) | `auto` | The format Convert starts with for images. Automatic follows its advice. |
 | `preferred_sound` | choice (auto, mp3, ogg) | `auto` | The format Convert starts with for sounds. Automatic follows its advice. |
-| `preferred_quality` | choice (standard, high) | `standard` | High is sharper, in larger files |
+| `preferred_quality` | choice (standard, high) | `standard` | Quality |
 | `keep_originals` | choice (auto, keep, discard) | `auto` | Whether Convert copies each original to Backups first. Automatic keeps them. |
 | `manufacturer_logos_dir` | string |  | Put one image per manufacturer here, named for the manufacturer |
 | `wheelset` | string |  | Shows an alternate wheel style, from a folder under medias/wheels/ in each game. A game without it keeps its own wheel. A theme can override this. |
@@ -271,7 +271,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `http_port` | int | `8001` | Where the Manager, the Remote, the API and the frontend's windows connect |
 | `http_bind` | choice (0.0.0.0, 127.0.0.1) | `0.0.0.0` | Which devices can open VPinFE. This Device Only shuts out the Remote too. |
 | `ws_port` | int | `8002` | Port the frontend windows and the theme use to talk to VPinFE. Reachable from this device only. |
-| `library_url` | string |  | Which device this one reads its library from. Empty means it holds its own. Devices on your network are offered; type an address for one that is not. |
+| `library_url` | string |  | Which device this one reads its library from |
 | `verify_shared_library` | bool | `false` | On startup, check that the library this device reads is the one on disk here, by comparing file hashes. Reports what does not match, and changes nothing. |
 
 ### `dof`

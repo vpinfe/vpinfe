@@ -97,6 +97,7 @@ _lock = threading.Lock()
 _last: dict[str, Any] | None = None
 _last_paths: list[str] = []
 _listed_processes = False
+_cpu_started = False
 
 
 def measurable() -> tuple[bool, str]:
@@ -136,7 +137,10 @@ def read(paths: Iterable[str] = ()) -> dict[str, Any]:
     if not ok:
         return sample
 
-    sample["cpu_percent"] = psutil.cpu_percent(interval=None)
+    global _cpu_started
+    reading = psutil.cpu_percent(interval=None)
+    sample["cpu_percent"] = reading if _cpu_started else None
+    _cpu_started = True
     memory = psutil.virtual_memory()
     sample["memory_total"] = memory.total
     sample["memory_used"] = memory.total - memory.available
@@ -144,7 +148,7 @@ def read(paths: Iterable[str] = ()) -> dict[str, Any]:
     # Not on Windows, and not an error there - it is a number that platform does not
     # have rather than one we failed to read.
     try:
-        sample["load"] = [round(one, 2) for one in os.getloadavg()]
+        sample["load"] = min(100, round(os.getloadavg()[1] / (psutil.cpu_count() or 1) * 100))
     except (OSError, AttributeError):
         sample["load"] = None
     sample["cpu_temperature"] = cpu_temperature()
@@ -334,9 +338,9 @@ def marks(seconds: float = 0.0) -> list[dict[str, Any]]:
 
 
 def reset_for_tests() -> None:
-    global _last, _last_paths, _listed_processes, _registered
+    global _cpu_started, _last, _last_paths, _listed_processes, _registered
     _ring.points.clear()
     with _launch_lock:
         _launches.clear()
-    _last, _last_paths, _listed_processes = None, [], False
+    _last, _last_paths, _listed_processes, _cpu_started = None, [], False, False
     _registered = False

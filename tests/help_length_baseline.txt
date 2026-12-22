@@ -23,7 +23,6 @@ config.automatic.show_updates.description	752d0f4679bc
 config.automatic.update_downloaded_media.description	de951487f0aa
 config.automatic.update_game_details.description	20820e6c7338
 config.backups.folder.description	c7e61265bc36
-config.capture.recorder.description	b1ac61a06025
 config.chromium.defaults.description	d6358bdd9874
 config.chromium.options.description	61e8db296123
 config.commands.on_vpinfe_exit.description	6cb495c792eb
@@ -44,16 +43,13 @@ config.manager.hidden_discovery_shelves.description	ab89273c1e8e
 config.manager.hidden_overview.description	41005a375194
 config.manager.open_links.description	ded7bec2c45e
 config.manager.relative_dates.description	2994bb36b0bc
-config.manager.thumb_cache_max_mb.description	cece9076397a
 config.manager.thumbnail.description	f5ecde1fda14
 config.manager.thumbnail_frame.description	d17e0719fcba
-config.manager.units.description	b5733547648f
 config.media.keep_originals.description	d006010c9b0e
 config.media.preferred_picture.description	af188899e0b0
 config.media.preferred_sound.description	22f0fa893c04
 config.media.wheelset.description	53eb15dc7524
 config.network.http_bind.description	756d4d406413
-config.network.library_url.description	3987cf5876d5
 config.network.verify_shared_library.description	18663b53adb7
 config.network.ws_port.description	4fa01f5b2b0a
 config.presentation.cab_mode.description	a577a912f5cc

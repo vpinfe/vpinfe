@@ -133,6 +133,7 @@ async def _ask_how(session: Session) -> dict[str, Any]:
     }
     if found is None and not session.again and HOW not in install_setup.answered():
         step["gate"] = lambda values: bool(values.get(PRESET))
+        step["gate_hint"] = t("manager.setup.how_gate_hint")
     if session.window and (address := await offload.io(_address)):
         step["notes"] = [t("manager.setup.address_note", address=address,
                            action=t("signin.page.get_code"))]

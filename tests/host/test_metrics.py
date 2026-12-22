@@ -17,6 +17,7 @@ class OneSampleTests(unittest.TestCase):
     def setUp(self) -> None:
         metrics.reset_for_tests()
         self.addCleanup(metrics.reset_for_tests)
+        metrics._cpu_started = True
         self.clock = [1000.0]
         patch = mock.patch.object(metrics.time, "time", side_effect=lambda: self.clock[0])
         patch.start()

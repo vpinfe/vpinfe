@@ -199,7 +199,7 @@ def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
         await recorder.ask(library, [(game_id, "") for game_id in ids], title, state, placed)
 
     offered = [panel.Verb(t("manager.games.launch"), launch, one=True, group=PLAY)]
-    if rate is not None:
+    if rate is not None and len(games) > 1:
         offered.append(panel.Verb(t("manager.games.rate"), partial(_rate, games, rate),
                                   group=DETAILS))
     if not all(marked):

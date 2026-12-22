@@ -41,9 +41,11 @@ ROW = ("[...document.querySelectorAll('.manager-binding-row')].find(row =>"
        " row.querySelector('.manager-binding-label').textContent.trim() === %s)")
 LABELS = ("[...document.querySelectorAll('.manager-binding-row .manager-binding-label')]"
           ".map(el => el.textContent.trim())")
-CHIPS = (f"(row => [...row.querySelectorAll('.manager-binding-field .manager-member-chip')]"
+CHIPS = (f"(row => [...row.querySelectorAll('.manager-binding-field .manager-member-chip,"
+         f" .manager-binding-field .manager-binding-empty')]"
          f".map({SAYS}))({ROW})")
-CHIP_AT = ("(() => { const chips = [...document.querySelectorAll('.manager-member-chip')];"
+CHIP_AT = ("(() => { const chips = [...document.querySelectorAll("
+           "'.manager-member-chip, .manager-binding-empty')];"
            f" return chips.findIndex(chip => chip.closest('.manager-binding-row') === ({ROW})"
            f" && ({SAYS})(chip) === %s); }})()")
 MARK_AT = ("(() => { const marks = [...document.querySelectorAll(%s)];"
@@ -134,7 +136,7 @@ class InputTableDrive(unittest.TestCase):
 
             async def chip(label: str, words: str) -> None:
                 nth = await browser.evaluate(CHIP_AT % (json.dumps(label), json.dumps(words)))
-                await browser.click(".manager-member-chip", nth=nth)
+                await browser.click(".manager-member-chip, .manager-binding-empty", nth=nth)
 
             async def mark(selector: str, label: str) -> None:
                 nth = await browser.evaluate(MARK_AT % (json.dumps(selector),

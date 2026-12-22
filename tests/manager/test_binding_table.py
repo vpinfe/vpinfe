@@ -186,7 +186,7 @@ class DrawnTests(unittest.TestCase):
         [empty] = [one for one in _field_of(_wrappers(body)["Take Picture"])
                    if isinstance(one, ui.label)]
         self.assertEqual(empty.text, t("manager.binding_table.nothing_mapped"))
-        self.assertIn("manager-tier--warn", empty.classes)
+        self.assertIn("manager-binding-empty", empty.classes)
 
     def test_a_row_with_something_mapped_does_not(self) -> None:
         _, body = _drawn()

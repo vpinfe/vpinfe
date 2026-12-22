@@ -126,6 +126,12 @@ def complete(values: dict[str, Any], *, importer: bool = True) -> bool:
     return importer
 
 
+def _gate_hint(values: dict[str, Any]) -> str:
+    """Why Next is off, said only where the person has not already been told beside the box."""
+    folder = FOLDER if _where(values) == IN_A_FOLDER else NEW_FOLDER
+    return "" if str(values.get(folder) or "").strip() else t("manager.setup.tables.gate_hint")
+
+
 def ends_here(values: dict[str, Any]) -> bool:
     """Whether the answer as it stands needs nothing more than Finish: a folder of game
     folders, or a folder to start from."""
@@ -256,6 +262,7 @@ async def ask(found: Tables, *, again: bool) -> dict[str, Any]:
                         NONE_YET: _new_detail(client)},
         }],
         "gate": lambda values: complete(values, importer=found.action is not None),
+        "gate_hint": _gate_hint,
         "ends": ends_here,
     }
 

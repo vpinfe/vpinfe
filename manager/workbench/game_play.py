@@ -234,8 +234,7 @@ def _play_rows(record: dict[str, Any]) -> list[tuple[Any, Any]]:
     """What has been done with this."""
     return [
         (t("word.last_played"), play_facts.played_when(record.get("last_played"))),
-        (t("manager.workbench.times_played"),
-                str(int(record.get("play_count") or 0) or t("word.never"))),
+        (t("manager.workbench.times_played"), str(int(record.get("play_count") or 0))),
         (t("manager.workbench.play_time"),
                 play_facts.played_for(int(record.get("play_time_seconds") or 0))),
     ]

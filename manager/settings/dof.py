@@ -147,7 +147,7 @@ def event_row(library: Any, state: dict[str, Any]) -> tuple[Any, Any]:
     field = panel.field(_typed["event"], keep, refuses=True)
 
     def draw() -> None:
-        with ui.column().classes("gap-1 min-w-0"):
+        with ui.column().classes("manager-fact-edit gap-1 min-w-0"):
             with ui.row().classes("items-start gap-2 no-wrap min-w-0"):
                 field()
                 test()

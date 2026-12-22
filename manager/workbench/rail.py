@@ -38,7 +38,6 @@ from manager.workbench.core import (
     dock_width,
 )
 from manager.workbench.device import (
-    _device_capabilities,
     _device_details,
     _device_logs,
     _device_software,
@@ -276,9 +275,6 @@ SECTIONS: tuple[Section, ...] = (
     Section("device_software", lambda _: t("word.software"), _device_software,
             subjects=frozenset({"device"}),
             shown=lambda context: not devices_page.is_phone(context), titled=True),
-    Section("device_capabilities", lambda _: t("manager.workbench.capabilities"),
-            _device_capabilities,
-            subjects=frozenset({"device"}), titled=True),
     Section("device_logs", lambda _: t("manager.workbench.logs"), _device_logs,
             subjects=frozenset({"device"}),
             shown=lambda context: devices_page.serves(context, "logs"), titled=True),

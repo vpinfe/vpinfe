@@ -873,7 +873,8 @@ async def _draw_collection(container: ui.column, title: ui.column, library: Libr
                     if smart:
                         ui.icon(verbs.SMART).classes("manager-heading-mark")
                     ui.label(t("manager.workbench.smart_games", count=size) if smart
-                             else t("manager.workbench.hand_picked", count=size)) \
+                             else t("manager.workbench.hand_picked", count=size) if size
+                             else t("manager.collections.hand_picked")) \
                         .classes("text-xs manager-workbench-label leading-none truncate")
 
         @on_page

@@ -354,7 +354,7 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
             with ui.column().classes("gap-0 min-w-0"):
                 ui.label(_kind_words(release["listing"])[0]).classes("text-xs manager-label")
                 with ui.row().classes("items-center gap-2 no-wrap min-w-0"):
-                    ui.label(release["game"]).classes("manager-shelf-name truncate")
+                    ui.label(release["game"]).classes("manager-shelf-name")
                     if release["held"]:
                         ui.label(t("manager.discovery.have")).classes(
                             "manager-tier manager-tier--on")
