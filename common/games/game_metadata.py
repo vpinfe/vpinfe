@@ -933,7 +933,7 @@ def contract_1_tutorial(config: Any) -> str:
     from common.games.info_file import (
         GUIDE_TUTORIAL,
         GUIDES_KEY,
-        PINBALL_PRIMER_PREFIX,
+        is_pinball_primer_url,
     )
 
     held = normalize_meta(config).get(GUIDES_KEY)
@@ -942,12 +942,13 @@ def contract_1_tutorial(config: Any) -> str:
                 or one.get("hidden"):
             continue
         said = str(one.get("url") or "").strip()
-        if said.startswith(PINBALL_PRIMER_PREFIX):
+        if is_pinball_primer_url(said):
             return said
     return ""
 
 
 GUIDE_SOURCES = {
+    "pinballprimer.org": "Pinball Primer",
     "pinballprimer.github.io": "Pinball Primer",
     "tiltforums.com": "Tilt Forums",
 }

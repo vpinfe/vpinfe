@@ -88,7 +88,7 @@ _SHARED_ACCOUNTS = frozenset({"public", "default", "default user", "all users", 
 
 # Hosts VPinFE itself contacts, so a failing download still reads. A subdomain of one is one.
 KEPT_HOSTS = frozenset({
-    "github.com", "githubusercontent.com", "pinballprimer.github.io",
+    "github.com", "githubusercontent.com", "pinballprimer.github.io", "pinballprimer.org",
     "virtualpinballspreadsheet.github.io", "ffmpeg.martin-riedl.de",
     "martin-riedl.de", "gyan.dev", "ipdb.org", "vpdb.io", "vpforums.org", "vpuniverse.com",
     "vpinplay.com", "vpinball.com", "pinballnirvana.com", "pinballfx.com", "zenstudios.com",

@@ -44,11 +44,27 @@ def _get(port: int, path: str, headers: dict | None = None) -> tuple[int, bytes]
 
 class PinballPrimerTests(unittest.TestCase):
     def test_allows_only_pinball_primer_urls(self) -> None:
-        allowed = theme_routes._is_allowed_pinball_primer_url
+        allowed = theme_routes.is_pinball_primer_url
 
         self.assertTrue(allowed("https://pinballprimer.github.io/paddock_GR0W9.html"))
+        self.assertTrue(allowed("https://pinballprimer.org/paddock_GR0W9.html"))
         self.assertFalse(allowed("http://pinballprimer.github.io/paddock_GR0W9.html"))
+        self.assertFalse(allowed("http://pinballprimer.org/paddock_GR0W9.html"))
         self.assertFalse(allowed("https://example.com/tutorial.html"))
+        self.assertFalse(allowed("https://pinballprimer.org.example.com/x.html"))
+        self.assertFalse(allowed("https://pinballprimer.org@example.com/x.html"))
+        self.assertFalse(allowed("https://example.com/https://pinballprimer.org/x.html"))
+
+    def test_an_old_address_is_fetched_from_the_new_site_and_based_there(self) -> None:
+        with mock.patch.object(theme_routes, "get_text", return_value="<head></head>") as fetched:
+            page = theme_routes._pinball_primer_page(
+                "https://pinballprimer.github.io/paddock_GR0W9.html?a=1#top")
+
+        fetched.assert_called_once()
+        self.assertEqual("https://pinballprimer.org/paddock_GR0W9.html?a=1#top",
+                         fetched.call_args.args[0])
+        self.assertIn('<base href="https://pinballprimer.org/paddock_GR0W9.html?a=1#top">',
+                      bytes(page.body).decode())
 
     def test_the_error_page_shows_markup_in_the_message_and_url_as_text(self) -> None:
         page = theme_routes._pinball_primer_error_html(

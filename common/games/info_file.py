@@ -130,7 +130,20 @@ class InvalidMetaConfigError(ValueError):
         super().__init__(reason)
 
 
-PINBALL_PRIMER_PREFIX = "https://pinballprimer.github.io/"
+# Both are Pinball Primer: the catalog names the old address, which redirects to the new.
+PINBALL_PRIMER_HOSTS = ("pinballprimer.org", "pinballprimer.github.io")
+
+
+def is_pinball_primer_url(url: object) -> bool:
+    """Whether `url` is a secure address on either of Pinball Primer's sites."""
+    parts = urlparse(url.strip()) if isinstance(url, str) else None
+    return bool(parts and parts.scheme == "https" and parts.netloc in PINBALL_PRIMER_HOSTS)
+
+
+def pinball_primer_address(url: str) -> str:
+    """`url` on the current site, so a page and what it links to come from the host that
+    serves them and not through the old one's redirect."""
+    return urlparse(url.strip())._replace(netloc=PINBALL_PRIMER_HOSTS[0]).geturl()
 
 
 # What kind of thing a guide is. The catalog carries tutorials only; a person may add
@@ -267,8 +280,6 @@ def migration_backup_reason(stored: dict[str, Any]) -> str:
 
 class MetaConfig:
     """One game's `.info`, upgraded to the current schema as it is read."""
-
-    PINBALL_PRIMER_PREFIX = "https://pinballprimer.github.io/"
 
     def __init__(self, configfilepath: str) -> None:
         self.config_file_path = configfilepath

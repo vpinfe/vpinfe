@@ -12,13 +12,13 @@ import logging
 import os
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import requests
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.staticfiles import StaticFiles
 
+from common.games.info_file import is_pinball_primer_url, pinball_primer_address
 from common.media import sized_media
 from common.media.media_specs import canonical_kind
 from common.security.http_client import get_text
@@ -29,8 +29,6 @@ logger = logging.getLogger("vpinfe.frontend.theme_routes")
 
 # The catalog namespaces a core page is sent.
 CORE_WORDS = ("frontend", "word", "input")
-
-PINBALL_PRIMER_PREFIX = "https://pinballprimer.github.io/"
 
 
 class _Static(StaticFiles):
@@ -278,16 +276,6 @@ def _inject_base_tag(html_text: object, base_href: str) -> str:
     return f"<head>{base_tag}</head>{html_text}"
 
 
-def _is_allowed_pinball_primer_url(url: object) -> bool:
-    if not isinstance(url, str):
-        return False
-    normalized = url.strip()
-    if not normalized.startswith(PINBALL_PRIMER_PREFIX):
-        return False
-    parsed = urlsplit(normalized)
-    return parsed.scheme == "https" and parsed.netloc == "pinballprimer.github.io"
-
-
 def _pinball_primer_error_html(message: str, requested_url: str = "") -> str:
     safe_message = html.escape(message)
     safe_url = html.escape(requested_url)
@@ -343,16 +331,17 @@ def _pinball_primer_error_html(message: str, requested_url: str = "") -> str:
 def _pinball_primer_page(requested_url: str) -> Response:
     """A Pinball Primer tutorial page, fetched here with a base tag so its own links and
     assets resolve against the site it came from."""
-    if not _is_allowed_pinball_primer_url(requested_url):
+    if not is_pinball_primer_url(requested_url):
         return HTMLResponse(_pinball_primer_error_html(
-            "Only https://pinballprimer.github.io/ URLs are allowed.", requested_url),
+            "Only Pinball Primer addresses are allowed.", requested_url),
             status_code=403)
+    address = pinball_primer_address(requested_url)
     try:
-        page = get_text(requested_url, headers={"User-Agent": "VPinFE PinballPrimer Proxy"})
+        page = get_text(address, headers={"User-Agent": "VPinFE PinballPrimer Proxy"})
     except requests.RequestException as exc:
         logger.warning("Pinball Primer proxy fetch failed for %s: %s", requested_url, exc)
         return HTMLResponse(_pinball_primer_error_html(
             "The Pinball Primer page could not be downloaded right now.", requested_url),
             status_code=502)
-    return HTMLResponse(_inject_base_tag(page, requested_url))
+    return HTMLResponse(_inject_base_tag(page, address))
 
