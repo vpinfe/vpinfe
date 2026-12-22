@@ -117,7 +117,7 @@ VPinFE was created by **@superhac**, who owns the project.  **@MizterB** is a ma
 - Huge thanks to **@Gonzonia** for all his work on the Mac app bundle. This simply wouldn't have happened without his knowledge and contributions.
 - A big high five to @evilwraith for making the ARM build!
 - A big thank you to all the hard work and dedication the [VPS Team](https://virtualpinballspreadsheet.github.io/): (**@Dux, @Fraesh and @Studlygoorite**) has put into creating this great table finding resource! And they made it "open" so others can leverage it as they want.
-- A big thank you to [Pinball Primer](https://pinballprimer.github.io/) for creating and sharing such a great rules and tutorial resource for the pinball community.
+- A big thank you to [Pinball Primer](https://pinballprimer.org/) for creating and sharing such a great rules and tutorial resource for the pinball community.
 
 ## License
 

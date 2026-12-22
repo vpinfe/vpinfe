@@ -6,8 +6,11 @@ import unittest
 
 from common.games.game_metadata import contract_1_tutorial, vps_details_differ
 from common.games.info_codec import encode
-from common.games.info_file import GUIDES_KEY, PINBALL_PRIMER_PREFIX, guides_from_vps, record_of
+from common.games.info_file import GUIDES_KEY, guides_from_vps, record_of
 from common.games.info_migration import migrate
+
+OLD_PRIMER = "https://pinballprimer.github.io/"
+NEW_PRIMER = "https://pinballprimer.org/"
 
 
 def _entry(*tutorials: dict) -> dict:
@@ -61,8 +64,14 @@ class WhatAThemeReads(unittest.TestCase):
     def test_the_primer_guide_is_the_contract_1_value(self) -> None:
         config = {GUIDES_KEY: [
             {"kind": "tutorial", "url": "https://www.youtube.com/watch?v=a"},
-            {"kind": "tutorial", "url": PINBALL_PRIMER_PREFIX + "x.html"}]}
-        self.assertEqual(PINBALL_PRIMER_PREFIX + "x.html", contract_1_tutorial(config))
+            {"kind": "tutorial", "url": OLD_PRIMER + "x.html"}]}
+        self.assertEqual(OLD_PRIMER + "x.html", contract_1_tutorial(config))
+
+    def test_a_guide_on_either_primer_site_is_the_contract_1_value(self) -> None:
+        for address in (OLD_PRIMER, NEW_PRIMER):
+            with self.subTest(address=address):
+                config = {GUIDES_KEY: [{"kind": "tutorial", "url": address + "x.html"}]}
+                self.assertEqual(address + "x.html", contract_1_tutorial(config))
 
     def test_a_guide_the_proxy_would_refuse_is_not_offered(self) -> None:
         config = {GUIDES_KEY: [
@@ -202,7 +211,7 @@ class WhatEachSurfaceIsSent(unittest.TestCase):
                           for one in guides_on_wire(config, hidden=True)])
 
     def test_a_hidden_primer_guide_is_not_the_contract_1_value(self) -> None:
-        config = {GUIDES_KEY: [_vps(PINBALL_PRIMER_PREFIX + "x.html", hidden=True)]}
+        config = {GUIDES_KEY: [_vps(OLD_PRIMER + "x.html", hidden=True)]}
         self.assertEqual("", contract_1_tutorial(config))
 
 
@@ -283,10 +292,11 @@ class OnTheWire(unittest.TestCase):
         from common.games.game_metadata import guides_on_wire
 
         config = {GUIDES_KEY: [
-            {"kind": "tutorial", "url": PINBALL_PRIMER_PREFIX + "x.html"},
+            {"kind": "tutorial", "url": OLD_PRIMER + "x.html"},
+            {"kind": "tutorial", "url": NEW_PRIMER + "x.html"},
             {"kind": "tutorial", "url": "", "youtube_id": "abc"},
             {"kind": "tutorial", "url": "https://example.org/rules"}]}
-        self.assertEqual(["Pinball Primer", "YouTube", "example.org"],
+        self.assertEqual(["Pinball Primer", "Pinball Primer", "YouTube", "example.org"],
                          [one["source"] for one in guides_on_wire(config)])
 
     def test_no_guides_is_an_empty_list(self) -> None:

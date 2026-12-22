@@ -357,8 +357,10 @@ class WhatALogSpellsDifferently(unittest.TestCase):
         self.assertEqual(Redactor(identity).clean("pat-pc.lan"), "[[host-1]]")
 
     def test_a_site_under_a_user_name_is_not_a_kept_host(self) -> None:
-        result = Redactor(Identity()).clean("see pinballprimer.github.io and patex.github.io")
+        result = Redactor(Identity()).clean(
+            "see pinballprimer.github.io, pinballprimer.org and patex.github.io")
         self.assertIn("pinballprimer.github.io", result)
+        self.assertIn("pinballprimer.org", result)
         self.assertNotIn("patex.github.io", result)
 
 

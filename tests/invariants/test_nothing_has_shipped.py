@@ -51,11 +51,11 @@ class CompatNamesAnswerForSomethingReal(unittest.TestCase):
 
 class APublishedValueIsOneItsReaderAccepts(unittest.TestCase):
     """`entry.tutorial` is fetched through the frontend's proxy, and that proxy allows
-    one host. A url it refuses reaches the player as a 403."""
+    Pinball Primer's two sites. A url it refuses reaches the player as a 403."""
 
     def test_the_contract_1_tutorial_is_always_proxyable(self) -> None:
         from common.games.game_metadata import contract_1_tutorial
-        from common.games.info_file import GUIDES_KEY, PINBALL_PRIMER_PREFIX
+        from common.games.info_file import GUIDES_KEY
         from frontend import theme_routes
 
         guides = [
@@ -63,7 +63,8 @@ class APublishedValueIsOneItsReaderAccepts(unittest.TestCase):
             {"kind": "tutorial", "url": "https://vpuniverse.com/files/file/1"},
             {"kind": "tutorial", "url": "https://tiltforums.com/t/x"},
             {"kind": "tutorial", "url": "", "youtube_id": "abc"},
-            {"kind": "tutorial", "url": PINBALL_PRIMER_PREFIX + "x.html"},
+            {"kind": "tutorial", "url": "https://pinballprimer.github.io/x.html"},
+            {"kind": "tutorial", "url": "https://pinballprimer.org/x.html"},
         ]
         for take in range(len(guides) + 1):
             answered = contract_1_tutorial({GUIDES_KEY: guides[:take]})
@@ -71,7 +72,7 @@ class APublishedValueIsOneItsReaderAccepts(unittest.TestCase):
                 continue
             with self.subTest(guides=take):
                 self.assertTrue(
-                    theme_routes._is_allowed_pinball_primer_url(answered),
+                    theme_routes.is_pinball_primer_url(answered),
                     f"contract 1 published {answered!r}, which the proxy answers 403 to")
 
 
