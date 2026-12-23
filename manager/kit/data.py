@@ -298,6 +298,7 @@ class Library:
         self._launch_apps: list[dict[str, Any]] | None = None
         self._discovery: dict[str, Any] = {}
         self._hidden_checks: set[str] | None = None
+        self._placed: bool | None = None
         self._hidden_overview: set[str] | None = None
         self._dismissed: dict[str, list[str]] = {}
         self._marks: list[dict[str, Any]] | None = None
@@ -956,10 +957,21 @@ class Library:
         return self._client.extensions()
 
     def put_location(self, location_id: str, body: dict) -> dict:
+        self._placed = None
         return self._client.put_location(location_id, body)
 
     def delete_location(self, location_id: str) -> None:
+        self._placed = None
         self._client.delete_location(location_id)
+
+    def _read_placed(self) -> None:
+        if self._placed is None:
+            self._placed = bool(self._client.locations().get("locations"))
+
+    def has_a_folder(self) -> bool:
+        """Whether any library folder is set, as `load_games_grid` and `load_tables_view`
+        read it: the empty pages ask this on the event loop."""
+        return bool(self._placed)
 
     def set_location_write_to(self, location_id: str) -> dict:
         return self._client.set_location_write_to(location_id)
@@ -1951,10 +1963,12 @@ class Library:
         self.load_thumbnails()
         if self._hidden_checks is None:
             self._read_hidden_checks()
+        self._read_placed()
 
     def has_games_grid(self) -> bool:
         return (self.has_game_collections() and not self._media_missing()
-                and self._holds_thumbnails() and self._hidden_checks is not None)
+                and self._holds_thumbnails() and self._hidden_checks is not None
+                and self._placed is not None)
 
     def smart_collections(self) -> set[str]:
         """The smart ones among the collections holding a game. Read with the Games grid,
@@ -2115,9 +2129,11 @@ class Library:
         self.load_tables()
         if self._hidden_checks is None:
             self._read_hidden_checks()
+        self._read_placed()
 
     def has_tables_view(self) -> bool:
-        return self.has_table_rows() and self._hidden_checks is not None
+        return (self.has_table_rows() and self._hidden_checks is not None
+                and self._placed is not None)
 
     def _load_setting_groups(self, rows: list[dict[str, Any]]) -> None:
         for launcher in dict.fromkeys(str(row.get("launcher") or "") for row in rows

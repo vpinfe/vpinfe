@@ -247,8 +247,7 @@ def build(library: Library, state: dict[str, Any],
 
 def _checked_said(listing: dict[str, Any]) -> str:
     stamp = str(listing.get("checked") or "")
-    return t("manager.extensions.checked", when=when.ago(stamp)) if stamp \
-        else t("manager.extensions.never_checked")
+    return t("manager.extensions.checked", when=when.ago(stamp)) if stamp else ""
 
 
 def _extensions_said(shown_count: int, total: int) -> str:

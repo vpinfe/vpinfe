@@ -130,8 +130,8 @@ ORIGINAL = states.Table(
                          t("manager.backups.gone.meaning"), tone=states.WARN)))
 
 COLUMNS = [
-    grid_module.identifier("name", t("manager.backups.name"), 220, pinned="left",
-                           help=grid_module.NO_HELP,
+    grid_module.identifier("name", t("manager.backups.name"), 300, pinned="left",
+                           help=grid_module.NO_HELP, lead="taken_text",
                            **{":getQuickFilterText":
                               "params => [(params.data || {}).name, (params.data || {}).holds]"
                               ".filter(Boolean).join(' ')"}),
@@ -140,10 +140,10 @@ COLUMNS = [
     grid_module.column("kind", t("word.kind"), 150,
                        help=grid_module.NO_HELP,
                        **grid_module.choice_filter(_choices(KIND_WORDS))),
-    grid_module.column("taken", t("manager.backups.taken"), 190,
-                       tooltipField="taken_utc", help=t("manager.backups.taken.help"),
+    grid_module.column("taken", t("manager.backups.taken"), 160,
+                       tooltipField="taken_seconds", help=t("manager.backups.taken.help"),
                        **TAKEN_FILTER),
-    grid_module.column("reason", t("manager.backups.reason"), 160,
+    grid_module.column("reason", t("manager.backups.reason"), 140,
                        help=t("manager.backups.reason.help"),
                        **grid_module.choice_filter(_choices(REASON_WORDS))),
     grid_module.column("size", t("word.size"), 100, type="numericColumn",
@@ -224,7 +224,8 @@ def rows(found: list[dict[str, Any]], *, parts: bool = False) -> list[dict[str, 
         "table": one.get("label") or "",
         "path": one.get("path") or "",
         "taken": one.get("taken") or "",
-        "taken_text": when.local_seconds(one.get("taken")),
+        "taken_text": when.local(one.get("taken")),
+        "taken_seconds": when.local_seconds(one.get("taken")),
         "taken_utc": str(one.get("taken") or ""),
         "written_by": one.get("written_by") or "",
         "reason": one.get("reason") or "",
@@ -271,8 +272,13 @@ def _folder_line(folder: dict[str, Any]) -> None:
     if not folder.get("path"):
         return
     with ui.row().classes("w-full items-center gap-2 px-3 pb-2 shrink-0"):
-        ui.label(t("manager.backups.kept_in", folder=folder["path"])).classes(
-            "text-xs manager-label")
+        before, _, after = t("manager.backups.kept_in", folder="\0").partition("\0")
+        with ui.row().classes("items-center gap-1 no-wrap min-w-0 grow text-xs manager-label"):
+            if before.strip():
+                ui.label(before.strip()).classes("shrink-0")
+            panel.path_middle(str(folder["path"]))
+            if after.strip():
+                ui.label(after.strip()).classes("shrink-0")
         if folder.get("problem"):
             ui.label(folder["problem"]).classes("text-xs text-negative")
             panel.link(t("word.change"), to=SETTING_ADDRESS)()
@@ -305,27 +311,28 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
                 wire_views, _picker, showing, describe = view_control(
                     library, SCOPE, VIEWS, _ALL, columns, bar=bar)
                 describe()
-            if built:
-                with bar.top, panel.bar_end():
+            with bar.top, panel.bar_end():
+                if built:
                     search = panel.search(t("manager.backups.search"))
                     search.value = find
-            with bar.bottom, panel.bar_end():
-                if built:
-                    count = ui.label(summary(built)).classes("text-xs manager-label")
                 strip = [(t("manager.backups.take_now"), lambda: _ask_now(library, refresh))]
                 if backup_go_back.available(built):
                     strip.append((t("manager.backups.go_back"),
                                   lambda: backup_go_back.ask(library)))
-                panel.add_action(strip, empty=not built)
+                panel.add_action(strip, main=True,
+                                 heading=t("manager.backups.menu") if len(strip) > 1 else "")
+            with bar.bottom, panel.bar_end():
+                if built:
+                    count = ui.label(summary(built)).classes("text-xs manager-label")
                 show_selection = panel.selection_menu(
                     t("manager.backups.actions_selected"), lambda: picked(),
                     lambda chosen: acts(library, chosen, refresh,
                                         check=bool(grid_module.hidden_count(table))),
                     lambda: table.run_grid_method("deselectAll"))
                 if built:
-                    panel.icon_only(verbs.CLEAN,
-                                    lambda: backup_cleanup.ask(library, built, refresh),
-                                    hint=t("manager.backups.clean_up"))
+                    panel.action(t("manager.backups.clean_up"),
+                                 lambda: backup_cleanup.ask(library, built, refresh),
+                                 icon=verbs.CLEAN, hint=panel.NO_HINT)()
 
         _folder_line(found.get("folder") or {})
         if not built:
@@ -740,7 +747,7 @@ def written_by_said(row: dict[str, Any]) -> str:
 def _taken(row: dict[str, Any]) -> Callable[[], None]:
     def draw() -> None:
         ui.label(row["taken_text"]).classes("manager-fact-value truncate min-w-0") \
-            .tooltip(row["taken_utc"])
+            .tooltip(row["taken_seconds"])
     return draw
 
 

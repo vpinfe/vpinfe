@@ -242,12 +242,12 @@ async def _fill(library: Library, state: dict[str, Any],
             describe()
             with bar.top, panel.bar_end():
                 search = panel.search(t("manager.themes.search_themes"))
+                panel.add_action([(t("manager.themes.add_theme"),
+                                   lambda: theme_sources.add_source(library, redraw))],
+                                 main=True)
             with bar.bottom, panel.bar_end():
                 count = ui.label(_themes_said(len(built), len(built))) \
                     .classes("text-xs manager-label")
-                panel.add_action([(t("manager.themes.add_theme"),
-                                   lambda: theme_sources.add_source(library, redraw))],
-                                 empty=False)
                 show_selection = panel.selection_menu(
                     t("manager.themes.themes_menu"), lambda: grid.selection(table),
                     lambda chosen: acts_on(chosen),

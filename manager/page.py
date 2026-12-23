@@ -167,17 +167,15 @@ NavItem = tuple[str, str, str, str | tuple[str, ...]]
 NAV_GROUPS: tuple[tuple[tuple[str, str, str] | None, tuple[NavItem, ...]], ...] = (
     (None, (("overview", "manager.section.overview", "space_dashboard",
         install_identity.OVERVIEW),)),
-    # Media sits with the grains of the library it is one of, ahead of the two that
-    # organize it rather than being part of it.
+    # Media and Collections each stand for the pages joined under them, which are tabs on
+    # one page (`JOINED`). Discovery is the one place in the library that is not about
+    # your own games.
     (NAV_PARENT, (("games", "manager.section.games", icons.GAMES, install_identity.LIBRARY),
                   ("tables", "manager.section.tables", icons.TABLES, install_identity.LIBRARY),
-                  ("media", "manager.section.media", "perm_media", install_identity.LIBRARY),
-                  ("assets", "manager.section.assets", "widgets", install_identity.LIBRARY),
-                  ("pictures", "manager.section.pictures", "photo_camera",
+                  ("media", "manager.section.media_assets", "perm_media",
                    install_identity.LIBRARY),
-                  ("collections", "manager.section.collections", "collections_bookmark",
+                  ("collections", "manager.section.collections_tags", "collections_bookmark",
                    install_identity.LIBRARY),
-                  ("tags", "manager.section.tags", "sell", install_identity.LIBRARY),
                   ("discovery", "manager.section.discovery", "travel_explore",
                    install_identity.LIBRARY))),
     # Subjects, not settings: both are collections of objects with per-row actions,
@@ -191,17 +189,48 @@ NAV_GROUPS: tuple[tuple[tuple[str, str, str] | None, tuple[NavItem, ...]], ...] 
     (NAV_COMMUNITY, ()),
     # Last, and always here: every other section exists because a feature is enabled,
     # and this is where features are switched on. Ordered configuration, then what this
-    # install knows about, then its records, then what it is.
+    # install knows about, then what it has done and recorded.
     (NAV_SYSTEM, (("settings", "manager.section.settings", "tune", install_identity.CORE),
                   ("devices", "manager.section.devices", "devices", install_identity.DEVICES),
                   ("extensions", "manager.section.extensions", "extension",
                    install_identity.CORE),
-                  ("metrics", "manager.section.metrics", "monitor_heart", install_identity.CORE),
-                  ("logs", "manager.section.logs", "description", install_identity.CORE),
-                  ("jobs", "manager.section.jobs", "work_history", install_identity.CORE),
                   ("backups", "manager.section.backups", "history", install_identity.CORE),
-                  ("about", "manager.section.about", "info", install_identity.CORE))),
+                  ("jobs", "manager.section.jobs", "work_history", install_identity.CORE),
+                  ("logs", "manager.section.logs_metrics", "description",
+                   install_identity.CORE))),
 )
+
+# What this install is. The last entry of System, after anything an extension adds there;
+# its version stands under the logo at the rail's foot.
+ABOUT = ("about", "manager.section.about", "info", install_identity.CORE)
+
+# Rail entries that open one page with a tab for each view they hold, in tab order. The
+# entry's own key is the first tab, and every address a joined view ever had still opens
+# its own tab.
+JOINED: dict[str, tuple[str, ...]] = {
+    "media": ("media", "assets", "pictures"),
+    "collections": ("collections", "tags"),
+    "logs": ("logs", "metrics"),
+}
+
+
+def entry_of(view: str) -> str:
+    """The rail entry a view is lit under: its own, or the joined entry holding it."""
+    return next((entry for entry, held in JOINED.items() if view in held), view)
+
+
+def views_held(key: str) -> tuple[str, ...]:
+    """The views a rail entry stands for."""
+    return JOINED.get(key, (key,))
+
+
+ENTRY_LABEL = {item[0]: item[1] for _parent, items in NAV_GROUPS for item in items}
+
+
+def tab_to_open(key: str, last: str = "") -> str:
+    """The view a click on a rail entry opens: the tab used last, else the first."""
+    held = views_held(key)
+    return last if last in held else held[0]
 
 
 class _Title(ui.column):
@@ -234,20 +263,28 @@ def nav_for(features: list[str] | tuple[str, ...] | None,
     System in a rail an install has switched everything else out of.
 
     `added` is what extensions put in each group, by the area's name. It follows the
-    group's own entries, except that About stays last in System, and is held to the same
-    features.
+    group's own entries, and is held to the same features.
     """
     said = install_identity.DEFAULT_FEATURES if features is None else features
     held = {str(name).strip().lower() for name in said} | {install_identity.CORE}
     out = []
     for parent, items in NAV_GROUPS:
         theirs = (added or {}).get(parent[0], ()) if parent else ()
-        ordered = (*items[:-1], *theirs, items[-1]) if parent is NAV_SYSTEM \
-            else (*items, *theirs)
+        ordered = (*items, *theirs, *((ABOUT,) if parent == NAV_SYSTEM else ()))
         kept = tuple(item for item in ordered if not held.isdisjoint(features_of(item)))
         if kept:
             out.append((parent, kept))
     return out
+
+
+def addressable(groups: Any) -> list[str]:
+    """Every view an address may name on this rail: each entry, then the tabs the joined
+    entries hold. Links to an extension's own UI are not views."""
+    keys = [item[0] for _parent, items in groups for item in items
+            if not ext_links.is_link(item[0])]
+    held = [view for key in keys for view in views_held(key)[1:]]
+    return [*dict.fromkeys([*keys, *held, ABOUT[0]])]
+
 
 def landing_for(views: list[str], last: str = "") -> str:
     """Where a bare `/manager` opens: where you left off, else the first place in the
@@ -802,8 +839,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     nav_groups = rail_for(installed_extensions)
     nav_items = [item for _parent, items in nav_groups for item in items
                  if not ext_links.is_link(item[0])]
-
-    landing_view = landing_for([key for key, *_rest in nav_items],
+    landing_view = landing_for(addressable(nav_groups),
                                str(remembered.get("section", "") or ""))
     # Set by the frontend's own window, the one place that cannot say where else Setup is.
     in_the_frontends_window = setup.strip().lower() == "window"
@@ -828,7 +864,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                            "row": row, "author": author, "maker": maker, "theme": theme,
                            "tab": tab, "pane": pane, "file": file,
                            "extension": extension},
-                   views=[key for key, _label, _icon, _feature in nav_items],
+                   views=addressable(nav_groups),
                    sections=[*(item.key for item in rail.SECTIONS), *discovery_kinds.vocabulary(),
                              *ext_sections.keys(installed_extensions)])
 
@@ -875,7 +911,28 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         # Centring the rail's icons is the stylesheet's job, under .q-drawer--mini:
         # the padding that offsets them is !important, which no class here outranks.
 
+    def set_mobile(narrow: bool) -> None:
+        """On a mobile device the menu is put away behind a button in the page's header
+        and opens over the page; its close button replaces the collapse control."""
+        state["mobile"] = narrow
+        if narrow:
+            set_mini(False)
+            left.props(add="behavior=mobile")
+            left.hide()
+            nav_icon.props("name=close")
+        else:
+            left.props(remove="behavior")
+            left.show()
+            nav_icon.props(f'name={"menu" if state["mini"] else "menu_open"}')
+        bar = panel_parts.mobile_bar()
+        if bar is not None:
+            bar.seat(narrow)
+
     def on_window_width(width: int) -> None:
+        if (0 < width <= panel_parts.MOBILE_PX) != bool(state.get("mobile")):
+            set_mobile(0 < width <= panel_parts.MOBILE_PX)
+        if state.get("mobile"):
+            return
         if state.get("nav_collapsed_by_full"):
             return
         wants_rail = width < NAV_NARROW_PX
@@ -886,6 +943,9 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         """The nav's own control. Setting it by hand takes it out of Full's care: an
         explicit choice outranks the one Full made on your behalf, so leaving Full
         will not undo it."""
+        if state.get("mobile"):
+            left.hide()
+            return
         state.pop("nav_collapsed_by_full", None)
         # Remembered, so a width change does not undo what was just asked for by hand.
         state["nav_by_hand"] = not state["mini"]
@@ -895,7 +955,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     power_menu = power.Power(library, waiting_bar, state, devices,
                              str(discovery.get("install_id") or ""),
                              signed_in=bool(security.this_session_id()))
-    with ui.left_drawer(value=True).props(
+    with ui.left_drawer(value=not 0 < first_width <= panel_parts.MOBILE_PX).props(
             f"width={NAV_WIDE_PX} breakpoint={NAV_OVERLAY_PX} bordered") as left:
         # A nav header row carrying the collapse control (`manager-nav-header`).
         # It is the panel's own chrome, so it costs nothing that
@@ -963,10 +1023,9 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             # the rail - an 820px square badge has nothing legible left at 57px, so
             # scaling it down there would be worse than dropping it.
             labels.append(ui.image(appearance.LOGO).classes("w-28 h-28 mx-auto"))
-        with foot:
-            # Where somebody finds the phone surface, which is the one thing in this
-            # drawer that is about leaving it.
-            remote.invite(labels)
+            # Update status is deliberately only on Devices.
+            labels.append(ui.label(_version(discovery.get("vpinfe_version")))
+                          .classes("text-xs opacity-70 manager-foot-version"))
         with foot:
             sign_in_notice.watch()
         with foot:
@@ -1008,13 +1067,11 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             failed_line.set_visibility(False)
             failed_line.on("click", lambda: _show_jobs())
             labels.append(failed_text)
-            with ui.row().classes("gap-2 items-center justify-center w-full no-wrap"):
-                # Which build this is. Identity rather than state, so it is always
-                # true and always shown. Whether a newer one exists is a device's
-                # business and is said on the Devices entry, which is one place for it
-                # rather than two that can disagree.
-                labels.append(ui.label(_version(discovery.get("vpinfe_version")))
-                              .classes("text-xs opacity-70"))
+            # Where somebody finds the phone surface, which is the one thing in this
+            # drawer that is about leaving it, and the power control, on one line.
+            with ui.row().classes("gap-2 items-center justify-center w-full no-wrap "
+                                  "manager-foot-line"):
+                remote.invite(labels)
                 power_menu.place()
 
     opened = time.time()
@@ -1167,8 +1224,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         job_line.set_visibility(bool(running))
         failed_line.set_visibility(failed is not None)
         if failed is not None:
-            failure = ((str(failed.get("message") or "").strip() or t("manager.page.failed")),
-                       str(failed.get("error") or ""))
+            failure = (jobs_list.unseen_said([failed]), str(failed.get("error") or ""))
             if failure != shown_failed["said"]:
                 shown_failed["said"] = failure
                 failed_text.clear()
@@ -1185,10 +1241,14 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         _offer_stop(job)
         said = _job_said(job)
         pct = int(job.get("pct") or 0)
-        job_text.text = t("manager.page.job_progress", message=said, percent=pct) \
-            if pct else said
-        job_more.text = t("manager.page.more_running", count=len(others)) if others else ""
-        job_more.set_visibility(bool(others) and not state.get("mini"))
+        job_text.text = said
+        if pct and others:
+            job_more.text = t("manager.page.job_percent_more", percent=pct, count=len(others))
+        elif pct:
+            job_more.text = t("manager.page.job_percent", percent=pct)
+        else:
+            job_more.text = t("manager.page.more_running", count=len(others)) if others else ""
+        job_more.set_visibility(bool(job_more.text) and not state.get("mini"))
         job_others.text = "\n".join(_job_said(one) for one in others)
 
     def _jobs_seen() -> float:
@@ -1379,8 +1439,11 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     library.after_tie = _tie_written
 
     @on_page
-    async def _rescan() -> None:
+    async def _rescan(quiet: bool = False) -> None:
         """Scan, and say what came of it however long it took.
+
+        `quiet` leaves out the notice that it has begun, for a scan the person's own act
+        already announced: the first folder, whose games then simply appear.
 
         The footer line reports a scan while it runs, which on a library worth scanning
         is most of the time - but a small one finishes in a tenth of a second and no
@@ -1388,7 +1451,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         refresh handed back, and the line is for watching a long one rather than for
         knowing it happened.
         """
-        job = await _read_the_library()
+        job = await _read_the_library(quiet)
         if job is None:
             return
         job_id = str(job.get("id") or "")
@@ -1954,7 +2017,13 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         Here rather than in an app header because each pane already owns its chrome.
         """
         title = place_name()
-        purpose = t(f"manager.purpose.{state['view']}")
+        entry = entry_of(state["view"])
+        tabs_held = views_held(entry)
+        purpose = "" if len(tabs_held) > 1 else t(f"manager.purpose.{state['view']}")
+        if len(tabs_held) > 1:
+            # One page with a tab for each of its views: the page is named for what the
+            # entry says, and the tab is the one the person is on.
+            title = t(ENTRY_LABEL[entry])
         paged = ext_pages.find(state["view"], state["extensions"])
         if paged is not None:
             purpose = t("manager.purpose.page",
@@ -1965,25 +2034,55 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         # padding, and matching that would be a magic number against an accident.
         # The title carries the buttons' 32px line height so the band centers one
         # height: centring boxes of different heights aligns boxes, not baselines.
-        with ui.column().classes("w-full gap-0 min-w-0") \
+        with ui.column().classes("w-full gap-0 min-w-0 shrink-0") \
                 .style(f"min-height:{HEADER_H_PX}px"):
             waiting_bar.place()
             if pending:
                 setup_line(window=in_the_frontends_window)
             with ui.row().classes("items-center gap-2 w-full no-wrap"):
+                with ui.element("div").classes(
+                        "manager-nav-mark manager-mobile-only cursor-pointer shrink-0") \
+                        .on("click", lambda: left.show()):
+                    ui.icon("menu", size="24px").classes("opacity-70")
+                    state["menu_badge"] = ui.label("").classes("manager-nav-badge")
+                    state["menu_badge"].set_visibility(False)
                 ui.label(title).classes("grow min-w-0 truncate manager-page-title")
                 menu = ui.row().classes("items-center shrink-0 no-wrap")
+                end_of_bar = ui.row().classes("items-center shrink-0 no-wrap gap-1")
+                bar = panel_parts.MobileBar(end_of_bar)
+                bar.narrow = bool(state.get("mobile"))
+                setattr(ui.context.client, panel_parts.MOBILE_BAR, bar)
+                _draw_mark(state["menu_badge"], state.get("menu_mark"))
             # A key with no entry draws as itself, so a page added without one says
             # nothing rather than printing `manager.purpose.<view>`.
             if purpose and not purpose.startswith("manager.purpose."):
-                ui.label(purpose).classes("manager-page-purpose truncate")
+                ui.label(purpose).classes("manager-page-purpose")
+            if len(tabs_held) > 1:
+                _draw_tabs(tabs_held)
         return menu
+
+    def _draw_tabs(tabs_held: tuple[str, ...]) -> None:
+        @on_page
+        async def switch_tab(event: Any) -> None:
+            if event.value == state["view"]:
+                return
+            if not await may_leave(state, event.value):
+                tabs.set_value(state["view"])
+                return
+            go(event.value)
+
+        with ui.row().classes("w-full items-stretch no-wrap gap-3 shrink-0 manager-tabs-row"):
+            with ui.tabs(value=state["view"], on_change=switch_tab) \
+                    .props("dense no-caps align=left shrink") as tabs:
+                for one in tabs_held:
+                    ui.tab(one, label=t(SECTIONS[one]))
 
     def light_nav() -> None:
         """The page you are on stays lit while you are on it."""
+        lit = entry_of(state["view"])
         for key, row in destinations.items():
-            row.classes(add="manager-nav-active") if key == state["view"] \
-                else row.classes(remove="manager-nav-active")
+            row.classes(add="manager-nav-active").props('aria-current="page"') if key == lit \
+                else row.classes(remove="manager-nav-active").props(remove="aria-current")
 
     def render() -> None:
         # A game shown beside a different destination is stale by definition.
@@ -1995,6 +2094,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         state["ticked"] = 0
         sync_pane()
         light_nav()
+        if state.get("mobile"):
+            left.hide()
         uploads.drops_on(state["view"], content.client)
         if state["view"] == "jobs":
             _jobs_opened()
@@ -2080,15 +2181,23 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         page deals with it and on the group holding that entry, because a mark only on
         the child is a mark nobody sees on a rail they have collapsed."""
         items = state.get("trouble") or []
+        every: list[rail_marks.Mark | None] = []
         for parent, entries in nav_groups:
             marks = []
             for key, *_rest in entries:
-                mark = rail_marks.entry_mark([one for one in items if one.where == key],
-                                             warm.get(key))
+                held_views = views_held(key)
+                mark = rail_marks.entry_mark(
+                    [one for one in items if one.where in held_views],
+                    next((warm[one] for one in held_views if one in warm), None))
                 _draw_mark(badges.get(key), mark)
                 marks.append(mark)
+            every.extend(marks)
             if parent is not None:
                 _draw_mark(badges.get(parent[0]), rail_marks.group_mark(marks))
+        state["menu_mark"] = rail_marks.group_mark(every)
+        badge = state.get("menu_badge")
+        if badge is not None and not badge.is_deleted:
+            _draw_mark(badge, state["menu_mark"])
 
     async def recheck_trouble() -> None:
         """For a write outside Settings that can mend or break a feature."""
@@ -2232,6 +2341,14 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
       };
       new ResizeObserver(say).observe(box);
       say();
+      // The list's own width, for the bar's rules: 480 px or less beside an open panel.
+      const list = box.querySelector('.q-splitter__before');
+      if (list) {
+        const fit = () => document.body.classList.toggle(
+          'manager-list-narrow', list.getBoundingClientRect().width <= 480);
+        new ResizeObserver(fit).observe(list);
+        fit();
+      }
     })()
     """)
 
@@ -2352,8 +2469,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                 target: dict[str, Any] = {"view": landing_view}
                 deeplink.apply(
                     target, params,
-                    views=[key for _parent, items in nav_groups for key, *_rest in items
-                           if not ext_links.is_link(key)],
+                    views=addressable(nav_groups),
                     sections=[*(item.key for item in rail.SECTIONS),
                               *discovery_kinds.vocabulary(),
                               *ext_sections.keys(state["extensions"])])
@@ -2544,14 +2660,15 @@ def _nav_parent(parent: tuple[str, str, str], state: dict[str, Any],
     # A row rather than a link: this one opens and closes the entries under it and has
     # no page of its own, so there is no address for a browser to be offered.
     row = ui.row().classes("items-center gap-3 cursor-pointer w-full no-wrap "
-                           "manager-nav-row").on("click", toggle)
+                           "manager-nav-row manager-nav-section").on("click", toggle)
     with row:
         with ui.element("div").classes("manager-nav-mark"):
             ui.icon(icon, size="24px").classes("opacity-70 shrink-0")
             badge = ui.label("").classes("manager-nav-badge")
             badge.set_visibility(False)
             badges[key] = badge
-        labels.append(ui.label(t(label)).classes("manager-nav-item whitespace-nowrap"))
+        labels.append(ui.label(t(label))
+                      .classes("manager-nav-item manager-nav-group whitespace-nowrap"))
         ui.space()
         caret = ui.icon("expand_more", size="20px").classes("opacity-60 shrink-0")
         labels.append(caret)
@@ -2600,6 +2717,8 @@ def leave_for(state: dict[str, Any], view: str) -> None:
             state.pop("section", None)
     state["view"] = view
     remembered.put("section", view)
+    if len(views_held(entry_of(view))) > 1:
+        remembered.put(f"tab.{entry_of(view)}", view)
     # The list comes first on a window that shows one of the two.
     if close_pane := state.get("close_pane"):
         close_pane()
@@ -2633,9 +2752,10 @@ def _nav_item(key: str, label: str, icon: str, state: dict[str, Any], render: Ca
               held: list | None = None, owner: dict[str, Any] | None = None) -> None:
     @on_page
     async def choose() -> None:
-        if not await may_leave(state, key):
+        target = tab_to_open(key, str(remembered.get(f"tab.{key}", "") or ""))
+        if not await may_leave(state, target):
             return
-        leave_for(state, key)
+        leave_for(state, target)
         render()
         deeplink.sync(state, push=True)
 
@@ -2722,7 +2842,7 @@ def read_failure(job: dict[str, Any]) -> tuple[str, str]:
 
 
 @on_page
-async def _read_the_library() -> dict | None:
+async def _read_the_library(quiet: bool = False) -> dict | None:
     """Start a re-read of the library and hand back the job to watch.
 
     Not "look for new tables": the scan re-reads every grain of the library - the
@@ -2735,5 +2855,6 @@ async def _read_the_library() -> dict | None:
         # Already running is the ordinary case here, not a failure worth a trace.
         ui.notify(t("manager.page.start_failed"), caption=why(exc), type="warning")
         return None
-    ui.notify(t("manager.page.rescanning"), type="positive")
+    if not quiet:
+        ui.notify(t("manager.page.rescanning"), type="positive")
     return job

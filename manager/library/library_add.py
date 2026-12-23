@@ -29,10 +29,10 @@ NAMES = {"games": "manager.add.games", "tables": "manager.add.tables",
          "media": "manager.add.media", "assets": "manager.add.assets"}
 
 
-def add_action(library: Any, state: dict[str, Any], view: str, *, empty: bool) -> Any:
-    """The Add of `view`'s bar: its icon, or on an empty page the full button."""
+def add_action(library: Any, state: dict[str, Any], view: str) -> Any:
+    """The Add of `view`'s bar, the page's one filled button."""
     return panel.add_action([(t(NAMES[view]), partial(open_dialog, library, state, view))],
-                            empty=empty, after=ext_verbs.added(state, view))
+                            main=True, after=ext_verbs.added(state, view))
 
 
 def open_dialog(library: Any, state: dict[str, Any], view: str) -> None:

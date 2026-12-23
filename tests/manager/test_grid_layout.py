@@ -42,6 +42,7 @@ class _Grid:
         self.sent: list[tuple] = []
         self.handlers: dict[str, Any] = {}
         self.context: dict[str, Any] = {}
+        self.options: dict[str, Any] = {}
         self.state = [{"colId": SELECTION, "width": 50, "pinned": "left"}] + [
             {"colId": definition["field"], "width": definition["width"],
              "pinned": definition.get("pinned")} for definition in COLUMNS]

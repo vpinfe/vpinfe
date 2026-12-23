@@ -71,6 +71,7 @@ ASSET = {
     "manager.backups.kind.asset": "the copy of a file of the Assets page",
     "manager.page.assets": ASSETS_PAGE,
     "manager.section.assets": ASSETS_PAGE,
+    "manager.section.media_assets": ASSETS_PAGE,
     "manager.settings.page_assets": ASSETS_PAGE,
     "manager.view.assets": ASSETS_PAGE,
     "manager.view.backups_assets": "the copies of the files the Assets page lists",

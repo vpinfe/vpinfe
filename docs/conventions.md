@@ -996,10 +996,17 @@ answers.
   A choice about one view lives in that view's menu, which may carry a link to the former
   but never a copy. `panel.menu_link` draws that row: an item's look, because accent in a
   menu is the current value, and an address like any link.
-- **An action is an icon and a tooltip, until the page is empty.** Three spellings of one
-  verb fit no rule and cost the width the description needs. The empty state keeps the
-  full text button: that is where somebody meets the page for the first time, and an icon
-  there is a guess.
+- **A list's main action has words, and there is one filled button.** Add, Reload
+  and Columns carry their words beside the icon on every list, so nobody guesses at a bare
+  `add` or `refresh`. Each list has one filled button, the verb that fills it, and it sits
+  beside the search box. The panel for ticked rows leads with two buttons, the first
+  filled; everything else is plain, and the rest goes under the three dots with Delete
+  last and red. The bar wraps before it hides a word, with one exception: when a panel
+  leaves the list narrower than 480 px, Columns and Reload show their icon alone and say
+  their words on hover, so the bar takes fewer rows.
+- **A list names its filter.** A filter on a column shows as a chip with an x beside the
+  count, worded from the column (*No Playfield*), and the x shows everything again. Views
+  keep holding columns, never filters, so a filter does not mark the view modified.
 - **The Edit row is a third place that is an icon and a tooltip.** Above a file's viewer, one
   icon button for each tool that changes the file's content (rotate, later crop and trim),
   named by its tooltip. A press changes the view only, and the row then shows Not saved,
@@ -1014,7 +1021,7 @@ called Actions, which names the mechanism and says nothing about the subject.
 
 | It acts on | It goes |
 |---|---|
-| the whole grid | the bar above the grid: add, the selection's `more_vert`, refresh |
+| the whole grid | the bar above the grid: Add (filled) beside the search, Columns, the filter chip and count, Reload at the right, all in words; the selection's `more_vert` |
 | the panel's subject | the `more_vert` in the panel header, the same list as that row's menu in the grid |
 | a section | a strip closing the section, with no heading |
 | one row | an icon at the row's end, repeated in the row's menu |
@@ -1116,11 +1123,52 @@ match is a gray chip under the card, in the row that holds *Change Match*; amber
 *Unmatched* and *Not in VPS* only. The card's classes are `manager-release*` in
 `manager-base.css`, and the Change Match window keeps its own rows.
 
+### The side menu
+
+- **One entry per subject, tabs for its views.** Media & Assets, Collections & Tags and
+  Logs & Metrics are one menu entry each, with the pages they hold as tabs under the page
+  title (`page.JOINED`). The entry stays lit on any of its tabs, a number on it adds up
+  the tabs, and the tab last used is the one the entry opens. Every address a tab ever had
+  still opens that tab.
+- **The page you are on is an accent bar and a tint on its row.** The same mark in both
+  themes, so it never depends on a glow.
+- **A section heading is a softer tint of the accent, with a hairline above it.** The tint
+  is paler than panel headings so it is never read as the page you are on, which has the
+  bar. Collapsed to icons the heading's icon keeps the tint and the line, which is what
+  tells a section from a page. The line sits in the row's own margin and adds no height.
+- **The foot is what concerns the whole install**: the logo with the version under it, what
+  is running, then Remote and the power control on one line. The power control holds Open,
+  Close and Restart the Frontend. About is the last entry of System, after anything an extension adds there.
+- **Rows are 26px nested and 36px otherwise**, so the menu fits 800px high with every
+  group open. A row that needs more height than that is carrying more than a label.
+  Collapsed to icons every row is 32px, so all the icons are in sight at 950px high; the
+  rail's scroll bar is hidden, because an always-shown one is drawn over the icons.
+- **The heading is the menu button and the words "VPinFE Manager", as in 3.0.** The logo
+  is at the top of the foot, open only, at every window height as in 3.0; in a short window the
+  list above it scrolls.
+- **At 640px or narrower the menu is a drawer** with 44px rows, opened from the hamburger, which carries
+  the same count as the menu. Choosing a page closes it. The cutoff is `panel.MOBILE_PX`
+  and the `@media (max-width: 640px)` blocks in `manager-base.css`; change both together.
+- **On a narrow screen Add goes to the page's bar and keeps its first word**, drawn by the
+  stylesheet from `--short`. The full words stay the button's label, so a screen reader and
+  a test read all of them. Reload goes under the three dots.
+
+### Nothing on a page is wider than the page
+
+- **Text beside buttons wraps** with `manager-note-row` on the row: the text keeps at least
+  14rem and the buttons drop under it when it does not fit. One rule, not one per page.
+- **Filters beside each other wrap** with `manager-filter-row`, onto a second row.
+- **A path is cut in the middle with `panel.path_middle`**, its last two names kept and Copy
+  after it. A list's own wide columns scroll inside the list.
+- **The line under a page's name wraps**; it is never cut.
+- **Check every page at 390 wide** for text cut off or past the edge before showing it.
+
 ### Every button carries an icon
 
 - **An icon and its words.** The words may go only where the control repeats on every row
   and the icon is one everybody knows - `more_vert`, `close`, `play_arrow` - and then it
-  carries a tooltip. Dialogs are no exception: the confirm verb takes its icon and Cancel
+  carries a tooltip. A bar's own buttons (Add, Columns, Reload) are not those: they keep
+  their words. Dialogs are no exception: the confirm verb takes its icon and Cancel
   takes `close`. Menu items take none.
 - **One icon per verb, from `manager/kit/verbs.py`.** A verb that means what another means
   takes that one's drawing: Trust, Done, Choose and Keep all draw `check`, and Cancel,

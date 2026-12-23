@@ -60,7 +60,7 @@ FOREIGN_PREFIXES = ("--ag-", "--q-")
 RUNTIME = {"--dock-h", "--dock-w", "--axis", "--rows", "--drops-top", "--drops-left", "--blank",
            "--art-h", "--sum", "--gaps", "--gap", "--chrome", "--cap", "--stack", "--tall", "--fit",
            "--kind-rows", "--hero-picture", "--hs-rank", "--hs-init", "--hs-player",
-           "--hs-score", "--hs-unit", "--p"}
+           "--hs-score", "--hs-unit", "--p", "--short"}
 
 
 def _same_color(literal):

@@ -65,7 +65,7 @@ def _draw(body: Any, groups: list[dict[str, Any]], held: dict[str, Any],
         names = unofficial.running()
         if names:
             unofficial.draw_line(names)
-        with ui.row().classes("items-center gap-2 w-full no-wrap"):
+        with ui.row().classes("items-center gap-2 w-full manager-note-row"):
             ui.label(t("manager.about.copy_note")) \
                 .classes("manager-help grow min-w-0")
             panel.action(t("word.copy"), lambda event: clipboard.copied(bool(event.args),

@@ -34,7 +34,7 @@ class NavTests(unittest.TestCase):
         rail = _rail(install_identity.FEATURES)
 
         self.assertEqual(rail, [key for _parent, items in page.NAV_GROUPS
-                                for key, *_rest in items])
+                                for key, *_rest in items] + [page.ABOUT[0]])
 
     def test_no_row_is_drawn_deeper_than_a_page_under_its_group(self) -> None:
         drawn = set(re.findall(r"\.manager-nav-row--([a-z-]+)", appearance.base_css()))
@@ -47,8 +47,7 @@ class NavTests(unittest.TestCase):
         for features in (["nonsense"], [install_identity.CORE]):
             with self.subTest(features=features):
                 self.assertEqual(_rail(features),
-                                 ["settings", "extensions", "metrics", "logs", "jobs", "backups",
-                                  "about"])
+                                 ["settings", "extensions", "backups", "jobs", "logs", "about"])
 
     def test_a_frontend_only_install_opens_on_what_it_has(self) -> None:
         """Players, because that is the first real place such an install holds. It has
@@ -103,6 +102,14 @@ class NavTests(unittest.TestCase):
         self.assertNotIn("games", _rail([]))
         self.assertEqual(_rail([]), _rail([install_identity.CORE]))
 
+    def test_an_old_address_for_a_joined_page_still_opens_it(self) -> None:
+        """Protects: (b) the addresses people have saved, one per page that is now a tab."""
+        opens = page.addressable(page.nav_for(install_identity.FEATURES))
+
+        for view in ("assets", "pictures", "tags", "metrics", "about"):
+            with self.subTest(view=view):
+                self.assertIn(view, opens)
+
     def test_system_is_a_container(self) -> None:
         """It collapsed into its first child while `build_system` drew the index
         directly. Records are places; configuration is a setting."""
@@ -110,8 +117,7 @@ class NavTests(unittest.TestCase):
                         if parent == page.NAV_SYSTEM]
 
         self.assertEqual([key for key, *_rest in under_system[0]],
-                         ["settings", "devices", "extensions", "metrics", "logs", "jobs", "backups",
-                          "about"])
+                         ["settings", "devices", "extensions", "backups", "jobs", "logs", "about"])
 
     def test_what_the_frontend_owns_has_a_container_of_its_own(self) -> None:
         """The rule Library and this one make together: a feature with more than one

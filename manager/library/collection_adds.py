@@ -473,7 +473,7 @@ def holds_all(held: dict[str, list[dict[str, Any]]], name: str, rows: list[Row])
     return members is not None and len(held_rows(members, rows)) == len(rows)
 
 
-def draw(offer: Offer, known: Read, close: Callable[[], Any]) -> None:
+def draw(offer: Offer, known: Read, close: Callable[[], Any], *, flat: bool = False) -> None:
     """The adds for a grid's row or selection, drawn into the menu being built. `known`
     must be read when the menu opens: what it holds decides the quick item and the checks."""
     def go(name: str) -> Callable[[], Any]:
@@ -482,40 +482,55 @@ def draw(offer: Offer, known: Read, close: Callable[[], Any]) -> None:
             await add(offer.library, name, offer.rows, what=offer.what, then=offer.then)
         return run_it
 
-    if known.recent and not holds_all(known.held, known.recent[0], offer.rows):
+    if not flat and known.recent and not holds_all(known.held, known.recent[0], offer.rows):
         top = known.recent[0]
         _item(t("manager.adds.add_to", name=top), go(top), slot=False)
-    parent = _item(t("manager.adds.menu"), None, opens=True, slot=False)
-    with parent, ui.menu().props('anchor="top end" self="top start"') as sub:
-        if known.recent:
-            ui.item_label(t("manager.adds.recent")).props("header") \
-                .classes("manager-menu-header")
-            for name in known.recent:
-                _toggle(name, _toggler(offer, known.held, close, name),
-                        smart=known.kinds.get(name, False),
-                        have=len(held_rows(known.held.get(name) or [], offer.rows)),
-                        of=len(offer.rows))
+    if flat:
+        _draw_choices(offer, known, close, None)
+    else:
+        parent = _item(t("manager.adds.menu"), None, opens=True, slot=False)
+        with parent, ui.menu().props('anchor="top end" self="top start"') as sub:
+            _draw_choices(offer, known, close, sub)
+    if offer.narrowed and offer.narrowed in known.kinds and offer.what == GAMES:
+        if flat:
             ui.separator()
 
-        async def more() -> None:
-            sub.close()
-            close()
-            await pick(offer)
-
-        async def new() -> None:
-            sub.close()
-            close()
-            await new_with(offer)
-
-        _item(t("manager.adds.more_collections"), more)
-        _item(t("manager.adds.new_collection"), new)
-    if offer.narrowed and offer.narrowed in known.kinds and offer.what == GAMES:
         async def take_out() -> None:
             close()
             await remove(offer.library, offer.narrowed, [row.game for row in offer.rows],
                          then=offer.then)
 
-        _item(t("manager.adds.remove_from", name=offer.narrowed), take_out, slot=False)
+        _item(t("manager.adds.remove_from", name=offer.narrowed), take_out, slot=flat)
+
+
+def _draw_choices(offer: Offer, known: Read, close: Callable[[], Any],
+                  sub: ui.menu | None) -> None:
+    """The recent collections to tick, then More Collections and New Collection. `sub` is
+    the submenu holding them, closed along with the menu when one of the last two opens."""
+    if known.recent:
+        ui.item_label(t("manager.adds.recent")).props("header") \
+            .classes("manager-menu-header")
+        for name in known.recent:
+            _toggle(name, _toggler(offer, known.held, close, name),
+                    smart=known.kinds.get(name, False),
+                    have=len(held_rows(known.held.get(name) or [], offer.rows)),
+                    of=len(offer.rows))
+        ui.separator()
+
+    async def more() -> None:
+        if sub is not None:
+            sub.close()
+        close()
+        await pick(offer)
+
+    async def new() -> None:
+        if sub is not None:
+            sub.close()
+        close()
+        await new_with(offer)
+
+    _item(t("manager.adds.more_collections"), more)
+    _item(t("manager.adds.new_collection"), new)
 
 
 def _toggler(offer: Offer, held: dict[str, list[dict[str, Any]]], close: Callable[[], Any],

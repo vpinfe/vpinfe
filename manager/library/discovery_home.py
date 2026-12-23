@@ -72,7 +72,7 @@ def _heading() -> ui.row:
 
 def _end() -> ui.row:
     """What sits at a heading row's right end, on the same indent as the tiles under it."""
-    return ui.row().classes("items-center gap-2 no-wrap pr-3")
+    return ui.row().classes("items-center gap-2 pr-3 manager-filter-row")
 
 
 def window_days(value: Any) -> int:

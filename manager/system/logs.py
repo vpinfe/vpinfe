@@ -72,7 +72,7 @@ def build(library: Library, state: dict[str, Any], redraw: Callable[[], None]) -
     }
 
     with ui.column().classes("w-full grow min-h-0 gap-2"):
-        bar = ui.row().classes("items-center gap-2 w-full no-wrap px-3 pt-2")
+        bar = ui.row().classes("items-center gap-2 w-full px-3 pt-2 manager-filter-row")
         # `min-h-0`, or the viewport grows to its content and the page scrolls instead of
         # the log.
         # `manager-log` is the treatment the device panel already reads a log with -

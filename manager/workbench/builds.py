@@ -46,6 +46,7 @@ from manager.workbench.file import (
 from manager.workbench.game_table import _collections_held
 from manager.workbench.launcher import _launchers_for_panel
 from manager.workbench.rail import _rail, sections_for
+from manager.workbench.subject_verbs import SUBJECT_VERBS
 
 logger = logging.getLogger("vpinfe.manager.workbench.builds")
 
@@ -233,6 +234,7 @@ async def _draw_game_selection(container: ui.column, title: ui.column, library: 
             lambda: build_game_selection(container, title, library, game_ids, state),
             refresh_with="refresh_games", refresh_of="game_ids", grid_first=True)
         kept = state.get("section")
+        panel.lead_actions(SUBJECT_VERBS["game_selection"](context))
         await _rail(context, "game_selection", state)
         if kept is None:
             state.pop("section", None)

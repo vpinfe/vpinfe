@@ -175,6 +175,13 @@ def build(rows: list[dict[str, Any]], library: Any,
 
     from manager.library.games import view_control
 
+    if not rows:
+        with ui.row().classes("w-full items-center gap-2 px-3 py-2 mb-2 shrink-0 "
+                              "manager-panel"):
+            ui.label(t("manager.tageditor.empty")).classes("manager-label")
+            with panel.bar_end():
+                panel.add_action([(t("manager.tageditor.new_tag"), write_down)], main=True)
+        return
     with ui.row().classes("w-full items-center gap-2 px-3 py-2 mb-2 shrink-0 "
                           "manager-panel manager-grid-bar"):
         bar = panel.grid_bar()
@@ -183,6 +190,8 @@ def build(rows: list[dict[str, Any]], library: Any,
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.tageditor.search_tags"))
+            panel.add_action([(t("manager.tageditor.new_tag"), write_down)],
+                             main=True)
         with bar.bottom, panel.bar_end():
             count = ui.label(t("manager.tageditor.tags_counted", count=len(rows))) \
                 .classes("text-xs manager-label")
@@ -190,13 +199,7 @@ def build(rows: list[dict[str, Any]], library: Any,
                 t("manager.tageditor.tags_menu"), lambda: grid.selection(table),
                 lambda chosen: acts(library, chosen, redrawn),
                 lambda: table.run_grid_method("deselectAll"))
-            panel.add_action([(t("manager.tageditor.new_tag"), write_down)],
-                             empty=not rows)
 
-    if not rows:
-        ui.label(t("manager.tageditor.empty")) \
-            .classes("manager-help p-4")
-        return
     by_id = {row["id"]: row for row in rows}
 
     picked: list[dict[str, Any]] = []

@@ -584,7 +584,7 @@ async def apart_rows(library: Any, standing: displays.Standing, here: Sequence[S
 
     def draw() -> None:
         for group in found:
-            with ui.element("div").classes("manager-screens-differs"):
+            with ui.element("div").classes("manager-screens-differs manager-note-row"):
                 with ui.column().classes("gap-0 min-w-0 grow"):
                     ui.label(t("manager.screens.apart_group")) \
                         .classes("manager-screens-differs-title")

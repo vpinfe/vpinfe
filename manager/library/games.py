@@ -15,7 +15,9 @@ from nicegui import run, ui
 
 from common import icons
 from common.config.labels import humanize
+from common.failures import why
 from common.games import asset_registry, asset_resolver, ties
+from common.games import library_folders as model
 from common.i18n import t
 from common.media.media_specs import media_label_map
 from manager.kit import (
@@ -49,7 +51,8 @@ from manager.library import (
     mediaview,
     row_drag,
 )
-from manager.settings import sections
+from manager.overview import needs
+from manager.settings import folders, sections
 from manager.settings import settings as settings_page
 from manager.workbench import all_settings
 
@@ -113,6 +116,11 @@ COLUMNS = [
     grid.identifier("name", t(_GAME), 280, pinned="left", group=t(_GAME),
                 subtitle="said", picture=thumbnails.FIELD, glyph=icons.GAMES,
                 help=grid.NO_HELP,
+                # The line under the name (maker and year) is read by the search too: it is
+                # on the row, so it has to find the row. Ranked after the name by the grid.
+                **{":getQuickFilterText":
+                   "params => [(params.data || {}).name, (params.data || {}).said]"
+                   ".filter(Boolean).join(' ')"},
                 **row_drag.source(row_drag.GAMES)),
     # Always, including 1: it is the only thing saying the row collapses its tables,
     # and it qualifies everything to its right. "Table Count" rather
@@ -163,6 +171,9 @@ COLUMNS = [
 # and one more click. Only where the view leaves no doubt - the rest open wherever the
 # panel was, which is what stepping down a list needs.
 VIEW_SECTIONS = {views.builtin_id(_MEDIA): "media"}
+
+# The images that say most about a game, ahead of the rest in the Media view.
+_MEDIA_FIRST = ("playfield", "backglass", "scoreview")
 
 # A column that reports a state, and the panel section that changes it. Clicking the
 # word is the only thing to do with it, so the click lands where it is changed rather
@@ -302,11 +313,13 @@ def media_columns(kinds: list[str], shown: list[str] | None = None) -> list[dict
     # reads for each kind - acronyms already cased - and deriving one from the key
     # instead is what put "real dmd color" in the column picker.
     labels = media_label_map()
-    # Ordered by what is shown, not by the key behind it. Sorting on the key put FSS
-    # between Playfield and Playfield Video, and DMD after Real DMD Color - a list that
-    # looks unsorted because it is sorted on something the reader cannot see.
+    # Ordered by the label shown, not by the key behind it.
+    def order(kind: str) -> tuple[int, str]:
+        first = _MEDIA_FIRST.index(kind) if kind in _MEDIA_FIRST else len(_MEDIA_FIRST)
+        return first, (labels.get(kind) or kind).lower()
+
     headers = {kind: grid.two_line(labels.get(kind) or humanize(kind))
-               for kind in sorted(kinds, key=lambda k: (labels.get(k) or k).lower())}
+               for kind in sorted(kinds, key=order)}
     sized = kinds if shown is None else shown
     width = max((grid.header_width(header) for kind, header in headers.items()
                  if kind in sized), default=92)
@@ -347,10 +360,13 @@ def grid_columns(rows: list[dict[str, Any]], kinds: list[str],
 
 
 def grid_presets(kinds: list[str], library: Any) -> dict[str, list[str] | views.Preset]:
-    """The built-in views, the media one showing the collected kinds some game has."""
+    """The built-in views, the media one showing the collected kinds some game has, as
+    pictures."""
+    shown = _collected(kinds, library)
     return {**GAME_VIEWS,
             _MEDIA: views.Preset(
-                columns=("name", *[f"media_{kind}" for kind in _collected(kinds, library)])),
+                columns=("name", *[f"media_{kind}" for kind in shown]),
+                drawn={f"media_{kind}": "picture" for kind in shown}),
             _ASSETS: views.Preset(
                 columns=("name", *[f"asset_{key}" for key in folder_asset_keys(library)]))}
 
@@ -364,11 +380,39 @@ def _nothing_yet(words: str, library: Any, state: dict[str, Any],
                 UPDATES_KEY):
         state.pop(key, None)
     sections.metadata_line(library, state)
-    panel.facts(ui, [panel.intro(t(words, page=t("manager.section.library_folders")))])
-    library_add.add_action(library, state, view, empty=True)
-    if rescan is not None:
-        panel.action(t("manager.games.rescan"), rescan, icon=verbs.REFRESH,
-                     hint=panel.NO_HINT)()
+    placed = library.has_a_folder()
+    panel.facts(ui, [panel.intro(t(words if placed else "manager.games.empty_no_folder"))])
+    with ui.row().classes("items-center gap-2 px-3"):
+        if not placed:
+            panel.add_action([(t("manager.games.add_folder"),
+                               partial(_choose_folder, library, state, rescan))],
+                             main=True)
+            return
+        library_add.add_action(library, state, view)
+        if rescan is not None:
+            panel.action(t("manager.games.rescan"), rescan, icon=verbs.REFRESH,
+                         hint=panel.NO_HINT)()
+
+
+async def _choose_folder(library: Any, state: dict[str, Any],
+                         rescan: Callable[..., Any] | None) -> None:
+    """The folder dialog itself, so the page has its games the moment it closes. Without a
+    way to read them again the person is sent to where folders are kept."""
+    if rescan is None:
+        await state["open_on"](needs.Opens("settings", keys={"settings_page": folders.KEY}))
+        return
+
+    @on_page
+    async def saved(kind: str, path: str) -> None:
+        try:
+            await offload.io(library.put_location, model.mint_location_id(),
+                             {"path": path, "kind": kind})
+        except Exception as exc:  # noqa: BLE001
+            ui.notify(t("said.add_failed"), caption=why(exc), type="negative")
+            return
+        await rescan(quiet=True)
+
+    folders.folder_dialog(library, saved, first=True)
 
 
 def _narrow(table: Any, search: Any, state: dict[str, Any]) -> None:
@@ -415,24 +459,6 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
                                   "manager-panel manager-grid-bar"):
         bar = panel.grid_bar()
         presets = grid_presets(kinds, library)
-        def annotate() -> None:
-            """The key to the marks, on the line that says what the view is for.
-
-            Read from the vocabulary rather than restated here, and each entry carries
-            its own explanation on hover - a legend that names a state without saying
-            what it means is half a legend.
-            """
-            with ui.row().classes("items-center gap-3 no-wrap shrink-0 text-xs "
-                                  "opacity-60 manager-tier-key") as legend:
-                for key in media_ownership.LEGEND:
-                    tier = media_ownership.tier_for(key)
-                    with ui.row().classes("items-center gap-1 no-wrap") \
-                            .tooltip(t(tier.why)):
-                        ui.element("span").classes(f"manager-mark {tier.mark}")
-                        ui.label(t(tier.noun))
-            legend.bind_visibility_from(view_picker, "value",
-                                        lambda value: value == views.builtin_id(_MEDIA))
-
         narrowed = str(state.get("collection") or "")
         # Taken once: a filter a link asked for is not put back on every redraw after.
         arriving = state.pop("arriving", None) \
@@ -449,11 +475,12 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
             if updating is not None:
                 arriving[UPDATES_COLUMN] = {"values": [updates_label()]}
         wire_views, view_picker, showing, describe = view_control(
-            library, SCOPE, presets, all_fields, columns, bar=bar, annotate=annotate,
+            library, SCOPE, presets, all_fields, columns, bar=bar,
             arriving=arriving, art_in_lists=True)
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.games.search_games"))
+            library_add.add_action(library, state, "games")
         with bar.bottom, panel.bar_end():
             # The selection count sits with the total: it is the same fact - how much am I
             # looking at - and it costs no vertical space of its own.
@@ -465,9 +492,8 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
                 t("manager.games.games_menu"), lambda: grid.selection(table),
                 lambda chosen: game_verbs(chosen, adding["known"]),
                 lambda: table.run_grid_method("deselectAll"), ready=lambda: read_collections())
-            library_add.add_action(library, state, "games", empty=False)
             if rescan is not None:
-                panel.refresh(rescan, t("manager.games.rescan"))
+                panel.refresh(rescan, t("manager.games.rescan"), t("manager.games.rescan_hint"))
 
     shown: dict[str, int] = {"rows": len(rows)}
     adding: dict[str, collection_adds.Read | None] = {"known": None}
@@ -1364,6 +1390,7 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.games.search_tables"))
+            library_add.add_action(library, state, "tables")
         with bar.bottom, panel.bar_end():
             count = ui.label(_tables_said(built, len(built))) \
                 .classes("text-xs manager-label")
@@ -1374,9 +1401,8 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
                 lambda chosen: table_verbs(chosen, adding["known"]),
                 lambda: table.run_grid_method("deselectAll"),
                 ready=lambda: read_collections())
-            library_add.add_action(library, state, "tables", empty=False)
             if rescan is not None:
-                panel.refresh(rescan, t("manager.games.rescan"))
+                panel.refresh(rescan, t("manager.games.rescan"), t("manager.games.rescan_hint"))
 
     # The workbench follows the focused row, the same way it does under Games - focus
     # rather than selection, so arrowing down the list is a sweep and the checkboxes
@@ -1695,8 +1721,9 @@ def view_control(library: Any, scope: str,
     # Inside the button, not beside it: a q-menu anchors to its parent, and as a
     # sibling this one anchored to the toolbar row and opened 726px away.
     with top:
-        menu_button = ui.button(icon=verbs.TUNE).props("flat dense round size=sm") \
-            .classes("manager-view-menu") \
+        menu_button = ui.button(t("word.columns"), icon=verbs.TUNE) \
+            .props("flat dense no-caps no-wrap size=sm") \
+            .classes("manager-view-menu manager-action") \
             .tooltip(t("manager.games.view_menu"))
         with menu_button:
             menu = ui.menu()
@@ -1720,9 +1747,45 @@ def view_control(library: Any, scope: str,
         """
         with bar.bottom, ui.row().classes("items-center gap-3 no-wrap manager-view-line"):
             said["box"] = ui.element("div").classes("min-w-0 manager-view-purpose")
+            said["chips"] = ui.row().classes("items-center gap-1 no-wrap manager-filter-chips")
             if annotate is not None:
                 annotate()
         _show_purpose()
+
+    def _chip_said(field: str, model: dict[str, Any]) -> str:
+        """What one filter says, in the column's own header and the column's own words
+        for each value. A filter the chip cannot state exactly names the column alone."""
+        definition = next((d for d in columns if d["field"] == field), {})
+        column = str(definition.get("headerName") or field).replace("\n", " ")
+        values = model.get("values")
+        if values is not None:
+            said_as = {one.get("value"): str(one.get("label") or "")
+                       for one in (definition.get("filterParams") or {}).get("choices") or []}
+            words = [said_as.get(v) or (str(v) if str(v) else "") for v in values]
+            if words == [""]:
+                return t("manager.games.chip_blank", column=column)
+            return t("manager.games.chip_value", column=column,
+                     value=", ".join(word or t("word.none") for word in words))
+        kind, plain = model.get("type"), model.get("filter")
+        if plain in (None, "") or model.get("conditions"):
+            return column
+        if kind in (None, "contains", "equals", "startsWith", "endsWith"):
+            return t("manager.games.chip_value", column=column, value=plain)
+        sign = {"notContains": "\u2260", "notEqual": "\u2260", "greaterThan": ">",
+                "greaterThanOrEqual": "\u2265", "lessThan": "<",
+                "lessThanOrEqual": "\u2264"}.get(str(kind))
+        return t("manager.games.chip_compare", column=column, sign=sign, value=plain) \
+            if sign else column
+
+    def _show_filters(model: dict[str, Any], clear: Callable[[str], Any]) -> None:
+        box = said.get("chips")
+        if box is None or box.is_deleted:
+            return
+        box.clear()
+        with box:
+            for field, one in model.items():
+                panel.filter_chip(_chip_said(field, one),
+                                  lambda f=field: clear(f), t("manager.games.chip_clear"))
 
     def _show_purpose() -> None:
         box = said.get("box")
@@ -1812,8 +1875,12 @@ def view_control(library: Any, scope: str,
                 logger.debug("manager: the grid did not answer in time; "
                              "leaving the view mark as it is")
                 return
-            changed = views.differs(held["baseline"] or current(), shown, sort, model,
-                                    held["drawing"])
+            baseline = held["baseline"] or current()
+            # A filter the view does not hold is named by a chip beside the count, so it
+            # does not also mark the view modified.
+            changed = views.differs(baseline, shown, sort,
+                                    {f: one for f, one in model.items()
+                                     if f in (baseline.filters or {})}, held["drawing"])
             # On the picker rather than beside it: the drift is a fact about the view
             # that is selected, so it belongs to the control that names it.
             picker.props(add="suffix=modified") if changed \
@@ -1822,6 +1889,14 @@ def view_control(library: Any, scope: str,
             # reads this - which is one fewer thing to keep in step than a set of
             # buttons that show and hide themselves.
             held["modified"] = changed
+            held_filters = (current().filters if held["over"] else baseline.filters) or {}
+            _show_filters({field: one for field, one in model.items()
+                           if held_filters.get(field) != one}, drop_filter)
+
+        async def drop_filter(field: str) -> None:
+            model = await table.run_grid_method("getFilterModel") or {}
+            model.pop(field, None)
+            table.run_grid_method("setFilterModel", model or None)
 
         async def keep_views(active: str) -> None:
             """Write the user's views. Off the loop - this is an HTTP call, and the
@@ -1841,8 +1916,12 @@ def view_control(library: Any, scope: str,
             shown, sort, model = await _seen()
             # What the grid was not given is carried from the view this one started from.
             if held["whole"] is not None:
-                model = {**{name: kept for name, kept in held["whole"].filters.items()
-                            if name in unfiltered}, **model}
+                held_by_view = held["whole"].filters
+                model = {**{name: kept for name, kept in held_by_view.items()
+                            if name in unfiltered},
+                         **{f: one for f, one in model.items() if f in held_by_view}}
+            else:
+                model = {}
             # Saving over a name replaces that view and keeps its id, so anything
             # keyed to it survives. A new name mints a new id - never a slug of the
             # name, or renaming would orphan the view's own geometry.

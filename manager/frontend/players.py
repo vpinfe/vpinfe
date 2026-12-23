@@ -238,6 +238,12 @@ async def _fill(library: Library, state: dict[str, Any],
             describe()
             with bar.top, panel.bar_end():
                 search = panel.search(t("manager.players.search_players"))
+                panel.add_action(
+                    [(t("manager.players.add_player"),
+                      lambda: add_player(library, state, redraw)),
+                     (t("manager.players.add_guest"),
+                      lambda: add_guest(library, state, redraw))],
+                    main=True)
             with bar.bottom, panel.bar_end():
                 count = ui.label(t("manager.players.players_count", count=len(built))) \
                     .classes("text-xs manager-label")
@@ -245,12 +251,6 @@ async def _fill(library: Library, state: dict[str, Any],
                     t("manager.players.players_menu"), lambda: grid.selection(table),
                     lambda chosen: acts_on(chosen),
                     lambda: table.run_grid_method("deselectAll"))
-                panel.add_action(
-                    [(t("manager.players.add_player"),
-                      lambda: add_player(library, state, redraw)),
-                     (t("manager.players.add_guest"),
-                      lambda: add_guest(library, state, redraw))],
-                    empty=False)
                 if guests:
                     panel.icon_action(
                         t("manager.players.guests_end"),
