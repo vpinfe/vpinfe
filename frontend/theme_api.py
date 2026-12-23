@@ -11,6 +11,7 @@ from urllib.parse import quote
 from common.config.config_access import ConfigSource, SettingsConfig
 from common.config.paths import THEMES_DIR
 from common.devices import serving
+from common.media import theme_menus
 from common.security import accepted
 from common.settings import theme_options
 from frontend import theme_contract
@@ -126,6 +127,22 @@ def get_theme_config(config: ConfigSource) -> dict | None:
         logger.debug("Theme config not found: %s/{config,theme}.json", theme_dir)
         return None
     return _deep_merge(authored or {}, options or {})
+
+
+def get_menu_stylesheet(config: ConfigSource) -> str:
+    """The address of the stylesheet the playing theme gives VPinFE's menus, or "" when it
+    gives none or the person chose VPinFE's own look."""
+    theme_name = get_theme_name(config)
+    theme_dir = resolve_theme_dir(theme_name)
+    if theme_dir is None:
+        return ""
+    if theme_menus.look_of(theme_options.load(theme_dir.name)) == theme_menus.VPINFE_LOOK:
+        return ""
+    named = theme_menus.stylesheet(theme_dir, _read_json_object(theme_dir / "config.json"))
+    if not named:
+        return ""
+    parts = "/".join(quote(part, safe="") for part in named.split("/"))
+    return f"/themes/{quote(theme_name, safe='')}/{parts}"
 
 
 def get_audio_muted(config: ConfigSource) -> bool:

@@ -43,6 +43,7 @@ MEASURE = """
   const turn = (selector) => getComputedStyle(document.querySelector(selector)).transform;
   return {width: box.width, height: box.height, left: box.left, top: box.top,
           screen: [innerWidth, innerHeight],
+          own: [frame.offsetWidth, frame.offsetHeight],
           upright: document.documentElement.dataset.vpinfeUpright,
           page: turn('.vpinfe-upright'), overlay: turn('#overlay-root')};
 })()
@@ -77,8 +78,9 @@ SHOW_SIGN_IN = """
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const drawn = () => {
     const frame = document.getElementById('signin-frame');
-    const card = frame && frame.contentDocument && frame.contentDocument.getElementById('card');
-    return card && !frame.contentDocument.getElementById('stage').hidden ? [frame, card] : null;
+    const card = frame && frame.contentDocument && frame.contentDocument.getElementById('vm-panel');
+    return card && frame.contentDocument.getElementById('vm-title')
+      && !frame.contentDocument.body.classList.contains('closed') ? [frame, card] : null;
   };
   for (let i = 0; i < 400 && !drawn(); i++) await wait(100);
   const found = drawn();
@@ -104,6 +106,10 @@ SETUPS = {
     "app_rotated_270": dict(viewport=(1000, 600), orientation="portrait",
                             rotation="270", portrait=True),
 }
+
+
+def screen_h_w(box: dict) -> list:
+    return [box["screen"][1], box["screen"][0]]
 
 
 @unittest.skipIf(chromium_path() is None, "no Chromium on this machine")
@@ -142,10 +148,11 @@ class CoreOverlayTurnDriveTests(TempTree):
                 screen_w, screen_h = box["screen"]
                 self.assertEqual(box["upright"], setup["rotation"], msg="no layout")
                 self.assertEqual(box["overlay"], box["page"], msg="the menu turns unlike the page")
-                if setup["portrait"]:
-                    self.assertGreater(box["height"], box["width"], msg=f"{box}")
-                else:
-                    self.assertGreater(box["width"], box["height"], msg=f"{box}")
+                self.assertAlmostEqual(box["width"], screen_w, delta=2, msg=f"{box}")
+                self.assertAlmostEqual(box["height"], screen_h, delta=2, msg=f"{box}")
+                sideways = setup["rotation"] in ("90", "270")
+                self.assertEqual(box["own"], screen_h_w(box) if sideways else box["screen"],
+                                 msg=f"{box}")
                 self.assertGreaterEqual(box["left"], -1, msg=f"{box}")
                 self.assertGreaterEqual(box["top"], -1, msg=f"{box}")
                 self.assertLessEqual(box["left"] + box["width"], screen_w + 1, msg=f"{box}")
@@ -159,7 +166,7 @@ class CoreOverlayTurnDriveTests(TempTree):
             with self.subTest(setup=name):
                 box = self._menu_box(setup, own_root=False)
                 screen_w, screen_h = box["screen"]
-                self.assertEqual(box["height"] > box["width"], setup["portrait"], msg=f"{box}")
+                self.assertEqual(box["own"][1] > box["own"][0], setup["portrait"], msg=f"{box}")
                 self.assertGreaterEqual(box["left"], -1, msg=f"{box}")
                 self.assertGreaterEqual(box["top"], -1, msg=f"{box}")
                 self.assertLessEqual(box["left"] + box["width"], screen_w + 1, msg=f"{box}")

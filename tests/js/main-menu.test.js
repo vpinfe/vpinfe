@@ -31,7 +31,7 @@ test("a build that stops says the reason it was given, and nothing before it", (
   window.receiveEvent({ type: "buildmeta_error",
                         error: WORDS["frontend.buildmeta.library_busy"] });
 
-  assert.equal(element("progress-text").textContent,
+  assert.equal(element("vm-note").textContent,
                "The library is busy - try again when it finishes");
 });
 
@@ -69,7 +69,7 @@ test("the Manager panel shows its QR and the addresses with their scheme and wit
   assert.deepEqual(element("manager-address").children.map((line) => line.textContent),
                    ["http://cab:8001/manager", "https://192.168.1.20:8001/manager"]);
   assert.equal(element("manager-qr-panel").hidden, false);
-  assert.equal(element("menu-qr-panels").hidden, false);
+  assert.equal(element("vm-codes").hidden, false);
 });
 
 test("an install that answers only itself leaves the Manager panel hidden", async () => {
@@ -78,7 +78,7 @@ test("an install that answers only itself leaves the Manager panel hidden", asyn
   await context.loadManagerQrPanel();
 
   assert.equal(element("manager-qr-panel").hidden, true);
-  assert.equal(element("menu-qr-panels").hidden, true);
+  assert.equal(element("vm-codes").hidden, true);
 });
 
 function resolvingPage(answers) {

@@ -564,6 +564,7 @@ const INTERNAL_METHODS = new Set([
   "switch_preview",
   "decide_preview",
   "end_preview",
+  "get_menu_stylesheet",
   "signin_pending",
   "signin_show",
   "signin_ignore",
@@ -1231,6 +1232,50 @@ class VPinFECore {
     };
     iframe.addEventListener("load", fill);
     fill();   // already loaded from cache, in which case the event has been and gone
+  }
+
+  /**
+   * Give an overlay the look its theme names for VPinFE's menus: one stylesheet, placed after
+   * core's own so it wins on equal footing. No script of the theme runs in these pages.
+   *
+   * The sheet is read and written into the page rather than linked: a file named in a custom
+   * property (`--menu-frame: url(art/frame.webp)`) is looked up from the sheet that uses the
+   * property, which is core's, so every relative address is made whole here first.
+   */
+  async #linkMenuLook(iframe) {
+    try {
+      const href = await Promise.race([
+        this.callInternal("get_menu_stylesheet"),
+        new Promise(resolve => setTimeout(resolve, 3000)),   // the menu opens either way
+      ]);
+      const doc = iframe.contentDocument;
+      if (!doc || !doc.head) return;
+      const old = doc.getElementById("theme-menu-look");
+      if (!href || typeof href !== "string") {
+        old?.remove();
+        doc.body?.classList.remove("own");
+        return;
+      }
+      const base = new URL(href, window.location.href);
+      const response = await fetch(base, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+      if (!response.ok) return;
+      const whole = (ref) => {
+        if (/^(data:|[a-z][a-z0-9+.-]*:|\/|#)/i.test(ref)) return ref;
+        const at = new URL(ref, base);
+        return at.pathname + at.search + at.hash;
+      };
+      const text = (await response.text())
+        .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (_all, quote, ref) => `url(${quote}${whole(ref)}${quote})`)
+        .replace(/@import\s+(['"])([^'"]+)\1/g, (_all, quote, ref) => `@import ${quote}${whole(ref)}${quote}`);
+      const style = doc.createElement("style");
+      style.id = "theme-menu-look";
+      style.textContent = text;
+      old?.remove();
+      doc.head.appendChild(style);
+      doc.body?.classList.add("own");
+    } catch (_e) {
+      /* the menu keeps VPinFE's own look */
+    }
   }
 
   async #loadWords() {
@@ -2087,18 +2132,20 @@ class VPinFECore {
 
   // The three overlays differ in four things: which flag says they are up, which iframe
   // they own, what they load, and what they are told when opened. Everything else - the
-  // fade class, creating the frame once, the ten-millisecond wait so it does not flash,
+  // fade class, creating the frame once, the wait for it to load so it does not flash,
   // hiding rather than destroying - was written out three times and drifted.
   static OVERLAYS = {
     menu: {
       frameId: "menu-frame",
       src: "/core/mainmenu/mainmenu.html",
+      size: ["calc(100 * var(--vpinfe-overlay-vw, 1vw))", "calc(100 * var(--vpinfe-overlay-vh, 1vh))"],
       // table_index is mainmenu.js's own key, not ours to rename.
       opened: (core) => ({ event: "menu_open", table_index: core._currentTableIndex }),
     },
     collectionMenu: {
       frameId: "collection-menu-frame",
       src: "/core/collectionmenu/collectionmenu.html",
+      size: ["calc(100 * var(--vpinfe-overlay-vw, 1vw))", "calc(100 * var(--vpinfe-overlay-vh, 1vh))"],
     },
     // Held back while a table runs, so it is never drawn over one. Its frame fills the
     // screen and dims it, because it is asking for attention rather than offering a menu.
@@ -2111,6 +2158,7 @@ class VPinFECore {
     tutorial: {
       frameId: "tutorial-frame",
       src: "/core/tutorial/tutorial.html",
+      size: ["calc(100 * var(--vpinfe-overlay-vw, 1vw))", "calc(100 * var(--vpinfe-overlay-vh, 1vh))"],
       // There is nothing to show without a URL, and this runs before anything is
       // closed - a missing tutorial must leave whatever is open alone.
       prepare: (core) => core.getCurrentTutorialUrl() || null,
@@ -2174,10 +2222,18 @@ class VPinFECore {
       iframe.setAttribute("allowTransparency", "true");
       iframe.style.display = "none";                   // start hidden to prevent a flash
       if (spec.size) [iframe.style.width, iframe.style.height] = spec.size;
+      const loaded = new Promise(resolve => {
+        iframe.addEventListener("load", resolve, { once: true });
+        setTimeout(resolve, 5000);                     // a page that never finishes still opens
+      });
       overlayRoot.appendChild(iframe);
-      await new Promise(resolve => setTimeout(resolve, 10));   // let the DOM catch up
+      await loaded;   // a page whose script is fetched separately must hear overlay_open
+      await this.#linkMenuLook(iframe);
       this.#listenForKeysIn(iframe);
       this.#applyWordsIn(iframe);
+      if (this.overlay !== name) return;   // another press closed this one while it loaded
+    } else {
+      this.#linkMenuLook(iframe);   // the person may have changed Menu Look since it was built
     }
 
     iframe.style.display = "block";
@@ -2192,10 +2248,11 @@ class VPinFECore {
    *
    * Scope is "frontend", "vpinfe" or "system"; action is "start", "stop" or "restart".
    * Confirms first when the user asked to be asked, and resolves false when they say no
-   * or the build cannot do it, so a caller can leave its menu open.
+   * or the build cannot do it, so a caller can leave its menu open. `asked` is true when
+   * the caller put the question itself, so it is not asked a second time.
    */
-  async requestLifecycle(scope, action, reason = "") {
-    if (!await this.#confirmLifecycle(scope, action)) return false;
+  async requestLifecycle(scope, action, reason = "", asked = false) {
+    if (!asked && !await this.#confirmLifecycle(scope, action)) return false;
     return await this.call("lifecycle_request", scope, action, reason, true);
   }
 
@@ -2228,12 +2285,20 @@ class VPinFECore {
     // One entry, so the question mark is the translator's - Spanish opens with
     // an inverted one and French puts a space before it.
     question.textContent = this.t("frontend.confirm.question", "{what}?", { what });
-    const hint = document.createElement("p");
-    hint.className = "vpinfe-confirm-hint";
-    hint.textContent = this.t("frontend.confirm.hint",
-                              "Select to confirm, Back to cancel");
+    const answers = document.createElement("div");
+    answers.className = "vpinfe-confirm-answers";
+    const answer = (words, yes) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = yes ? "vpinfe-confirm-yes" : "vpinfe-confirm-no";
+      button.textContent = words;
+      button.addEventListener("click", () => this.#pendingConfirm?.(yes));
+      return button;
+    };
+    answers.appendChild(answer(this.t("word.yes", "Yes"), true));
+    answers.appendChild(answer(this.t("word.no", "No"), false));
     card.appendChild(question);
-    card.appendChild(hint);
+    card.appendChild(answers);
     root.appendChild(card);
     this.#faceThePlayer(root);
     document.body.appendChild(root);

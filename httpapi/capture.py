@@ -92,7 +92,7 @@ def discard_run() -> models.CaptureRunCurrent:
     return models.CaptureRunCurrent.model_validate({"run": run.discard()})
 
 
-@router.post("/test", summary="Record a few seconds of the playfield with the commands",
+@router.post("/test", summary="Record a short test of the playfield",
              dependencies=[requires(scopes.PROTECTED)])
 def test_capture(body: models.CaptureTestRequest) -> models.CaptureTest:
     return models.CaptureTest.model_validate(trial.test(body.settings))

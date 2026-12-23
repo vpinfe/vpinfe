@@ -49,7 +49,6 @@ BUILD = {
     "extension.reason.platform_mismatch": "this VPinFE build",
     "frontend.buildmeta.started": "the verb",
     "frontend.mainmenu.build_metadata": "the verb",
-    "frontend.mainmenu.metadata_menu": "the verb",
     "frontend.mainmenu.building_metadata": "the verb",
     "frontend.mainmenu.start_build": "the verb",
 }

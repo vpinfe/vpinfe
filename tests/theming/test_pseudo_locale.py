@@ -133,7 +133,7 @@ _OVERLAY_S = 30.0
 
 def _drawn(frame: str) -> str:
     return ("(f => !!f && f.style.display === 'block' && !!f.contentDocument"
-            " && !!f.contentDocument.querySelector('.menu-item.selected'))"
+            " && !!f.contentDocument.querySelector('.line.on'))"
             f"(document.getElementById({json.dumps(frame)})) && {_IDLE}")
 
 

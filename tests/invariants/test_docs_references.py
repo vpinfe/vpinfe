@@ -70,6 +70,8 @@ KNOWN_ABSENT = {
 # Bare names that are real files, just not ours to hold.
 KNOWN_ABSENT_FILES = {
     "theme.js",                 # a theme author writes this one; we only document it
+    "style.css",                # likewise: the page a theme author writes links its own
+    "menus.css",                # likewise: a theme author writes the menu look
     "ledcontrol_pull.py",       # ships inside the third_party DOF package
     "libdmdutil_wrapper.py",    # ships inside the bundled libdmdutil package
     "summary.md",               # a file inside a support package's zip

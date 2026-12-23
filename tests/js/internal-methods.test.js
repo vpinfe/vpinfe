@@ -36,6 +36,7 @@ describe("vpin.call refuses core's own methods", () => {
       "get_current_filter_state",
       "get_current_order_state",
       "get_current_sort_state",
+      "get_menu_stylesheet",
       "get_paging_state",
       "get_player_rating",
       "get_rating_halves",

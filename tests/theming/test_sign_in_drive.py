@@ -25,6 +25,8 @@ FRAME = "document.getElementById('signin-frame').contentDocument"
 # How long to wait before checking that a held-back overlay stayed shut.
 HELD_QUIET_WINDOW_S = 1.0
 OPEN = "vpin.overlay === 'signIn' && 'open'"
+DRAWN = ("(() => { const d = " + FRAME + "; return d.getElementById('vm-title')"
+         " && !d.body.classList.contains('closed') && 'drawn'; })()")
 
 
 def _browser() -> BrowserSession:
@@ -74,15 +76,12 @@ class SignInDriveTests(TempTree):
         async def run(browser: BrowserSession, instance: LiveInstance):
             _ask(instance)
             await browser.wait_for(OPEN, timeout=30.0)
-            await browser.wait_for(_page("!d.getElementById('stage').hidden && 'drawn'"))
+            await browser.wait_for(DRAWN)
             seen = await browser.evaluate(_page(
-                "JSON.stringify({heading: d.getElementById('heading').textContent,"
-                " digits: d.getElementById('digits').textContent,"
-                " from: d.getElementById('from').textContent,"
-                " expires: d.getElementById('expires').textContent,"
-                " lasts: d.getElementById('lasts').textContent,"
-                " visible: [...d.querySelectorAll('button')].filter(b => !b.hidden)"
-                ".map(b => b.id)})"))
+                "JSON.stringify({heading: d.getElementById('vm-title').textContent,"
+                " digits: d.getElementById('vm-digits').textContent,"
+                " says: [...d.querySelectorAll('.says')].map(n => n.textContent),"
+                " visible: [...d.querySelectorAll('#vm-lines .line')].map(b => b.id)})"))
             await browser.evaluate(_page("d.getElementById('close').click()"))
             await browser.wait_for("vpin.overlay === null && 'closed'", timeout=30.0)
             return json.loads(seen)
@@ -91,11 +90,12 @@ class SignInDriveTests(TempTree):
 
         self.assertEqual(seen["heading"], "Sign-In Code")
         self.assertRegex(seen["digits"], r"^\d{6}$")
-        self.assertRegex(seen["from"], r"^The browser at \S+ wants to sign in\. "
-                                       r"Type this code there to let it in\.$")
-        self.assertEqual(seen["expires"], "The code works for 10 minutes")
-        self.assertEqual(seen["lasts"], "Once signed in, that browser stays signed in "
-                                        "until it goes unused for 90 days.")
+        from_, expires, lasts = seen["says"]
+        self.assertRegex(from_, r"^The browser at \S+ wants to sign in\. "
+                                r"Type this code there to let it in\.$")
+        self.assertEqual(expires, "The code works for 10 minutes")
+        self.assertEqual(lasts, "Once signed in, that browser stays signed in "
+                                "until it goes unused for 90 days.")
         self.assertEqual(seen["visible"], ["close"])
 
     def test_a_pairing_code_is_drawn_at_once_and_close_leaves_it_good(self) -> None:
@@ -107,15 +107,12 @@ class SignInDriveTests(TempTree):
             with urllib.request.urlopen(request, timeout=10) as answer:
                 json.load(answer)
             await browser.wait_for(OPEN, timeout=30.0)
-            await browser.wait_for(_page("!d.getElementById('stage').hidden && 'drawn'"))
+            await browser.wait_for(DRAWN)
             seen = await browser.evaluate(_page(
-                "JSON.stringify({heading: d.getElementById('heading').textContent,"
-                " digits: d.getElementById('digits').textContent,"
-                " from: d.getElementById('from').textContent,"
-                " expires: d.getElementById('expires').textContent,"
-                " lasts: d.getElementById('lasts').textContent,"
-                " visible: [...d.querySelectorAll('button')].filter(b => !b.hidden)"
-                ".map(b => b.id)})"))
+                "JSON.stringify({heading: d.getElementById('vm-title').textContent,"
+                " digits: d.getElementById('vm-digits').textContent,"
+                " says: [...d.querySelectorAll('.says')].map(n => n.textContent),"
+                " visible: [...d.querySelectorAll('#vm-lines .line')].map(b => b.id)})"))
             await browser.evaluate(_page("d.getElementById('close').click()"))
             await browser.wait_for("vpin.overlay === null && 'closed'", timeout=30.0)
             return json.loads(seen)
@@ -124,19 +121,20 @@ class SignInDriveTests(TempTree):
 
         self.assertEqual(seen["heading"], "Pairing Code")
         self.assertRegex(seen["digits"], r"^\d{6}$")
-        self.assertRegex(seen["from"], r"^Another VPinFE device named Game Room at \S+ wants to "
-                                       r"pair with this device\. Type this code there to give it "
-                                       r"full control of this device\.$")
-        self.assertEqual(seen["expires"], "The code works for 10 minutes")
-        self.assertEqual(seen["lasts"], "Once paired, it stays paired until you remove it "
-                                        "under Security > Tokens.")
+        from_, expires, lasts = seen["says"]
+        self.assertRegex(from_, r"^Another VPinFE device named Game Room at \S+ wants to "
+                                r"pair with this device\. Type this code there to give it "
+                                r"full control of this device\.$")
+        self.assertEqual(expires, "The code works for 10 minutes")
+        self.assertEqual(lasts, "Once paired, it stays paired until you remove it "
+                                "under Security > Tokens.")
         self.assertEqual(seen["visible"], ["close"])
 
     def test_back_ends_it_too(self) -> None:
         async def run(browser: BrowserSession, instance: LiveInstance):
             _ask(instance)
             await browser.wait_for(OPEN, timeout=30.0)
-            await browser.wait_for(_page("!d.getElementById('stage').hidden && 'drawn'"))
+            await browser.wait_for(DRAWN)
             await browser.press("Escape", "Escape")
             return await browser.wait_for("vpin.overlay === null && 'closed'", timeout=30.0)
 
@@ -158,7 +156,7 @@ class SignInDriveTests(TempTree):
         async def run(browser: BrowserSession, instance: LiveInstance):
             _ask(instance)
             await browser.wait_for(OPEN, timeout=30.0)
-            await browser.wait_for(_page("!d.getElementById('stage').hidden && 'drawn'"))
+            await browser.wait_for(DRAWN)
             # The same request as the machine would hold it before Show, pushed to the
             # page the way the machine pushes a change.
             await browser.evaluate("""
@@ -166,13 +164,12 @@ class SignInDriveTests(TempTree):
                   id: 'r1', address: '192.168.1.20', state: 'waiting', code: '',
                   agent: 'Safari on iPad', place: 'ipad.lan', expires_in: 600}})""")
             await browser.wait_for(_page(
-                "d.getElementById('heading').textContent.includes('wants to sign in') && 'ok'"))
+                "d.getElementById('vm-title').textContent.includes('wants to sign in') && 'ok'"))
             return json.loads(await browser.evaluate(_page(
-                "JSON.stringify({heading: d.getElementById('heading').textContent,"
-                " digits: d.getElementById('digits').hidden,"
-                " focused: d.querySelector('button.focus')?.id,"
-                " visible: [...d.querySelectorAll('button')].filter(b => !b.hidden)"
-                ".map(b => b.id)})")))
+                "JSON.stringify({heading: d.getElementById('vm-title').textContent,"
+                " digits: !d.getElementById('vm-digits'),"
+                " focused: d.querySelector('#vm-lines .line.on')?.id,"
+                " visible: [...d.querySelectorAll('#vm-lines .line')].map(b => b.id)})")))
 
         seen = self._drive(run)
 

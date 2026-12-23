@@ -9,78 +9,64 @@ function t(key, english, params) {
     return spec && window.__vpinNumber ? window.__vpinNumber(params[name]) : params[name];
   }) : said;
 }
-let rotationAngle = 0;
-// The menu and its dialog are ordered lists with a cursor, so they are core's list
-// rather than two more copies of `(i +- 1 + n) % n`. Core owns the arithmetic; the
-// wrap, the clamp and the empty case are its problem, not this page's.
-let menu = null;
-let dialog = null;
-let dialogState = null; // 'options' | 'progress' | 'rating' | null
 
-// Built lazily: core creates this iframe, so `vpin` is there by the time anything is
-// pressed, but not necessarily while this file is still evaluating.
-function navigable(items = [], cursor = 0) {
-  const list = window.parent.vpin.createList(items, { cursor: 0 });
-  list.moveTo(cursor);          // clamps, which is what the old rebuild did by hand
-  return list;
-}
-let ratingDraft = 0;
-let ratingGameIndex = 0;
-// Who the open rating dialog is for - null means the owner, read through
-// get_game_rating/set_game_rating as it always has been.
-let ratingForPlayer = null;
+// The shared menu look and its cursor live in /core/menus/menu-kit.js. This file says
+// what each page holds and what its lines do.
+let m = null;
+let page = 'home';
+let homeAt = 0;
 let currentGameIndex = 0;
-let ratingLabelRequestSeq = 0;
-let audioMuted = false;
 let menuConfigLoaded = false;
-let relayoutTimer = null;
+let hideQuit = false;
+let audioMuted = false;
+let ratingShown = null;
+let ratingTarget = null;
+let ratingGameIndex = 0;
+let ratingSeq = 0;
+let recordOffer = null;
+let offerSeq = 0;
+let recordStarting = false;
+let updateAll = false;
+let downloadMedia = true;
+let buildState = 'idle';
+let buildPercent = 0;
+let buildNote = '';
+let buildBad = false;
 let remoteQrLoaded = false;
 let joinQrLoaded = false;
 let managerQrLoaded = false;
-// recording_offer's last answer, or null; whether its choices are the list on screen;
-// and a count so a late answer for another game is dropped.
-let recordOffer = null;
-let choosing = false;
-// Which choice list is open: 'record' (Record Media's), 'player_up' (Player - Start
-// toggles who is up), or 'player_pick' (Rating, asking whose with several up).
-let choosingKind = null;
-let recordStarting = false;
-let offerSeq = 0;
+let onHome = true;
+// Who is up, as last told to this menu, until the roster itself says the same.
+const upNow = new Map();
 
 window.parent.vpin.registerOverlayHandler("menu", handleInput);
-
-// Keyboard input is core's, on this window as well as the parent's - see
-// #listenForKeysIn in vpinfe-core.js. This file used to carry its own hardcoded
-// map, which only ran when focus happened to be in here and could not be configured.
 
 window.addEventListener('message', async (event) => {
   const message = event.data;
   if (!message) return;
 
   if (message.event === 'menu_open') {
+    ensureMenu();
     if (typeof message.table_index === 'number' && Number.isFinite(message.table_index) && message.table_index >= 0) {
       currentGameIndex = Math.floor(message.table_index);
     } else {
       currentGameIndex = resolveCurrentGameIndex();
     }
-    menu = navigable();
+    upNow.clear();
+    startOver();
     await applyMainMenuConfig();
-    updateMenu();
-    refreshRatingMenuLabel(currentGameIndex);
-    refreshAudioMenuLabel();
+    refreshRatingLabel(currentGameIndex);
+    refreshAudioLabel();
     loadRecordOffer();
-    scheduleMenuRelayout();
     return;
   }
 
   if (message.event === 'reset state') {
-    leaveChoices();
-    menu = navigable();
+    upNow.clear();
+    startOver();
     await applyMainMenuConfig();
-    updateMenu();
-    refreshRatingMenuLabel(resolveCurrentGameIndex());
-    refreshAudioMenuLabel();
-    scheduleMenuRelayout();
+    refreshRatingLabel(resolveCurrentGameIndex());
+    refreshAudioLabel();
     return;
   }
 
@@ -93,24 +79,125 @@ window.addEventListener('message', async (event) => {
       ev.index >= 0
     ) {
       currentGameIndex = Math.floor(ev.index);
-      refreshRatingMenuLabel(currentGameIndex);
+      refreshRatingLabel(currentGameIndex);
       loadRecordOffer();
     }
     if (ev.type === 'PlayersChanged') {
-      refreshPlayerMenuLabel();
-      refreshRatingMenuLabel(currentGameIndex);
+      upNow.clear();
+      refreshRatingLabel(currentGameIndex);
+      if (page === 'home' || page === 'players') redraw();
     }
   }
 });
 
 window.addEventListener('DOMContentLoaded', () => {
-  rotateMenu(rotationAngle);
+  ensureMenu();
 });
+
+window.addEventListener('load', async () => {
+  currentGameIndex = resolveCurrentGameIndex();
+  await applyMainMenuConfig();
+  await refreshRatingLabel(currentGameIndex);
+  await refreshAudioLabel();
+});
+
+window.__vpinWordsChanged = () => {
+  const plateEl = document.getElementById('vm-plate');
+  if (plateEl) plateEl.textContent = t('frontend.mainmenu.plate', 'Menu');
+  for (const [id, , key, english] of CARDS) {
+    const label = document.querySelector(`#${id} > div`);
+    if (label) label.textContent = t(key, english);
+  }
+  refreshRatingLabel();
+  redraw();
+};
+
+function ensureMenu() {
+  if (m || !window.VpinMenu || !document.body) return;
+  m = window.VpinMenu.create(document.body, {
+    t,
+    kind: 'main',
+    plate: t('frontend.mainmenu.plate', 'Menu'),
+    cabinet: cabinetMode,
+    select: (at, line) => {
+      if (page === 'rating') saveRating();
+      else if (line && line.go) line.go();
+    },
+    back: goBack,
+    close: closeMenu,
+    keepOpen: () => buildState === 'running',
+  });
+  makeCodes();
+  draw();
+}
+
+function closeMenu() {
+  window.parent.vpin.toggleOverlay('menu');
+}
+
+function goBack() {
+  if (page === 'home') closeMenu();
+  else home();
+}
+
+function cabinetMode() {
+  return !!(window.parent.vpin && window.parent.vpin.layout && window.parent.vpin.layout.cabinet);
+}
+
+// The menu opening again starts on the first page, unless a build is still going,
+// which is where a person will want to look.
+function startOver() {
+  if (buildState === 'ended') buildState = 'idle';
+  page = buildState === 'running' ? 'building' : 'home';
+  homeAt = 0;
+  if (m) m.at = 0;
+  draw();
+}
+
+// -- the codes for a mobile device, one card each, shown beside the first page ------------
+
+const CARDS = [
+  ['manager-qr-panel', 'manager-qr-code', 'frontend.mainmenu.manager', 'Manager'],
+  ['remote-qr-panel', 'remote-qr-code', 'frontend.mainmenu.remote', 'Remote Control'],
+  ['join-qr-panel', 'join-qr-code', 'frontend.mainmenu.join', 'Join as Player'],
+];
+
+function makeCodes() {
+  if (!m || document.getElementById('manager-qr-panel')) return;
+  for (const [id, codeId, key, english] of CARDS) {
+    const card = document.createElement('div');
+    card.className = id === 'manager-qr-panel' ? 'code manager' : 'code';
+    card.id = id;
+    card.hidden = true;
+    const label = document.createElement('div');
+    label.textContent = t(key, english);
+    const code = document.createElement('div');
+    code.id = codeId;
+    card.append(label, code);
+    if (id === 'manager-qr-panel') {
+      const address = document.createElement('small');
+      address.id = 'manager-address';
+      address.className = 'menu-qr-address';
+      card.append(address);
+    }
+    m.codes.append(card);
+  }
+}
+
+function showCodes() {
+  const codes = document.getElementById('vm-codes');
+  if (!codes) return;
+  const any = CARDS.some(([id]) => !document.getElementById(id).hidden);
+  const hide = !(onHome && any);
+  if (codes.hidden === hide) return;
+  codes.hidden = hide;
+  if (m) m.relayout();
+}
 
 async function loadRemoteQrPanel() {
   if (remoteQrLoaded) return;
 
-  const panel = document.getElementById('menu-qr-panels');
+  const panel = document.getElementById('remote-qr-panel');
   const code = document.getElementById('remote-qr-code');
   if (!panel || !code) return;
 
@@ -123,6 +210,7 @@ async function loadRemoteQrPanel() {
     code.innerHTML = qrSvg;
     panel.hidden = false;
     remoteQrLoaded = true;
+    showCodes();
   } catch (_e) {
     code.innerHTML = '';
   }
@@ -138,7 +226,7 @@ function managerAddressLines(link) {
     .slice(0, 2);
 }
 
-// The device's name can take longer than a page to answer, so the panel opens on the IP
+// The device's name can take longer than a page to answer, so the card opens on the IP
 // address and swaps the text when the name arrives. The QR code carries the IP address
 // either way, so only the text is redrawn.
 function watchManagerName(link) {
@@ -166,7 +254,7 @@ function watchManagerName(link) {
 async function loadManagerQrPanel() {
   if (managerQrLoaded) return;
 
-  const panels = document.getElementById('menu-qr-panels');
+  const panels = document.getElementById('vm-codes');
   const panel = document.getElementById('manager-qr-panel');
   const code = document.getElementById('manager-qr-code');
   const address = document.getElementById('manager-address');
@@ -185,8 +273,8 @@ async function loadManagerQrPanel() {
       return line;
     }));
     panel.hidden = false;
-    panels.hidden = false;
     managerQrLoaded = true;
+    showCodes();
     watchManagerName(link);
   } catch (_e) {
     code.innerHTML = '';
@@ -196,7 +284,7 @@ async function loadManagerQrPanel() {
 async function loadJoinQrPanel() {
   if (joinQrLoaded) return;
 
-  const panel = document.getElementById('menu-qr-panels');
+  const panel = document.getElementById('join-qr-panel');
   const code = document.getElementById('join-qr-code');
   if (!panel || !code) return;
 
@@ -209,32 +297,27 @@ async function loadJoinQrPanel() {
     code.innerHTML = qrSvg;
     panel.hidden = false;
     joinQrLoaded = true;
+    showCodes();
   } catch (_e) {
     code.innerHTML = '';
   }
 }
 
 async function applyMainMenuConfig() {
-  const quitItem = document.getElementById('quit-item');
-  if (!quitItem) {
-    menuConfigLoaded = true;
-    return;
-  }
-
   try {
     const config = await window.parent.vpin.call('get_mainmenu_config');
-    quitItem.style.display = config && config.hideQuitButton ? 'none' : '';
+    hideQuit = !!(config && config.hideQuitButton);
   } catch (_e) {
-    quitItem.style.display = '';
+    hideQuit = false;
   }
 
   menuConfigLoaded = true;
-  refreshPlayerMenuLabel();
+  redraw();
   await Promise.all([loadManagerQrPanel(), loadRemoteQrPanel(), loadJoinQrPanel()]);
 }
 
-// -- players: the roster read from the theme window's own copy, kept live by
-// PlayersChanged - see vpinfe-core.js. Nothing here calls get_players itself. --------
+// -- players: the roster is read from the theme window's own copy, kept live by
+// PlayersChanged. Nothing here asks the backend for it. -----------------------------------
 
 function playersRoster() {
   try {
@@ -250,40 +333,12 @@ function playerToken(player) {
     || t('frontend.mainmenu.no_name', 'No name');
 }
 
-function refreshPlayerMenuLabel() {
-  const item = document.getElementById('player-item');
-  // A choice list owns the menu's rows while it is open; rebuilding under it here
-  // would pull its rows into the navigable list. It catches up when the list closes.
-  if (!item || choosing) return;
-  const roster = playersRoster();
-  if (roster.length <= 1) {
-    item.style.display = 'none';
-  } else {
-    const up = roster.filter((player) => player.up);
-    item.textContent = up.length <= 1
-      ? t('frontend.mainmenu.player_one', 'Player: {name}',
-          { name: playerToken(up[0]) })
-      : t('frontend.mainmenu.player_many', 'Players: {names}',
-          { names: up.map(playerToken).join(', ') });
-    item.style.display = '';
-  }
-  rebuildMenuItems();
-  syncMenuWidthFromLongestLabel();
+function isUp(player) {
+  return upNow.has(player.id) ? upNow.get(player.id) : !!player.up;
 }
 
-function rebuildMenuItems() {
-  // Items come and go with the config, so the cursor is carried across and clamped to
-  // what is left rather than reset - the same thing the hand-rolled bounds check did.
-  menu = navigable(
-    Array.from(document.querySelectorAll('.menu-item')).filter(
-      (item) => getComputedStyle(item).display !== 'none'
-    ),
-    menu ? menu.cursor : 0);
-}
-
-function rotateMenu(degrees) {
-  rotationAngle = degrees;
-  document.getElementById('menu-container').style.transform = `rotate(${rotationAngle}deg)`;
+function asRatingTarget(player) {
+  return player ? { id: player.id, owner: !!player.owner, token: playerToken(player), named: !!(player.initials || player.name) } : null;
 }
 
 function resolveCurrentGameIndex() {
@@ -323,9 +378,6 @@ function resolveCurrentGameIndex() {
 
 // A rating is 0 to 10, a half star a step, drawn as five stars.
 const RATING_HALVES = 10;
-const STAR_LIT = '#ffd84d';
-const STAR_OFF = '#666';
-const STAR_POINTS = '12,1.5 15.1,8.6 22.8,9.3 17,14.4 18.8,22 12,18 5.2,22 7,14.4 1.2,9.3 8.9,8.6';
 
 function normalizeRating(value) {
   const numeric = Number(value);
@@ -333,123 +385,19 @@ function normalizeRating(value) {
   return Math.max(0, Math.min(RATING_HALVES, Math.floor(numeric)));
 }
 
-function starSvg(color, filled, from, width) {
-  return `<svg viewBox="${from} 0 12 24" width="${width}em" height="1em" ` +
-    `style="display:block;" aria-hidden="true"><polygon points="${STAR_POINTS}" ` +
-    `fill="${filled ? color : 'none'}" stroke="${color}" stroke-width="1.6" ` +
-    `stroke-linejoin="round"/></svg>`;
-}
-
-// One half of a star, the left or the right, lit or not.
-function starHalfSvg(lit, right) {
-  return starSvg(lit ? STAR_LIT : STAR_OFF, lit, right ? 12 : 0, 0.5);
-}
-
-// Five stars as markup, a half star showing as half lit.
-function ratingStarsHtml(rating) {
+function starsText(rating) {
   const held = normalizeRating(rating);
-  let out = '';
-  for (let star = 0; star < 5; star++) {
-    out += '<span style="display:inline-flex;margin-right:0.1em;">' +
-      starHalfSvg(held >= star * 2 + 1, false) + starHalfSvg(held >= star * 2 + 2, true) +
-      '</span>';
-  }
-  return `<span style="display:inline-flex;vertical-align:-0.12em;">${out}</span>`;
+  const full = Math.floor(held / 2);
+  const half = held % 2;
+  return '★'.repeat(full) + (half ? '½' : '') + '☆'.repeat(5 - full - half);
 }
 
-function ratingText(rating) {
-  const stars = normalizeRating(rating) / 2;
-  return String(stars);
-}
-
-function syncMenuWidthFromLongestLabel() {
-  const menu = document.getElementById('menu');
-  const container = document.getElementById('menu-container');
-  if (!menu) return;
-  if (!container) return;
-
-  const menuItems = Array.from(menu.querySelectorAll('.menu-item')).filter(
-    (item) => getComputedStyle(item).display !== 'none'
-  );
-  if (menuItems.length === 0) return;
-
-  // Reserve left/right "cap" space in the button image so labels stay centered.
-  const sizingBasis = Math.min(container.clientWidth, container.clientHeight);
-  const sideInsetPx = Math.max(28, Math.round(sizingBasis * 0.09));
-  const edgeBufferPx = Math.max(5, Math.round(sizingBasis * 0.01));
-  menu.style.setProperty('--menu-item-side-inset', `${sideInsetPx}px`);
-
-  const styleProbe = getComputedStyle(menuItems[0]);
-  const ruler = document.createElement('span');
-  ruler.style.position = 'absolute';
-  ruler.style.visibility = 'hidden';
-  ruler.style.whiteSpace = 'pre';
-  ruler.style.pointerEvents = 'none';
-  ruler.style.font = styleProbe.font;
-  ruler.style.fontSize = styleProbe.fontSize;
-  ruler.style.fontWeight = styleProbe.fontWeight;
-  ruler.style.fontFamily = styleProbe.fontFamily;
-  ruler.style.letterSpacing = styleProbe.letterSpacing;
-  ruler.style.textTransform = styleProbe.textTransform;
-  document.body.appendChild(ruler);
-
-  let maxLabelWidth = 0;
-  menuItems.forEach((item) => {
-    ruler.textContent = item.textContent || '';
-    const avatar = item.querySelector('.player-avatar');
-    const avatarWidth = avatar
-      ? avatar.getBoundingClientRect().width + parseFloat(getComputedStyle(avatar).marginRight || '0')
-      : 0;
-    maxLabelWidth = Math.max(
-      maxLabelWidth,
-      Math.ceil(ruler.getBoundingClientRect().width + avatarWidth)
-    );
-  });
-  ruler.remove();
-
-  const computedContainer = getComputedStyle(container);
-  const containerInnerWidth =
-    container.clientWidth
-    - parseFloat(computedContainer.paddingLeft || '0')
-    - parseFloat(computedContainer.paddingRight || '0');
-  const labelWidthWithExtra = Math.ceil(maxLabelWidth * 1.4);
-  const rawTargetWidth = Math.ceil(labelWidthWithExtra + sideInsetPx * 2 + edgeBufferPx * 2);
-  const targetWidth = Math.max(180, Math.min(rawTargetWidth, Math.floor(containerInnerWidth)));
-  menu.style.width = `${targetWidth}px`;
-
-  menuItems.forEach((item) => {
-    item.style.whiteSpace = 'nowrap';
-    item.style.width = '100%';
-  });
-}
-
-function scheduleMenuRelayout() {
-  if (relayoutTimer) {
-    clearTimeout(relayoutTimer);
-    relayoutTimer = null;
-  }
-
-  requestAnimationFrame(() => {
-    syncMenuWidthFromLongestLabel();
-    requestAnimationFrame(() => {
-      syncMenuWidthFromLongestLabel();
-      relayoutTimer = setTimeout(() => {
-        syncMenuWidthFromLongestLabel();
-        relayoutTimer = null;
-      }, 120);
-    });
-  });
-}
-
-// The player the Rating stars are for, or null for the owner.
-function asRatingTarget(player) {
-  return player ? { id: player.id, owner: !!player.owner, token: playerToken(player) } : null;
-}
-
+// The rating on the first page is the one for whoever is up, when exactly one of
+// several is; otherwise the owner's.
 function ratingLabelTarget() {
   const roster = playersRoster();
   if (roster.length <= 1) return null;
-  const up = roster.filter((player) => player.up);
+  const up = roster.filter(isUp);
   return up.length === 1 ? asRatingTarget(up[0]) : null;
 }
 
@@ -459,11 +407,8 @@ async function readRating(target, idx) {
     : window.parent.vpin.callInternal('get_rating_halves', idx);
 }
 
-async function refreshRatingMenuLabel(indexHint = null) {
-  const ratingItem = document.getElementById('rating-item');
-  if (!ratingItem) return;
-
-  const requestSeq = ++ratingLabelRequestSeq;
+async function refreshRatingLabel(indexHint = null) {
+  const requestSeq = ++ratingSeq;
   try {
     let idx = Number(indexHint);
     if (!Number.isFinite(idx) || idx < 0) {
@@ -473,92 +418,305 @@ async function refreshRatingMenuLabel(indexHint = null) {
       currentGameIndex = idx;
     }
 
-    const savedRating = await readRating(ratingLabelTarget(), idx);
-    if (requestSeq !== ratingLabelRequestSeq) return;
-    ratingItem.innerHTML = `${t('word.rating', 'Rating')} (${ratingStarsHtml(savedRating)})`;
-    syncMenuWidthFromLongestLabel();
+    const saved = await readRating(ratingLabelTarget(), idx);
+    if (requestSeq !== ratingSeq) return;
+    ratingShown = normalizeRating(saved);
   } catch (_e) {
-    if (requestSeq !== ratingLabelRequestSeq) return;
-    ratingItem.textContent = t('word.rating', 'Rating');
-    syncMenuWidthFromLongestLabel();
+    if (requestSeq !== ratingSeq) return;
+    ratingShown = null;
+  }
+  if (page === 'home') redraw();
+}
+
+// -- the pages -------------------------------------------------------------------------
+
+// What a label says without its value, for the lines that print the value beside it.
+function label(key, english, params) {
+  return t(key, english, params).trim();
+}
+
+function onOff(flag) {
+  return flag ? t('frontend.mainmenu.on', 'On') : t('frontend.mainmenu.off', 'Off');
+}
+
+function homeLines() {
+  const roster = playersRoster();
+  const lines = [{
+    id: 'rating-item',
+    text: t('word.rating', 'Rating') + ':',
+    value: ratingShown === null ? '' : starsText(ratingShown),
+    go: startRatingFlow,
+  }];
+  if (roster.length > 1) {
+    const up = roster.filter(isUp);
+    lines.push(up.length <= 1
+      ? {
+        id: 'player-item',
+        text: label('frontend.mainmenu.player_one', 'Player: {name}', { name: '' }),
+        value: up.length ? playerToken(up[0]) : '',
+        go: () => show('players'),
+      }
+      : {
+        id: 'player-item',
+        text: label('frontend.mainmenu.player_many', 'Players: {names}', { names: '' }),
+        value: up.map(playerToken).join(', '),
+        go: () => show('players'),
+      });
+  }
+  if (recordOffer) {
+    lines.push({ id: 'record-item', text: recordOffer.label, go: () => show('record') });
+  }
+  lines.push({
+    id: 'audio-item',
+    text: label('frontend.mainmenu.frontend_audio', 'Frontend Audio: {state}', { state: '' }),
+    value: onOff(!audioMuted),
+    go: toggleAudioMute,
+  });
+  lines.push({
+    id: 'buildmeta-item',
+    text: t('frontend.mainmenu.build_metadata', 'Build Metadata'),
+    go: () => show('build'),
+  });
+  if (!cabinetMode()) {
+    lines.push({
+      id: 'manager-item',
+      text: t('frontend.mainmenu.manager', 'Manager'),
+      apart: true,
+      go: openManager,
+    });
+  }
+  lines.push({
+    id: 'shutdown-item',
+    text: t('frontend.mainmenu.shutdown', 'Shutdown'),
+    apart: !cabinetMode(),
+    go: () => show('shutdown'),
+  });
+  if (!hideQuit) {
+    lines.push({ id: 'quit-item', text: t('frontend.mainmenu.quit', 'Quit'), go: () => show('quit') });
+  }
+  return lines;
+}
+
+function avatarOf(player) {
+  return { initials: Array.from(String(player.initials || player.name || '').trim())[0] || '', picture: player.picture };
+}
+
+function pageSpec() {
+  switch (page) {
+    case 'record':
+      return {
+        first: false,
+        title: recordOffer ? recordOffer.label : '',
+        note: true,
+        lines: (recordOffer ? recordOffer.choices : []).map((choice) => ({
+          text: choice.label,
+          go: () => startRecording(choice),
+        })),
+      };
+    case 'players':
+      return {
+        first: false,
+        title: t('frontend.mainmenu.who_is_up', "Who's Up"),
+        lines: playersRoster().map((player) => ({
+          id: 'player-row-' + player.id,
+          text: playerToken(player),
+          tick: isUp(player),
+          avatar: avatarOf(player),
+          go: () => togglePlayerUp(player),
+        })),
+      };
+    case 'whose':
+      return {
+        first: false,
+        title: t('frontend.mainmenu.rating_whose', 'Whose rating?'),
+        lines: playersRoster().map((player) => ({
+          text: playerToken(player),
+          avatar: avatarOf(player),
+          go: () => openRating(asRatingTarget(player)),
+        })),
+      };
+    case 'rating':
+      return {
+        first: false,
+        stars: true,
+        title: ratingTarget && ratingTarget.named
+          ? t('frontend.mainmenu.rating_for', 'Rating for {name}', { name: ratingTarget.token })
+          : t('word.rating', 'Rating'),
+        lines: [{ text: t('word.clear', 'Clear') }, { text: '' }],
+      };
+    case 'build':
+      return {
+        first: false,
+        title: t('frontend.mainmenu.build_metadata', 'Build Metadata'),
+        lines: [
+          {
+            id: 'update-all-item',
+            text: t('frontend.mainmenu.rematch', 'Match Every Game Again') + ':',
+            value: onOff(updateAll),
+            note: t('frontend.mainmenu.rematch.help', 'Matches you picked stay'),
+            go: () => { updateAll = !updateAll; redraw(); },
+          },
+          {
+            id: 'download-media-item',
+            text: t('frontend.mainmenu.download_media', 'Download Media') + ':',
+            value: onOff(downloadMedia),
+            note: t('frontend.mainmenu.download_media.help',
+                    'Your own media stays'),
+            go: () => { downloadMedia = !downloadMedia; redraw(); },
+          },
+          {
+            id: 'start-build-item',
+            text: t('frontend.mainmenu.start_build', 'Start Build'),
+            note: '',
+            go: startBuildMeta,
+          },
+        ],
+      };
+    case 'building':
+      return {
+        first: false,
+        title: t('frontend.mainmenu.building_metadata', 'Building Metadata'),
+        bar: true,
+        lines: buildState === 'running'
+          ? []
+          : [{ id: 'close-build-item', text: t('word.close', 'Close'), exit: true, go: finishBuild }],
+      };
+    case 'shutdown':
+      return {
+        first: false,
+        title: t('frontend.mainmenu.shutdown_ask', 'Shut down?'),
+        lines: [
+          { id: 'confirm-shutdown-item', text: t('frontend.mainmenu.shut_down', 'Shut Down'),
+            go: () => leave('system') },
+          { id: 'cancel-item', text: t('word.cancel', 'Cancel'), exit: true, go: home },
+        ],
+      };
+    case 'quit':
+      return {
+        first: false,
+        title: t('frontend.mainmenu.quit_ask', 'Quit VPinFE?'),
+        lines: [
+          { id: 'confirm-quit-item', text: t('frontend.mainmenu.quit', 'Quit'),
+            go: () => leave('vpinfe') },
+          { id: 'cancel-item', text: t('word.cancel', 'Cancel'), exit: true, go: home },
+        ],
+      };
+    default:
+      return { lines: homeLines() };
   }
 }
 
-window.__vpinWordsChanged = () => {
-  refreshRatingMenuLabel();
-};
-
-function handleInput(input) {
-  if (!menuConfigLoaded || !menu || !menu.length) return;
-
-  if (dialogState === 'options' || dialogState === 'rating') {
-    handleDialogInput(input);
-    return;
+function draw() {
+  if (!m) return;
+  m.draw(pageSpec());
+  onHome = page === 'home';
+  if (page === 'building') {
+    m.setBar(buildPercent);
+    paintNote();
   }
-
-  if (choosing) {
-    handleChoiceInput(input);
-    return;
-  }
-
-  if (dialogState === 'progress') {
-    if (input === 'back' || input === 'select') {
-      const closeBtn = document.getElementById('buildmeta-close');
-      if (closeBtn.style.display !== 'none') {
-        hideBuildMetaDialog();
-      }
-    }
-    return;
-  }
-
-  switch (input) {
-    case 'page_previous':
-    case 'previous':
-      menu.moveBy(-1);
-      break;
-    case 'page_next':
-    case 'next':
-      menu.moveBy(1);
-      break;
-    case 'select': {
-      const selectedItem = menu.current;
-      // Through requestLifecycle, not the close_app/shutdown_system bridge calls it used
-      // to make. Those are the 2.x spellings and they go straight to the backend - which
-      // cannot raise a dialog, because the bridge to a window only goes one way. So
-      // "Confirm Before Exit" did nothing from the one menu that can shut the cabinet
-      // down. The confirm is drawn here and answered with select and back.
-      if (selectedItem.id === 'quit-item') {
-        window.parent.vpin.requestLifecycle('vpinfe', 'stop');
-      } else if (selectedItem.id === 'shutdown-item') {
-        window.parent.vpin.requestLifecycle('system', 'stop');
-      } else if (selectedItem.id === 'rating-item') {
-        startRatingFlow();
-      } else if (selectedItem.id === 'player-item') {
-        showPlayerChoices('player_up',
-                          t('frontend.mainmenu.who_is_up', "Who's Up"));
-        return;
-      } else if (selectedItem.id === 'audio-item') {
-        toggleAudioMute();
-      } else if (selectedItem.id === 'buildmeta-item') {
-        showBuildMetaDialog();
-      } else if (selectedItem.id === 'record-item' && recordOffer) {
-        showRecordChoices();
-        return;
-      }
-      break;
-    }
-    case 'back':
-      window.parent.vpin.toggleOverlay("menu");
-      break;
-  }
-  updateMenu();
+  showCodes();
 }
+
+// New facts about what is already on screen: the line under the cursor stays under it.
+function redraw() {
+  if (!m) return;
+  const now = m.spec.lines[m.at];
+  const id = now && now.id;
+  const keep = m.at;
+  draw();
+  const again = id ? m.spec.lines.findIndex((line) => line.id === id) : -1;
+  if (m.spec.stars) m.at = keep;   // the stars are the half steps, not the two lines under them
+  else m.at = again >= 0 ? again : Math.min(keep, Math.max(0, m.spec.lines.length - 1));
+  m.mark();
+}
+
+function show(next) {
+  if (page === 'home' && m) homeAt = m.at;
+  page = next;
+  if (m) m.at = 0;
+  draw();
+}
+
+function home() {
+  page = 'home';
+  if (m) m.at = homeAt;
+  draw();
+}
+
+// -- rating --------------------------------------------------------------------------------
+
+// With several up there is no single player to rate for without asking.
+function startRatingFlow() {
+  const roster = playersRoster();
+  if (roster.length <= 1) {
+    openRating(null);
+    return;
+  }
+  const up = roster.filter(isUp);
+  if (up.length === 1) {
+    openRating(asRatingTarget(up[0]));
+    return;
+  }
+  show('whose');
+}
+
+async function openRating(target) {
+  ratingTarget = target;
+  ratingGameIndex = resolveCurrentGameIndex();
+  let halves = 0;
+  try {
+    halves = normalizeRating(await readRating(target, ratingGameIndex));
+  } catch (_e) {
+    halves = 0;
+  }
+  if (page === 'home' && m) homeAt = m.at;
+  page = 'rating';
+  if (m) m.at = halves;
+  draw();
+}
+
+async function saveRating() {
+  const halves = normalizeRating(m ? m.at : 0);
+  try {
+    if (ratingTarget && !ratingTarget.owner) {
+      await window.parent.vpin.callInternal(
+        'set_player_rating', ratingTarget.id, ratingGameIndex, halves);
+    } else {
+      await window.parent.vpin.callInternal('set_rating_halves', ratingGameIndex, halves);
+    }
+    window.parent.vpin.sendMessageToAllWindowsIncSelf({
+      type: 'TableDataChange',
+      index: ratingGameIndex,
+    });
+    await refreshRatingLabel(ratingGameIndex);
+  } catch (_e) {}
+  ratingTarget = null;
+  home();
+}
+
+// -- who is up -----------------------------------------------------------------------------
+
+// A line toggles a player, live. Someone is always up, so the last one stays. A refusal
+// (the id is stale) leaves the line as it was.
+async function togglePlayerUp(player) {
+  if (!player || !player.id) return;
+  const wantUp = !isUp(player);
+  if (!wantUp && playersRoster().filter(isUp).length <= 1) return;
+  try {
+    await window.parent.vpin.callInternal('set_player_up', player.id, wantUp);
+  } catch (_e) {
+    return;
+  }
+  upNow.set(player.id, wantUp);
+  refreshRatingLabel(currentGameIndex);
+  redraw();
+}
+
+// -- recording -----------------------------------------------------------------------------
 
 // Hidden where this device records nothing for the game; its label says whether the
 // game lacks anything, and its choices are the ones that would do something.
 async function loadRecordOffer() {
-  const item = document.getElementById('record-item');
-  if (!item) return;
   const asked = ++offerSeq;
   let offer = null;
   try {
@@ -566,438 +724,38 @@ async function loadRecordOffer() {
   } catch (_e) {
     offer = null;
   }
-  if (asked !== offerSeq || choosing) return;
+  if (asked !== offerSeq) return;
   recordOffer = offer && offer.label && Array.isArray(offer.choices) && offer.choices.length
     ? offer : null;
-  item.textContent = recordOffer ? recordOffer.label : '';
-  // The answer can land after a press has moved the cursor, so the item under it stays
-  // under it rather than the one that took its place.
-  const selected = menu ? menu.current : null;
-  item.style.display = recordOffer ? '' : 'none';
-  menu = null;
-  rebuildMenuItems();
-  const at = selected ? menu.items.indexOf(selected) : -1;
-  if (at >= 0) menu.moveTo(at);
-  updateMenu();
-  scheduleMenuRelayout();
-}
-
-// The same list, holding the choices under the item's name.
-function showRecordChoices() {
-  const list = document.getElementById('menu');
-  for (const choice of recordOffer.choices) {
-    const item = document.createElement('li');
-    item.className = 'menu-item record-choice';
-    item.dataset.existing = choice.existing;
-    item.textContent = choice.label;
-    list.appendChild(item);
-  }
-  list.classList.add('choosing');
-  const heading = document.getElementById('menu-heading');
-  heading.textContent = recordOffer.label;
-  heading.hidden = false;
-  choosing = true;
-  choosingKind = 'record';
-  menu = null;
-  updateMenu();
-  scheduleMenuRelayout();
-}
-
-// Player and Rating's "whose" both open the same kind of list: every kept player and
-// guest, under a heading, in the roster's own order. `kind` says what Start does with
-// a row - see handleChoiceInput.
-function showPlayerChoices(kind, heading) {
-  const list = document.getElementById('menu');
-  for (const player of playersRoster()) {
-    const item = document.createElement('li');
-    item.className = 'menu-item player-choice';
-    item.dataset.playerId = player.id;
-    item.dataset.name = playerToken(player);
-    if (player.up) item.classList.add('player-choice-up');
-    const label = document.createElement('span');
-    label.className = 'player-choice-label';
-    label.textContent = playerChoiceLabel(item);
-    item.append(playerAvatar(player), label);
-    list.appendChild(item);
-  }
-  list.classList.add('choosing');
-  const headingEl = document.getElementById('menu-heading');
-  headingEl.textContent = heading;
-  headingEl.hidden = false;
-  choosing = true;
-  choosingKind = kind;
-  menu = null;
-  updateMenu();
-  scheduleMenuRelayout();
-}
-
-// The player's circle: their picture, or their initials where there is none or it will
-// not load.
-function playerAvatar(player) {
-  const avatar = document.createElement('span');
-  avatar.className = 'player-avatar';
-  avatar.setAttribute('aria-hidden', 'true');
-  const initials = String(player.initials || '').trim();
-  if (initials) avatar.dataset.initials = initials;
-  else avatar.classList.add('player-avatar-none');
-  if (player.picture) {
-    const image = document.createElement('img');
-    image.alt = '';
-    image.draggable = false;
-    image.addEventListener('error', () => image.remove());
-    image.src = player.picture;
-    avatar.appendChild(image);
-  }
-  return avatar;
-}
-
-// A check on whoever is up - the roster always has someone - a blank space of the
-// same width on everyone else, so the names still line up.
-function playerChoiceLabel(item) {
-  const mark = item.classList.contains('player-choice-up') ? '✓ ' : '  ';
-  return mark + item.dataset.name;
-}
-
-function leaveChoices(backTo = null) {
-  document.querySelectorAll('.record-choice, .player-choice').forEach((item) => item.remove());
-  document.getElementById('menu')?.classList.remove('choosing');
-  for (const id of ['menu-heading', 'menu-note']) {
-    const element = document.getElementById(id);
-    if (element) {
-      element.hidden = true;
-      element.textContent = '';
-    }
-  }
-  const was = choosing;
-  const wasKind = choosingKind;
-  choosing = false;
-  choosingKind = null;
-  recordStarting = false;
-  if (!was) return;
-  menu = null;
-  rebuildMenuItems();
-  const at = backTo ? menu.items.indexOf(backTo) : -1;
-  if (at >= 0) menu.moveTo(at);
-  updateMenu();
-  scheduleMenuRelayout();
-  // Start's toggle already updated the row; this catches the label up without waiting
-  // on the PlayersChanged round trip.
-  if (wasKind === 'player_up') refreshPlayerMenuLabel();
-}
-
-function handleChoiceInput(input) {
-  switch (input) {
-    case 'page_previous':
-    case 'previous':
-      menu.moveBy(-1);
-      break;
-    case 'page_next':
-    case 'next':
-      menu.moveBy(1);
-      break;
-    case 'select':
-      if (choosingKind === 'player_up') togglePlayerUp(menu.current);
-      else if (choosingKind === 'player_pick') pickPlayerForRating(menu.current);
-      else startRecording(menu.current);
-      return;
-    case 'back':
-      leaveChoices(document.getElementById(
-        choosingKind === 'player_up' ? 'player-item'
-          : choosingKind === 'player_pick' ? 'rating-item' : 'record-item'));
-      return;
-  }
-  updateMenu();
+  if (page === 'home') redraw();
+  else if (page === 'record' && !recordOffer) home();
 }
 
 async function startRecording(choice) {
-  if (recordStarting || !choice || !choice.dataset.existing) return;
+  if (recordStarting || !choice || !choice.existing) return;
   recordStarting = true;
   try {
-    await window.parent.vpin.callInternal('record_media', currentGameIndex,
-                                          choice.dataset.existing);
+    await window.parent.vpin.callInternal('record_media', currentGameIndex, choice.existing);
   } catch (err) {
-    const note = document.getElementById('menu-note');
-    note.textContent = (err && err.message) || '';
-    note.hidden = !note.textContent;
+    if (m) m.setNote((err && err.message) || '');
     recordStarting = false;
-    scheduleMenuRelayout();
     return;
   }
-  leaveChoices();
-  window.parent.vpin.toggleOverlay('menu');
+  recordStarting = false;
+  home();
+  closeMenu();
 }
 
-// Start on a Player row toggles it, live - there is no separate save step, since
-// several players can be up at once. A refusal (the id is stale) leaves the row as
-// it was.
-async function togglePlayerUp(item) {
-  if (!item || !item.dataset.playerId) return;
-  const wantUp = !item.classList.contains('player-choice-up');
-  try {
-    await window.parent.vpin.callInternal('set_player_up', item.dataset.playerId, wantUp);
-  } catch (_e) {
-    return;
-  }
-  item.classList.toggle('player-choice-up', wantUp);
-  const label = item.querySelector('.player-choice-label');
-  if (label) label.textContent = playerChoiceLabel(item);
-}
+// -- audio ---------------------------------------------------------------------------------
 
-// Start on a Rating "whose" row picks that player and moves straight to the stars -
-// there is nothing else to do with the choice.
-function pickPlayerForRating(item) {
-  if (!item || !item.dataset.playerId) return;
-  const chosen = playersRoster().find((player) => player.id === item.dataset.playerId);
-  leaveChoices(null);
-  showRatingDialog(asRatingTarget(chosen));
-}
-
-function handleDialogInput(input) {
-  switch (input) {
-    case 'page_previous':
-    case 'previous':
-      dialog.moveBy(-1);
-      updateDialogSelection();
-      break;
-    case 'page_next':
-    case 'next':
-      dialog.moveBy(1);
-      updateDialogSelection();
-      break;
-    case 'select': {
-      const selectedElement = dialog.current;
-      if (selectedElement.type === 'checkbox') {
-        selectedElement.checked = !selectedElement.checked;
-      } else if (selectedElement.tagName === 'BUTTON') {
-        selectedElement.click();
-      }
-      break;
-    }
-    case 'back':
-      closeActiveDialog();
-      break;
-  }
-}
-
-function closeActiveDialog() {
-  if (dialogState === 'options' || dialogState === 'progress') {
-    hideBuildMetaDialog();
-  } else if (dialogState === 'rating') {
-    hideRatingDialog();
-  }
-}
-
-function updateDialogSelection() {
-  dialog.items.forEach((item, i) => {
-    if (item.tagName === 'BUTTON') {
-      if (i === dialog.cursor) {
-        item.style.outline = '3px solid #2196F3';
-        item.style.outlineOffset = '2px';
-      } else {
-        item.style.outline = 'none';
-      }
-    } else if (item.parentElement && item.parentElement.tagName === 'LABEL') {
-      if (i === dialog.cursor) {
-        item.parentElement.style.outline = '3px solid #2196F3';
-        item.parentElement.style.outlineOffset = '2px';
-      } else {
-        item.parentElement.style.outline = 'none';
-      }
-    }
-  });
-}
-
-function showBuildMetaDialog() {
-  document.getElementById('buildmeta-overlay').style.display = 'block';
-  document.getElementById('buildmeta-options').style.display = 'block';
-  document.getElementById('buildmeta-progress').style.display = 'none';
-  dialogState = 'options';
-  dialog = navigable([
-    document.getElementById('update-all-check'),
-    document.getElementById('download-media-check'),
-    document.getElementById('buildmeta-cancel'),
-    document.getElementById('buildmeta-start'),
-  ]);
-  updateDialogSelection();
-}
-
-function hideBuildMetaDialog() {
-  document.getElementById('buildmeta-overlay').style.display = 'none';
-  dialogState = null;
-  dialog = navigable();
-}
-
-function renderRatingStars() {
-  const row = document.getElementById('rating-stars-row');
-  if (!row.children.length) {
-    row.style.fontSize = '5vh';
-    for (let half = 1; half <= RATING_HALVES; half++) {
-      const btn = document.createElement('button');
-      btn.className = 'rating-star';
-      btn.dataset.rating = String(half);
-      btn.style.cssText = 'background: transparent; border: none; padding: 0; line-height: 0; cursor: pointer;' +
-        (half % 2 === 0 && half < RATING_HALVES ? ' margin-right: 1vh;' : '');
-      btn.addEventListener('click', () => {
-        ratingDraft = half;
-        renderRatingStars();
-      });
-      row.appendChild(btn);
-    }
-  }
-  Array.from(row.children).forEach((btn) => {
-    const half = Number(btn.dataset.rating);
-    btn.innerHTML = starHalfSvg(half <= ratingDraft, half % 2 === 0);
-  });
-
-  document.getElementById('rating-current-text').innerHTML =
-    t('frontend.mainmenu.current_rating', 'Current: {stars} ({rating}/5)', {
-      stars: ratingStarsHtml(ratingDraft),
-      rating: ratingText(ratingDraft),
-    });
-}
-
-// With several up there is no single player to rate for without asking; the picked
-// answer lands back here through pickPlayerForRating.
-function startRatingFlow() {
-  const roster = playersRoster();
-  if (roster.length <= 1) {
-    showRatingDialog(null);
-    return;
-  }
-  const up = roster.filter((player) => player.up);
-  if (up.length === 1) {
-    showRatingDialog(asRatingTarget(up[0]));
-    return;
-  }
-  showPlayerChoices('player_pick', t('frontend.mainmenu.rating_whose', 'Whose rating?'));
-}
-
-async function showRatingDialog(forPlayer) {
-  ratingForPlayer = forPlayer;
-  ratingGameIndex = resolveCurrentGameIndex();
-  try {
-    ratingDraft = normalizeRating(await readRating(forPlayer, ratingGameIndex));
-  } catch (_e) {
-    ratingDraft = 0;
-  }
-
-  const forText = document.getElementById('rating-for-text');
-  forText.hidden = !forPlayer;
-  forText.textContent = forPlayer
-    ? t('frontend.mainmenu.rating_for', 'Rating for {name}', { name: forPlayer.token })
-    : '';
-
-  renderRatingStars();
-  document.getElementById('rating-overlay').style.display = 'block';
-  dialogState = 'rating';
-  dialog = navigable([
-    ...Array.from(document.querySelectorAll('.rating-star')),
-    document.getElementById('rating-clear'),
-    document.getElementById('rating-cancel'),
-    document.getElementById('rating-save'),
-  ], Math.max(0, ratingDraft - 1));
-  updateDialogSelection();
-}
-
-function hideRatingDialog() {
-  document.getElementById('rating-overlay').style.display = 'none';
-  dialogState = null;
-  dialog = navigable();
-  ratingForPlayer = null;
-}
-
-async function saveRatingDialog() {
-  try {
-    if (ratingForPlayer && !ratingForPlayer.owner) {
-      await window.parent.vpin.callInternal(
-        'set_player_rating', ratingForPlayer.id, ratingGameIndex, ratingDraft);
-    } else {
-      await window.parent.vpin.callInternal('set_rating_halves', ratingGameIndex, ratingDraft);
-    }
-    window.parent.vpin.sendMessageToAllWindowsIncSelf({
-      type: 'TableDataChange',
-      index: ratingGameIndex,
-    });
-    await refreshRatingMenuLabel(ratingGameIndex);
-  } catch (_e) {}
-  hideRatingDialog();
-}
-
-function startBuildMeta() {
-  const updateAll = document.getElementById('update-all-check').checked;
-  const downloadMedia = document.getElementById('download-media-check').checked;
-
-  document.getElementById('buildmeta-options').style.display = 'none';
-  document.getElementById('buildmeta-progress').style.display = 'block';
-  document.getElementById('log-container').innerHTML = '';
-  document.getElementById('progress-bar').style.width = '0%';
-  document.getElementById('progress-text').textContent =
-    t('frontend.mainmenu.starting', 'Starting...');
-  document.getElementById('buildmeta-close').style.display = 'none';
-
-  dialogState = 'progress';
-  dialog = navigable();
-
-  window.parent.vpin.call('build_metadata', downloadMedia, updateAll);
-}
-
-window.receiveEvent = function(event) {
-  if (event.type === 'buildmeta_progress') {
-    const percent = event.total > 0 ? Math.round((event.current / event.total) * 100) : 0;
-    document.getElementById('progress-bar').style.width = `${percent}%`;
-    document.getElementById('progress-text').textContent =
-      t('frontend.mainmenu.progress', '{message} - {percent}%',
-        { message: event.message, percent });
-  } else if (event.type === 'buildmeta_log') {
-    const logContainer = document.getElementById('log-container');
-    const logLine = document.createElement('div');
-    logLine.textContent = event.message;
-    logLine.style.marginBottom = '0.3vh';
-    logContainer.appendChild(logLine);
-    logContainer.scrollTop = logContainer.scrollHeight;
-  } else if (event.type === 'buildmeta_complete') {
-    document.getElementById('progress-bar').style.width = '100%';
-    const missed = event.result.not_found;
-    document.getElementById('progress-text').textContent = missed
-      ? t('frontend.mainmenu.done_with_misses', 'Done. {count} could not be matched or read.',
-          { count: missed })
-      : t('word.done', 'Done');
-    document.getElementById('buildmeta-close').style.display = 'block';
-  } else if (event.type === 'buildmeta_error') {
-    document.getElementById('progress-text').textContent = event.error;
-    document.getElementById('progress-text').style.color = '#f44336';
-    document.getElementById('buildmeta-close').style.display = 'block';
-  }
-};
-
-function updateMenu() {
-  rebuildMenuItems();
-  if (!menu.length) return;
-
-  menu.items.forEach((item, i) => {
-    item.classList.toggle('selected', i === menu.cursor);
-  });
-  syncMenuWidthFromLongestLabel();
-}
-
-function audioMenuLabel(muted) {
-  return t('frontend.mainmenu.frontend_audio', 'Frontend Audio: {state}',
-           { state: muted ? t('frontend.mainmenu.off', 'Off')
-                          : t('frontend.mainmenu.on', 'On') });
-}
-
-async function refreshAudioMenuLabel() {
-  const audioItem = document.getElementById('audio-item');
-  if (!audioItem) return;
-
+async function refreshAudioLabel() {
   try {
     const muted = await window.parent.vpin.call('get_audio_muted');
     audioMuted = !!muted;
   } catch (_e) {
     audioMuted = false;
   }
-  audioItem.textContent = audioMenuLabel(audioMuted);
-  syncMenuWidthFromLongestLabel();
+  if (page === 'home') redraw();
 }
 
 async function toggleAudioMute() {
@@ -1009,40 +767,115 @@ async function toggleAudioMute() {
     audioMuted = nextMuted;
   }
 
-  const audioItem = document.getElementById('audio-item');
-  if (audioItem) {
-    audioItem.textContent = audioMenuLabel(audioMuted);
-    syncMenuWidthFromLongestLabel();
-  }
-
   if (window.parent.vpin && typeof window.parent.vpin.setAudioMuted === 'function') {
     window.parent.vpin.setAudioMuted(audioMuted);
   }
+  redraw();
 }
 
-window.onload = async () => {
-  currentGameIndex = resolveCurrentGameIndex();
-  await applyMainMenuConfig();
-  await loadRemoteQrPanel();
-  rebuildMenuItems();
-  syncMenuWidthFromLongestLabel();
-  await refreshRatingMenuLabel(currentGameIndex);
-  await refreshAudioMenuLabel();
-  updateMenu();
-  scheduleMenuRelayout();
+// -- building metadata ---------------------------------------------------------------------
 
-  document.getElementById('buildmeta-cancel').addEventListener('click', hideBuildMetaDialog);
-  document.getElementById('buildmeta-start').addEventListener('click', startBuildMeta);
-  document.getElementById('buildmeta-close').addEventListener('click', hideBuildMetaDialog);
+function paintNote() {
+  const note = document.getElementById('vm-note');
+  if (!note) return;
+  note.textContent = buildNote;
+  note.className = buildBad ? 'bad' : '';
+}
 
-  document.getElementById('rating-clear').addEventListener('click', () => {
-    ratingDraft = 0;
-    renderRatingStars();
-  });
-  document.getElementById('rating-cancel').addEventListener('click', hideRatingDialog);
-  document.getElementById('rating-save').addEventListener('click', saveRatingDialog);
+function startBuildMeta() {
+  buildState = 'running';
+  buildPercent = 0;
+  buildBad = false;
+  buildNote = t('frontend.mainmenu.starting', 'Starting…');
+  page = 'building';
+  if (m) m.at = 0;
+  draw();
+  window.parent.vpin.call('build_metadata', downloadMedia, updateAll);
+}
+
+function finishBuild() {
+  buildState = 'idle';
+  home();
+}
+
+// The page's Close line appears once the build is over.
+function endBuildPage() {
+  if (m && page === 'building') {
+    draw();
+  } else {
+    const fill = document.getElementById('vm-fill');
+    if (fill) fill.style.width = `${buildPercent}%`;
+    paintNote();
+  }
+}
+
+window.receiveEvent = function(event) {
+  if (event.type === 'buildmeta_progress') {
+    buildPercent = event.total > 0 ? Math.round((event.current / event.total) * 100) : 0;
+    buildNote = t('frontend.mainmenu.progress', '{message} - {percent}%',
+                  { message: event.message, percent: buildPercent });
+    const fill = document.getElementById('vm-fill');
+    if (fill) fill.style.width = `${buildPercent}%`;
+    paintNote();
+  } else if (event.type === 'buildmeta_complete') {
+    buildPercent = 100;
+    const missed = event.result && event.result.not_found;
+    buildNote = missed
+      ? t('frontend.mainmenu.done_with_misses', 'Done. {count:n} could not be matched or read.',
+          { count: missed })
+      : t('word.done', 'Done');
+    buildBad = false;
+    buildState = 'ended';
+    endBuildPage();
+  } else if (event.type === 'buildmeta_error') {
+    buildNote = event.error;
+    buildBad = true;
+    buildState = 'ended';
+    endBuildPage();
+  }
 };
 
-window.addEventListener('resize', () => {
-  syncMenuWidthFromLongestLabel();
-});
+// -- the way out of the frontend -----------------------------------------------------------
+
+// The page that asked is the question, so core is told it was asked.
+async function leave(scope) {
+  let going = false;
+  if (scope === 'system') {
+    going = await window.parent.vpin.requestLifecycle('system', 'stop', '', true);
+  } else {
+    going = await window.parent.vpin.requestLifecycle('vpinfe', 'stop', '', true);
+  }
+  if (!going) home();
+}
+
+function openManager() {
+  window.open(`${window.location.origin}/manager`, '_blank', 'noopener');
+  closeMenu();
+}
+
+// -- input ---------------------------------------------------------------------------------
+
+function handleInput(input) {
+  if (!menuConfigLoaded || !m) return;
+  if (buildState === 'running') {
+    if (input === 'back') closeMenu();
+    return;
+  }
+  switch (input) {
+    case 'previous':
+    case 'page_previous':
+      m.moveBy(-1);
+      break;
+    case 'next':
+    case 'page_next':
+      m.moveBy(1);
+      break;
+    case 'select':
+      m.select();
+      break;
+    case 'back':
+      if (m.open) m.shutList();
+      else goBack();
+      break;
+  }
+}

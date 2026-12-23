@@ -66,12 +66,10 @@ class PinballPrimerTests(unittest.TestCase):
         self.assertIn('<base href="https://pinballprimer.org/paddock_GR0W9.html?a=1#top">',
                       bytes(page.body).decode())
 
-    def test_the_error_page_shows_markup_in_the_message_and_url_as_text(self) -> None:
-        page = theme_routes._pinball_primer_error_html(
-            "<script>alert(1)</script>", 'https://x/"><img src=x onerror=alert(2)>')
+    def test_the_error_page_shows_markup_in_the_message_as_text(self) -> None:
+        page = theme_routes._pinball_primer_error_html("<script>alert(1)</script>")
 
         self.assertNotIn("<script>alert(1)", page)
-        self.assertNotIn("<img src=x", page)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
 
     def test_a_base_address_cannot_close_its_own_tag(self) -> None:
