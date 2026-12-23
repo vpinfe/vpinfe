@@ -65,6 +65,31 @@ class LookupTests(unittest.TestCase):
 
         self.assertIsNone(vps.lookup_name("Fathom", "Bally", 1981))
 
+    def test_a_maker_matches_with_or_without_its_company_word(self) -> None:
+        spooky = _catalog(_entry("tna", "Total Nuclear Annihilation", "Spooky Pinball", 2017))
+        stern = _catalog(_entry("afm", "Fathom", "Stern"))
+        williams = _catalog(_entry("w", "Fathom", "Williams"))
+
+        for found, folder_maker, year in (
+            (spooky, "Spooky", 2017), (spooky, "Spooky Pinball", 2017),
+            (stern, "Stern Pinball", 1981), (williams, "Williams Electronics", 1981),
+        ):
+            with self.subTest(maker=folder_maker):
+                self.assertIsNotNone(found.lookup_name(
+                    found.data[0]["name"], folder_maker, year))
+
+    def test_a_maker_misspelt_around_its_company_word_still_matches(self) -> None:
+        vps = _catalog(_entry("tna", "Fathom", "Spooky Pinball"))
+
+        for folder_maker in ("SpookyPinball", "Spooky-Pinball", "Spooky Pinbal"):
+            with self.subTest(maker=folder_maker):
+                self.assertIsNotNone(vps.lookup_name("Fathom", folder_maker, 1981))
+
+    def test_a_maker_of_only_punctuation_is_no_match(self) -> None:
+        vps = _catalog(_entry("none", "Fathom", ""))
+
+        self.assertIsNone(vps.lookup_name("Fathom", "&", 1981))
+
 
 def _numbered(vps_id: str, name: str, ipdb: str, manufacturer: str = "Gottlieb",
               year: int = 1978) -> dict:
