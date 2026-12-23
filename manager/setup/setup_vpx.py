@@ -63,13 +63,14 @@ _TOLERANCE_CM = 0.05
 # to the millimeter.
 _SAME_CM = 1.0
 
-# Where each kind of find came from: the words and the icon beside them.
+# Where each kind of find came from: the words (none where the folder already says it) and
+# the icon beside them.
 _SOURCES = {
     vpx_find.PINBALLX: ("manager.setup.vpx.from_pinballx", "dvr"),
     vpx_find.POPPER: ("manager.setup.vpx.from_popper", "dvr"),
-    vpx_find.USUAL: ("manager.setup.vpx.usual_place", "apps"),
-    vpx_find.APPLICATIONS: ("manager.setup.vpx.in_applications", "apps"),
-    vpx_find.PATH: ("manager.setup.vpx.path", "terminal"),
+    vpx_find.USUAL: ("", "apps"),
+    vpx_find.APPLICATIONS: ("", "apps"),
+    vpx_find.PATH: ("", "terminal"),
 }
 
 # The glass's own state in the walk's values, and where each of its values came from.
@@ -106,6 +107,24 @@ def gather() -> Vpx:
 
 def expects_program(vpx: Vpx | None) -> bool:
     return bool(vpx and (vpx.chosen or not vpx.answered))
+
+
+# A folder longer than this is cut in the middle: the drive and the folder it sits in are
+# what tell two builds apart.
+_FOLDER_SHOWN = 44
+
+
+def _name(program: str) -> str:
+    one = Path(program)
+    return one.stem if one.suffix.lower() in (".exe", ".app") else one.name
+
+
+def _folder(program: str) -> str:
+    folder = str(Path(program).parent)
+    if len(folder) <= _FOLDER_SHOWN:
+        return folder
+    head = _FOLDER_SHOWN // 2 - 1
+    return f"{folder[:head]}…{folder[-(_FOLDER_SHOWN - head - 1):]}"
 
 
 def _date(find: Find) -> str:
@@ -180,14 +199,15 @@ async def ask_program(vpx: Vpx) -> dict[str, Any]:
     choices: list[tuple[str, str, str, str]] = []
     for at, one in enumerate(vpx.finds):
         words, icon = _SOURCES[one.source]
-        help_text = t(words)
+        lines = [_folder(one.path)]
         if several and (when := _date(one)):
-            help_text = t("manager.setup.vpx.updated", source=help_text, date=when)
-        choices.append((str(at), one.path, help_text, icon))
-    choices.append((SOMEWHERE_ELSE, t("manager.setup.vpx.else"),
-                    t("manager.setup.vpx.else_help"), "folder_open"))
-    choices.append((NOT_INSTALLED, t("manager.setup.vpx.none"),
-                    t("manager.setup.vpx.none_help"), "download"))
+            lines.append(t("manager.setup.vpx.updated", source=t(words), date=when)
+                         if words else t("manager.setup.vpx.updated_only", date=when))
+        elif words:
+            lines.append(t(words))
+        choices.append((str(at), _name(one.path), "\n".join(lines), icon))
+    choices.append((SOMEWHERE_ELSE, t("manager.setup.vpx.else"), "", "folder_open"))
+    choices.append((NOT_INSTALLED, t("manager.setup.vpx.none"), "", "download"))
     title = t("manager.setup.vpx.title_many" if several else "manager.setup.vpx.title_one")
 
     def complete(values: dict[str, Any]) -> bool:

@@ -45,6 +45,18 @@ class UnavailableError(ServiceError):
     """Exists, but not on this install. The message says what is missing."""
 
 
+class NotAFileError(requests.RequestException):
+    """A download that answered with a web page where a file was asked for.
+
+    A RequestException so a caller that already handles a failed request handles this one
+    too; it is here so that the code which words failures can name it.
+    """
+
+    def __init__(self, host: str, **kwargs: Any) -> None:
+        self.host = host
+        super().__init__(t("said.why.web_page_at", host=host), **kwargs)
+
+
 class CertificateChangedError(requests.exceptions.SSLError):
     """The certificate a paired install shows is not the one it showed when paired.
 

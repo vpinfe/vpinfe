@@ -21,6 +21,7 @@ from common import apps
 from common.failures import why
 from common.games import info_codec, table_files
 from common.games.asset_registry import (
+    backglass_file_kind,
     is_readme,
     match_media_kind,
     spec_for,
@@ -126,6 +127,7 @@ class AssetSource(Protocol):
 
     def entries(self) -> list[SourceEntry]: ...
     def extract_member(self, entry_path: str, dest: Path) -> None: ...
+    def head(self, entry_path: str, size: int) -> bytes: ...
     def archive_path(self) -> Path | None: ...
     def close(self) -> None: ...
 
@@ -135,6 +137,42 @@ def _clean_name(raw: str) -> str:
     while name.startswith("/"):
         name = name[1:]
     return name.rstrip("/")
+
+
+class _EnoughError(Exception):
+    """Raised by `_HeadWriter` to stop py7zr once the start of a member has been read."""
+
+
+class _HeadWriter:
+    def __init__(self, size: int) -> None:
+        self.held = bytearray()
+        self._size = size
+
+    def write(self, s: bytes | bytearray) -> int:
+        self.held += s[:self._size - len(self.held)]
+        if len(self.held) >= self._size:
+            raise _EnoughError
+        return len(s)
+
+    def read(self, size: int | None = None) -> bytes:
+        return b""
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        return 0
+
+    def flush(self) -> None:
+        return None
+
+    def size(self) -> int:
+        return len(self.held)
+
+
+class _HeadFactory:
+    def __init__(self, writer: _HeadWriter) -> None:
+        self._writer = writer
+
+    def create(self, filename: str) -> _HeadWriter:
+        return self._writer
 
 
 class ZipSource:
@@ -167,6 +205,10 @@ class ZipSource:
         dest.parent.mkdir(parents=True, exist_ok=True)
         with self._zip.open(raw) as src, open(dest, "wb") as dst:
             shutil.copyfileobj(src, dst, _CHUNK)
+
+    def head(self, entry_path: str, size: int) -> bytes:
+        with self._zip.open(self._raw_by_path[entry_path]) as src:
+            return src.read(size)
 
     def archive_path(self) -> Path | None:
         return self._path
@@ -208,6 +250,10 @@ class RarSource:
         with self._rar.open(raw) as src, open(dest, "wb") as dst:
             shutil.copyfileobj(src, dst, _CHUNK)
 
+    def head(self, entry_path: str, size: int) -> bytes:
+        with self._rar.open(self._raw_by_path[entry_path]) as src:
+            return src.read(size)
+
     def archive_path(self) -> Path | None:
         return self._path
 
@@ -247,6 +293,16 @@ class SevenZipSource:
             extracted = Path(scratch) / raw
             shutil.copyfile(extracted, dest)
 
+    def head(self, entry_path: str, size: int) -> bytes:
+        writer = _HeadWriter(size)
+        try:
+            with py7zr.SevenZipFile(self._path, "r") as archive:
+                archive.extract(targets=[self._raw_by_path[entry_path]],
+                                factory=_HeadFactory(writer))
+        except _EnoughError:
+            pass
+        return bytes(writer.held)
+
     def archive_path(self) -> Path | None:
         return self._path
 
@@ -283,6 +339,10 @@ class DirSource:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
 
+    def head(self, entry_path: str, size: int) -> bytes:
+        with open(self._root / Path(*PurePosixPath(entry_path).parts), "rb") as src:
+            return src.read(size)
+
     def archive_path(self) -> Path | None:
         return None
 
@@ -306,6 +366,10 @@ class SingleFileSource:
     def extract_member(self, entry_path: str, dest: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(self._path, dest)
+
+    def head(self, entry_path: str, size: int) -> bytes:
+        with open(self._path, "rb") as src:
+            return src.read(size)
 
     def archive_path(self) -> Path | None:
         return self._path
@@ -739,6 +803,9 @@ def _readme_preview(source: AssetSource, asset: DetectedAsset) -> str:
     return text
 
 
+_B2S_HEAD = 8192
+
+
 def _read_info_json(source: AssetSource, asset: DetectedAsset) -> dict | None:
     """A bundle's .info as stored; None if oversized, unreadable, or not a JSON dict."""
     import json
@@ -801,7 +868,12 @@ def analyze_members(
 ) -> tuple[list[DetectedAsset], tuple[str, ...], bool, tuple[str, ...], dict | None]:
     """What the rules find in these entries of `source`: the assets, the notes, whether a
     table is among them, the paths no rule claimed and the bundle's .info content."""
+    entries, fakes = _without_fake_backglasses(source, entries)
     assets, notes, has_game, unrecognized = _analyze_entries(entries)
+    if fakes:
+        unrecognized = unrecognized + tuple(e.arcname for e in fakes)
+        notes = [*notes, *(t("error.backglass.file_not_backglass", name=e.arcname)
+                           for e in fakes)]
 
     # A bundle .info is read up front (it is tiny) so its content can seed the
     # import dialog and be validated before anything is written.
@@ -823,6 +895,29 @@ def analyze_members(
     return assets, tuple(notes), has_game, unrecognized, bundle_info
 
 
+def _without_fake_backglasses(
+        source: AssetSource, entries: list[SourceEntry],
+) -> tuple[list[SourceEntry], list[SourceEntry]]:
+    """`entries` less the backglass-named files whose first bytes are not a backglass, and those."""
+    kept: list[SourceEntry] = []
+    fakes: list[SourceEntry] = []
+    for one in entries:
+        if backglass_file_kind(one.path) == "backglass" \
+                and not _looks_like_a_backglass(source, one):
+            fakes.append(one)
+        else:
+            kept.append(one)
+    return kept, fakes
+
+
+def _looks_like_a_backglass(source: AssetSource, entry: SourceEntry) -> bool:
+    try:
+        return b"<DirectB2SData" in source.head(entry.path, _B2S_HEAD)
+    except Exception:
+        logger.warning("Could not read the head of %s", entry.arcname)
+        return True
+
+
 def analyze_path(path: Path) -> AnalysisResult:
     """Analyze a file, archive, or directory and report the assets it contains."""
     path = Path(path)
@@ -836,7 +931,7 @@ def analyze_path(path: Path) -> AnalysisResult:
 
     if not assets:
         return AnalysisResult(source.kind, source.name, (), False, notes,
-                              error=t("error.uploads.nothing_recognized"),
+                              error=notes[-1] if notes else t("error.uploads.nothing_recognized"),
                               unrecognized=unrecognized)
     return AnalysisResult(source.kind, source.name, tuple(assets), has_game, notes,
                           unrecognized=unrecognized, bundle_info=bundle_info)

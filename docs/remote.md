@@ -54,7 +54,7 @@ The idle card - *Last played*, with a rating - is superseded the moment a play i
 `manager/remote/remote.py` defines them in `SCREENS`, and `?screen=wheel`, `games` or `now` links to one directly. A name it does not know opens where nothing was said. With nothing said, a launching table opens Now, a closed frontend or a Visual Pinball target opens Games, and anything else opens the Wheel. The tab you are on is the one with the lit pill, and the Now tab carries a green dot while a table is launching or up. A dots button in the header opens a sheet named for the target, holding what a mobile device seldom needs:
 
 - **Tutorial**, **Who's Playing** (the identity sheet, which the person icon in the header opens too) and **Restart VPinFE** / **Quit VPinFE**, each of the last two asking once.
-- **Reboot** and **Power off** under *The Device*, each asking once.
+- **Reboot** and **Power Off** under *The Device*, each asking once.
 
 The restart, quit, reboot and power-off rows are drawn from the target's `GET /actions` and only where it lists them as available. A mobile device that joined with a Remote pass may only close the table, so those rows are not drawn for it.
 

@@ -17,7 +17,7 @@ from nicegui import background_tasks, run, ui
 
 from common import apps, events, icons
 from common.devices import device_client, install_identity, install_setup
-from common.failures import why
+from common.failures import why, why_known
 from common.games.asset_registry import ARCHIVE_EXTENSIONS
 from common.games.collection_store import BUILTIN_ALL
 from common.i18n import t
@@ -572,9 +572,9 @@ async def _took_a_drop(
     try:
         target = await offload.io(drop_target.resolve, library,
                                   str(state.get("view") or ""), drop.where)
-    except Exception:
+    except Exception as exc:
         logger.exception("manager: a drop's target could not be resolved")
-        await _turned_away(library, drop, t("manager.uploads.not_work"))
+        await _turned_away(library, drop, t("manager.uploads.not_work"), why_known(exc))
         return
     if isinstance(target, drop_target.Refusal):
         await _turned_away(library, drop, target.text())
@@ -833,9 +833,9 @@ async def _which_game(library: Library, drop: Any, analysis: dict[str, Any], *,
         target = await offload.io(drop_target.resolve, library, "games",
                                   drop_target.Where(row_id=str(chosen["id"]))) \
             if chosen else None
-    except Exception:
+    except Exception as exc:
         logger.exception("manager: the game a drop is for could not be asked or resolved")
-        await _turned_away(library, drop, t("manager.uploads.not_work"))
+        await _turned_away(library, drop, t("manager.uploads.not_work"), why_known(exc))
         return None
     if isinstance(target, drop_target.Refusal):
         await _turned_away(library, drop, target.text())
@@ -900,9 +900,9 @@ async def _took_a_picture(library: Library, state: dict, drop: Any,
         await reread(target.picture if state.get("collection") == target.picture else "")
 
 
-async def _turned_away(library: Library, drop: Any, said: str) -> None:
+async def _turned_away(library: Library, drop: Any, said: str, cause: str = "") -> None:
     """Say why a drop goes nowhere, and let go of whatever it had already uploaded."""
-    ui.notify(said, type="warning")
+    ui.notify(said, type="warning", caption=cause or None)
     if drop.upload_id:
         await run.io_bound(library.abort_upload, drop.upload_id)
 
@@ -1766,7 +1766,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         state.update(keys)
         if opens.arriving is not None:
             state["arriving"] = opens.arriving
-        go(opens.view)
+        go(opens.view, land_on_page if keys else None)
 
     state["open_on"] = _open_on
 
@@ -2476,9 +2476,9 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
 
     state["read_extensions"] = read_extensions
 
-    def redraw() -> None:
+    def redraw(after: Callable[[], Awaitable[None]] | None = None) -> None:
         read_then_render(state, library, content, render, mark_findings, light_nav,
-                         refresh_rail)
+                         refresh_rail, after=after)
 
     state["redraw"] = redraw
 
@@ -2575,12 +2575,12 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
 
     client = ui.context.client
 
-    def go(view: str) -> None:
+    def go(view: str, after: Callable[[], Awaitable[None]] | None = None) -> None:
         state.pop("settings_search", None)
         leave_for(state, view)
         # redraw, not render: a destination whose data is read on demand has to read it
         # before it draws, and arriving is exactly when that is first true.
-        redraw()
+        redraw(after)
         with client:
             deeplink.sync(state, push=True)
 

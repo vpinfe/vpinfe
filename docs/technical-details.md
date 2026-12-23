@@ -31,14 +31,14 @@ uses an old spelling both still load.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
-| `override` | string |  | As x, y, width, height, or empty for none |
+| `override` | string (x, y, width, height, or empty) |  | Tells the theme the window's real position and size, and moves nothing |
 
 ### `windows.scoreview`
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
-| `override` | string |  | As x, y, width, height, or empty for none |
+| `override` | string (x, y, width, height, or empty) |  | Tells the theme the window's real position and size, and moves nothing |
 
 ### `windows.topper`
 

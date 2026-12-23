@@ -85,6 +85,7 @@ from manager.settings import (
     screens,
     shelves,
     vpx_displays,
+    window_rect,
 )
 from manager.settings import commands as commands_help
 from manager.settings.finder import Finder, Hooks
@@ -216,6 +217,7 @@ EDITORS: dict[str, Callable[..., Callable[[], None]]] = {
     config_schema.EDITOR_CAPTURE_KINDS: recording.kinds_editor,
     config_schema.EDITOR_CHROME_LEAVE_OUT: chrome_options.leave_out,
     config_schema.EDITOR_OPEN_LINKS: _open_links,
+    config_schema.EDITOR_WINDOW_RECT: window_rect.editor,
 }
 
 

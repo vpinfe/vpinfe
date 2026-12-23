@@ -18,7 +18,7 @@ from common.uploads.asset_import_service import (
 from tests.support.library import fake_game, game_info
 from tests.support.saved import save_record, saved_record
 from tests.support.swaps import library_of
-from tests.support.uploads import make_zip
+from tests.support.uploads import BACKGLASS_BYTES, make_zip
 
 
 class MergeInfoTests(unittest.TestCase):
@@ -158,7 +158,7 @@ class GameInfoImportTests(unittest.TestCase):
                 zip_path = self._bundle(tmp, {"Info": {"VPSId": "abc"}})
                 with zipfile.ZipFile(zip_path, "a") as archive:
                     archive.writestr("wheel.png", b"x")
-                    archive.writestr("Old Name (Mfg 1999).directb2s", b"x")
+                    archive.writestr("Old Name (Mfg 1999).directb2s", BACKGLASS_BYTES)
                 plan = build_import_plan(analyze_path(zip_path), allow_new_game=True,
                                          games_path=tmp)
                 plan = select_plan_items(plan, None, "New Name (Mfg 2000)")
@@ -401,7 +401,7 @@ class ImportExecuteTests(unittest.TestCase):
             self.assertEqual(sorted(one.name for one in game_dir.iterdir()
                                     if one.suffix != ".info"),
                              ["New.directb2s", "New.vpx"])
-            self.assertEqual((game_dir / "New.directb2s").read_bytes(), b"x" * 16)
+            self.assertEqual((game_dir / "New.directb2s").read_bytes(), BACKGLASS_BYTES)
 
     def _held(self, game_dir, tables: dict | None = None, parsed: dict | None = None,
               **sections) -> None:

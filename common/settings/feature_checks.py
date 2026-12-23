@@ -79,6 +79,8 @@ class Unmet:
     # Which surface resolves it. Defaulted, because every requirement was a setting until
     # the binary moved onto a launcher, and most still are.
     where: str = WHERE_SETTINGS
+    # The launcher a launcher finding is about, so a click can open that one.
+    launcher_id: str = ""
 
 
 def _option(section: str, key: str) -> ConfigOption | None:
@@ -175,9 +177,11 @@ def _no_working_launcher(on: list[str], found: Any) -> Unmet | None:
     if install_identity.FRONTEND not in on or found is NOT_ASKED:
         return None
 
+    launcher_id = ""
     if found is None:
         reason, state = t("error.features.no_launcher"), path_state.UNSET
     else:
+        launcher_id = str(found.launcher_id)
         configured = str(found.value("bin_path") or "").strip()
         if not configured:
             reason, state = (t("said.no_program", launcher_name=found.display_name),
@@ -190,7 +194,8 @@ def _no_working_launcher(on: list[str], found: Any) -> Unmet | None:
             reason = t("error.features.program_problem",
                        launcher_name=found.display_name, problem=looked.reason)
     return Unmet(feature=install_identity.FRONTEND, section="", key="",
-                 state=state, reason=reason, where=WHERE_LAUNCHERS)
+                 state=state, reason=reason, where=WHERE_LAUNCHERS,
+                 launcher_id=launcher_id)
 
 
 def _no_library_to_read(config: ConfigStore, on: list[str]) -> Unmet | None:

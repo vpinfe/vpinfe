@@ -111,6 +111,19 @@ class GateTest(unittest.TestCase):
             self.assertEqual(http_client.get_json(URL), {})
         self.assertEqual(len(self.asked), 2)
 
+    def test_a_page_where_a_file_was_asked_for_is_refused_and_named(self) -> None:
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from common import failures
+        page = _answer(200, {"content-type": "text/html; charset=utf-8"})
+        with self._transport(page), TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "got.directb2s"
+            with self.assertRaises(requests.RequestException) as raised:
+                http_client.download_file("https://files.example.org/x", dest)
+            self.assertFalse(dest.exists())
+        self.assertIn("files.example.org", failures.why(raised.exception))
+
     def test_another_host_is_still_asked(self) -> None:
         self._closed_until(_answer(429))
         with self._transport(_answer(200)):

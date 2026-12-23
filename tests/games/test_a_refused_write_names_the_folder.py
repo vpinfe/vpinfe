@@ -32,6 +32,7 @@ from tests.support.library import TempTree, fake_game, game_info, write_game
 from tests.support.saved import save_record
 from tests.support.skips import needs_posix_permissions
 from tests.support.swaps import library_of
+from tests.support.uploads import BACKGLASS_BYTES
 
 GAME_ID = "Refused001"
 FOLDER = "Locked Game (Original 2024)"
@@ -109,7 +110,8 @@ class RefusedWriteTests(TempTree):
         self._assert_names_the_folder(lambda: self._import({"New Table.vpx": b"vpx"}))
 
     def test_an_imported_backglass(self) -> None:
-        self._assert_names_the_folder(lambda: self._import({"New Table.directb2s": b"b2s"}))
+        self._assert_names_the_folder(
+            lambda: self._import({"New Table.directb2s": BACKGLASS_BYTES}))
 
     def test_an_imported_info(self) -> None:
         info = json.dumps({"Info": {"Name": "Locked Game"}}).encode()

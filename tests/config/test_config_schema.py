@@ -184,7 +184,7 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(config_schema.label_for("screen_id", "windows.backglass"),
                          "Screen")
         self.assertEqual(config_schema.label_for("override", "windows.scoreview"),
-                         "Window Override")
+                         "Theme Window Bounds")
         # `enabled` repeats too, and these two are drawn with no heading over them.
         self.assertEqual(config_schema.label_for("enabled", "dof"), "Enable DOF")
         self.assertEqual(config_schema.label_for("enabled", "real_dmd"),

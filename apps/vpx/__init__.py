@@ -32,8 +32,8 @@ FIELDS: tuple[Field, ...] = (
     Field("bin_path", path="exe"),
     Field("ini_path", path="file", suffixes=(".ini",)),
     Field("args", taken=("-ini", "-play")),
-    Field("launch_env", type="text", lines=3),
-    Field("log_delete_on_start", type="bool", default="false"),
+    Field("launch_env", type="text", lines=3, advanced=True),
+    Field("log_delete_on_start", type="bool", default="false", advanced=True),
 )
 
 # `format` is unset: reading a table's OLE container still lives in core, and moving it
