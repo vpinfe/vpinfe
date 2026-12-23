@@ -35,6 +35,7 @@ def _game(game_id: str = "afm", **fields: Any) -> dict[str, Any]:
 def _library(*games: dict[str, Any]) -> MagicMock:
     library = MagicMock()
     library.games = list(games)
+    library.has_pinmame_folder.return_value = False
     return library
 
 
@@ -65,6 +66,33 @@ class ForAGame(unittest.TestCase):
         self.assertEqual(["Launch", "Mark Private", "Match to VPS…", "Auto-Match",
                           "Download Missing Media…", "Send to Device…", "Back Up Now…",
                           "Collections", "Delete from Disk"], _labels(verbs))
+
+    def test_it_can_move_to_the_pinmame_folder_where_the_library_has_one(self) -> None:
+        library = _library()
+        library.has_pinmame_folder.return_value = True
+        verbs = game_acts.game_acts(library, [_game()], {}, _refresh,
+                                    collections=lambda _: None)
+
+        self.assertEqual(["Move to the PinMAME Folder", "Give this game its own copy"],
+                         [one for one in _labels(verbs) if "PinMAME" in one or "copy" in one])
+
+    def test_it_offers_the_side_a_game_is_not_on(self) -> None:
+        library = _library()
+        library.has_pinmame_folder.return_value = True
+
+        def offered(row: dict[str, Any]) -> list[str]:
+            library.table_rows.return_value = [{"game_id": "afm", **row}]
+            return [one for one in _labels(game_acts.game_acts(
+                library, [_game()], {}, _refresh)) if "PinMAME" in one or "copy" in one]
+
+        self.assertEqual(["Move to the PinMAME Folder"],
+                         offered({"rom": "afm_113b", "rom_where": "game"}))
+        self.assertEqual(["Give this game its own copy"],
+                         offered({"rom": "afm_113b", "rom_where": "shared",
+                                  "rom_installed": True}))
+        self.assertEqual([], offered({"rom": "afm_113b", "rom_where": "shared",
+                                      "rom_installed": False}))
+        self.assertEqual([], offered({"rom": "", "rom_where": "shared"}))
 
     def test_it_is_filed_only_once_the_collections_are_read(self) -> None:
         verbs = game_acts.game_acts(_library(), [_game()], {}, _refresh)

@@ -468,6 +468,10 @@
   "config.library.hidden_media_kinds.label": "Media Kinds to Hide",
   "config.library.hidden_sources.description": "Online sources VPinFE does not search for files",
   "config.library.hidden_sources.label": "Online Sources to Hide",
+  "config.library.new_roms_in.choice.game": "Each game's folder",
+  "config.library.new_roms_in.choice.shared": "The PinMAME Folder",
+  "config.library.new_roms_in.description": "Games with a PinMAME folder of their own keep their ROMs there",
+  "config.library.new_roms_in.label": "New ROMs Go In",
   "config.library.pinmame_folder.description": "For tables without a pinmame folder of their own",
   "config.library.pinmame_folder.label": "PinMAME Folder",
   "config.logger.level.choice.debug": "Debug",
@@ -3151,6 +3155,7 @@
   "manager.folders.read_failed": "Could not read the library folders",
   "manager.workbench.rom_read_from": "Read from the library's PinMAME Folder, {folder}",
   "manager.workbench.rom_folder_unreachable": "Cannot tell: {folder} is not reachable. {reason}",
+  "manager.folders.new_roms_note": "Set a PinMAME Folder first",
   "manager.folders.pinmame_unread": "Could not read the PinMAME Folder's details",
   "manager.folders.pinmame_roms": {
     "one": "{count:n} ROM",
@@ -3583,6 +3588,82 @@
   "manager.page.vpinfe_manager": "VPinFE Manager",
   "manager.page.working": "Working",
   "capture.reload.refused": "{compositor} did not reload its config",
+  "manager.pinmame.aliases": {
+    "one": "{count:n} ROM alias joins alias.txt",
+    "other": "{count:n} ROM aliases join alias.txt"
+  },
+  "manager.pinmame.clear_detail": {
+    "one": "Also clears scores and settings for {count:n} other game",
+    "other": "Also clears scores and settings for {count:n} other games"
+  },
+  "manager.pinmame.clear_go": "Clear on Exit",
+  "manager.pinmame.clear_title": "Clear the scores of “{rom}” on exit",
+  "manager.pinmame.readers_remove": {
+    "one": "{count:n} other game will not start without this ROM",
+    "other": "{count:n} other games will not start without this ROM"
+  },
+  "manager.pinmame.copied": "{name} has its own PinMAME files",
+  "manager.pinmame.failed": "The PinMAME files were not moved",
+  "manager.pinmame.file_same": "{file}, already there",
+  "manager.pinmame.file_scores": "{file}, scores",
+  "manager.pinmame.file_settings": "{file}, settings",
+  "manager.pinmame.give": {
+    "one": "Give this game its own copy",
+    "other": "Give each its own copy"
+  },
+  "manager.pinmame.give_detail": "This game then keeps its own scores",
+  "manager.pinmame.give_title": "Give “{name}” its own copy",
+  "manager.pinmame.go_give": "Give a copy",
+  "manager.pinmame.go_move": "Move",
+  "manager.pinmame.leave": "Leave this game as it is",
+  "manager.pinmame.move": "Move to the PinMAME Folder",
+  "manager.pinmame.move_title": "Move “{name}” to the PinMAME Folder",
+  "manager.pinmame.moved": "{name} moved to the PinMAME Folder",
+  "manager.pinmame.readers": {
+    "one": "Shares scores with {count:n} other game",
+    "other": "Shares scores with {count:n} other games"
+  },
+  "manager.pinmame.scores_differ": "The PinMAME Folder already has different scores in {file}",
+  "manager.pinmame.several_done": {
+    "one": "{count:n} game moved",
+    "other": "{count:n} games moved"
+  },
+  "manager.pinmame.several_copied": {
+    "one": "{count:n} game has its own PinMAME files",
+    "other": "{count:n} games have their own PinMAME files"
+  },
+  "manager.pinmame.several_give": {
+    "one": "Give {count:n} game its own copy",
+    "other": "Give {count:n} games their own copy"
+  },
+  "manager.pinmame.several_going_give": {
+    "one": "{count:n} game gets its own copy",
+    "other": "{count:n} games get their own copy"
+  },
+  "manager.pinmame.several_going_move": {
+    "one": "{count:n} game moves",
+    "other": "{count:n} games move"
+  },
+  "manager.pinmame.several_move": {
+    "one": "Move {count:n} game to the PinMAME Folder",
+    "other": "Move {count:n} games to the PinMAME Folder"
+  },
+  "manager.pinmame.several_none": "Nothing to do for these games",
+  "manager.pinmame.several_nothing": {
+    "one": "{count:n} game has nothing to do",
+    "other": "{count:n} games have nothing to do"
+  },
+  "manager.pinmame.several_stopped": {
+    "one": "{count:n} game not moved, a file differs",
+    "other": "{count:n} games not moved, a file differs"
+  },
+  "manager.pinmame.stopped_detail": {
+    "one": "This file differs from the one already there",
+    "other": "These files differ from the ones already there"
+  },
+  "manager.pinmame.stopped_title": "Cannot move “{name}”",
+  "manager.pinmame.use_shared": "Use the shared scores",
+  "manager.pinmame.use_shared_help": "Its scores go to Backups, and it reads the shared ones",
   "manager.placement.add": "Add It",
   "manager.placement.add.help": "Adds the line to {config} and reloads {compositor}",
   "manager.placement.add_failed": "Could not add the line",
@@ -4339,6 +4420,9 @@
   "manager.needs.launchers.tip": "No launcher on this device can play Visual Pinball tables",
   "manager.needs.leftovers": "Settings Left Behind",
   "manager.needs.leftovers.tip": "An upgrade left settings its program no longer reads",
+  "manager.needs.pinmame_hidden": "Visual Pinball Cannot Find the ROM",
+  "manager.needs.pinmame_hidden.tip": "An empty PinMAME folder in each game hides the shared one",
+  "manager.needs.pinmame_hidden.move_tip": "Moves each game's files into the PinMAME Folder",
   "manager.needs.logging": "Visual Pinball Logging Is Off",
   "manager.needs.logging.tip": "Take Picture cannot tell when the table has paused",
   "manager.needs.logging.name": "Visual Pinball Logging",
@@ -4440,6 +4524,7 @@
   "manager.needs.back.rom_missing": "Returns when another table is missing its ROM",
   "manager.needs.back.launchers": "Returns if it breaks again",
   "manager.needs.back.leftovers": "Returns when an upgrade leaves more behind",
+  "manager.needs.back.pinmame_hidden": "Returns if another game's empty PinMAME folder hides the PinMAME Folder",
   "manager.needs.back.logging": "Returns if logging is turned off again",
   "manager.needs.back.table_focus": "Shows again if GNOME stops letting the table come to the front",
   "manager.needs.back.unreadable": "Returns when another folder cannot be read",
@@ -6083,6 +6168,15 @@
   "error.file_move.kind_way": "Choose Move or Copy, and Replace, Swap or Skip",
   "error.file_move.kind_filled": "That kind already has a file",
   "error.file_move.kind_swap": "The file there cannot take this kind",
+  "error.pinmame_move.already_own": "{game} already has PinMAME files of its own",
+  "error.pinmame_move.differs": "The PinMAME Folder already has a different {file}, so nothing was moved for {game}",
+  "error.pinmame_move.expired": "This move can no longer be undone",
+  "error.pinmame_move.in_the_way": "{game} already has a different {file}, so nothing was copied",
+  "error.pinmame_move.no_folder": "There is no PinMAME Folder yet. Set one in Settings first.",
+  "error.pinmame_move.no_rom": "The PinMAME Folder has no ROM for {game}",
+  "error.pinmame_move.not_own": "{game} has no PinMAME files of its own to move",
+  "error.pinmame_move.playing": "{game} is playing, so its PinMAME files cannot be moved now",
+  "error.pinmame_move.scores_differ": "The PinMAME Folder already has different scores in {file}, so nothing was moved for {game}",
   "error.backglass.damaged": "This backglass file cannot be read",
   "error.backglass.displays_incomplete": "A DMD needs a position and a size",
   "error.backglass.displays_changed": "The backglass file changed since, so this can no longer be undone",
@@ -6697,6 +6791,7 @@
   "error.uploads.target_library": "Drop this on the library to make a new game",
   "error.uploads.folder_exists": "A folder called {name} is already there",
   "error.uploads.folder_unnamed": "The new game's folder needs a name",
+  "error.uploads.rom_in_shared": "{name} is already in the PinMAME Folder, so it was left as it is",
   "error.uploads.no_rom": "This game has no ROM yet. Import it first.",
   "error.uploads.pack_needs_name": "Add the pack as a folder, so it has a name",
   "error.uploads.dmd_needs_name": "Add the DMD as a folder, so it has a name",

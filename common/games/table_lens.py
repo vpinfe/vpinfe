@@ -469,6 +469,7 @@ def table_rows(game: Game, row: dict, *, launcher_settings: bool = False,
             chain["nvram"] = asset_resolver.nvram_state(place, chain["effective"])
             chain["where"] = place.where
             chain["folder"] = _folder_of(place)
+            chain["hides_shared"] = place.hides_shared
             entry["dependencies"] = {"pinmame": chain, "flexdmd": flex}
         # One answer to "will this run", from the kinds declared required rather than
         # from the two a client happens to be shown.
@@ -708,6 +709,10 @@ def _game_rows(game_id: str, entry: Any, media: str, media_settings: Any,
                        .get("pinmame", {}).get("effective", "") or ""),
             "rom_installed": ((table.get("dependencies") or {})
                               .get("pinmame", {}).get("installed")),
+            "rom_where": str((table.get("dependencies") or {})
+                             .get("pinmame", {}).get("where", "") or ""),
+            "rom_hidden": bool((table.get("dependencies") or {})
+                               .get("pinmame", {}).get("hides_shared")),
             "launchable": table.get("launchable"),
             "user": table.get("user") or {},
             "derived_tags": table.get("derived_tags") or [],

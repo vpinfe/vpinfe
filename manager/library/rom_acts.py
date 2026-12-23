@@ -37,6 +37,31 @@ def removal(row: dict[str, Any], tables: Sequence[dict[str, Any]]) -> tuple[str,
              else "manager.workbench.remove_asset.rom_unused"), users
 
 
+async def others_reading(library: Any, game_id: str, rom: str) -> list[str]:
+    """The other games that read this ROM from the PinMAME Folder, by name. Empty where the
+    game has a folder of its own, or where the answer could not be had."""
+    try:
+        found = await offload.io(library.pinmame_readers, game_id,
+                                 PurePosixPath(rom).stem)
+    except Exception:  # noqa: BLE001 - the ask is made without the other games
+        logger.debug("No readers for %s", rom, exc_info=True)
+        return []
+    return [str(one.get("game") or one.get("game_id") or "") for one in found]
+
+
+async def removal_saying_who(library: Any, game_id: str, row: dict[str, Any],
+                             tables: Sequence[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """`removal`, with every other game that reads the file named too: the file is the
+    PinMAME Folder's, and they will not start without it."""
+    said, lines = removal(row, tables)
+    others = await others_reading(library, game_id, str(row.get("file") or row.get("path") or ""))
+    detail = [said]
+    if others:
+        detail.append(t("manager.pinmame.readers_remove", count=len(others)))
+        lines = [*lines, *others]
+    return detail, lines
+
+
 async def _modified(library: Any, game_id: str, path: str) -> str | None:
     """When the file last changed, or None where that cannot be read."""
     try:

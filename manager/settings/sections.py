@@ -550,6 +550,8 @@ def overview(library: Library, registry: list[dict], discovery: dict,
             return _metadata_action(library, state, drawn_again)("upgrade")
         if need.fix.key == needs.RENAME_SCORE_VIEW:
             return _rename_score_views(library, state, drawn_again)
+        if need.fix.key == needs.MOVE_PINMAME:
+            return _move_pinmame(library, need.ids, drawn_again)
         if need.fix.key == needs.TURN_ON_LOGGING:
             return _turn_on_logging(library, need.token, drawn_again)
         if need.fix.key == needs.ALLOW_TABLE_FOCUS:
@@ -747,6 +749,22 @@ async def _turn_on_logging(library: Library, launcher_ids: tuple[str, ...],
     library.forget_watched()
     ui.notify(t("manager.needs.logging.on"), type="positive")
     then()
+
+
+async def _move_pinmame(library: Library, game_ids: tuple[str, ...],
+                        then: Callable[[], None]) -> None:
+    """Moves the files of each game the row names into the PinMAME Folder, asking as the
+    Games page does."""
+    from manager.library import pinmame_acts
+
+    names = {str(row["id"]): row for row in library.game_rows()}
+    games = [names[one] for one in game_ids if one in names]
+
+    async def refresh(ids: list[str]) -> None:
+        library.forget_watched()
+        then()
+
+    await pinmame_acts.move_all(library, games, refresh)
 
 
 @on_page

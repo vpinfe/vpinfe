@@ -468,6 +468,10 @@
   "config.library.hidden_media_kinds.label": "Ḿèđîà Ķîñđš ţö Ĥîđè",
   "config.library.hidden_sources.description": "Öñŀîñè šöûřçèš ṼÞîñƑÈ đöèš ñöţ šèàřçĥ ƒöř ƒîŀèš",
   "config.library.hidden_sources.label": "Öñŀîñè Šöûřçèš ţö Ĥîđè",
+  "config.library.new_roms_in.choice.game": "Èàçĥ ĝàɱè'š ƒöŀđèř",
+  "config.library.new_roms_in.choice.shared": "Ţĥè ÞîñḾÀḾÈ Ƒöŀđèř",
+  "config.library.new_roms_in.description": "Ĝàɱèš ŵîţĥ à ÞîñḾÀḾÈ ƒöŀđèř öƒ ţĥèîř öŵñ ķèèþ ţĥèîř ŘÖḾš ţĥèřè",
+  "config.library.new_roms_in.label": "Ñèŵ ŘÖḾš Ĝö Îñ",
   "config.library.pinmame_folder.description": "Ƒöř ţàƀŀèš ŵîţĥöûţ à þîñɱàɱè ƒöŀđèř öƒ ţĥèîř öŵñ",
   "config.library.pinmame_folder.label": "ÞîñḾÀḾÈ Ƒöŀđèř",
   "config.logger.level.choice.debug": "Đèƀûĝ",
@@ -3151,6 +3155,7 @@
   "manager.folders.read_failed": "Çöûŀđ ñöţ řèàđ ţĥè ŀîƀřàřý ƒöŀđèřš",
   "manager.workbench.rom_read_from": "Řèàđ ƒřöɱ ţĥè ŀîƀřàřý'š ÞîñḾÀḾÈ Ƒöŀđèř, {folder}",
   "manager.workbench.rom_folder_unreachable": "Çàññöţ ţèŀŀ: {folder} îš ñöţ řèàçĥàƀŀè. {reason}",
+  "manager.folders.new_roms_note": "Šèţ à ÞîñḾÀḾÈ Ƒöŀđèř ƒîřšţ",
   "manager.folders.pinmame_unread": "Çöûŀđ ñöţ řèàđ ţĥè ÞîñḾÀḾÈ Ƒöŀđèř'š đèţàîŀš",
   "manager.folders.pinmame_roms": {
     "one": "{count:n} ŘÖḾ",
@@ -3583,6 +3588,82 @@
   "manager.page.vpinfe_manager": "ṼÞîñƑÈ Ḿàñàĝèř",
   "manager.page.working": "Ŵöřķîñĝ",
   "capture.reload.refused": "{compositor} đîđ ñöţ řèŀöàđ îţš çöñƒîĝ",
+  "manager.pinmame.aliases": {
+    "one": "{count:n} ŘÖḾ àŀîàš ĵöîñš àŀîàš.ţẋţ",
+    "other": "{count:n} ŘÖḾ àŀîàšèš ĵöîñ àŀîàš.ţẋţ"
+  },
+  "manager.pinmame.clear_detail": {
+    "one": "Àŀšö çŀèàřš šçöřèš àñđ šèţţîñĝš ƒöř {count:n} öţĥèř ĝàɱè",
+    "other": "Àŀšö çŀèàřš šçöřèš àñđ šèţţîñĝš ƒöř {count:n} öţĥèř ĝàɱèš"
+  },
+  "manager.pinmame.clear_go": "Çŀèàř öñ Èẋîţ",
+  "manager.pinmame.clear_title": "Çŀèàř ţĥè šçöřèš öƒ “{rom}” öñ èẋîţ",
+  "manager.pinmame.readers_remove": {
+    "one": "{count:n} öţĥèř ĝàɱè ŵîŀŀ ñöţ šţàřţ ŵîţĥöûţ ţĥîš ŘÖḾ",
+    "other": "{count:n} öţĥèř ĝàɱèš ŵîŀŀ ñöţ šţàřţ ŵîţĥöûţ ţĥîš ŘÖḾ"
+  },
+  "manager.pinmame.copied": "{name} ĥàš îţš öŵñ ÞîñḾÀḾÈ ƒîŀèš",
+  "manager.pinmame.failed": "Ţĥè ÞîñḾÀḾÈ ƒîŀèš ŵèřè ñöţ ɱöṽèđ",
+  "manager.pinmame.file_same": "{file}, àŀřèàđý ţĥèřè",
+  "manager.pinmame.file_scores": "{file}, šçöřèš",
+  "manager.pinmame.file_settings": "{file}, šèţţîñĝš",
+  "manager.pinmame.give": {
+    "one": "Ĝîṽè ţĥîš ĝàɱè îţš öŵñ çöþý",
+    "other": "Ĝîṽè èàçĥ îţš öŵñ çöþý"
+  },
+  "manager.pinmame.give_detail": "Ţĥîš ĝàɱè ţĥèñ ķèèþš îţš öŵñ šçöřèš",
+  "manager.pinmame.give_title": "Ĝîṽè “{name}” îţš öŵñ çöþý",
+  "manager.pinmame.go_give": "Ĝîṽè à çöþý",
+  "manager.pinmame.go_move": "Ḿöṽè",
+  "manager.pinmame.leave": "Ŀèàṽè ţĥîš ĝàɱè àš îţ îš",
+  "manager.pinmame.move": "Ḿöṽè ţö ţĥè ÞîñḾÀḾÈ Ƒöŀđèř",
+  "manager.pinmame.move_title": "Ḿöṽè “{name}” ţö ţĥè ÞîñḾÀḾÈ Ƒöŀđèř",
+  "manager.pinmame.moved": "{name} ɱöṽèđ ţö ţĥè ÞîñḾÀḾÈ Ƒöŀđèř",
+  "manager.pinmame.readers": {
+    "one": "Šĥàřèš šçöřèš ŵîţĥ {count:n} öţĥèř ĝàɱè",
+    "other": "Šĥàřèš šçöřèš ŵîţĥ {count:n} öţĥèř ĝàɱèš"
+  },
+  "manager.pinmame.scores_differ": "Ţĥè ÞîñḾÀḾÈ Ƒöŀđèř àŀřèàđý ĥàš đîƒƒèřèñţ šçöřèš îñ {file}",
+  "manager.pinmame.several_done": {
+    "one": "{count:n} ĝàɱè ɱöṽèđ",
+    "other": "{count:n} ĝàɱèš ɱöṽèđ"
+  },
+  "manager.pinmame.several_copied": {
+    "one": "{count:n} ĝàɱè ĥàš îţš öŵñ ÞîñḾÀḾÈ ƒîŀèš",
+    "other": "{count:n} ĝàɱèš ĥàṽè ţĥèîř öŵñ ÞîñḾÀḾÈ ƒîŀèš"
+  },
+  "manager.pinmame.several_give": {
+    "one": "Ĝîṽè {count:n} ĝàɱè îţš öŵñ çöþý",
+    "other": "Ĝîṽè {count:n} ĝàɱèš ţĥèîř öŵñ çöþý"
+  },
+  "manager.pinmame.several_going_give": {
+    "one": "{count:n} ĝàɱè ĝèţš îţš öŵñ çöþý",
+    "other": "{count:n} ĝàɱèš ĝèţ ţĥèîř öŵñ çöþý"
+  },
+  "manager.pinmame.several_going_move": {
+    "one": "{count:n} ĝàɱè ɱöṽèš",
+    "other": "{count:n} ĝàɱèš ɱöṽè"
+  },
+  "manager.pinmame.several_move": {
+    "one": "Ḿöṽè {count:n} ĝàɱè ţö ţĥè ÞîñḾÀḾÈ Ƒöŀđèř",
+    "other": "Ḿöṽè {count:n} ĝàɱèš ţö ţĥè ÞîñḾÀḾÈ Ƒöŀđèř"
+  },
+  "manager.pinmame.several_none": "Ñöţĥîñĝ ţö đö ƒöř ţĥèšè ĝàɱèš",
+  "manager.pinmame.several_nothing": {
+    "one": "{count:n} ĝàɱè ĥàš ñöţĥîñĝ ţö đö",
+    "other": "{count:n} ĝàɱèš ĥàṽè ñöţĥîñĝ ţö đö"
+  },
+  "manager.pinmame.several_stopped": {
+    "one": "{count:n} ĝàɱè ñöţ ɱöṽèđ, à ƒîŀè đîƒƒèřš",
+    "other": "{count:n} ĝàɱèš ñöţ ɱöṽèđ, à ƒîŀè đîƒƒèřš"
+  },
+  "manager.pinmame.stopped_detail": {
+    "one": "Ţĥîš ƒîŀè đîƒƒèřš ƒřöɱ ţĥè öñè àŀřèàđý ţĥèřè",
+    "other": "Ţĥèšè ƒîŀèš đîƒƒèř ƒřöɱ ţĥè öñèš àŀřèàđý ţĥèřè"
+  },
+  "manager.pinmame.stopped_title": "Çàññöţ ɱöṽè “{name}”",
+  "manager.pinmame.use_shared": "Ûšè ţĥè šĥàřèđ šçöřèš",
+  "manager.pinmame.use_shared_help": "Îţš šçöřèš ĝö ţö Ɓàçķûþš, àñđ îţ řèàđš ţĥè šĥàřèđ öñèš",
   "manager.placement.add": "Àđđ Îţ",
   "manager.placement.add.help": "Àđđš ţĥè ŀîñè ţö {config} àñđ řèŀöàđš {compositor}",
   "manager.placement.add_failed": "Çöûŀđ ñöţ àđđ ţĥè ŀîñè",
@@ -4339,6 +4420,9 @@
   "manager.needs.launchers.tip": "Ñö ŀàûñçĥèř öñ ţĥîš đèṽîçè çàñ þŀàý Ṽîšûàŀ Þîñƀàŀŀ ţàƀŀèš",
   "manager.needs.leftovers": "Šèţţîñĝš Ŀèƒţ Ɓèĥîñđ",
   "manager.needs.leftovers.tip": "Àñ ûþĝřàđè ŀèƒţ šèţţîñĝš îţš þřöĝřàɱ ñö ŀöñĝèř řèàđš",
+  "manager.needs.pinmame_hidden": "Ṽîšûàŀ Þîñƀàŀŀ Çàññöţ Ƒîñđ ţĥè ŘÖḾ",
+  "manager.needs.pinmame_hidden.tip": "Àñ èɱþţý ÞîñḾÀḾÈ ƒöŀđèř îñ èàçĥ ĝàɱè ĥîđèš ţĥè šĥàřèđ öñè",
+  "manager.needs.pinmame_hidden.move_tip": "Ḿöṽèš èàçĥ ĝàɱè'š ƒîŀèš îñţö ţĥè ÞîñḾÀḾÈ Ƒöŀđèř",
   "manager.needs.logging": "Ṽîšûàŀ Þîñƀàŀŀ Ŀöĝĝîñĝ Îš Öƒƒ",
   "manager.needs.logging.tip": "Ţàķè Þîçţûřè çàññöţ ţèŀŀ ŵĥèñ ţĥè ţàƀŀè ĥàš þàûšèđ",
   "manager.needs.logging.name": "Ṽîšûàŀ Þîñƀàŀŀ Ŀöĝĝîñĝ",
@@ -4440,6 +4524,7 @@
   "manager.needs.back.rom_missing": "Řèţûřñš ŵĥèñ àñöţĥèř ţàƀŀè îš ɱîššîñĝ îţš ŘÖḾ",
   "manager.needs.back.launchers": "Řèţûřñš îƒ îţ ƀřèàķš àĝàîñ",
   "manager.needs.back.leftovers": "Řèţûřñš ŵĥèñ àñ ûþĝřàđè ŀèàṽèš ɱöřè ƀèĥîñđ",
+  "manager.needs.back.pinmame_hidden": "Řèţûřñš îƒ àñöţĥèř ĝàɱè'š èɱþţý ÞîñḾÀḾÈ ƒöŀđèř ĥîđèš ţĥè ÞîñḾÀḾÈ Ƒöŀđèř",
   "manager.needs.back.logging": "Řèţûřñš îƒ ŀöĝĝîñĝ îš ţûřñèđ öƒƒ àĝàîñ",
   "manager.needs.back.table_focus": "Šĥöŵš àĝàîñ îƒ ĜÑÖḾÈ šţöþš ŀèţţîñĝ ţĥè ţàƀŀè çöɱè ţö ţĥè ƒřöñţ",
   "manager.needs.back.unreadable": "Řèţûřñš ŵĥèñ àñöţĥèř ƒöŀđèř çàññöţ ƀè řèàđ",
@@ -6083,6 +6168,15 @@
   "error.file_move.kind_way": "Çĥööšè Ḿöṽè öř Çöþý, àñđ Řèþŀàçè, Šŵàþ öř Šķîþ",
   "error.file_move.kind_filled": "Ţĥàţ ķîñđ àŀřèàđý ĥàš à ƒîŀè",
   "error.file_move.kind_swap": "Ţĥè ƒîŀè ţĥèřè çàññöţ ţàķè ţĥîš ķîñđ",
+  "error.pinmame_move.already_own": "{game} àŀřèàđý ĥàš ÞîñḾÀḾÈ ƒîŀèš öƒ îţš öŵñ",
+  "error.pinmame_move.differs": "Ţĥè ÞîñḾÀḾÈ Ƒöŀđèř àŀřèàđý ĥàš à đîƒƒèřèñţ {file}, šö ñöţĥîñĝ ŵàš ɱöṽèđ ƒöř {game}",
+  "error.pinmame_move.expired": "Ţĥîš ɱöṽè çàñ ñö ŀöñĝèř ƀè ûñđöñè",
+  "error.pinmame_move.in_the_way": "{game} àŀřèàđý ĥàš à đîƒƒèřèñţ {file}, šö ñöţĥîñĝ ŵàš çöþîèđ",
+  "error.pinmame_move.no_folder": "Ţĥèřè îš ñö ÞîñḾÀḾÈ Ƒöŀđèř ýèţ. Šèţ öñè îñ Šèţţîñĝš ƒîřšţ.",
+  "error.pinmame_move.no_rom": "Ţĥè ÞîñḾÀḾÈ Ƒöŀđèř ĥàš ñö ŘÖḾ ƒöř {game}",
+  "error.pinmame_move.not_own": "{game} ĥàš ñö ÞîñḾÀḾÈ ƒîŀèš öƒ îţš öŵñ ţö ɱöṽè",
+  "error.pinmame_move.playing": "{game} îš þŀàýîñĝ, šö îţš ÞîñḾÀḾÈ ƒîŀèš çàññöţ ƀè ɱöṽèđ ñöŵ",
+  "error.pinmame_move.scores_differ": "Ţĥè ÞîñḾÀḾÈ Ƒöŀđèř àŀřèàđý ĥàš đîƒƒèřèñţ šçöřèš îñ {file}, šö ñöţĥîñĝ ŵàš ɱöṽèđ ƒöř {game}",
   "error.backglass.damaged": "Ţĥîš ƀàçķĝŀàšš ƒîŀè çàññöţ ƀè řèàđ",
   "error.backglass.displays_incomplete": "À ĐḾĐ ñèèđš à þöšîţîöñ àñđ à šîžè",
   "error.backglass.displays_changed": "Ţĥè ƀàçķĝŀàšš ƒîŀè çĥàñĝèđ šîñçè, šö ţĥîš çàñ ñö ŀöñĝèř ƀè ûñđöñè",
@@ -6697,6 +6791,7 @@
   "error.uploads.target_library": "Đřöþ ţĥîš öñ ţĥè ŀîƀřàřý ţö ɱàķè à ñèŵ ĝàɱè",
   "error.uploads.folder_exists": "À ƒöŀđèř çàŀŀèđ {name} îš àŀřèàđý ţĥèřè",
   "error.uploads.folder_unnamed": "Ţĥè ñèŵ ĝàɱè'š ƒöŀđèř ñèèđš à ñàɱè",
+  "error.uploads.rom_in_shared": "{name} îš àŀřèàđý îñ ţĥè ÞîñḾÀḾÈ Ƒöŀđèř, šö îţ ŵàš ŀèƒţ àš îţ îš",
   "error.uploads.no_rom": "Ţĥîš ĝàɱè ĥàš ñö ŘÖḾ ýèţ. Îɱþöřţ îţ ƒîřšţ.",
   "error.uploads.pack_needs_name": "Àđđ ţĥè þàçķ àš à ƒöŀđèř, šö îţ ĥàš à ñàɱè",
   "error.uploads.dmd_needs_name": "Àđđ ţĥè ĐḾĐ àš à ƒöŀđèř, šö îţ ĥàš à ñàɱè",

@@ -428,6 +428,15 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             path="dir",
             default="",
         ),
+        # Where a ROM that comes in for a game with no PinMAME files of its own is put.
+        ConfigOption(
+            "new_roms_in",
+            group=setting_groups.PINMAME,
+            home="library.folders",
+            type="choice",
+            default="game",
+            choices=("game", "shared"),
+        ),
         # The name a new flyer or instruction card is given: Visual Pinball's, which
         # other frontends read, or VPinFE's own. Only the first file at a place takes it.
         ConfigOption(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 import time
 from collections.abc import Callable, Iterable
 from functools import partial
@@ -263,6 +264,7 @@ class Library:
     # drawn. The Games grid's rows read it for their art.
     _table_rows: list[dict[str, Any]] | None = None
     _kept: dict[str, set[str]] | None = None
+    _pinmame_set = False
     _online: frozenset[str] | None = None
     _online_sources: list[dict] = []
     _opens_on = ""
@@ -322,7 +324,7 @@ class Library:
             self._client.games, partial(self._client.all_media, shared=True),
             self._client.discovery,
             self.load_kept_kinds, self.load_online_kinds, self.read_metadata_state,
-            self.read_tags)
+            self.read_tags, self.read_pinmame_folder_set)
         self.games = games
         self._games_at = time.monotonic()
         self.media = self._shared_media(media_rows)
@@ -334,6 +336,20 @@ class Library:
         took = time.perf_counter() - started
         logger.log(logging.INFO if took >= _SLOW_READ else logging.DEBUG,
                    t("manager.data.read_log"), len(self.games), took)
+
+    def read_pinmame_folder_set(self) -> bool:
+        """Whether the library has a PinMAME Folder, read once per load. An unread answer
+        is no folder: the verbs that need one are left out rather than offered and refused."""
+        try:
+            self._pinmame_set = bool(self._client.pinmame_folder().get("path"))
+        except Exception:  # noqa: BLE001 - the page loads without the PinMAME verbs
+            logger.debug("manager: could not read the PinMAME Folder", exc_info=True)
+            self._pinmame_set = False
+        return self._pinmame_set
+
+    def has_pinmame_folder(self) -> bool:
+        """Asks nothing, so a draw on the event loop may call it."""
+        return self._pinmame_set
 
     def _shared_media(self, listing: list[dict[str, Any]] | None = None
                       ) -> dict[str, dict[str, Any]]:
@@ -537,6 +553,24 @@ class Library:
 
     def undo_file_move(self, game_id: str, token: str) -> dict:
         result = self._client.undo_file_move(game_id, token)
+        self._forget_move(game_id)
+        return result
+
+    def pinmame_move_plan(self, game_id: str, way: str) -> dict:
+        """Never cached: it asks what is on disk now."""
+        return self._client.pinmame_move_plan(game_id, way)
+
+    def move_pinmame(self, game_id: str, way: str, shared_scores: bool = False) -> dict:
+        result = self._client.move_pinmame(game_id, way, shared_scores)
+        self._forget_move(game_id)
+        return result
+
+    def pinmame_readers(self, game_id: str, rom: str) -> list[dict]:
+        """Never cached: it asks what is on disk now."""
+        return self._client.pinmame_readers(game_id, rom)
+
+    def undo_pinmame_move(self, game_id: str, token: str) -> dict:
+        result = self._client.undo_pinmame_move(game_id, token)
         self._forget_move(game_id)
         return result
 
@@ -1558,7 +1592,7 @@ class Library:
                 self._watch_extension_needs, self._watch_unaccepted,
                 self._watch_extension_list, self._watch_home, self._watch_leftovers,
                 self._watch_logging, self._watch_table_focus, self._watch_asks,
-                self._watch_media):
+                self._watch_media, self._watch_pinmame_reads):
             out.update(found)
             out["unread"] += unread
         return out
@@ -1668,6 +1702,32 @@ class Library:
             for one, answer in zip(asked, answers, strict=True)
             if answer is not None
             and log_is_off(answer)]}, ["logging"] if None in answers else []
+
+    def _watch_pinmame_reads(self) -> tuple[dict[str, Any], list[str]]:
+        """Whether a Visual Pinball launcher here is a build that reads a game's `pinmame`
+        folder whether or not it holds ROMs, which only Linux and macOS builds up to 10.8.0
+        do. A launcher whose settings cannot be read is reported unread."""
+        if sys.platform == "win32":
+            return {"pinmame_any_folder": False}, []
+        try:
+            asked = [one for one in self._client.launchers().get("launchers") or ()
+                     if one.get("app") == VPX_APP and one.get("has_config")
+                     and one.get("enabled")]
+        except Exception:  # noqa: BLE001 - a setting that cannot be read is not Overview's to fail on
+            logger.debug("manager: could not list the launchers to check PinMAME", exc_info=True)
+            return {}, ["pinmame_reads"]
+
+        def old(one: dict[str, Any]) -> bool | None:
+            try:
+                config = self._client.launcher_config(str(one["launcher_id"]))
+            except Exception:  # noqa: BLE001 - one launcher's file must not hide the others
+                logger.debug("manager: could not read the build of %s", one.get("launcher_id"),
+                             exc_info=True)
+                return None
+            return not (config.get("program") or {}).get("log_default_on", True)
+
+        answers = together(*(partial(old, one) for one in asked))
+        return {"pinmame_any_folder": any(answers)}, ["pinmame_reads"] if None in answers else []
 
     def _watch_table_focus(self) -> tuple[dict[str, Any], list[str]]:
         """Where GNOME is not yet letting VPinFE bring the table forward. A read that fails

@@ -1781,6 +1781,9 @@ class PinmameChain(ApiModel):
     # library's PinMAME Folder, which `folder` then describes.
     where: str = "game"
     folder: PinmameFolder | None = None
+    # A `pinmame` folder in the game with no ROMs in it, beside a PinMAME Folder: VPX 10.8.0
+    # on Linux and macOS reads it instead.
+    hides_shared: bool = False
 
 
 class FlexDmdState(ApiModel):
@@ -2203,6 +2206,12 @@ class TableRow(ApiModel):
     # would call every EM table broken. Absence of a declaration and absence of a file
     # are different facts and stay apart.
     rom_installed: bool | None = None
+    # `game` or `shared`: which folder PinMAME reads for this table. Empty where the table
+    # declares no rom.
+    rom_where: str = ""
+    # A `pinmame` folder in the game with no ROMs in it, beside a PinMAME Folder: VPX 10.8.0
+    # on Linux and macOS reads it instead of the PinMAME Folder.
+    rom_hidden: bool = False
     # Whether every required-to-launch asset resolves. Three-valued like the rom it is
     # built from: null is a table nothing has parsed, and only false is a fault.
     launchable: bool | None = None
@@ -3355,6 +3364,65 @@ class FileMoveState(ApiModel):
 
 class FileMoveUndone(ApiModel):
     undone: bool
+
+
+class PinmameMoveItem(ApiModel):
+    path: str
+    kind: str
+    size: int
+    fate: str
+
+
+class PinmameMoveAlias(ApiModel):
+    added: list[str]
+    same: int
+    differs: list[str]
+
+
+class PinmameMovePlan(ApiModel):
+    """What moving a game's PinMAME files to the PinMAME Folder, or giving the game its own
+    copy, would do. `stops` are the files a different one is in the way of, `scores_differ`
+    whether any of them is the game's own scores, and `readers` the other games that read
+    the same ROM from the PinMAME Folder."""
+
+    game_id: str
+    folder: str
+    items: list[PinmameMoveItem]
+    alias: PinmameMoveAlias
+    readers: list[dict[str, Any]]
+    stops: list[PinmameMoveItem]
+    scores_differ: bool
+
+
+class PinmameReaders(ApiModel):
+    """The other games that read a ROM from the PinMAME Folder, each with the tables that
+    name it and whether the Folder holds scores for it; none for a game with its own
+    folder."""
+
+    readers: list[dict[str, Any]]
+
+
+class PinmameMoveChoice(ApiModel):
+    """`shared_scores` keeps the PinMAME Folder's scores where the game's own differ, and
+    sends the game's own to Backups."""
+
+    shared_scores: bool = False
+
+
+class PinmameMoved(ApiModel):
+    moved: int
+    same: int
+    scores_dropped: int
+    aliases: int
+    readers: list[dict[str, Any]]
+    undo: str
+
+
+class PinmameCopied(ApiModel):
+    copied: int
+    aliases: int
+    readers: list[dict[str, Any]]
+    undo: str
 
 
 class KindFile(ApiModel):

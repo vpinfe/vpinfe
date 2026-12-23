@@ -63,6 +63,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `hidden_sources` | list |  | Online sources VPinFE does not search for files |
 | `hidden_checks` | list |  | Library checks that stay quiet. A check left on reports every table it finds a gap in. |
 | `pinmame_folder` | string |  | For tables without a pinmame folder of their own |
+| `new_roms_in` | choice (game, shared) | `game` | Games with a PinMAME folder of their own keep their ROMs there |
 | `flyer_name` | choice (visual_pinball, vpinfe) | `visual_pinball` | Other frontends look for Visual Pinball's name |
 | `instruction_card_name` | choice (visual_pinball, vpinfe) | `visual_pinball` | Other frontends look for Visual Pinball's name |
 

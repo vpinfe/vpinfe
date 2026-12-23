@@ -1298,13 +1298,18 @@ async def _folders_page(library: Library, redraw: Callable[[], None],
             async def counted() -> None:
                 redraw()
 
-            rows = section_rows(library, name, options, values,
-                                bool(block.get("writable")), redraw,
-                                field_marks([], checks), browse=library.folders,
-                                waiting=waiting, after={"pinmame_folder": counted})
-            entries += rows
+            no_folder = name == "library" and not str(
+                (values.get("library") or {}).get("pinmame_folder") or "").strip()
+            under: dict[str, list[tuple[Any, Any]]] = {}
             if name == "library":
-                entries += await _pinmame_folder_rows(library, redraw, values)
+                under["pinmame_folder"] = await _pinmame_folder_rows(library, redraw, values)
+                if no_folder:
+                    under["new_roms_in"] = [panel.note(t("manager.folders.new_roms_note"))]
+            entries += section_rows(library, name, options, values,
+                                    bool(block.get("writable")), redraw,
+                                    field_marks([], checks), browse=library.folders,
+                                    waiting=waiting, after={"pinmame_folder": counted},
+                                    under=under)
         return entries
 
     return await folders.page(library, redraw, state, below)
