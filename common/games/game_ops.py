@@ -442,8 +442,8 @@ def _both_said(field: str, ours: Any, theirs: Any) -> dict[str, str]:
 
 
 def _guide_in_full(guide: dict[str, Any]) -> str:
-    return " ".join(part for part in (guide_address(guide), str(guide.get("youtube_id") or ""),
-                                      str(guide.get("kind") or "")) if part)
+    return " ".join(part for part in (guide_address(guide), str(guide.get("kind") or ""))
+                    if part)
 
 
 def _said(value: Any, field: str = "") -> str:

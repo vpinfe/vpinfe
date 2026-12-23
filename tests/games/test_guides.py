@@ -98,6 +98,13 @@ class RefreshedLikeEveryOtherCatalogFact(unittest.TestCase):
         config = {"Info": {"Title": "Example"}, GUIDES_KEY: guides_from_vps(entry)}
         self.assertNotIn("guides", vps_details_differ(config, entry))
 
+    def test_a_plain_video_link_saved_and_read_back_is_not_a_difference(self) -> None:
+        entry = _entry({"title": "T", "url": "https://www.youtube.com/watch?v=abc",
+                        "youtubeId": "abc"})
+        stored = record_of(encode({"Info": {"Title": "Example"},
+                                   GUIDES_KEY: guides_from_vps(entry)}))
+        self.assertNotIn("guides", vps_details_differ(stored, entry))
+
     def test_a_record_that_has_none_yet_is_a_gap_being_filled(self) -> None:
         found = vps_details_differ({"Info": {"Title": "Example"}},
                                    _entry({"title": "T", "url": "https://a/"}))

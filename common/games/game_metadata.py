@@ -1045,12 +1045,12 @@ def vps_details_differ(config: dict[str, Any],
     return found
 
 
-def _guides_said(guides: list[dict[str, Any]]) -> list[tuple[str, ...]]:
-    """Compared by what each one points at, in no order. A title is not part of it: the
-    migration stores a 2.x link untitled, and the catalog titles the same link."""
-    return sorted((str(one.get("url") or ""), str(one.get("youtube_id") or ""),
-                   str(one.get("kind") or ""))
-                  for one in guides)
+def _guides_said(guides: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """Compared by the page each one opens and its kind, in no order. A title is not part of
+    it: the migration stores a 2.x link untitled, and the catalog titles the same link. Nor
+    is the video id: a saved file keeps a plain video link as the id alone, where the
+    catalog's offer carries the address as well, and both open the same page."""
+    return sorted((guide_address(one), str(one.get("kind") or "")) for one in guides)
 
 
 def _as_said(value: Any) -> Any:
