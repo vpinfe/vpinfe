@@ -67,6 +67,7 @@ CARRY_UPDATE = ("ini", "backglass", "b2spro", "pov", "scv", "nix")
 CARRY_INSTEAD = ("backglass", "b2spro", "scv", "nix")
 
 _NAMED_FOR_TABLE = (asset_resolver.RESOLUTION_DEDICATED, asset_resolver.RESOLUTION_SUPERSEDED)
+_DISPLAYS_SUFFIX = ".b2spro.displays.xml"
 _FOLDER_FALLBACK = frozenset(kind.key for kind in _PER_TABLE_KINDS
                              if kind.folder_fallback)
 
@@ -115,6 +116,31 @@ def named_files(folder: Path, filename: str) -> dict[str, Path]:
         if profile:
             named["ini"] = profile[0]
     return named
+
+
+def displays_of(b2spro: Path) -> Path | None:
+    """The file of display positions B2S Pro keeps beside a .B2SPro, named for it."""
+    if b2spro.suffix.lower() != ".b2spro":
+        return None
+    wanted = (b2spro.stem + _DISPLAYS_SUFFIX).lower()
+    return next((one for one in b2spro.parent.iterdir() if one.name.lower() == wanted), None)
+
+
+def named_paths(folder: Path, filename: str) -> list[tuple[str, Path]]:
+    """`named_files` as pairs, each B2S Pro file followed by its displays file, which goes
+    wherever the B2S Pro file goes."""
+    pairs: list[tuple[str, Path]] = []
+    for kind, path in named_files(folder, filename).items():
+        pairs.append((kind, path))
+        if (displays := displays_of(path)) is not None:
+            pairs.append((kind, displays))
+    return pairs
+
+
+def renamed(file: Path, new_stem: str) -> Path:
+    """`file` named for a table called `new_stem`. A displays file ends in two suffixes."""
+    ending = _DISPLAYS_SUFFIX if file.name.lower().endswith(_DISPLAYS_SUFFIX) else file.suffix
+    return file.with_name(new_stem + file.name[len(file.name) - len(ending):])
 
 
 def settings_files(folder: Path, filename: str) -> list[Path]:
@@ -298,15 +324,15 @@ def replace(game_id: str, table_id: str, path: str, *, carry: Iterable[str] | No
     old = held.folder / held.filename
     new = held.folder / source.name
     new_stem = Path(source.name).stem
-    named = named_files(held.folder, held.filename)
+    named = named_paths(held.folder, held.filename)
 
     old_stem = Path(held.filename).stem
     moves: dict[Path, Path] = {}
-    for kind, file in named.items():
-        target = file.with_name(new_stem + file.suffix)
+    for kind, file in named:
+        target = renamed(file, new_stem)
         if kind in chosen and kind != "ini" and target != file:
             moves[file] = target
-    leaving = [file for kind, file in named.items() if kind not in chosen and kind != "ini"]
+    leaving = [file for kind, file in named if kind not in chosen and kind != "ini"]
     for file in settings_files(held.folder, held.filename):
         target = _settings_target(file, old_stem, new_stem)
         if "ini" not in chosen:
@@ -368,7 +394,8 @@ def delete(game_id: str, table_id: str) -> dict[str, Any]:
     settings. A collection that named the table plays the game's default instead.
     """
     held = _held(game_id, table_id)
-    files = [held.folder / held.filename, *named_files(held.folder, held.filename).values()]
+    files = [held.folder / held.filename,
+             *(file for _kind, file in named_paths(held.folder, held.filename))]
     files += [one for one in settings_files(held.folder, held.filename) if one not in files]
     copies = _keep(held, files, REASON_DELETE)
     table_entry.keep(held.game_id, held.filename, held.entry,

@@ -19,11 +19,11 @@ from .plays import VPXPlays
 from .prepare import VPXPrepare
 
 # What sits beside a table and belongs to it: its settings, a script, its
-# backglass and its B2S Pro backglass, a point of view, a saved camera. Here rather
-# than in a generic module because it is this program's list and the next app's will
-# differ.
-COMPANION_SUFFIXES: tuple[str, ...] = (".ini", ".vbs", ".directb2s", ".b2spro", ".pov",
-                                       ".scv", ".nix")
+# backglass and its B2S Pro backglass with the display positions B2S Pro keeps for it,
+# a point of view, a saved camera. Here rather than in a generic module because it is
+# this program's list and the next app's will differ.
+COMPANION_SUFFIXES: tuple[str, ...] = (".ini", ".vbs", ".directb2s", ".b2spro",
+                                       ".b2spro.displays.xml", ".pov", ".scv", ".nix")
 
 # What running Visual Pinball takes, in the order a person meets it: what to run, then
 # what to run it with. The names have shed the `vpx_` prefix - a field on a Visual

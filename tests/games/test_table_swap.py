@@ -237,6 +237,42 @@ class CarryTests(SwapCase):
         self.assertEqual((self.folder / "Cactus 1.2.B2SPro").read_bytes(), b"pro")
         self.assertNotIn("Cactus 1.1.B2SPro", self.names())
 
+    def test_the_displays_file_goes_with_the_b2s_pro_backglass_it_is_named_for(self) -> None:
+        self.put("Cactus 1.1.B2SPro", b"pro")
+        self.put("Cactus 1.1.B2SPro.displays.xml", b"positions")
+
+        self.swap()
+
+        self.assertEqual((self.folder / "Cactus 1.2.B2SPro.displays.xml").read_bytes(),
+                         b"positions")
+        self.assertNotIn("Cactus 1.1.B2SPro.displays.xml", self.names())
+
+    def test_a_displays_file_left_behind_with_its_backglass_is_kept_in_backups(self) -> None:
+        self.put("Cactus 1.1.B2SPro", b"pro")
+        self.put("Cactus 1.1.B2SPro.displays.xml", b"positions")
+
+        self.swap(carry=[])
+
+        self.assertNotIn("Cactus 1.1.B2SPro.displays.xml", self.names())
+        self.assertIn("Cactus 1.1.B2SPro.displays.xml", self.kept())
+
+    def test_a_displays_file_is_found_whatever_its_case(self) -> None:
+        self.put("Cactus 1.1.b2spro", b"pro")
+        self.put("Cactus 1.1.B2SPRO.DISPLAYS.XML", b"positions")
+
+        self.swap()
+
+        self.assertEqual((self.folder / "Cactus 1.2.B2SPRO.DISPLAYS.XML").read_bytes(),
+                         b"positions")
+
+    def test_a_displays_file_the_new_table_brings_is_placed_where_nothing_is(self) -> None:
+        (self.offered / "Cactus 1.2.B2SPro.displays.xml").write_bytes(b"theirs")
+
+        self.swap()
+
+        self.assertEqual((self.folder / "Cactus 1.2.B2SPro.displays.xml").read_bytes(),
+                         b"theirs")
+
     def test_a_file_named_for_the_folder_is_shared_and_stays(self) -> None:
         self.swap(carry=[])
 
@@ -531,6 +567,15 @@ class DeleteTests(SwapCase):
         self.assert_kept(OLD, "Cactus 1.1.ini")
         self.assertEqual(self.kept_records(), [f"{OLD}.entry.json"])
         self.assertEqual(len(done["kept"]), 2)
+
+    def test_the_displays_file_of_a_backglass_goes_and_is_kept_with_it(self) -> None:
+        self.put("Cactus 1.1.B2SPro")
+        self.put("Cactus 1.1.B2SPro.displays.xml")
+
+        table_swap.delete(GAME_ID, "t1")
+
+        self.assertEqual(self.names(), ["Cactus Other.vpx", f"{FOLDER}.info"])
+        self.assert_kept(OLD, "Cactus 1.1.B2SPro", "Cactus 1.1.B2SPro.displays.xml")
 
     def test_the_entry_goes_and_the_default_is_no_longer_this_table(self) -> None:
         table_swap.delete(GAME_ID, "t1")

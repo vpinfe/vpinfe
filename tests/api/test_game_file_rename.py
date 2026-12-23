@@ -484,6 +484,16 @@ class RenamingATable(GameFileChanges):
         self.assertEqual(b"pro", (self.folder / "New.B2SPro").read_bytes())
         self.assertFalse((self.folder / "Other.B2SPro").exists())
 
+    def test_the_displays_file_of_a_b2s_pro_backglass_goes_with_it(self) -> None:
+        (self.folder / "Other.B2SPro").write_bytes(b"pro")
+        (self.folder / "Other.B2SPro.displays.xml").write_bytes(b"positions")
+
+        response = self._rename("Other.vpx", "New.vpx", resolve=["fix"])
+
+        self.assertEqual(200, response.status_code, response.text)
+        self.assertEqual(b"positions", (self.folder / "New.B2SPro.displays.xml").read_bytes())
+        self.assertFalse((self.folder / "Other.B2SPro.displays.xml").exists())
+
     def test_what_the_game_records_about_the_carried_files_goes_with_them(self) -> None:
         self._rename("Other.vpx", "New.vpx", resolve=["fix"])
 
