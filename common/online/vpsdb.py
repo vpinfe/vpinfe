@@ -31,6 +31,32 @@ def parse_folder_name(directory_name: str) -> dict[str, Any] | None:
             "year": int(match.group(3))}
 
 
+_COMPANY_WORDS = frozenset({"pinball", "electronics", "manufacturing", "inc", "co",
+                            "corp", "company"})
+
+
+def _maker(manufacturer: str) -> str:
+    """A maker with `.`, `,` and `&` read as spaces and no trailing word that only says
+    what kind of company it is, so "Spooky" is "Spooky Pinball".
+
+    Only add a word that no two VPS makers differ by alone.
+    """
+    words = re.sub(r"[.,&]", " ", manufacturer.lower()).split()
+    while len(words) > 1 and words[-1] in _COMPANY_WORDS:
+        words.pop()
+    return " ".join(words)
+
+
+def _alike_makers(wanted: str, found: str) -> float:
+    """How alike two makers are: as written, or without their company words, whichever
+    is closer, so a misspelt "SpookyPinball" still reaches "Spooky Pinball"."""
+    as_written = SequenceMatcher(None, wanted.lower(), found.lower()).ratio()
+    bare_wanted, bare_found = _maker(wanted), _maker(found)
+    if not (bare_wanted and bare_found):
+        return as_written
+    return max(as_written, SequenceMatcher(None, bare_wanted, bare_found).ratio())
+
+
 def lookup(catalog: list[dict] | None, name: str, manufacturer: str,
            year: object) -> dict | None:
     """The entry closest to a name, manufacturer and year, or None past every gate.
@@ -52,8 +78,7 @@ def lookup(catalog: list[dict] | None, name: str, manufacturer: str,
         named = matcher.ratio()
         if named < 0.8:
             continue
-        made = SequenceMatcher(None, manufacturer.lower(),
-                               str(game.get("manufacturer") or "").lower()).ratio()
+        made = _alike_makers(manufacturer, str(game.get("manufacturer") or ""))
         if made < 0.8:
             continue
         dated = SequenceMatcher(None, str(year), str(game.get("year") or "")).ratio()
