@@ -1636,9 +1636,11 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
 
     def sync_pane() -> None:
         """Which of the two the page shows; the panel goes entirely, rail included. A page
-        with a subject shows it once a row is picked. Devices arrives on its own device,
-        so its panel is there from the start."""
-        hidden = not has_pane() or (not state.get("opened") and state["view"] != "devices")
+        with a subject shows it once a row is picked, or two or more games or tables are
+        ticked. Devices arrives on its own device, so its panel is there from the start."""
+        ticked = state["view"] in ("games", "tables") and state.get("ticked", 0) >= 2
+        hidden = not has_pane() or (
+            not state.get("opened") and not ticked and state["view"] != "devices")
         splitter.classes(add="manager-no-pane") if hidden \
             else splitter.classes(remove="manager-no-pane")
 
@@ -1688,6 +1690,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             deeplink.sync(state)
 
     state["open_pane"] = open_pane
+    state["sync_pane"] = sync_pane
     state["close_pane"] = close_pane
     state["pick_row"] = pick_row
     state["stacked_changed"] = stacked_changed
@@ -1988,6 +1991,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         # names it for whichever page you have arrived at. Its width and whether it is
         # open are how the workspace is arranged, and rearranging it on every move
         # between sections is the shell taking a decision back.
+        state["ticked"] = 0
         sync_pane()
         light_nav()
         uploads.drops_on(state["view"], content.client)
@@ -2573,6 +2577,7 @@ def leave_for(state: dict[str, Any], view: str) -> None:
     selection.
     """
     if view != state["view"]:
+        state["ticked"] = 0
         state["game"] = ""
         state["table"] = ""
         state["collection"] = None

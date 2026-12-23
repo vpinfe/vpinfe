@@ -1,6 +1,8 @@
 """What opens a panel somebody shut, and the way into the panel for ticked rows, in a real
-browser: a press on a row reopens it and the arrow keys do not, and a narrow window gets an
-Edit button once two games are ticked.
+browser: a press on a row reopens it and the arrow keys do not, a narrow window gets an
+Edit button once two games are ticked, and a wide one shows the panel for the ticked games
+without a row being opened first. A game's empty Media and Assets sections keep no blank
+band under the hidden work area.
 
 Slow: boots a real instance and a real browser.
 """
@@ -44,6 +46,12 @@ NOTHING_REOPENS_S = 1.0
 # The edit button's visibility is CSS and needs only the ticks to have settled.
 TICKS_SETTLE_S = 0.5
 PANEL_MIN = 250
+PANE_HIDDEN = "!!document.querySelector('.manager-pane-box.manager-no-pane')"
+PANEL_TEXT = ("document.querySelector('.manager-pane-box > .q-splitter__after')"
+              ".innerText.trim()")
+DOCK_TRACKS = ("(() => { const el = document.querySelector('.manager-has-dock');"
+               " return el ? getComputedStyle(el).gridTemplateRows.split(' ').length : 0; })()")
+DOCK_IS_EMPTY = "!!document.querySelector('.manager-dock-empty')"
 
 
 class PaneReopenDrive(unittest.TestCase):
@@ -74,6 +82,32 @@ class PaneReopenDrive(unittest.TestCase):
                                     "mobile": False})
 
             await window(WIDE)
+            await walk.visit("/manager?view=games")
+            await browser.wait_for(ROWS)
+            seen["wide idle hidden"] = await browser.evaluate(PANE_HIDDEN)
+            await browser.click(TICK % 0)
+            await asyncio.sleep(TICKS_SETTLE_S)
+            seen["wide one ticked hidden"] = await browser.evaluate(PANE_HIDDEN)
+            await browser.click(TICK % 1)
+            await browser.wait_for(f"!({PANE_HIDDEN}) && {PANEL_WIDTH} > {PANEL_MIN}")
+            await browser.wait_for(f"{PANEL_TEXT}.length > 0")
+            seen["wide two ticked"] = await browser.evaluate(PANEL_TEXT)
+            await browser.click(TICK % 1)
+            await browser.wait_for(PANE_HIDDEN)
+            seen["wide back to one hidden"] = True
+
+            await walk.visit("/manager?view=tables")
+            await browser.wait_for(ROWS)
+            await browser.click(TICK % 0)
+            await browser.click(TICK % 1)
+            await browser.wait_for(f"!({PANE_HIDDEN}) && {PANEL_WIDTH} > {PANEL_MIN}")
+            seen["wide tables two ticked"] = True
+
+            for section in ("media", "assets"):
+                await walk.visit(f"/manager?view=games&game=alpha&section={section}")
+                await browser.wait_for(DOCK_IS_EMPTY)
+                seen[f"{section} tracks"] = await browser.evaluate(DOCK_TRACKS)
+
             await walk.visit("/manager?view=games")
             await browser.wait_for(ROWS)
             await browser.click(ROW % 1)
@@ -124,6 +158,19 @@ class PaneReopenDrive(unittest.TestCase):
 
     def test_a_press_on_a_row_reopens_it(self) -> None:
         self.assertGreater(self.seen["after press"], PANEL_MIN)
+
+    def test_a_wide_window_shows_the_panel_once_two_games_are_ticked(self) -> None:
+        self.assertTrue(self.seen["wide idle hidden"])
+        self.assertTrue(self.seen["wide one ticked hidden"])
+        self.assertTrue(self.seen["wide two ticked"])
+        self.assertTrue(self.seen["wide back to one hidden"])
+
+    def test_a_wide_window_shows_the_panel_once_two_tables_are_ticked(self) -> None:
+        self.assertTrue(self.seen["wide tables two ticked"])
+
+    def test_an_empty_media_or_assets_section_keeps_no_blank_band(self) -> None:
+        self.assertEqual(self.seen["media tracks"], 1)
+        self.assertEqual(self.seen["assets tracks"], 1)
 
     def test_a_wide_window_has_no_edit_button(self) -> None:
         self.assertFalse(self.seen["edit wide"])

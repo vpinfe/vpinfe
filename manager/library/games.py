@@ -533,6 +533,8 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
         show_edit(len(rows_selected) if on_selection is not None else 0)
         count.text = said()
         await follow_selection()
+        if callable(sync := state.get("sync_pane")):
+            sync()
 
     by_id = {row["id"]: row for row in rows}
 
@@ -1475,6 +1477,8 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
         show_edit(len(rows_selected) if on_selection is not None else 0)
         count.text = said()
         await follow_selection()
+        if callable(sync := state.get("sync_pane")):
+            sync()
 
     async def on_context(row: dict | None) -> None:
         if row is None:
