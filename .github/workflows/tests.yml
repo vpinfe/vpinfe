@@ -41,6 +41,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # The runner shares the modules between its processes by how long each took last
+      # time, and a fresh runner has no record, so this keeps one from run to run.
+      - name: Find where the module times are kept
+        id: times
+        shell: bash
+        run: echo "dir=$(python -c "from platformdirs import user_cache_dir; print(user_cache_dir('vpinfe'))")" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the module times between runs
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.times.outputs.dir }}
+          key: module-times-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: module-times-${{ runner.os }}-
+
       # The suite doesn't need the DOF/libdmdutil bundles or Chromium the build
       # job fetches, so this stays a fast check that runs on its own. The
       # browser-driven tests skip here for that reason: what they cover statically is
