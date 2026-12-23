@@ -5,6 +5,7 @@ Neither walk stops on a bad file, and neither re-reads a `.vpx`.
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
 from collections.abc import Callable
@@ -72,7 +73,10 @@ def game_dirs(game_root: str | Path | None = None,
                 found.append(folder)
         return found
     root = Path(game_root)
-    if not path_state.look(str(root)).reachable:
+    found_state = path_state.look(str(root))
+    if found_state.state == path_state.NO_PERMISSION:
+        raise PermissionError(errno.EACCES, found_state.reason, str(root))
+    if not found_state.reachable:
         return []
     return _children(root, game_name)
 

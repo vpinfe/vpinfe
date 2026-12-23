@@ -953,6 +953,13 @@ class Library:
         what the disk says can change without anybody editing anything."""
         return self._client.locations()
 
+    def retry_locations(self) -> dict:
+        """Ask again about the folders found away, then forget the games held, so the next
+        draw reads what has come back."""
+        found = self._client.retry_locations()
+        self.refresh_after_import()
+        return found
+
     def extensions(self) -> list[dict]:
         return self._client.extensions()
 

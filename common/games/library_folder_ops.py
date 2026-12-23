@@ -106,10 +106,13 @@ def listing() -> dict[str, Any]:
     store = locations.get_location_store()
     held = store.locations()
     write_to = _write_to(store)
+    states = locations.states_of(held)
+    if game_repository.any_away_now_answers(
+            [(one.path, one.kind) for one in held if states[one.location_id].reachable]):
+        game_repository.retry_away()
     games = game_repository.all_games()
     found = game_identity.resolve_ids(games)
     held_by = _counted(games)
-    states = locations.states_of(held)
     return {
         "locations": [_described(one, write_to, states[one.location_id],
                                  len(found.under(one.location_id)),
@@ -123,6 +126,16 @@ def listing() -> dict[str, Any]:
         "order_is_priority": True,
         "ask_where_new_games_go": _asks(),
     }
+
+
+def retry() -> dict[str, Any]:
+    """Ask again about each location that was away, then the listing as it now stands.
+
+    A location found away is left alone until the library is read again, so a share that
+    came back stays unread without this.
+    """
+    game_repository.retry_away()
+    return listing()
 
 
 def destination() -> dict[str, Any]:

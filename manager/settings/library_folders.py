@@ -26,7 +26,8 @@ KIND_IMPORT = f"{IMPORTER}.import"
 STATE_WORDS = {path_state.OK: "word.ready", path_state.READ_ONLY: "word.read_only",
                path_state.NOT_CONNECTED: "word.not_connected",
                path_state.MISSING: "word.not_found", path_state.WRONG_KIND: "word.not_found",
-               path_state.NOT_ANSWERING: "word.not_answering"}
+               path_state.NOT_ANSWERING: "word.not_answering",
+               path_state.NO_PERMISSION: "word.no_permission"}
 # What each state costs, for its chip. Anything not listed is a location that cannot be read.
 STATE_TIERS = {path_state.OK: "on", path_state.READ_ONLY: "warn"}
 

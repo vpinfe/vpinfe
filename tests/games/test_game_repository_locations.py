@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from unittest import mock
 
 from common import mounts
@@ -82,6 +85,43 @@ class ManyLocationTests(unittest.TestCase):
             games = game_repository.all_games()
 
         self.assertEqual([g.game_dir_name for g in games], ["Two (Gottlieb 1975)"])
+
+    def test_a_folder_that_cannot_be_listed_is_skipped_and_read_again_on_retry(self) -> None:
+        refused = {"on": True}
+        listing = os.scandir
+
+        def scandir(path: Any = ".") -> Any:
+            if refused["on"] and str(path) == str(self.first):
+                raise PermissionError(errno.EACCES, "Operation not permitted", str(path))
+            return listing(path)
+
+        with self._with(self.first, self.second), mock.patch.object(os, "scandir", scandir):
+            games = game_repository.all_games()
+            state = path_state.look(str(self.first))
+            refused["on"] = False
+            still = game_repository.all_games()
+            game_repository.retry_away()
+            after = game_repository.all_games()
+
+        self.assertEqual([g.game_dir_name for g in games], ["Two (Gottlieb 1975)"])
+        self.assertEqual(state.state, path_state.NO_PERMISSION)
+        self.assertFalse(state.reachable)
+        self.assertEqual([g.game_dir_name for g in still], ["Two (Gottlieb 1975)"])
+        self.assertEqual({g.game_dir_name for g in after},
+                         {"One (Bally 1990)", "Two (Gottlieb 1975)"})
+
+    def test_a_folder_held_away_is_named_when_it_answers_again(self) -> None:
+        def scandir(path: Any = ".") -> Any:
+            if str(path) == str(self.first):
+                raise PermissionError(errno.EACCES, "Operation not permitted", str(path))
+            return real(path)
+
+        real = os.scandir
+        with self._with(self.first, self.second), mock.patch.object(os, "scandir", scandir):
+            game_repository.all_games()
+
+        self.assertTrue(game_repository.any_away_now_answers([(str(self.first), KIND_ROOT)]))
+        self.assertFalse(game_repository.any_away_now_answers([(str(self.second), KIND_ROOT)]))
 
     def test_a_location_that_does_not_answer_is_skipped_within_the_bound(self) -> None:
         with self._with(self.first, self.second), never_answering(str(self.first)), \
