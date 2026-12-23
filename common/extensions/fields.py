@@ -36,7 +36,7 @@ ALL_TYPES: frozenset[str] = DIALOG_TYPES | SETTINGS_TYPES
 # itself; none of the rest is an extension's to send.
 STEP_KEYS: frozenset[str] = frozenset({
     "step", "title", "help", "fields", "confirm", "steps", "welcome", "ready", "reason",
-    "summary", "notes", "errors", "acts",
+    "summary", "notes", "errors", "acts", "live", "failed",
 })
 
 
@@ -109,6 +109,12 @@ def settings_fields(name: str, fields: Iterable[Any]) -> list[dict]:
                 raise FieldError(f"{name} declares the path {key!r} as {wants!r}. "
                                  f"Known: {', '.join(PATH_KINDS)}")
             extra = {"wants": wants}
+        if one.get("link"):
+            extra = {**extra, "link": str(one["link"]).strip()}
+        if one.get("shown") is not None:
+            if not callable(one["shown"]):
+                raise FieldError(f"{name} gives the setting {key!r} a shown that is not a function")
+            extra = {**extra, "shown": one["shown"]}
         kept.append({"key": key, "type": kind, "default": "" if default is None
                      else str(default), "choices": choices, **extra})
     return kept

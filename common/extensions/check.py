@@ -19,8 +19,12 @@ from common import i18n
 from common.failures import why
 
 from . import contract, imports, pictures, serving
+from .context import IN_PANEL
 from .host import LOADED, Record, Registry, platform_refusal
 from .store import ExtensionStore
+
+# What fits on one line under the name.
+DESCRIPTION_LIMIT = 40
 
 
 def check(folder: Path | str) -> tuple[list[str], bool]:
@@ -60,6 +64,10 @@ def _report(record: Record, lines: list[str]) -> bool:
     lines.append(f"author     {manifest.author}")
     if manifest.home:
         lines.append(f"home       {manifest.home}")
+    if manifest.about:
+        lines.append(f"about      {manifest.about}")
+    if manifest.about_site:
+        lines.append(f"about site {manifest.about_site}")
     lines.append(f"source     {manifest.source}")
     problems: list[str] = []
     if manifest.picture:
@@ -77,7 +85,8 @@ def _report(record: Record, lines: list[str]) -> bool:
         default = f", default {field['default']!r}" if field["default"] else ""
         lines.append(f"settings   {field['key']} ({field['type']}{default})")
     for declared in record.declared_lists:
-        lines.append(f"list       {declared['key']} in {declared['area']}: "
+        lines.append(f"list       {declared['key']} in "
+                     f"{'its own panel' if declared['area'] == IN_PANEL else declared['area']}: "
                      f"{len(declared['columns'])} columns, {len(declared['views'])} views, "
                      f"{len(declared['verbs'])} verbs"
                      + (f", adds {' '.join(declared['add'])}" if declared["add"] else "")
@@ -145,6 +154,11 @@ def _report(record: Record, lines: list[str]) -> bool:
     problems.extend(one for one in boundary if one.startswith("fails"))
     lines.extend(problems)
     lines.extend(one for one in boundary if one.startswith("warns"))
+    described = f"ext.{record.name}.description"
+    said = manifest.description or i18n.t_source(described)
+    if said != described and len(said) > DESCRIPTION_LIMIT:
+        lines.append(f"warns      the description is {len(said)} characters - it shows under "
+                     f"the name, where {DESCRIPTION_LIMIT} fit")
     if not _has_readme(record.directory):
         lines.append("warns      no README.md in the folder - Help on its page opens it unless "
                      "`home` points elsewhere")
@@ -234,8 +248,11 @@ def _read_list(record: Record, key: str) -> tuple[str, Any]:
 def _read_section(record: Record, key: str) -> tuple[str, Any]:
     shown = serving.section_read(record, key)
     found = shown["section"] or {"facts": [], "fields": [], "rows": []}
+    groups = found.get("groups") or []
     return (f"{len(found['facts'])} facts, {len(found['fields'])} fields, "
-            f"{len(found['rows'])} rows"), shown
+            f"{len(found['rows'])} rows"
+            + (f", {len(groups)} groups" if groups else "")
+            + (", busy" if found.get("busy") else "")), shown
 
 
 def _read_needs(record: Record) -> tuple[str, Any]:

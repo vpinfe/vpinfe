@@ -14,6 +14,39 @@ LOADED = {"name": "site", "state": "loaded", "display_name": "Site", "panels": [
 VIEW = "panel:site"
 
 
+SOURCES = [{"id": "site.media", "name": "Site", "fills": True}]
+
+
+class TheFillLine(unittest.TestCase):
+    def test_core_offers_the_fill_in_actions_unless_a_section_holds_it(self) -> None:
+        loaded = {**LOADED, "sources": SOURCES}
+        held = {**loaded, "sections": [{"key": "media", "title": "Media", "fills": True,
+                                        "fills_help": "Never replaces"}]}
+
+        self.assertEqual(ext_page.unlisted_fillers(loaded), SOURCES)
+        self.assertEqual(ext_page.unlisted_fillers(held), [])
+
+    def test_only_the_section_that_asked_draws_the_line(self) -> None:
+        held = {**LOADED, "sources": SOURCES}
+        asking = {"key": "media", "fills": True}
+
+        self.assertEqual(ext_page.section_fillers(held, asking), SOURCES)
+        self.assertEqual(ext_page.section_fillers(held, {"key": "other"}), [])
+
+
+class TheFillWords(unittest.TestCase):
+    def test_a_source_that_copies_says_copy_and_the_rest_say_download(self) -> None:
+        downloads = {"id": "a", "name": "VPXMedia"}
+        copies = {"id": "b", "name": "Folders", "copies": True}
+
+        self.assertEqual(ext_page.fill_label(downloads, [downloads]), "Download Missing Media…")
+        self.assertEqual(ext_page.fill_label(copies, [copies]), "Copy Missing Media…")
+        self.assertEqual(ext_page.fill_label(downloads, [downloads, copies]),
+                         "Download Missing Media from VPXMedia…")
+        self.assertEqual(ext_page.fill_label(copies, [downloads, copies]),
+                         "Copy Missing Media from Folders…")
+
+
 class TheNav(unittest.TestCase):
     def test_a_running_extensions_panel_sits_under_community(self) -> None:
         items = ext_lists.nav_items([LOADED, {**LOADED, "name": "off", "state": "failed"}])

@@ -1,5 +1,5 @@
 {
   "name": "Smallest",
-  "description": "The least an extension can be: one setting.",
+  "description": "The least an extension can be",
   "settings.greeting.label": "Greeting"
 }

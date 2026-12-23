@@ -460,8 +460,8 @@ class Library:
     def media_file(self, game_id: str, table_id: str | None, kind: str) -> tuple[bytes, str]:
         return self._client.media_file(game_id, table_id or "", kind)
 
-    def media_sources(self) -> list[dict]:
-        return self._client.media_sources()
+    def media_sources(self, fillable: bool = False) -> list[dict]:
+        return self._client.media_sources(fillable)
 
     def update_media(self, game_id: str | None = None, confirmed: bool = False) -> dict:
         """Update one game's changed files, or the library's. Returns the job to watch."""
@@ -512,8 +512,9 @@ class Library:
     def source_changes(self, since: int) -> dict:
         return self._client.source_changes(since)
 
-    def game_offers(self, game_id: str, vps_id: str, name: str, kinds: list[str]) -> dict:
-        return self._client.game_offers(game_id, vps_id, name, kinds)
+    def game_offers(self, game_id: str, vps_id: str, name: str, kinds: list[str],
+                    folders: bool = False) -> dict:
+        return self._client.game_offers(game_id, vps_id, name, kinds, folders)
 
     def source_offers(self, extension: str, key: str, kind: str, game_id: str,
                       vps_id: str, name: str) -> dict:
@@ -528,11 +529,16 @@ class Library:
         return self._client.search_vps(query, limit)
 
     def fetch_media(self, game_id: str, table_id: str | None, kind: str, source: str,
-                    vps_id: str, size: str = "") -> dict:
+                    vps_id: str, size: str = "", index_key: str = "",
+                    version: str = "") -> dict:
+        asked = (index_key, version) if version else (index_key,) if index_key else ()
         result = self._client.fetch_media(game_id, table_id or "", kind, source,
-                                          vps_id, size)
+                                          vps_id, size, *asked)
         self.forget_media(game_id)
         return result
+
+    def folder_file_url(self, source: str, key: str) -> str:
+        return self._client.folder_file_url(source, key)
 
     def draw_backglass_picture(self, game_id: str, table_id: str, kind: str = "") -> dict:
         result = self._client.draw_backglass_picture(game_id, table_id, kind)
@@ -844,6 +850,10 @@ class Library:
     def extension_list(self, check: bool = False) -> dict:
         """The VPinFE Extension List as last fetched, or fetched again for `check`."""
         return self._client.check_extension_list() if check else self._client.extension_list()
+
+    def extension_needs(self) -> list[dict]:
+        """What the running extensions ask for now, read fresh."""
+        return list(self._client.extension_needs().get("needs") or [])
 
     def update_extensions(self) -> dict:
         return self._client.update_extensions()
@@ -2759,6 +2769,12 @@ class Library:
         the reading, off the loop, before anything draws.
         """
         return self._prefs.get(scope) or {}
+
+    def preferences_now(self, scope: str) -> dict[str, Any]:
+        """A stored preference read afresh, raising where it can't be. Off the event loop."""
+        value = self._client.preferences(scope) or {}
+        self._prefs[scope] = value
+        return value
 
     def warm(self, *scopes: str) -> None:
         """Read these preferences. Off the event loop, once per session."""

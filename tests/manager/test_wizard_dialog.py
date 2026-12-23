@@ -280,7 +280,8 @@ class RowOnRunTests(unittest.TestCase):
 
     def test_a_run_that_finishes_at_once_takes_the_row_away(self) -> None:
         segments, words = self._pressed(_calls(
-            first=self._last, on_run=lambda values, step: {"ok": True, "message": "All set"}))
+            first=self._last, on_run=lambda values, step: {"ok": True, "message": "All set",
+                                         "summary": [["Games", "3"]]}))
 
         self.assertEqual([], segments)
         self.assertIn("All set", words)
@@ -440,10 +441,6 @@ class AsideTests(unittest.TestCase):
                 "Close", {"step": "one", "confirm": "Finish"})()
             said(_forward(dialog), "click")
             await _settled()
-            said(next(one for one in dialog.descendants()
-                      if isinstance(one, ui.button) and one.text == "Close"
-                      and "manager-dialog-aside" not in one.classes), "click")
-            await _settled()
             return await task
 
         self.assertIs(True, _ran(run))
@@ -456,7 +453,8 @@ class CloseWhenDoneTests(unittest.TestCase):
 
     def _pressed(self, on_run: Callable[[dict[str, Any], str], dict[str, Any]], *,
                  close_when_done: bool,
-                 on_job: Callable[[str], dict[str, Any]] | None = None
+                 on_job: Callable[[str], dict[str, Any]] | None = None,
+                 first: dict[str, Any] | None = None
                  ) -> tuple[bool | str | None, list[str]]:
         """What open_dialog answered, or None while the dialog is still open, and the
         words left on it."""
@@ -464,8 +462,8 @@ class CloseWhenDoneTests(unittest.TestCase):
             async def go() -> bool | str | None:
                 with _PAGE:
                     return await wizard.open_dialog(
-                        label="Test", calls=_calls(first=self._last, on_run=on_run, on_job=on_job),
-                        under="test.action", close_when_done=close_when_done)
+                        label="Test", under="test.action", close_when_done=close_when_done,
+                        calls=_calls(first=first or self._last, on_run=on_run, on_job=on_job))
 
             was = set(_PAGE.client.layout.descendants())
             task = asyncio.create_task(go())
@@ -482,17 +480,92 @@ class CloseWhenDoneTests(unittest.TestCase):
 
         return _ran(run)
 
+    def test_a_run_that_fails_names_the_step_s_failure_and_stays_open(self) -> None:
+        def broken(values: dict[str, Any], step: str) -> dict[str, Any]:
+            raise RuntimeError("nothing answered")
+
+        with mock.patch.object(ui, "notify") as notify:
+            answer, _words = self._pressed(broken, close_when_done=False, first={
+                **self._last, "failed": "Couldn't send the list"})
+
+        self.assertIsNone(answer)
+        self.assertEqual("Couldn't send the list", notify.call_args.args[0])
+
+    def test_a_run_that_fails_without_one_keeps_the_hosts_own_heading(self) -> None:
+        def broken(values: dict[str, Any], step: str) -> dict[str, Any]:
+            raise RuntimeError("nothing answered")
+
+        with mock.patch.object(ui, "notify") as notify:
+            self._pressed(broken, close_when_done=False)
+
+        self.assertNotEqual("", notify.call_args.args[0])
+        self.assertNotIn("send the list", notify.call_args.args[0])
+
     def test_a_run_that_answers_at_once_closes_the_dialog_as_run(self) -> None:
         answer, words = self._pressed(lambda values, step: {"ok": True}, close_when_done=True)
 
         self.assertIs(True, answer)
         self.assertNotIn("Done", words)
 
-    def test_without_it_the_dialog_stays_on_a_done_screen(self) -> None:
-        answer, words = self._pressed(lambda values, step: {"ok": True}, close_when_done=False)
+    def test_without_it_a_run_that_only_worked_closes_and_says_so_as_a_notice(self) -> None:
+        with mock.patch.object(ui, "notify") as notify:
+            answer, _words = self._pressed(
+                lambda values, step: {"message": "List sent"}, close_when_done=False)
+
+        self.assertIs(True, answer)
+        notify.assert_called_once_with("List sent")
+
+    def test_a_run_with_a_message_and_nothing_else_to_read_says_the_message_with_its_caption(
+            self) -> None:
+        with mock.patch.object(ui, "notify") as notify:
+            self._pressed(lambda values, step: {"message": "Undone", "caption": "1 left"},
+                          close_when_done=False)
+
+        notify.assert_called_once_with("Undone", caption="1 left")
+
+    def test_a_run_that_opened_an_address_and_said_nothing_makes_no_notice(self) -> None:
+        with mock.patch.object(ui, "notify") as notify:
+            answer, _words = self._pressed(lambda values, step: {"url": "https://example.org"},
+                                           close_when_done=False)
+
+        self.assertIs(True, answer)
+        notify.assert_not_called()
+
+    def test_a_run_that_has_a_summary_to_read_stays_on_it(self) -> None:
+        answer, words = self._pressed(
+            lambda values, step: {"message": "Imported", "summary": [["Games", "3"]]},
+            close_when_done=False)
 
         self.assertIsNone(answer)
-        self.assertIn("Done", words)
+        self.assertIn("Imported", words)
+
+    def test_an_act_that_finishes_the_dialog_closes_it_with_a_notice(self) -> None:
+        first = {"step": "one", "fields": [], "acts": [{"key": "send", "label": "Send"}]}
+
+        async def run() -> tuple[bool | str | None, list[Any]]:
+            with mock.patch.object(ui, "notify") as notify:
+                async def go() -> bool | str | None:
+                    with _PAGE:
+                        return await wizard.open_dialog(
+                            label="Test",
+                            calls=_calls(first=first, on_act=lambda k, v, s: {
+                                "done": True, "message": "List sent"}),
+                            under="test.action")
+
+                was = set(_PAGE.client.layout.descendants())
+                task = asyncio.create_task(go())
+                await _settled()
+                dialog = next(one for one in set(_PAGE.client.layout.descendants()) - was
+                              if isinstance(one, ui.dialog))
+                said(next(one for one in dialog.descendants()
+                          if isinstance(one, ui.button) and one.text == "Send"), "click")
+                await _settled()
+                return (task.result() if task.done() else None), list(notify.call_args_list)
+
+        answer, notices = _ran(run)
+        self.assertIs(True, answer)
+        self.assertEqual(1, len(notices))
+        self.assertEqual(("List sent",), notices[0].args)
 
     def test_a_refused_run_stays_open_to_say_why(self) -> None:
         with mock.patch.object(ui, "notify") as notify:

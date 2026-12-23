@@ -631,7 +631,7 @@ the `.info`.** Which schema a backup holds is read from its contents, not its na
 `schema` key means it is a 2.x file. Only the newest 2.x copy, the newest beta copy and the
 newest of any kind are kept.
 
-After that file is created it then fills the media artwork the game has no file for, from the media sources in the order the library keeps them, [VPinMediaDB](https://github.com/superhac/vpinmediadb) being the one that comes with VPinFE. All media images are stored in a `medias/` subfolder within each game's directory:
+After that file is created it then fills the media artwork the game has no file for, from the media sources in the order the library keeps them, [VPinMediaDB](https://github.com/superhac/vpinmediadb) being the one that comes with VPinFE and on from the start. All media images are stored in a `medias/` subfolder within each game's directory:
 
 ```
 Table Folder Name (Manufacturer Year)/

@@ -1057,8 +1057,13 @@ class ApiClient:
         self._answered(response)
         return response.content, response.headers.get("content-type", "")
 
-    def media_sources(self) -> list[dict]:
-        """The online catalogs this install knows, and which are being asked."""
+    def media_sources(self, fillable: bool = False) -> list[dict]:
+        """The online catalogs this install knows, and which are being asked. With
+        `fillable`, each says how many games already here lack media it has, which reads
+        the library."""
+        if fillable:
+            return list(self._get("/media-sources?fillable=true",
+                                  _LIBRARY_TIMEOUT).get("sources") or [])
         return list(self._get("/media-sources").get("sources") or [])
 
     def source_offers(self, extension: str, key: str, kind: str, game_id: str,
@@ -1101,7 +1106,8 @@ class ApiClient:
             + urlencode({"kind": kind, "row": row, "game_id": game_id, "vps_id": vps_id,
                          "name": name}))
 
-    def game_offers(self, game_id: str, vps_id: str, name: str, kinds: list[str]) -> dict:
+    def game_offers(self, game_id: str, vps_id: str, name: str, kinds: list[str],
+                    folders: bool = False) -> dict:
         """What every enabled source has for a game, in one call: for each source asked, its
         answer per kind, with the reason where it could not answer. `vps_id` and `name` ask
         about another entry than the game's own; empty asks about its own. No kinds asks
@@ -1109,6 +1115,8 @@ class ApiClient:
         if not kinds:
             return {"game_id": game_id, "vps_id": vps_id, "sources": []}
         asked: list[tuple[str, str]] = [("kind", one) for one in kinds]
+        if folders:
+            asked.append(("folders", "true"))
         if vps_id:
             asked += [("vps_id", vps_id), ("name", name)]
         return self._get(f"/games/{quote(game_id, safe='')}/offers"
@@ -1135,11 +1143,19 @@ class ApiClient:
                     .get("results") or [])
 
     def fetch_media(self, game_id: str, table_id: str, kind: str, source: str,
-                    vps_id: str, size: str = "") -> dict:
-        """Pull a catalog's media into the slot. The API resolves the link itself."""
+                    vps_id: str, size: str = "", index_key: str = "",
+                    version: str = "") -> dict:
+        """Pull a catalog's media into the slot. The API resolves the link itself, or the
+        file the source offers under `index_key`: a key, never a path."""
         return self._post(f"/games/{game_id}/media/{kind}/fetch",
                           {"source": source, "vps_id": vps_id, "size": size,
-                           "table": table_id or ""})
+                           "table": table_id or "", "index_key": index_key,
+                           "version": version})
+
+    def folder_file_url(self, source: str, key: str) -> str:
+        """Where the browser fetches a file of a source that reads this device's folders, to
+        look at it. Loopback only."""
+        return "/api/v1/media-sources/preview?" + urlencode({"source": source, "key": key})
 
     def draw_backglass_picture(self, game_id: str, table_id: str, kind: str = "") -> dict:
         """Draw the picture of the backglass file of `kind` into the slot, the backglass
@@ -1987,6 +2003,17 @@ class ApiClient:
         return self._post("/library/media/fill", {
             "game_ids": game_ids, "kinds": kinds,
             "slots": [{"game_id": game_id, "kind": kind} for game_id, kind in slots]})
+
+    def fill_plan(self, source_id: str) -> dict:
+        """What filling from one source would get: `games`, `files`, `unmatched` and each
+        kind's `missing` and `available`."""
+        return self._get(f"/media-sources/{quote(source_id, safe='')}/fill", _LIBRARY_TIMEOUT)
+
+    def fill_from_source(self, source_id: str, kinds: list[str] | None = None) -> dict:
+        """Fill every empty slot one source has a file for, of `kinds` where given. Returns
+        the job to watch."""
+        return self._post(f"/media-sources/{quote(source_id, safe='')}/fill",
+                          {"kinds": kinds}, _LIBRARY_TIMEOUT)
 
     def update_media(self, game_id: str | None = None, confirmed: bool = False) -> dict:
         """Update the changed files of one game, or of the library. Returns the job."""

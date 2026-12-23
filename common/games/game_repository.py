@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -203,10 +206,30 @@ def waiting_for() -> list[str]:
     return list(dict.fromkeys(origin.server if origin else name for origin, name in named))
 
 
+_CATALOG_HELD: ContextVar[dict[str, Any] | None] = ContextVar("catalog_held", default=None)
+
+
+@contextmanager
+def catalog_held() -> Iterator[None]:
+    """Within this block `catalog()` answers from one resolution of the library. For a walk
+    that looks up a game for every row, where resolving the ids each time grows with the
+    square of the library. A game added or re-read inside the block is not seen until it
+    ends."""
+    if _CATALOG_HELD.get() is not None:
+        yield
+        return
+    token = _CATALOG_HELD.set(catalog())
+    try:
+        yield
+    finally:
+        _CATALOG_HELD.reset(token)
+
+
 def catalog() -> dict[str, Any]:
     """Every game keyed by id. Writes a .info for any game that lacks one, so it is a
     no-op once the library has been through it."""
-    return ensure_unique_ids(all_games())
+    held = _CATALOG_HELD.get()
+    return dict(held) if held is not None else ensure_unique_ids(all_games())
 
 
 def game_by_id(game_id: str) -> Any | None:

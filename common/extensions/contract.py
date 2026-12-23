@@ -36,9 +36,10 @@ else:
 
 # The platform ABI: the register/ctx signature, the event vocabulary and the scope
 # vocabulary, versioned as one thing. An extension names the version it was written
-# against and core refuses one it cannot honor.
-PLATFORM_ABI = 1
-SUPPORTED_ABI: frozenset[int] = frozenset({PLATFORM_ABI})
+# against and core refuses one it cannot honor. 2 adds `ctx.media_layouts`; an extension
+# written for 1 runs unchanged.
+PLATFORM_ABI = 2
+SUPPORTED_ABI: frozenset[int] = frozenset({1, PLATFORM_ABI})
 
 MANIFEST_NAME = "extension.json"
 
@@ -68,6 +69,10 @@ REPOSITORY = re.compile(r"^https://[^\s/{}@?#\\]+/([^\s/{}]+)/([^\s/{}]+?)(\.git
 LONGEST_AUTHOR = 60
 LONGEST_VERSION = 40
 LONGEST_ADDRESS = 300
+# `about` says in one line what the thing the extension connects to is; `about_site` is where
+# that thing is on the web.
+MOST_ABOUT_WORDS = 12
+LONGEST_ABOUT = 160
 # The image files a manifest picture may be, as `pictures.py` reads them.
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
 
@@ -149,28 +154,31 @@ def may_fetch() -> bool:
     return sources.may_fetch()
 
 
-def get_json(url: str, *, timeout: int = 15) -> Any:
+def get_json(url: str, *, timeout: int = 15, headers: dict[str, str] | None = None) -> Any:
     """The JSON at `url`, asked as core asks: a timeout, no second ask of a host that said
     to wait, and nothing outside this machine when VPINFE_OFFLINE is set. Needs
-    `net:outbound`. Raises `requests.RequestException`, or ValueError for an unreadable
+    `net:outbound`. `headers` go with the request, for a service that wants a key; keep one
+    out of the address. Raises `requests.RequestException`, or ValueError for an unreadable
     answer."""
     from common.security import http_client
 
-    return http_client.get_json(url, timeout=timeout)
+    return http_client.get_json(url, timeout=timeout, headers=headers)
 
 
-def get_response(url: str, *, timeout: int = 15) -> Any:
+def get_response(url: str, *, timeout: int = 15, headers: dict[str, str] | None = None) -> Any:
     """`get_json`, returning the answer whatever its status."""
     from common.security import http_client
 
-    return http_client.get_response(url, timeout=timeout)
+    return http_client.get_response(url, timeout=timeout, headers=headers)
 
 
-def post_response(url: str, payload: Any = None, *, timeout: int = 15) -> Any:
-    """POST a JSON body as `get_json` asks, returning the answer whatever its status."""
+def post_response(url: str, payload: Any = None, *, timeout: int = 15,
+                  headers: dict[str, str] | None = None) -> Any:
+    """POST a JSON body as `get_json` asks, returning the answer whatever its status.
+    `headers` go with the request, as for `get_response`."""
     from common.security import http_client
 
-    return http_client.post_response(url, payload, timeout=timeout)
+    return http_client.post_response(url, payload, timeout=timeout, headers=headers)
 
 
 # `Context` is what `register(ctx)` receives, for an author's annotation and nothing else:
@@ -209,6 +217,10 @@ class Manifest:
     play: tuple[str, ...] = ()
     # Where it is described, when that is not the repository. Empty is not shown apart.
     home: str = ""
+    # What the service or collection it connects to is, in a line, and its website. Neither is
+    # a description of the extension. Empty is not shown.
+    about: str = ""
+    about_site: str = ""
     # A path inside its own folder to an image drawn in the header of its page.
     picture: str = ""
     # Dependencies it needs from PyPI, every one as `name==version`, the name normalized.
@@ -242,6 +254,8 @@ class Manifest:
             "play": list(self.play),
             "author": self.author,
             "home": self.home,
+            "about": self.about,
+            "about_site": self.about_site,
             "source": self.source,
             "picture": self.picture,
             "dependencies": list(self.dependencies),
@@ -369,6 +383,17 @@ def parse(raw: Any) -> Manifest:
             WEB_ADDRESS.match(home) and len(home) <= LONGEST_ADDRESS and _plain(home)):
         raise ManifestError("extension.reason.manifest_bad_home")
 
+    about = _text(raw.get("about"))
+    if raw.get("about") is not None and not (
+            about and len(about.split()) <= MOST_ABOUT_WORDS and len(about) <= LONGEST_ABOUT
+            and _plain(about)):
+        raise ManifestError("extension.reason.manifest_bad_about")
+    about_site = _text(raw.get("about_site"))
+    if raw.get("about_site") is not None and not (
+            WEB_ADDRESS.match(about_site) and len(about_site) <= LONGEST_ADDRESS
+            and _plain(about_site)):
+        raise ManifestError("extension.reason.manifest_bad_site")
+
     source = _text(raw.get("source"))
     if not (REPOSITORY.match(source) and len(source) <= LONGEST_ADDRESS and _plain(source)):
         raise ManifestError("extension.reason.manifest_bad_source")
@@ -381,6 +406,8 @@ def parse(raw: Any) -> Manifest:
         requires_platform=abi,
         author=author.strip(),
         home=home,
+        about=about,
+        about_site=about_site,
         source=source,
         picture=_picture_path(raw.get("picture")),
         dependencies=_dependencies(raw.get("dependencies")),

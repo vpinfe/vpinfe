@@ -63,19 +63,30 @@ up to 15 minutes to answer, so a step that reads a slow source is waited for.
 | `steps` | `[{key, label, done}]`, the path as it stands.  A `done` step reopens with `GET .../actions/<key>?step=<key>`.  An action that cannot say how many steps it has sends none and loses nothing |
 | `welcome` | True centers the step, for a flow's first: the `title` at display size, the `help` as the lead, and the label of its `choice` as the question over it.  Every `check` and `act` answer replaces the step, so a step that stays a welcome repeats `welcome: true` |
 | `ready`, `reason` | `ready: false` holds Next or the last step's `confirm` until it is true again, with `reason` shown beside the held button.  Any step may send it |
+| `live` | True calls `check` as the fields change and draws its `notes`, and its `reason` while it is not `ready`, under them.  Pressing `confirm` then closes the dialog and says the run's message.  For one step whose answer the person should see before pressing, such as what a chosen folder holds.  Send `ready: false` with it |
 | `summary` | `[[label, value], ...]`: what the steps add up to.  A row of one is a heading, not a fact |
 | `notes` | Lines that travel with the summary, so a count never stays quiet about what the job cannot do.  A string, or `{text, detail, to}` where `detail` shows on hover and `to` is a web address the line links to, drawn as `text` with the mark that says it leaves the Manager.  A `to` that is not an `http` or `https` address, or has no `text`, fails the answer |
 | `errors` | `{field_key: text}`: turn down one field by name, shown under it.  Each value is a string, or `{text, detail}` as a note is.  An error does not link, and a `to` on one fails the answer |
-| `acts` | `[{key, label}]`: quiet buttons inside the step's body.  Pressing one calls `act` and gets the same step back, redrawn.  An act never moves the step on |
+| `acts` | `[{key, label}]`: quiet buttons inside the step's body.  Pressing one calls `act` and gets the same step back, redrawn.  An act never moves the step on, except to finish the dialog: answer `{"done": true, "message", "caption", "url"}` and the dialog closes, says `message` as a notice with `caption` under it, and opens `url` |
+| `failed` | The heading of the error notice when this step's `confirm` or an act fails, naming what did not go through, such as "Couldn't send the list".  The reason from the failure is shown under it.  Without it the heading is core's own, which names no act |
 
 Core checks the fields in an answer against the table in [Fields](#fields) when the answer is
 made.  A field of any other type fails that call with a line naming the field and the types
 that work.
 
-**The run.**  `run` returns a message string (said, then the dialog closes), or a dict with an
-optional `message` and `summary`, or a **job**.  For slow work, start a job and answer
+**The run.**  `run` returns a message string (said as a notice while the dialog closes), or a
+dict with an optional `message`, `caption` and `url`, or a dict with a `summary` (the dialog stays
+on it, for a result somebody has to read), or a **job**.  A dialog never stays open only to say
+that something worked.  A run that did not go through says so with `{"ok": false, "reason": line}`
+and the dialog stays for another try.  Put anything that needs acting on in the message or its
+`caption`, such as files that could not be put back.  For slow work, start a job and answer
 `{"job_id": job.id}`: core answers `202`, hands the id to the Jobs view and closes the dialog,
 and the Jobs view shows `job.progress` and the stop.
+
+An action whose `ask` has nothing to show or ask for, meaning none of `fields`, `help`, `notes`,
+`steps`, `acts`, `welcome`, `errors`, `live`, `summary` or `title`, has no dialog: pressing its
+line runs it, and what `run` answers is said as a notice.  Answer `{"ok": false, "reason": line}`
+to say it did not go through; the line is shown as a warning.
 
 ```python
 def run(self, values):
@@ -149,7 +160,7 @@ default, choices}` and nothing to say.
 | type | asks for | dialog | settings | account |
 |---|---|---|---|---|
 | `string` | a line of text | yes | yes | yes |
-| `secret` | a masked line.  Shown empty, with *Set* or *Not set* in it; what is typed is kept across a dialog's steps and never filled back from an answer.  An extension answers `set` (true or false) and never the value; leaving it empty keeps the one held.  A settings page and an account also show *Clear* beside a held one, which asks first | yes | yes | yes |
+| `secret` | a masked line.  A held one shows as dots, and an empty one says *Not set*; what is typed is kept across a dialog's steps and never filled back from an answer.  An extension answers `set` (true or false) and never the value; leaving it empty keeps the one held.  An eye shows what is typed, and on a held one fetches it only when pressed.  A settings page and an account also show *Clear* beside a held one, which asks first | yes | yes | yes |
 | `path` | a file or folder on the device core runs on, with `wants`: `dir`, `file` or `exe`.  A dialog's may add `opens_at`, the folder its picker starts in while the field is empty | yes | yes | yes |
 | `select` | one of `choices`, each `[key, label]` and optionally `[key, label, help]`, the help shown beside the option in the list, and under the field once it is chosen.  Labels within one field are different, since the help is found by label | yes | yes | yes |
 | `multi` | several of `choices`.  A setting is stored as a JSON list of the keys selected, and `ctx.config.get_list(key)` reads it | yes | yes | yes |
@@ -164,8 +175,11 @@ itself and reads any other name as a Material icon, so a flow never supplies a d
 with pictures are tiles on a `welcome` step and rows on any other.  Beside other fields the
 `choice`'s label heads its rows; alone on a step, its `title` is the question.
 
-**A secret.**  On every surface, the value goes to the extension and is never returned: core
-takes it out of every answer and puts `set` in its place.  Declare a setting as
+**A secret.**  On every surface, the value goes to the extension and is not returned in an answer:
+core takes it out and puts `set` in its place.  The one way back to a saved key is the eye on its
+box: pressing it asks for the key of the declared setting named in the field's `setting`
+(a settings page uses its own key), and the box hides it again on leaving.  Without a `setting`
+the eye is not drawn on a held key.  Declare a setting as
 `{"key": "api_key", "type": "secret"}`; a secret has no default.  A dialog's `check` and `run`
 get the typed value under the key, and get no key at all where the person left it empty, so
 `values.get("api_key")` being `None` means keep the one held.  *Clear* sends `null` for a

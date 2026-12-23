@@ -79,7 +79,8 @@ def _ask_one(source: Source, kind: str, who: Mapping[str, Any]) -> KindOffers | 
             return _extension_answer(source, kind, who)
         said = sources.passed_over(source)
         if said:
-            return KindOffers(kind, error=said)
+            # A source waiting for a key is not a source that failed.
+            return None if source.status() in sources.WAITING else KindOffers(kind, error=said)
         return KindOffers(kind, offers=sources.ask(
             source, kind, {key: who.get(key, "") for key in ("game_id", "vps_id", "name")}))
     except SourceGoneError:
@@ -90,12 +91,14 @@ def _ask_one(source: Source, kind: str, who: Mapping[str, Any]) -> KindOffers | 
 
 
 def ask(who: Mapping[str, Any], slots: Iterable[str] = (), *, extensions: bool = True,
-        permits: Callable[[Source], bool] | None = None) -> list[SourceOffers]:
+        permits: Callable[[Source], bool] | None = None,
+        folders: bool = False) -> list[SourceOffers]:
     """What every enabled source has for `who` (`game_id`, `vps_id`, `name`), in registry
     order. `slots` are the kinds to ask about; none asks every kind each source serves.
 
     `extensions` False leaves out the sources extensions contribute, which are told who is
-    asked about. `permits` leaves out those the caller may not use. A source core fetches
+    asked about. `permits` leaves out those the caller may not use, and `folders` all but
+    the sources that read folders on this device. A source core fetches
     from needs a VPS entry to look up, so with none it is not asked.
     """
     wanted = list(dict.fromkeys(slots))
@@ -105,10 +108,14 @@ def ask(who: Mapping[str, Any], slots: Iterable[str] = (), *, extensions: bool =
     for source in sources.all_sources():
         if source.offers is None or not sources.enabled(source):
             continue
+        if folders and source.files is None:
+            continue
         if not source.ships and (not extensions
                                  or (permits is not None and not permits(source))):
             continue
         if source.ships and not vps_id:
+            continue
+        if source.status() == sources.NO_FOLDERS:
             continue
         names = (list(dict.fromkeys(name for slot in wanted if (name := kind_in(source, slot))))
                  if wanted else sorted(source.kinds))
@@ -142,7 +149,8 @@ def ask(who: Mapping[str, Any], slots: Iterable[str] = (), *, extensions: bool =
 
 
 def for_game(game_id: str, slots: Iterable[str] = (), *, vps_id: str = "", name: str = "",
-             permits: Callable[[Source], bool] | None = None) -> tuple[str, list[SourceOffers]]:
+             permits: Callable[[Source], bool] | None = None,
+             folders: bool = False) -> tuple[str, list[SourceOffers]]:
     """`ask` for a game of the library: the VPS entry asked about, and what the sources say.
 
     The game's own entry is asked about unless `vps_id` names another. A Private game is
@@ -154,26 +162,32 @@ def for_game(game_id: str, slots: Iterable[str] = (), *, vps_id: str = "", name:
     entry = vps_id or str(game["vps_id"] or "")
     who = {"game_id": game_id, "vps_id": entry,
            "name": name or (str(game["name"]) if entry == game["vps_id"] else "")}
-    return entry, ask(who, slots, extensions=not game["private"], permits=permits)
+    return entry, ask(who, slots, extensions=not game["private"], permits=permits,
+                      folders=folders)
 
 
 def _wire(found: list[SourceOffers]) -> list[dict[str, Any]]:
     return [{
         "id": one.source.id, "name": one.source.name, "extension": one.source.offered_by[0],
-        "key": one.source.offered_by[1],
+        "key": one.source.offered_by[1], "folders": one.source.files is not None,
         "kinds": [{"kind": each.kind, "rows": each.rows, "note": each.note, "link": each.link,
                    "error": each.error,
                    "offers": [{"source": offer.source, "name": offer.name, "url": offer.url,
                                "kind": offer.kind, "size": offer.size,
-                               "md5": offer.md5}
+                               "md5": offer.md5, "index_key": offer.index_key,
+                               "version": offer.ident,
+                               "label": offer.label, "name_match": offer.name_match,
+                               "page": offer.page}
                               for offer in each.offers]}
                   for each in one.kinds]} for one in found]
 
 
 def wire_for_game(game_id: str, slots: Iterable[str] = (), *, vps_id: str = "", name: str = "",
-                  permits: Callable[[Source], bool] | None = None) -> dict[str, Any]:
+                  permits: Callable[[Source], bool] | None = None,
+                  folders: bool = False) -> dict[str, Any]:
     """`for_game` as the plain structure the API answers with."""
-    entry, found = for_game(game_id, slots, vps_id=vps_id, name=name, permits=permits)
+    entry, found = for_game(game_id, slots, vps_id=vps_id, name=name, permits=permits,
+                            folders=folders)
     return {"game_id": game_id, "vps_id": entry, "sources": _wire(found)}
 
 

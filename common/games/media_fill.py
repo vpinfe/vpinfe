@@ -11,12 +11,14 @@ from __future__ import annotations
 import logging
 import tempfile
 import threading
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
+from common import service_errors
 from common.config.config_access import MediaConfig, cfg_bool
 from common.config.config_store import ConfigStore
 from common.config.paths import get_ini_config
@@ -25,6 +27,7 @@ from common.i18n import t
 from common.media.media_specs import MEDIA_SPECS, media_family, media_label_map
 from common.runtime import jobs, shutdown
 from common.runtime.jobs import JobReporter
+from common.security.http_client import CEILINGS
 
 if TYPE_CHECKING:
     from common.online.sources import Offer
@@ -202,6 +205,20 @@ def _pause(waiting: Waiting, reporter: JobReporter | None, proceed: Callable[[],
     return proceed()
 
 
+
+def _chosen(offers: list[Any], size: str) -> Any:
+    """The file a fill takes of one source's offers: the one at the size asked for, else the
+    source's own first choice, else the first listed."""
+    return (next((one for one in offers if size and one.size == size), None)
+            or next((one for one in offers if one.main), offers[0]))
+
+
+def _fits(kind: str) -> Callable[[Any], bool]:
+    """Whether a fill may take an offer: a folder file over the family's size ceiling is
+    passed over, and a slot then passes down to the next source."""
+    ceiling = CEILINGS.get(media_family(kind), CEILINGS["video"])
+    return lambda one: not (one.index_key and one.length > ceiling)
+
 def _fetch(game_id: str, kind: str, vps_id: str, size: str, game: Any = None,
            ) -> bool | None | Waiting:
     """Put the file of the first source in order that has one in the slot. False when no
@@ -210,17 +227,17 @@ def _fetch(game_id: str, kind: str, vps_id: str, size: str, game: Any = None,
     or the slot was filled while this downloaded (nothing is placed). The hash a ledger
     entry records is a check here, not a store."""
     from common.games import media_journal, media_places
-    from common.online import sources
-    from common.security.http_client import CEILINGS, download_checked
+    from common.online import offer_files, sources
 
+    fits = _fits(kind)
     found, held = sources.first_offers(kind, vps_id, sources.filling_ids(),
-                                       who={"game_id": game_id}, automatic=True)
+                                       who={"game_id": game_id}, usable=fits, automatic=True)
     if held is not None:
         return Waiting(held.name, held.id)
-    offers = [one for one in found if one.url]
+    offers = [one for one in found if one.fillable and fits(one)]
     if not offers:
         return False
-    offer = next((one for one in offers if one.size == size), offers[0])
+    offer = _chosen(offers, size)
     caller = jobs.current()
     pressed = caller is not None and caller.started_by.get("by") == jobs.BY_PERSON
     if not pressed and media_journal.passed_over(game_id, kind, offer.source, offer.ident):
@@ -229,19 +246,22 @@ def _fetch(game_id: str, kind: str, vps_id: str, size: str, game: Any = None,
         return None
     source = sources.get(offer.source)
     assert source is not None
-    algorithm, wanted = offer.check
     with tempfile.TemporaryDirectory() as staging:
-        staged = Path(staging) / Path(urlsplit(offer.url).path).name
-        done = download_checked(
-            offer.url, staged, hosts=source.hosts, size=offer.length,
-            ceiling=CEILINGS.get(media_family(kind), CEILINGS["video"]), digest=wanted,
-            algorithm=algorithm)
+        staged, done = offer_files.bring(source, offer, Path(staging), media_family(kind))
         # Another tool may have filled the slot while this downloaded: it is theirs, and
         # the list is checked again under the game's lock before it is written.
         placed = media_places.apply(game_id, [media_places.Place(
             kind, "", staged, offer.source, done.md5, offer.ident,
             sources.is_alternate(offer, offers))])[0]
     return None if placed.skipped else True
+
+
+def _asks_by_name(live: Iterable[str]) -> bool:
+    """Whether a source that answers by the game's own name is among `live`, so a game with
+    no VPS entry can still be asked about."""
+    from common.online import sources
+
+    return any(one is not None and one.by_name for one in map(sources.get, live))
 
 
 def _folders_to_games() -> dict[str, tuple[str, Any]]:
@@ -284,6 +304,7 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
     if not targets:
         return counts
     media = MediaConfig.from_config(get_ini_config())
+    by_name = _asks_by_name(live)
     locked = _locked([game for _, game, _ in targets])
     kinds = media_label_map()
     labels: dict[str, str] = {}
@@ -308,7 +329,8 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
                               else t("said.media_fetch", game=name))
         vps_id = effective_vps_id(normalize_meta(game.meta_config or {}))
         counts["unmatched"] += bool(live and not vps_id)
-        reach = wanted if live and vps_id else wanted & set(_LOCAL)
+        askable = bool(live) and (bool(vps_id) or by_name)
+        reach = wanted if askable else wanted & set(_LOCAL)
         added: list[str] = []
         nothing: list[str] = []
         waiting: dict[str, list[str]] = {}
@@ -329,7 +351,7 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
                 if _from_file(kind, game_id, name):
                     added.append(word)
                     continue
-                if not (live and vps_id):
+                if not askable:
                     continue
                 fetched = _fetch(game_id, kind, vps_id, _size(kind, media), game)
                 while isinstance(fetched, Waiting) and _pause(
@@ -417,14 +439,24 @@ def plan(game_ids: Iterable[str] | None = None) -> dict[str, Any]:
     game's own file. Reads the catalog index, and the backglass file of a game that has
     a backglass gap.
     """
+    from common.games import game_repository
+    from common.online import sources
+
+    with sources.settled(), game_repository.catalog_held():
+        return _plan(game_ids)
+
+
+def _plan(game_ids: Iterable[str] | None) -> dict[str, Any]:
     from common.games import media_lens
     from common.online import sources
 
     scope = _scope(game_ids)
     kept = fillable_kinds()
     kinds = [kind for kind in _SPECS if kind in kept]
-    enabled = sources.catalogs(sources.filling_ids())
+    filling = sources.filling_ids()
+    enabled = sources.catalogs(filling)
     live, unreachable = _answers(quiet=True)
+    by_name = _asks_by_name(live)
     only = next(iter(scope)) if len(scope) == 1 else ""
     gaps: dict[str, list[str]] = {}
     for row in media_lens.listing(game=only)["media"] if scope else []:
@@ -445,8 +477,9 @@ def plan(game_ids: Iterable[str] | None = None) -> dict[str, Any]:
                 available[kind] += 1
                 local[kind] += 1
                 continue
-            if vps_id and live and sources.first_offers(
-                    kind, vps_id, sources.filling_ids(), who={"game_id": game_id})[0]:
+            if (vps_id or by_name) and live and sources.first_offers(
+                    kind, vps_id, filling, who={"game_id": game_id},
+                    usable=_fits(kind))[0]:
                 available[kind] += 1
     return {"games": len(scope), "unmatched": unmatched,
             "sources": [source.name for source in enabled],
@@ -475,17 +508,19 @@ def _offered() -> dict[str, dict[str, _Gap]]:
     game's own file could draw is not offered by a source, and a game with no VPS match has
     nothing a source can be asked for. With no source reachable the answer is empty.
     """
-    from common.games import media_lens
+    from common.games import game_repository, media_lens
     from common.online import sources
 
     scope = _scope(None)
     kept = fillable_kinds()
     media = MediaConfig.from_config(get_ini_config())
     out: dict[str, dict[str, _Gap]] = {}
-    with sources.cached_only():
+    with sources.settled(), game_repository.catalog_held(), sources.cached_only():
         live = _answers(quiet=True)[0]
         if not live or not scope:
             return {}
+        filling = sources.filling_ids()
+        by_name = _asks_by_name(live)
         matched: dict[str, str] = {}
         for row in media_lens.library_rows():
             game = scope.get(row["game_id"])
@@ -494,16 +529,16 @@ def _offered() -> dict[str, dict[str, _Gap]]:
             if row["game_id"] not in matched:
                 matched[row["game_id"]] = effective_vps_id(normalize_meta(game.meta_config or {}))
             vps_id = matched[row["game_id"]]
-            if not vps_id:
+            if not vps_id and not by_name:
                 continue
-            offers, _ = sources.first_offers(row["kind"], vps_id, sources.filling_ids(),
-                                             who={"game_id": row["game_id"]})
-            if offers := [one for one in offers if one.url]:
-                size = _size(row["kind"], media)
+            fits = _fits(row["kind"])
+            offers, _ = sources.first_offers(row["kind"], vps_id, filling,
+                                             who={"game_id": row["game_id"]}, usable=fits)
+            if offers := [one for one in offers if one.fillable and fits(one)]:
                 first = sources.of_first(offers)
                 out.setdefault(row["kind"], {})[row["game_id"]] = _Gap(
                     vps_id, len(offers), str(row.get("game") or ""),
-                    next((one for one in first if one.size == size), first[0]))
+                    _chosen(first, _size(row["kind"], media)))
     return out
 
 
@@ -537,15 +572,82 @@ def offered_games() -> dict[str, list[str]]:
     return {kind: sorted(games) for kind, games in _offered().items()}
 
 
-def from_sources(job: jobs.Job | None) -> None:
+def offered_by_source() -> dict[str, list[tuple[str, str]]]:
+    """`_offered` by the source whose file filling the slot would take: source id to the
+    (game id, kind) slots it fills, in the order the games are held. Makes no request.
+    A slot the game's own file fills is not counted, since the fill passes it over."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for kind, games in _offered().items():
+        for game_id, gap in games.items():
+            if kind in _LOCAL and _LOCAL[kind][0](game_id):
+                continue
+            out.setdefault(gap.offer.source, []).append((game_id, kind))
+    return out
+
+
+def fillable_games() -> dict[str, int]:
+    """How many games each source would fill, or nothing where that cannot be worked out,
+    so a failed count never hides the list it decorates."""
+    try:
+        return {one: len({game for game, _ in slots})
+                for one, slots in offered_by_source().items()}
+    except Exception:
+        logger.warning("Could not count what the sources would fill", exc_info=True)
+        return {}
+
+
+def _slots_for_source(source_id: str) -> list[tuple[str, str]]:
+    """The slots this source would fill, less those of games whose folders cannot be written
+    to, which the fill leaves alone. Makes no request."""
+    slots = offered_by_source().get(source_id, [])
+    scope = _scope(None)
+    held = _locked([scope[one] for one in {game for game, _ in slots} if one in scope])
+    return [(game, kind) for game, kind in slots
+            if game not in scope or id(scope[game]) not in held]
+
+
+def plan_for_source(source_id: str) -> dict[str, Any]:
+    """What `start_for_source` would fill, before it does: per kind the source gives, how
+    many games lack it and how many of those it has a file for. `unmatched` counts the games
+    nothing can be looked up for, which is none for a source that matches by name or folder."""
+    from common.games import game_repository
+    from common.online import sources
+
+    with sources.settled(), game_repository.catalog_held():
+        slots = _slots_for_source(source_id)
+        whole = plan()
+    offered = Counter(kind for _, kind in slots)
+    source = sources.get(source_id)
+    own = source.kinds if source is not None else frozenset(offered)
+    by_name = source is not None and (source.by_name or source.files is not None)
+    return {"games": whole["games"], "files": len(slots),
+            "unmatched": 0 if by_name else whole["unmatched"],
+            "kinds": [{"kind": row["kind"], "missing": row["missing"],
+                       "available": offered.get(row["kind"], 0)}
+                      for row in whole["kinds"] if row["kind"] in own]}
+
+
+def start_for_source(source_id: str, kinds: Iterable[str] | None = None) -> jobs.Job:
+    """Fill every slot this source has the file for now, of `kinds` where given, as one job
+    with one Undo. Raises NotFoundError where it has none, since an empty slot list would
+    fill the library."""
+    chosen = None if kinds is None else set(kinds)
+    slots = [(game, kind) for game, kind in offered_by_source().get(source_id, [])
+             if chosen is None or kind in chosen]
+    if not slots:
+        raise service_errors.NotFoundError(t("error.media_fill.nothing_from_source"))
+    return start(slots=slots, only=source_id)
+
+
+def from_sources(job: jobs.Job | None, only: str | None = None) -> None:
     """Name the sources a fill draws from on the job, in the order they are asked, with the
-    first one's address as its link."""
+    first one's address as its link. `only` names just that source."""
     from common.online import sources
 
     if job is None:
         return
-    asked = [one for one in sources.catalogs(sources.enabled_ids())
-             if one.status() != sources.NEEDS_SETUP]
+    asked = [one for one in sources.catalogs(sources.filling_ids())
+             if one.status() not in sources.WAITING and only in (None, one.id)]
     if asked:
         job.source = {"name": ", ".join(one.name for one in asked), "link": asked[0].url}
 
@@ -587,8 +689,11 @@ def time_left(targets: list[Target], live: tuple[str, ...]) -> str:
 
 
 def start(game_ids: Iterable[str] | None = None, kinds: Iterable[str] | None = None,
-          slots: Iterable[tuple[str, str]] = ()) -> jobs.Job:
+          slots: Iterable[tuple[str, str]] = (), only: str | None = None) -> jobs.Job:
     """Get missing art as a job: these games' gaps of `kinds`, or exactly `slots`.
+
+    `only` is a source id: the job names that source alone, and is called Copy Missing Media
+    where that source copies files from folders.
 
     `game_ids` None is the whole library and `kinds` None every kept kind. A kind the
     library does not keep is never fetched. Raises BlockedError while a fill runs.
@@ -605,13 +710,17 @@ def start(game_ids: Iterable[str] | None = None, kinds: Iterable[str] | None = N
         targets = [(game_id, game, chosen) for game_id, game in _scope(game_ids).items()]
 
     def work(job: jobs.Job) -> dict[str, Any]:
-        from_sources(job)
+        from_sources(job, only)
         live, unreachable = _answers()
         return {**_fill_games(targets, live, job.reporter(), lambda: not shutdown.requested(),
                               job, pace=time_left(targets, live)),
                 "unreachable": unreachable}
 
-    return jobs.submit(jobs.KIND_MEDIA_FILL, work)
+    from common.online import sources
+
+    one = sources.get(only) if only else None
+    title = t("manager.media_fill.job_copy") if one is not None and one.files is not None else ""
+    return jobs.submit(jobs.KIND_MEDIA_FILL, work, title=title)
 
 
 def request(folders: Iterable[str | Path]) -> None:
@@ -729,7 +838,7 @@ def _stale(game_id: str, game: Any, vps_id: str, wanted: set[str],
     recorded = {path: source for path, source in asset_origin.sources(game_dir).items()
                 if source.get("hash") and source.get("host") in live
                 and (source_of := sources.get(str(source["host"]))) is not None
-                and source_of.offers is not None}
+                and source_of.offers is not None and source_of.newer}
     look = Look()
     # An empty id would list every game's rows against this folder's ledger.
     if not vps_id or not game_id or not recorded:
@@ -786,7 +895,7 @@ def _stale(game_id: str, game: Any, vps_id: str, wanted: set[str],
         if found or file_md5(game_dir / path) != held:
             continue
         size = _size(kind, media)
-        take = (next((one for one in mine if one.size == size), None)
+        take = (next((one for one in mine if size and one.size == size), None)
                 or next((one for one in mine if one.main), mine[0]))
         look.stale.append(Stale(
             kind, path, str(row.get("game") or ""), host, held, take,
@@ -817,7 +926,7 @@ def _art_scope(config: ConfigStore) -> tuple[tuple[str, ...], set[str], MediaCon
     for one in sources.all_sources():
         if one.id in checked and one.refresh is not None:
             try:
-                one.refresh(config)
+                sources.refresh_source(one, config)
             except Exception:  # noqa: BLE001 - a list that cannot be read stays as held
                 logger.warning("Could not bring %s up to date", one.name, exc_info=True)
     live = tuple(one for one in _reachable() if one in checked)

@@ -13,8 +13,6 @@ from typing import Any
 
 from nicegui import ui
 
-from manager.kit import panel
-
 # A family with no frame of its own still gets a mark, so the slot is never empty.
 GLYPHS = {"audio": "graphic_eq"}
 FALLBACK = "description"
@@ -35,24 +33,6 @@ def _peek(src: str, family: str) -> None:
                     f'playsinline></video>')
         else:
             ui.html(f'<img src="{src}">')
-
-
-def credits(*pieces: str | tuple[str, ...]) -> Callable[[], None]:
-    """A meta line of `pieces` set apart by a dot. A piece given as (words, address) or
-    (words, address, hint) is a link out, so a row can name where it came from and let the
-    person go and look."""
-    def draw() -> None:
-        with ui.row().classes("manager-help items-center gap-1 no-wrap"):
-            for index, piece in enumerate(pieces):
-                if index:
-                    ui.label("\u00b7")
-                if isinstance(piece, tuple):
-                    panel.link_out(piece[0], to=piece[1],
-                                   hint=piece[2] if len(piece) > 2 else "")()
-                else:
-                    ui.label(piece)
-
-    return draw
 
 
 def _body(src: str, name: str, meta: str | Callable[[], None], tag: str, family: str,
@@ -105,21 +85,23 @@ def _frame(frame: str, src: str, family: str, glyph: str, peek: str = "",
 def row(src: str, name: str, meta: str | Callable[[], None], tag: str, pick: Callable, *,
         family: str = "image", glyph: str = "", line: bool = False, peek: str = "",
         use: Callable | None = None, tag_here: bool = False,
-        missing: str = "") -> Any:
+        missing: str = "", trailing: Callable[[], None] | None = None) -> Any:
     """What it looks like and what it is, with the whole row as the target.
 
     A click picks it, which is a choice and not yet an act; a double-click is `use`, the act
     itself, for a person who knows what they want. `meta` is a line of words, or a function
-    that draws one (see `credits`). `line` draws it the way a folder is drawn, for a list
+    that draws one. `line` draws it the way a folder is drawn, for a list
     where nothing has a picture. `tag` is what the file already does, green where it does
     that for the thing being filled. `peek` is a larger copy for the bigger look, where
-    `src` is sized for the row.
+    `src` is sized for the row. `trailing` is as in `choice`.
     """
     classes = "items-center gap-3 w-full no-wrap manager-source-row manager-source-row--pick"
     element = ui.row().classes(classes + (" manager-source-row--line" if line else ""))
     with element:
         _body(src, name, meta, tag, family, glyph, line=line, peek=peek, slot=True,
               tag_here=tag_here, missing=missing)
+        if trailing is not None:
+            trailing()
     element.on("click", lambda: pick())
     if use is not None:
         element.on("dblclick", lambda: use())

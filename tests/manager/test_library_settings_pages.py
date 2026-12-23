@@ -238,7 +238,8 @@ class TheMediaPage(_Offloaded):
                 patch.object(settings, "_suggestions", new=AsyncMock(return_value={})), \
                 patch.object(settings, "_waiting", new=AsyncMock(return_value={})), \
                 patch.object(settings.binding_table, "opened_elsewhere", return_value=False), \
-                patch.object(settings, "page_head"):
+                patch.object(settings, "page_head"), \
+                patch.object(media_sources, "ui"):
             await settings._draw_schema_page(
                 library, "library.media", ("media",), [], None, lambda: None, AsyncMock())
 

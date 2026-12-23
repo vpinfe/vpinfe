@@ -79,6 +79,13 @@ def _media_fill(result: Any) -> str:
     return ""
 
 
+def _media_synced(result: Any) -> str:
+    if not isinstance(result, dict) or "added" not in result:
+        return ""
+    return t("said.job_media_synced", count=int(result.get("games") or 0),
+             added=int(result["added"]), replaced=int(result.get("replaced") or 0))
+
+
 def _media_look(result: Any) -> str:
     if not isinstance(result, dict) or "found" not in result:
         return ""
@@ -166,6 +173,7 @@ _KINDS: dict[str, Callable[[Any], str]] = {
     jobs.KIND_LIBRARY_SCAN: _library_scan,
     jobs.KIND_MEDIA_FILL: _media_fill,
     jobs.KIND_MEDIA_UPDATE: _media_fill,
+    jobs.KIND_MEDIA_SYNC: _media_synced,
     jobs.KIND_MEDIA_LOOK: _media_look,
     jobs.KIND_MEDIA_ROTATE: _media_rotate,
     jobs.KIND_MEDIA_CONVERT: _media_convert,

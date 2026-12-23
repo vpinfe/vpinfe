@@ -27,6 +27,7 @@ from .fields import FieldError, settings_fields, ticked
 from .games import GAMES_READ, ExtensionGames
 from .hardware import ExtensionHardware
 from .library_collections import ExtensionCollections
+from .media_layouts import ExtensionMediaLayouts
 from .pictures import is_openable
 from .store import ExtensionStore
 from .system import ExtensionSystem
@@ -69,7 +70,15 @@ class ExtensionConfig:
         return self._store.settings(self._name)
 
     def set(self, key: str, value: str) -> None:
+        """Stores `value`. A source of this extension that comes with VPinFE and was off for
+        want of a setting is switched on when this is the change that sets it up."""
+        from common.online import sources
+
+        waiting = sources.needing_setup(self._name)
         self._store.set_setting(self._name, key, value)
+        sources.forget_answers(self._name)
+        if waiting:
+            sources.welcome(self._name, waiting)
 
 
 # Events an extension hears only for a scope its manifest declares and its owner sees. Kept
@@ -135,6 +144,10 @@ class ExtensionFiles:
 
     def roots(self) -> tuple[str, ...]:
         return self._roots
+
+    def may_read(self) -> bool:
+        """Whether the manifest declared `fs:read`."""
+        return self._allowed
 
     def may_write(self) -> bool:
         """Whether the manifest declared `fs:write`, which is what lets core take a
@@ -257,7 +270,7 @@ class ExtensionApps:
 
 
 COLUMN_KINDS = frozenset({"text", "number", "date", "state", "chips", "link", "picture",
-                          "game", "table"})
+                          "path", "game", "table"})
 # The kinds that draw something other than the value's own text. `game` and `table` are
 # not among them: the identifier column may be one, and it is the name core draws.
 CELL_KINDS = frozenset({"state", "chips", "link", "picture"})
@@ -283,7 +296,7 @@ def id_keys_of(kind: str) -> tuple[str, ...]:
 
 
 VERB_KEYS = frozenset({"key", "run", "link", "action", "each", "danger", "needs", "one",
-                       "label"})
+                       "label", "undo"})
 
 # The Material icons an entry in the rail can wear; the extension icon where it names none.
 RAIL_ICONS = frozenset({
@@ -298,6 +311,9 @@ RAIL_ICONS = frozenset({
 
 # The groups in the rail a list can be put in, each one core already draws.
 AREAS = ("library", "frontend", "community", "system")
+
+# A list put here has no entry in the rail: it is drawn in its own extension's panel.
+IN_PANEL = "panel"
 
 # The sections of a game's or a table's panel a group can end, each one core already draws.
 PANEL_SECTIONS = ("details", "play", "collections", "guides")
@@ -314,6 +330,7 @@ class ListFunctions:
     detail: Callable[[str], Any] | None = None
     save: Callable[[str, dict], Any] | None = None
     tier: str = reach.LIBRARY
+    order: Callable[[list[str]], Any] | None = None
 
 
 @dataclass
@@ -323,6 +340,7 @@ class SectionFunctions:
     read: Callable[[], Any]
     save: Callable[[dict], Any] | None = None
     tier: str = reach.LIBRARY
+    acts: Any = None
 
 
 @dataclass
@@ -345,8 +363,9 @@ ADD_PAGES = ("games", "tables", "media", "assets")
 # How much a kind of need costs to leave alone, as Overview draws it; warm unless said.
 NEED_TONES = ("danger", "warm", "accent", "muted")
 DEFAULT_NEED_TONE = "warm"
-# What a kind opens: one of the extension's lists, one of its sections, or one of its dialogs.
-NEED_OPENS = ("list", "section", "action")
+# What a kind opens: one of the extension's lists, one of its sections, one of its dialogs, or
+# its settings with the cursor in one of them.
+NEED_OPENS = ("list", "section", "action", "setting")
 
 
 @dataclass
@@ -407,7 +426,10 @@ class ExtensionUI:
                  check: Callable[[dict], Any] | None = None) -> None:
         """This extension's settings. A field is `{"key", "type", "default", "choices"}`,
         `type` one of `common.extensions.fields.SETTINGS_TYPES`. A `number` may carry
-        `min`, `max` and `unit`; a `path` says what it `wants`: `dir`, `file` or `exe`.
+        `min`, `max` and `unit`; a `path` says what it `wants`: `dir`, `file` or `exe`. A
+        field may name one of the extension's `link`s, which is drawn under it. A field
+        may carry `shown()`, answering whether its help and link are drawn at all; one
+        that is not shown has neither.
 
         `check(values)` gets every setting as it would be after the change and raises to
         refuse it: the refusal is shown under the field that was changed.
@@ -449,12 +471,14 @@ class ExtensionUI:
     def action(self, key: str, dialog: Any, *, label: str = "",
                description: str = "", icon: str = "", section: str = "",
                add: str | Iterable[str] = (), menu: str | Iterable[str] = (),
-               private_ok: bool = False, tier: str = reach.LIBRARY) -> None:
+               private_ok: bool = False, hidden: bool = False,
+               tier: str = reach.LIBRARY) -> None:
         """A verb somebody can press, in the vocabulary the rest of the app uses.
 
         `dialog` has `ask(step)`, answering the dialog for that step, and any of
         `check(values)`, `act(key, values)` and `run(values, progress)`. A method that
         names `step` or `progress` among its arguments is handed it.
+        An `act` or `run` that answers a `url` on the web opens it in a new tab.
 
         It is drawn as a line: `icon`, one of `RAIL_ICONS` (a play mark where none is
         given), its name, and `description`. With no `section` it is in the Actions entry
@@ -467,6 +491,9 @@ class ExtensionUI:
         with Skip and Stop, handed `who` as `ask` is for a game. A Private game is left out,
         and the entry is not offered when none is left, unless `private_ok`. `menu` needs
         `games:read`, as a verb does.
+
+        `hidden` has no line of its own: only an act of a section or a verb of a list opens
+        it, with `{"action": key}`.
 
         `tier` is who may press it: `act` and `run` need it, and `PROTECTED` asks for the
         Confirm first. Looking at the dialog needs Library, or Play where `tier` is.
@@ -484,6 +511,9 @@ class ExtensionUI:
         glyph = self._rail_icon(f"the action {wanted!r}", icon)
         pages = self._places(wanted, "add", add, ADD_PAGES)
         subjects = self._places(wanted, "menu", menu, GROUP_SUBJECTS)
+        if hidden and (pages or subjects or section):
+            raise ContractError(f"{self._name} offers the action {wanted!r} with no line, "
+                                "and in a section, a menu or a +")
         if subjects and not self._reads_games:
             raise ContractError(f"{self._name} offers the action {wanted!r} in a menu, which "
                                 f"needs {GAMES_READ}, and its manifest does not declare it")
@@ -500,6 +530,7 @@ class ExtensionUI:
             "add": pages,
             "menu": subjects,
             "private_ok": bool(private_ok),
+            **({"hidden": True} if hidden else {}),
             "base": f"/actions/{wanted}",
             "tier": held,
         })
@@ -704,15 +735,18 @@ class ExtensionUI:
         """The kinds of thing this extension can ask for on Overview, under Needs You.
 
         `kinds` maps each kind to the one thing a click opens: `{"list": key}`,
-        `{"section": key}` or `{"action": key}` for a list, a section of its panel or a
-        dialog it declares, with an optional
+        `{"section": key}`, `{"action": key}` or `{"setting": key}` for a list, a section of
+        its panel, a dialog it declares or one of its settings, which opens the panel's
+        Settings with the cursor in that field, with an optional
         `"tone"` of danger, warm, accent or muted. `read()` answers the kinds that hold
         now, `[{"kind", "ids"}]`: the ids are what the row counts, and what a dismissal is
         kept against. A kind with no ids to name answers `{"kind", "count", "token"}`, and
         the dismissal comes back when the token changes.
 
         A row reads `need.<kind>.label`, given `count`, and shows `need.<kind>.says` as its
-        tip, from the extension's catalog. A stopped extension raises none.
+        tip, from the extension's catalog. A stopped extension raises none. A `setting` need
+        that also has `need.<kind>.line` and `need.<kind>.button` shows on the extension's
+        own page as a strip with that line and a button that opens the setting.
         """
         self._needs_ui("a need")
         if self.needs_function is not None:
@@ -745,19 +779,46 @@ class ExtensionUI:
 
     def section(self, key: str, read: Callable[[], Any], *, title: str = "",
                 icon: str = "", save: Callable[[dict], Any] | None = None,
-                tier: str = reach.LIBRARY) -> None:
+                tier: str = reach.LIBRARY, acts: Any = None,
+                fills: str | None = None) -> None:
         """An entry in this extension's own panel, in the order declared, after Details
         and Settings and before Actions.
 
         `read()` answers the section, `{"facts", "fields", "rows"}`, as a panel group's
-        does, and is asked when the entry is opened. A field is written when it is set:
-        `save(values)` is called with the keys changed and answers nothing, and core asks
-        `read` again to draw the section. Something to do is an action declared with
-        `section=` this key, drawn as a line at the top of the section.
+        does, and is asked when the entry is opened. It may also answer `groups`, each
+        `{"title", "facts", "fields", "rows"}` and drawn under its title, and `busy`: true
+        while something it shows is changing, which has the section asked again every two
+        seconds while it is open. A fact may carry `act` and `lines`. `act` is
+        `{"key", "label", "icon"}`, a button on the row that is off while the section is busy;
+        `lines` are drawn under the value, each `{"kind": "link", "text", "to" or "job"}`,
+        `{"kind": "chip", "text", "tier", "reason"}` or `{"kind": "bar", "value"}` from 0
+        to 1, and any may carry an `act` of its own, or a `when` stamp shown after it as how
+        long ago. A fact of kind `ago` shows its stamp as how long ago it was. `actions`,
+        `[{"key", "label", "description", "icon", "out", "url"}]`, are lines at the top of the
+        section that do the act of that key; `out` marks one whose answer opens a web page, and
+        a `url` on it, where the address is known before pressing, draws the line as a plain
+        link the browser opens itself. A field
+        is written when it is set: `save(values)` is called with the keys changed and answers
+        nothing, and core asks `read` again to draw the section. Something to do is an
+        action declared with `section=` this key, drawn as a line at the top of the section.
+
+        `acts` maps an act's key to a function, or to `{"action": key}` for a dialog. A
+        function answers nothing, a message, or `{"message", "caption", "url", "action",
+        "setting", "then"}`: `message` is shown with `caption` under it, `url` is opened in a
+        new tab, `action` opens that dialog, `setting` opens the extension's Settings at
+        that field, and `then` is `{"label", "act"}`, one button on the
+        message that does another of the section's acts; a message with that button is
+        drawn as a warning, because something is still to do. The section is read again after.
+
+        `fills` puts core's line that gets what games are missing from this extension's
+        Online sources at the top of this section instead of in Actions, with `fills` under
+        it as its help line, in the catalog as `section.<key>.fills` where it is empty. Only
+        one section may hold it.
 
         The entry is named `title`, else `section.<key>.title` in the extension's
-        catalog, else its key, and drawn with `icon`, one of `RAIL_ICONS`. `tier` is who
-        may read and change the section, and `contract.tier` marks the save that differs.
+        catalog, else its key, with no picture beside it so the names line up: `icon` is
+        accepted and not drawn. `tier` is who may read and change the section, and
+        `contract.tier` marks the save that differs.
         """
         self._needs_ui("a section")
         wanted = str(key or "").strip()
@@ -769,12 +830,25 @@ class ExtensionUI:
         if not callable(read) or (save is not None and not callable(save)):
             raise ContractError(f"{self._name} gives the section {wanted!r} a read or a save "
                                 "that is not a function")
+        if acts is not None and not callable(acts) and not isinstance(acts, dict):
+            raise ContractError(f"{self._name} gives the section {wanted!r} acts that are "
+                                "neither a dict nor a function")
+        if fills is not None:
+            if not isinstance(fills, str):
+                raise ContractError(f"{self._name} gives the section {wanted!r} fills that "
+                                    "is not words")
+            if any(one.get("fills") for one in self.declared_sections):
+                raise ContractError(f"{self._name} puts its fill line in two sections")
         held = self._tier(tier, f"the section {wanted!r}", f"section:{wanted}")
-        self.section_functions[wanted] = SectionFunctions(read=read, save=save, tier=held)
-        self.declared_sections.append({
+        self.section_functions[wanted] = SectionFunctions(read=read, save=save, tier=held,
+                                                          acts=acts)
+        declared = {
             "key": wanted, "title": str(title or "").strip(), "tier": held,
             "icon": self._rail_icon(f"the section {wanted!r}", icon),
-            "base": f"/sections/{wanted}", "save": save is not None})
+            "base": f"/sections/{wanted}", "save": save is not None}
+        if fills is not None:
+            declared.update({"fills": True, "fills_help": fills.strip()})
+        self.declared_sections.append(declared)
 
     def panel(self, *, area: str, icon: str = "", title: str = "") -> None:
         """Put this extension's whole panel in the navigation too, under `area`, as an
@@ -791,16 +865,17 @@ class ExtensionUI:
                                "icon": self._rail_icon("its panel", icon),
                                "title": str(title or "").strip()}
 
-    def _area(self, whose: str, area: Any) -> str:
+    def _area(self, whose: str, area: Any, *, extra: tuple[str, ...] = ()) -> str:
         """`area` as the rail names it, or a ContractError where it is blank or not one the
         rail has: an entry with no home in the navigation has nowhere to be found."""
         named = area.strip() if isinstance(area, str) else area
+        allowed = (*AREAS, *extra)
         if not named:
             raise ContractError(f"{self._name} gives {whose} no area, which says where in the "
-                                f"navigation it goes: one of {', '.join(AREAS)}")
-        if named not in AREAS:
+                                f"navigation it goes: one of {', '.join(allowed)}")
+        if named not in allowed:
             raise ContractError(f"{self._name} puts {whose} in {named!r}, which is not one "
-                                f"of {', '.join(AREAS)}")
+                                f"of {', '.join(allowed)}")
         return str(named)
 
     def _rail_icon(self, whose: str, icon: Any) -> str:
@@ -826,9 +901,11 @@ class ExtensionUI:
              tag: str = "", verbs: Sequence[dict] = (), add: str | Sequence[str] = (),
              detail: Callable[[str], Any] | None = None,
              save: Callable[[str, dict], Any] | None = None,
-             tier: str = reach.LIBRARY) -> None:
+             tier: str = reach.LIBRARY,
+             order: Callable[[list[str]], Any] | None = None) -> None:
         """A list this extension holds, shown in the rail under `area`, which it must name,
-        drawn with `icon`, one of `RAIL_ICONS`.
+        drawn with `icon`, one of `RAIL_ICONS`. With `area="panel"` it has no entry of its
+        own and is drawn in this extension's own panel, as a section named `title`.
 
         `rows()` answers the rows, each a dict. `status()` answers the line the list's
         page says, text or `{"text", "detail", "to"}`. `acts` is what the title menu
@@ -836,7 +913,7 @@ class ExtensionUI:
         function runs when pressed and answers what to say, an address is opened.
 
         A column is `{"field", "header", "kind"}` with `kind` one of `text`, `number`,
-        `date`, `state`, `chips`, `link`, `picture`, `game` or `table`. One column is the
+        `date`, `state`, `chips`, `link`, `picture`, `path`, `game` or `table`. One column is the
         row's name, the identifier: the one that says `identifier: True`, else the first
         that is not a `state`, `chips`, `link` or `picture`, wherever columns are put. It
         alone may name `under`, row fields drawn on the line beneath its value. A `state`
@@ -856,13 +933,19 @@ class ExtensionUI:
 
         `verbs` are what can be done to the rows, in the row's menu and the selection's.
         A verb is `{"key", "run", "link" or "action", "label", "each", "danger", "needs",
-        "one"}`: `run(rows)` is called with the rows chosen and answers a `message` or
+        "one", "undo"}`: `run(rows)` is called with the rows chosen and answers a `message` or
         `{"message", "url"}`, `link` names a row field holding a web address to open,
         `action` names an action declared with `action()` and opens its dialog over the
         rows chosen, one dialog for them all or, with `each`, one for each row with Skip
         and Stop. `danger` asks first, `needs` names a boolean row field that must be true
         for the verb to act on a row, and `one` refuses several rows at once. A row needs
-        an `id`, a string unique in the list, to be ticked or to have a menu.
+        an `id`, a string unique in the list, to be ticked or to have a menu. `undo(ids)`
+        puts back what `run` just took for those ids: the verb then acts at once, `danger`
+        or not, and the Manager offers Undo. It gets ids, not rows, since the rows may be
+        gone, and it runs at the tier `run` does.
+
+        `order(ids)` is called with every row's id in the order the person has put them.
+        Only a list with `area="panel"` takes it.
 
         `add` names the action, or the actions, that put something into this list: a
         button in the list's bar that opens that dialog and reads the list again after a
@@ -883,7 +966,7 @@ class ExtensionUI:
         """
         self._needs_ui("a list")
         wanted = str(key or "").strip()
-        where = self._area(f"the list {wanted!r}", area)
+        where = self._area(f"the list {wanted!r}", area, extra=(IN_PANEL,))
         rail_icon = self._rail_icon(f"the list {wanted!r}", icon)
         names = [str((one or {}).get("field") or "").strip() for one in columns]
         if not wanted or not columns or not all(names):
@@ -938,6 +1021,9 @@ class ExtensionUI:
             if not relation:
                 raise ContractError(f"{self._name} ranks by a view of a list that relates "
                                     "to nothing in the library")
+        if order is not None and (where != IN_PANEL or not callable(order)):
+            raise ContractError(f"{self._name} gives the list {wanted!r} an order that is "
+                                'not a function, or one without area="panel"')
         offered = self._verbs(wanted, verbs)
         adding = [add] if isinstance(add, str) else [*add] if isinstance(add, Sequence) else [None]
         adding = [one.strip() if isinstance(one, str) else one for one in adding]
@@ -948,7 +1034,7 @@ class ExtensionUI:
         held = self._tier(tier, f"the list {wanted!r}", f"list:{wanted}")
         self.list_functions[wanted] = ListFunctions(rows=rows, status=status, acts=acts,
                                                     verbs=offered, detail=detail, save=save,
-                                                    tier=held)
+                                                    tier=held, order=order)
         self.declared_lists.append({
             "key": wanted, "area": where, "title": str(title or "").strip(), "tier": held,
             "icon": rail_icon, "base": f"/lists/{wanted}",
@@ -978,8 +1064,10 @@ class ExtensionUI:
             "detail": f"/lists/{wanted}/detail" if detail is not None else "",
             "verbs": [{"key": verb, "label": one["label"], "link": one["link"],
                        "action": one["action"], "each": one["each"],
-                       "danger": one["danger"], "needs": one["needs"], "one": one["one"]}
+                       "danger": one["danger"], "needs": one["needs"], "one": one["one"],
+                       "undo": one["undo"] is not None}
                       for verb, one in offered.items()],
+            "orders": order is not None,
             "add": adding,
         })
 
@@ -1088,6 +1176,10 @@ class ExtensionUI:
             if action and raw.get("danger"):
                 raise ContractError(f"{where} the verb {key!r} danger with an action, "
                                     "whose dialog asks for itself")
+            undo = raw.get("undo")
+            if undo is not None and (run is None or not callable(undo)):
+                raise ContractError(f"{where} the verb {key!r} an undo that is not a "
+                                    "function, or one without a run to undo")
             if raw.get("each") and not action:
                 raise ContractError(f"{where} the verb {key!r} each without an action "
                                     "to walk the rows with")
@@ -1096,7 +1188,8 @@ class ExtensionUI:
                           "danger": bool(raw.get("danger")),
                           "needs": str(raw.get("needs") or "").strip(),
                           "one": bool(raw.get("one")) or bool(link),
-                          "label": str(raw.get("label") or "").strip()}
+                          "label": str(raw.get("label") or "").strip(),
+                          "undo": undo}
         return found
 
 
@@ -1111,14 +1204,20 @@ def check_references(ui: ExtensionUI) -> None:
     held = [("list", key, found.acts, [*(one["action"] for one in found.verbs.values()
                                          if one["action"]), *added.get(key, [])])
             for key, found in ui.list_functions.items()]
+    held += [("section", key, found.acts, []) for key, found in ui.section_functions.items()]
     places: dict[str, Mapping[str, Any]] = {
         "list": ui.list_functions, "section": ui.section_functions,
-        "action": ui.action_objects}
+        "action": ui.action_objects,
+        "setting": {one["key"]: one for one in ui.settings_declared}}
     for one in ui.actions:
         if one["section"] and one["section"] not in ui.section_functions:
             raise ContractError(f"{ui._name} puts the action {one['key']!r} in the section "
                                 f"{one['section']!r}, which it never declares")
+    in_panel = {one["key"] for one in ui.declared_lists if one.get("area") == IN_PANEL}
     for one in ui.declared_needs:
+        if one["opens"] == "list" and one["to"] in in_panel:
+            raise ContractError(f"{ui._name} has a need {one['kind']!r} that opens the list "
+                                f"{one['to']!r}, which is kept in the extension's own panel")
         if one["to"] not in places[one["opens"]]:
             raise ContractError(f"{ui._name} has a need {one['kind']!r} that opens the "
                                 f"{one['opens']} {one['to']!r}, which it never offers")
@@ -1287,11 +1386,13 @@ class ExtensionSources:
     """Online places a game's files can be had from, which core offers in Add and Replace."""
 
     def __init__(self, name: str, scopes: Iterable[str], reaches: Iterable[str],
-                 official: bool = False) -> None:
+                 official: bool = False,
+                 folders: ExtensionFiles | None = None) -> None:
         self._name = name
         self._official = official
         self._reads_games = GAMES_READ in frozenset(scopes)
         self._reaches = frozenset(reaches)
+        self._folders = folders
         self._keys: set[str] = set()
 
     def contribute(self, key: str, name: str, kinds: Iterable[str],
@@ -1308,7 +1409,9 @@ class ExtensionSources:
                    roles: Iterable[str] = (), hosts: Iterable[str] = (), limits: int = 0,
                    state: Callable[[], str] | None = None, sends: str = "",
                    offers_all: Callable[[dict], Any] | None = None,
-                   url: str = "") -> None:
+                   url: str = "", files: Callable[[str], str | None] | None = None,
+                   by_name: bool = False, newer: bool = True, key_setting: str = "",
+                   reason: Callable[[], str] | None = None) -> None:
         """An Online source for the kinds of file in `kinds`, as core names them: a media
         kind, an asset kind, a whole-folder kind or `table`.
 
@@ -1345,17 +1448,31 @@ class ExtensionSources:
 
         A source with no `take` is a catalog, and core downloads its files: its `offers(who,
         kind)` answers `[{url or index_key, name, size, bytes, version, hash, hash_algorithm,
-        main, label}]`, or `offers_all(who)` answers `{kind: [that]}` for every kind in one
-        ask, which core keeps for an hour.  `hosts` are the bare host names core may download
-        from for it, and every redirect must stay on one.  `roles` are some of `search`,
-        `fill` and `sync`; `limits` is the asks an hour its service allows, 0 for none;
-        `state()` answers `ready`, `needs_setup` or `unreachable`; `sends` is one plain
-        sentence on what it sends and to whom, and `url` the address of its home page.
+        main, label, page}]`, `page` being a web page a person can open for it, or
+        `offers_all(who)` answers `{kind: [that]}` for every kind in one ask, which core keeps
+        for an hour.  `hosts` are the bare host names core may download from for it, and every
+        redirect must stay on one.  `roles` are some of `search`, `fill` and `sync`; `limits` is
+        the asks an hour its service allows, 0 for none; `state()` answers `ready`,
+        `needs_setup`, `needs_key` or `unreachable`, `needs_key` being a source that waits for
+        the key held in its `key_setting`, a setting of the extension, and `reason()` saying
+        in its own words why that is; `sends` is one plain sentence on what it sends and to
+        whom, and `url` the address of its home page.
         `refresh(config)`, `listing()`, `upgrades(who, kind)`, `upgrades_for` and `automatic`
         are as for core's own sources; a
         catalog that gives no `upgrades` has the newer pictures core's own check finds of its
         files.
         No source replaces a file by itself: a newer file is something the person takes.
+
+        A catalog whose files are in folders on this device gives `files(index_key)` in
+        place of `hosts`: it answers the path of the file one of its offers stands for, and
+        its offers carry that `index_key` and no `url`.  Core copies the file only when the
+        path, with every link followed, is inside a folder the extension gave `set_roots`
+        and no larger than the kind allows; it never reads a path anyone else sends, and never
+        moves or changes the original.  An offer with `name_match` true is listed for a person
+        to pick and never filled in on its own.  `by_name` asks it about a game with no VPS
+        entry, by the game's name in `who`; `newer` false says it never flags a newer file.
+        `state()` may also answer `no_folders`, `folder_not_found` and
+        `some_folders_missing`, with which the source is still asked.
 
         Needs `games:read` in the manifest, and Library in its `tiers`.  A source named for
         the extension itself takes core's kept id of that name only when the extension
@@ -1383,7 +1500,7 @@ class ExtensionSources:
             raise ContractError(f"{self._name} gives its Online source {wanted!r} a take that "
                                 "is not a function")
         for given in (offers, offers_all, take_many, act, look, refresh, listing, upgrades,
-                      state):
+                      state, reason):
             if given is not None and not callable(given):
                 raise ContractError(f"{self._name} gives its Online source {wanted!r} a verb "
                                     "that is not a function")
@@ -1406,6 +1523,17 @@ class ExtensionSources:
         if home and not WEB_ADDRESS.match(home):
             raise ContractError(f"{self._name} gives its Online source {wanted!r} a url "
                                 "that is not a web address")
+        if files is not None:
+            if not callable(files):
+                raise ContractError(f"{self._name} gives its Online source {wanted!r} files "
+                                    "that is not a function")
+            if take is not None or hosts:
+                raise ContractError(f"{self._name} gives its Online source {wanted!r} files "
+                                    "with a take or hosts")
+            if self._folders is None or not self._folders.may_read():
+                raise ContractError(f"{self._name} reads folders for its Online source "
+                                    f"{wanted!r}, which needs the fs:read capability its "
+                                    "manifest does not declare")
         kept = wanted in sources.KEPT_IDS and wanted == self._name
         if kept and not self._official:
             raise ContractError(f"{self._name} names an Online source {wanted!r}, which is "
@@ -1425,7 +1553,10 @@ class ExtensionSources:
                 roles=[str(one) for one in roles],
                 hosts=[str(one).strip().lower() for one in hosts], limits=limits,
                 state=state, sends=str(sends or "").strip(), offers_all=offers_all,
-                kept=kept, url=home)
+                kept=kept, url=home, files=files,
+                roots=self._folders.roots if files is not None and self._folders else None,
+                by_name=bool(by_name), newer=bool(newer),
+                key_setting=str(key_setting or "").strip(), reason=reason)
         except (ValueError, IndexError) as exc:
             raise ContractError(f"{self._name}: {exc}") from exc
         self._keys.add(wanted)
@@ -1486,6 +1617,15 @@ class ExtensionSources:
                                          str(one.get("kind") or ""),
                                          str(one.get("version") or ""), str(one.get("date") or ""))
         return listed
+
+    def put_first(self, key: str) -> None:
+        """Switch the source `key` on and ask it before every other catalog.  For the moment
+        a person gives it something to read; the order is theirs to change after."""
+        from common.online import sources
+
+        if key not in self._keys:
+            raise ContractError(f"{self._name} put {key!r} first, which it has not contributed")
+        sources.put_first(f"{self._name}.{key}")
 
     def changed(self, vps_id: str) -> None:
         """What this extension's sources offer for the VPS entry has moved: a download
@@ -1612,12 +1752,15 @@ class ExtensionJobs:
             tier=mark.tier if mark is not None else reach.LIBRARY)
 
     def stop(self, kind: str) -> bool:
-        """Ask this extension's running job of that kind to end early. False where there
-        is none, or where it was not started `stoppable`."""
+        """Ask this extension's running job of that kind to end early: one `submit` started,
+        or the sync `ctx.games.sync_job` started when `kind` is `library.media_sync`. False
+        where there is none, or where it was not started `stoppable`."""
         from common.runtime import jobs
 
-        running = [one for one in jobs.active(f"{self._name}.{str(kind or '').strip()}")
-                   if one.stoppable]
+        wanted = str(kind or "").strip()
+        running = [one for one in jobs.active()
+                   if one.stoppable and one.extension == self._name
+                   and one.kind in (f"{self._name}.{wanted}", wanted)]
         for job in running:
             job.halt.set()
         return bool(running)
@@ -1653,10 +1796,11 @@ class ExtensionContext:
         self.entries = ExtensionEntries(manifest.name)
         self.catalogs = ExtensionCatalogs(manifest.name)
         self.sources = ExtensionSources(manifest.name, manifest.scopes,
-                                        manifest.reaches, official)
+                                        manifest.reaches, official, self.files)
         self.tokens = ExtensionTokens(manifest.name)
         self.games = ExtensionGames(manifest.name, manifest.scopes, self.files)
         self.uploads = ExtensionUploads(manifest.name, manifest.scopes, self.files, self.games)
+        self.media_layouts = ExtensionMediaLayouts(manifest.name, manifest.capabilities)
         self.collections = ExtensionCollections(manifest.name, manifest.scopes)
         self.system = ExtensionSystem(manifest.name, manifest.scopes)
         self.hardware = ExtensionHardware(manifest.name, manifest.scopes)

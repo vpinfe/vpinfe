@@ -25,3 +25,15 @@ runs:
       with:
         repository: vpinfe/extension-vpinmediadb
         path: extensions/vpinmediadb
+
+    - name: Clone the VPXMedia extension
+      uses: actions/checkout@v5
+      with:
+        repository: vpinfe/extension-vpxmedia
+        path: extensions/vpxmedia
+
+    - name: Clone the Media Folders extension
+      uses: actions/checkout@v5
+      with:
+        repository: vpinfe/extension-media-folders
+        path: extensions/media_folders

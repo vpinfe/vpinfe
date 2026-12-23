@@ -202,7 +202,7 @@ class PseudoLocaleTests(unittest.TestCase):
             # holds and the page draws as written
             | {"github"}
             # an art source's own name, which Library > Media lists as a source
-            | {"vpinmediadb"}
+            | {"vpinmediadb", "vpxmedia"}
             # `Last Played` is a collection *name*, written into collections.json - it
             # is stored data, and translating it would rename what is on disk
             | {"last", "played"}

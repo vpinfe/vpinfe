@@ -153,16 +153,16 @@ class Rows(_Drawn):
                       _seen(shown))
         self.assertIn("w.png", " ".join(_seen(shown)))
 
-    async def test_its_rows_name_the_source_first_then_the_site_as_a_link_to_the_page(
+    async def test_its_rows_name_the_source_first_then_the_site_and_link_to_the_page(
             self) -> None:
         shown = await self.drawn(_slot(_library(BUILT_IN, FILES)))
 
         words = _seen(shown)
-        self.assertEqual(["Example Files", "·", "example.com", "·", "30 MB", "FSS"],
-                         words[words.index("Wheel A") + 1:words.index("Wheel A") + 7])
+        self.assertEqual(["Example Files · example.com · 30 MB", "FSS"],
+                         words[words.index("Wheel A") + 1:words.index("Wheel A") + 3])
         self.assertEqual("_blank", _links(shown)["https://example.com/a"])
         tips = [one.text for one in shown.descendants() if isinstance(one, ui.tooltip)]
-        self.assertIn(t("manager.discovery.page_hint", site="example.com"), tips)
+        self.assertIn(t("manager.pane.open_site", site="example.com"), tips)
 
     async def test_a_row_the_slot_already_holds_says_so_and_no_row_has_a_button(self) -> None:
         shown = await self.drawn(_slot(_library(BUILT_IN, FILES)))
@@ -176,12 +176,12 @@ class Rows(_Drawn):
         self.assertIn("More on the site", _seen(shown))
         self.assertEqual("_blank", _links(shown)["https://example.com/"])
 
-    async def test_the_catalogs_rows_link_to_the_games_folder_on_their_site(self) -> None:
+    async def test_the_catalogs_rows_link_to_the_page_their_offer_names(self) -> None:
         offered = [{"source": "vpinmediadb", "id": "own/wheel.png", "name": "wheel.png",
-                    "size": "1 MB"}]
+                    "size": "1 MB", "page": "https://media.example/own"}]
         shown = await self.drawn(_slot(_library(BUILT_IN, FILES, offers=offered)))
 
-        self.assertIn("https://media.example/tree/main/own", _links(shown))
+        self.assertIn("https://media.example/own", _links(shown))
 
     async def test_a_source_that_fails_says_so_and_the_others_are_still_drawn(self) -> None:
         library = _library(BUILT_IN, FILES, offers=[

@@ -355,6 +355,9 @@ class Job:
     # Where it got what it brought in: `{"name", "link"}`. Set by the work.
     source: dict[str, str] | None = None
     started_by: dict[str, str] = field(default_factory=lambda: {"by": BY_PERSON})
+    # Set by work that is run often and mostly finds nothing to do: a run that ends without
+    # failing and with no item recorded is forgotten, never listed or kept.
+    quiet_if_empty: bool = False
     # The file holds the items, which memory has let go of.
     on_disk: bool = False
     progress_cb: ProgressCallback | None = None
@@ -502,6 +505,12 @@ def _finish(job: Job, error: BaseException | None) -> None:
     # The work is over, so nothing else writes these fields; the disk is touched outside the
     # lock, which every reader of the registry waits on.
     finished_at = time.time()
+    if error is None and job.quiet_if_empty and not job.items:
+        with _lock:
+            if _active.get(job.kind) is job:
+                del _active[job.kind]
+            job.finished_at, job.state, job.pct = finished_at, DONE, 100
+        return
     if error is None and not job.items:
         job.adopt_items(_rows_as_items(job.result))
     detail = _detail(job) if error is None else job.detail

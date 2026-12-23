@@ -86,7 +86,7 @@ extension never declared.
 
 ### Rail icons
 
-A list, a section, a panel, an action or a link wears the icon its `icon` names in the rail, one of these Material icon
+A list, a panel, an action or a link wears the icon its `icon` names in the rail, one of these Material icon
 names, and the extension icon where it names none.  A name that is not here raises
 `ContractError` from `register`, and the error lists the names.
 
@@ -102,7 +102,8 @@ The set is `RAIL_ICONS` in `common/extensions/context.py`.
 
 ## `ctx.ui.section`
 
-`ctx.ui.section(key, read, *, title="", icon="", save=None, tier=LIBRARY)`.
+`ctx.ui.section(key, read, *, title="", icon="", save=None, acts=None, fills=None,
+tier=LIBRARY)`.
 Required: `key`, `read`.
 
 Add an entry of the extension's own to its panel under Settings > Extensions, after Details
@@ -129,8 +130,29 @@ changed, and core reads the section again to draw what was kept.  It is handed o
 section offers now, and it refuses a value by raising, as a pane's `save` does.  Something to
 do is an action declared with `section=` this key: it is a line at the top of the section.
 
+`read` may also answer `groups`, each `{"title", "facts", "fields", "rows"}` and drawn under its
+title, and `busy`: true while something it shows is changing, which has core ask `read` again
+every two seconds while the entry is open.  A fact may carry `act`, `{"key", "label"}`, a button
+on its row that is off while the section is busy, and `lines` drawn under its value, each
+`{"kind": "link", "text", "to" or "job"}`, `{"kind": "chip", "text", "tier", "reason"}` or
+`{"kind": "bar", "value"}` with `value` from 0 to 1, or `{"kind": "text", "text"}` for a
+sentence under the value, and any of them may carry an `act` of its own.
+
+`acts` maps an act's key to a function, or to `{"action": key}` for a dialog the extension
+declares.  A function answers nothing, a message, or `{"message", "caption", "url", "action",
+"then"}`: `message` is shown with `caption` under it, `url` is opened in a new tab, `action`
+opens that dialog, and `then` is `{"label", "act"}`, one button on the message that does another
+of the section's acts, which draws it as a warning.  The section is read again after each act.  Acts are served at
+`POST /api/v1/ext/<name>/sections/<key>/acts/<act>`.
+
+`fills` puts core's line that gets what games are missing from the extension's Online sources
+at the top of this section instead of in Actions, with `fills` under it as its help line, or
+`section.<key>.fills` in the extension's catalog where it is empty.  Only one section may hold
+it, and a second raises `ContractError`.
+
 A person sees the entry in the extension's panel, in the order declared, named `title`, else
-`section.<key>.title` in the extension's catalog, else its key, with `icon`.  `read` is asked
+`section.<key>.title` in the extension's catalog, else its key, as words with no picture: `icon` is
+accepted and not drawn, so the names in the panel line up.  `read` is asked
 when the entry is opened, and served at `GET /api/v1/ext/<name>/sections/<key>`, changed with
 `PUT` at the same address and `{"values": {...}}`, at the section's `tier=`.
 
@@ -319,7 +341,7 @@ It raises nothing beyond the `ui:mount` check.
 ## `ctx.ui.action`
 
 `ctx.ui.action(key, dialog, *, label="", description="", icon="", section="",
-add=(), menu=(), private_ok=False, tier=LIBRARY)`.  Required: `key`, `dialog`.  It raises
+add=(), menu=(), private_ok=False, hidden=False, tier=LIBRARY)`.  Required: `key`, `dialog`.  It raises
 `ContractError` for a `tier` the manifest does not list.
 
 Offer a dialog that core shows.  `dialog` is an object with `ask(step)` and, as far as the
@@ -361,6 +383,10 @@ several.
   It needs `games:read`, as a verb does.
 - A Private game is left out, and the entry is not offered when none is left, unless the action
   says `private_ok=True`.  `private_ok` without `menu` is refused.
+
+`hidden=True` draws no line at all: the dialog opens only from an act of a section, answered
+as `{"action": key}`, or a verb of a list.  With `section`, `add` or `menu` it raises
+`ContractError`.
 
 The action's own line says where else it is offered, under its description: *Also in Games,
 under +, and in a game's menu*.  An unknown page or subject, `private_ok` without `menu`, and

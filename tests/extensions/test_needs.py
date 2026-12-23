@@ -57,7 +57,9 @@ def _installed(root: Path, catalog: dict | None = None) -> Path:
     (directory / "i18n" / "en.json").write_text(json.dumps({
         "need.share_down.label": "{count} shared plays are down",
         "need.share_down.says": "Asking could not send them",
-        "need.update_ready.label": "An update is ready", **(catalog or {})}),
+        "need.update_ready.label": "An update is ready",
+        "need.update_ready.line": "Update 2.1 is ready",
+        "need.update_ready.button": "Update Now", **(catalog or {})}),
         encoding="utf-8")
     (directory / "__init__.py").write_text(
         f"from {MODULE} import asking as register\n", encoding="utf-8")
@@ -111,6 +113,24 @@ class Declaring(unittest.TestCase):
         with self.assertRaisesRegex(contract.ContractError, "'a'.*action 'gone'"):
             check_references(ui)
 
+    def test_a_kind_can_open_one_of_its_settings(self) -> None:
+        ui = self.ui()
+        ui.settings([{"key": "api_key", "type": "secret"}])
+        ui.needs({"needs_key": {"setting": "api_key"}}, lambda: [])
+
+        check_references(ui)
+
+        self.assertEqual([("needs_key", "setting", "api_key")],
+                         [(one["kind"], one["opens"], one["to"]) for one in ui.declared_needs])
+
+    def test_a_kind_that_opens_a_setting_never_declared_is_refused(self) -> None:
+        ui = self.ui()
+        ui.settings([{"key": "api_key", "type": "secret"}])
+        ui.needs({"a": {"setting": "gone"}}, lambda: [])
+
+        with self.assertRaisesRegex(contract.ContractError, "'a'.*setting 'gone'"):
+            check_references(ui)
+
 
 class Reading(unittest.TestCase):
     def setUp(self) -> None:
@@ -137,6 +157,15 @@ class Reading(unittest.TestCase):
              one["opens"], one["to"], one["display_name"]),
             (f"ext:{NAME}:share_down", "3 shared plays are down", "Asking could not send them",
              3, ["a", "b", "c"], "list", "plays", "Asking"))
+
+    def test_a_kind_carries_the_words_for_its_own_page_when_the_catalog_has_them(self) -> None:
+        STATE["answer"] = [{"kind": "update_ready", "count": 1, "token": "2.1"},
+                           {"kind": "share_down", "ids": ["a"]}]
+
+        ready, down = self.raised()
+
+        self.assertEqual((ready["line"], ready["button"]), ("Update 2.1 is ready", "Update Now"))
+        self.assertEqual((down["line"], down["button"]), ("", ""))
 
     def test_a_count_with_a_token_is_dismissed_against_the_token(self) -> None:
         STATE["answer"] = [{"kind": "update_ready", "count": 1, "token": "2.1"}]

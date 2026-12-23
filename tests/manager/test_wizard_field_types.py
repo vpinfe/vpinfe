@@ -10,8 +10,7 @@ from unittest import mock
 
 from nicegui import ui
 
-from common.i18n import t
-from manager.kit import wizard
+from manager.kit import panel, wizard
 from manager.library import vps_match, wizard_settle
 from tests.manager.test_wizard_dialog import (
     _calls,
@@ -78,7 +77,7 @@ class SecretTests(unittest.TestCase):
 
         value, kind, placeholder = _ran(run)
         self.assertEqual((value, kind), ("", "password"))
-        self.assertEqual(placeholder, t("manager.ext_page.secret_set"))
+        self.assertEqual(placeholder, panel.SECRET_DOTS)
 
     def test_nothing_typed_sends_no_key_and_what_is_typed_is_sent(self) -> None:
         seen: list[dict[str, Any]] = []

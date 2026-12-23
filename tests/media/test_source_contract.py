@@ -196,6 +196,8 @@ class AnExtensionOffer(unittest.TestCase):
 class AnswersForEveryKind(unittest.TestCase):
     def _source(self, calls: list[dict]) -> Source:
         def everything(who: dict) -> dict[str, list[Offer]]:
+            if not sources.may_fetch():
+                return {}
             calls.append(who)
             return {"wheel": [Offer(source="all", name="w.png",
                                     url="https://example.invalid/w.png", kind="wheel")],
@@ -241,6 +243,17 @@ class AnswersForEveryKind(unittest.TestCase):
             with sources.cached_only():
                 self.assertEqual(len(sources.offers("logo", "vps-1", who={"game_id": "g"})), 1)
         self.assertEqual(len(calls), 1)
+
+    def test_a_source_holding_a_list_answers_a_page_that_only_reads(self) -> None:
+        held = {"wheel": [Offer(source="all", name="w.png",
+                                url="https://example.invalid/w.png", kind="wheel")]}
+        source = Source(id="all", name="All", kinds=frozenset({"wheel"}),
+                        offers_all=lambda who: held, hosts=frozenset({"example.invalid"}))
+        with only():
+            sources.register(source)
+            with sources.cached_only():
+                self.assertEqual(len(sources.offers("wheel", "vps-1", who={"game_id": "g"})), 1)
+            self.assertEqual(sources._answers, {})
 
     def test_an_answer_older_than_an_hour_is_asked_again(self) -> None:
         calls: list[dict] = []

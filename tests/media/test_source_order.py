@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 from common.config.config_store import ConfigStore
 from common.games import library_policy
@@ -114,6 +115,48 @@ class OrderTests(unittest.TestCase):
             source_limits.wait_until("one", source_limits.WINDOW * 2)
             self.assertFalse(_pause(Waiting("One", "one"), None, lambda: True, 0, 1))
             self.assertFalse(_pause(Waiting("Two", "two"), None, lambda: True, 0, 1))
+
+    def test_a_source_with_several_files_of_one_size_is_asked_for_the_one_chosen(self) -> None:
+        def several(who: dict, kind: str) -> list[Offer]:
+            return [Offer(source="many", name=f"{name}.png", url=f"https://example.invalid/{name}",
+                          kind=kind, version=name, main=name == "second")
+                    for name in ("first", "second", "third")]
+
+        with only(_source("many", offers=several)):
+            default = sources.url_for("many", "wheel", "v")
+            chosen = sources.url_for("many", "wheel", "v", version="third")
+            assert default is not None and chosen is not None
+            self.assertEqual(default.version, "second")
+            self.assertEqual(chosen.version, "third")
+            self.assertIsNone(sources.url_for("many", "wheel", "v", version="gone"))
+
+    def test_a_slot_passes_down_past_a_source_whose_only_file_is_refused(self) -> None:
+        self.policy.set("source_order", ["one", "two"])
+        with only(_source("one"), _source("two")):
+            found, _ = sources.first_offers("wheel", "vps-1",
+                                            usable=lambda offer: offer.source != "one")
+        self.assertEqual([one.source for one in found], ["two"])
+
+    def test_a_refreshed_list_is_not_answered_from_what_it_replaced(self) -> None:
+        held = {"files": ["old"]}
+
+        def answers(who: dict) -> dict[str, list[Offer]]:
+            return {"wheel": [Offer(source="listed", name=name, url=f"https://example.invalid/{name}",
+                                    kind="wheel") for name in held["files"]]}
+
+        def refresh(config: Any) -> bool:
+            held["files"] = ["new"]
+            return True
+
+        listed = Source(id="listed", name="Listed", kinds=frozenset({"wheel"}),
+                        offers_all=answers, refresh=refresh, hosts=frozenset({"example.invalid"}))
+        with only():
+            sources.register(listed)
+            self.assertEqual([one.name for one in sources.offers("wheel", "v")], ["old"])
+            kept = sources.get("listed")
+            assert kept is not None
+            sources.refresh_source(kept, MagicMock())
+            self.assertEqual([one.name for one in sources.offers("wheel", "v")], ["new"])
 
 
 if __name__ == "__main__":

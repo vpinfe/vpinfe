@@ -91,5 +91,49 @@ class TheFacts(unittest.TestCase):
         self.assertEqual("noopener noreferrer", link.props["rel"])
 
 
+class TheHeldSections(unittest.TestCase):
+    SECTION: dict[str, Any] = {
+        "facts": [{"label": "Last sync", "kind": "text", "value": "Never", "act": {
+            "key": "sync", "label": "Sync Now"}, "lines": [
+                {"kind": "chip", "text": "Failed", "tier": "bad", "reason": "No key"}]}],
+        "fields": [{"key": "name", "type": "string", "label": "Name", "value": ""}],
+        "groups": [{"title": "Sync", "facts": [{"label": "Plays", "kind": "text",
+                                                "value": "4"}],
+                    "fields": [{"key": "when", "type": "string", "label": "When",
+                                "value": ""}]}]}
+
+    def entries(self) -> list[tuple[Any, ...]]:
+        with ui.column():
+            return ext_row.section_entries(
+                self.SECTION, {"state": {}, "route": "/x", "redraw": None, "again": None})
+
+    def test_a_group_is_headed_by_its_title_with_its_fields_before_its_facts(self) -> None:
+        from manager.kit import panel
+
+        held = self.entries()
+        labels = [one[0] for one in held]
+
+        heading = labels.index(panel.HEADING)
+        self.assertEqual(held[heading][1], "Sync")
+        self.assertEqual(labels[heading + 1:], ["When", "Plays"])
+
+    def test_the_section_itself_comes_before_its_groups_and_a_line_follows_its_fact(self) -> None:
+        from manager.kit import panel
+
+        labels = [one[0] for one in self.entries()]
+
+        self.assertEqual(labels[:3], ["Last sync", panel.ASIDE, "Name"])
+
+    def test_a_button_is_off_while_the_section_is_busy_and_on_otherwise(self) -> None:
+        fact = self.SECTION["facts"][0]
+        for busy in (True, False):
+            with self.subTest(busy=busy), ui.column() as body:
+                ext_row._beside("Never", fact["act"], {
+                    "act": lambda key: None, "busy": busy})()
+                button = next(one for one in body.descendants()
+                              if isinstance(one, ui.button))
+                self.assertEqual(button.enabled, not busy)
+
+
 if __name__ == "__main__":
     unittest.main()

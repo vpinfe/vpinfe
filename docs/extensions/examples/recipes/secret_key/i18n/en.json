@@ -1,6 +1,6 @@
 {
   "name": "Secret Key",
-  "description": "Keeps a key out of sight, set from a setting or from a dialog.",
+  "description": "Keeps a key out of sight",
   "settings.key.label": "Key",
   "action.connect.label": "Enter the Key",
   "dialog.key": "Key",

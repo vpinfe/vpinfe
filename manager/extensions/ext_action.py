@@ -11,14 +11,23 @@ runs somewhere else.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
+from urllib.parse import quote
 
-from manager.kit import offload, wizard
+from manager.kit import link_tab, offload, wizard
 from manager.kit.api import STEP_TIMEOUT, ApiClient
 from manager.kit.on_page import on_page
 
 GIVE_UP_AFTER = 3
+
+
+def _opening(answer: dict) -> dict:
+    """An answer that names a web address opens it in a new tab as it is drawn."""
+    address = str((answer or {}).get("url") or "")
+    if address.startswith(("https://", "http://")):
+        link_tab.open_link(address)
+    return answer
 
 
 def calls(extension: str, action: dict, rows: Sequence[str] = (),
@@ -41,13 +50,14 @@ def calls(extension: str, action: dict, rows: Sequence[str] = (),
                                  {"values": values, "step": step, **game}, STEP_TIMEOUT)
 
     async def act(key: str, values: dict[str, Any], step: str) -> dict:
-        return await offload.io(client.ext_post, f"{base}/act",
-                                 {"act": key, "values": values, "step": step, **game},
-                                 STEP_TIMEOUT)
+        return _opening(await offload.io(client.ext_post, f"{base}/act",
+                                          {"act": key, "values": values, "step": step, **game},
+                                          STEP_TIMEOUT))
 
     async def run(values: dict[str, Any], step: str) -> dict:
-        return await offload.io(client.ext_post, f"{base}/run",
-                                 {"values": values, "step": step, **game}, STEP_TIMEOUT)
+        return _opening(await offload.io(client.ext_post, f"{base}/run",
+                                          {"values": values, "step": step, **game},
+                                          STEP_TIMEOUT))
 
     async def job(job_id: str) -> dict:
         return await offload.io(client.job, job_id)
@@ -68,14 +78,20 @@ def calls(extension: str, action: dict, rows: Sequence[str] = (),
         failed["in_a_row"] = 0
         return said
 
-    return wizard.Calls(first, check, act, run, job, progress)
+    async def secret(setting: str) -> str:
+        found = await offload.io(client.ext_get,
+                                 f"/ext/{extension}/settings/{quote(setting, safe='')}/secret")
+        return str((found or {}).get("value") or "")
+
+    return wizard.Calls(first, check, act, run, job, progress, secret)
 
 
 @on_page
 async def open_action(extension: str, action: dict, *,
                       values: dict[str, Any] | None = None, until: str = "",
                       rows: Sequence[str] = (), who: Mapping[str, str] | None = None,
-                      place: str = "", walking: bool = False) -> Any:
+                      place: str = "", walking: bool = False,
+                      done: Callable[[str], None] | None = None) -> Any:
     """Run one action: ask what it asks, in as many steps as it asks it, then do it.
 
     True once it ran and the dialog was closed, so a page that shows what the action
@@ -89,4 +105,5 @@ async def open_action(extension: str, action: dict, *,
         calls=calls(extension, action, rows, who),
         under=f"ext.{extension}.action.{action.get('key')}",
         values={**(values or {}), **({"rows": list(rows)} if rows else {})},
-        until=until, place=place, walking=walking, close_when_done=walking)
+        until=until, place=place, walking=walking, close_when_done=walking, done=done,
+        press_runs=not walking)

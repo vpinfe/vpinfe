@@ -1074,7 +1074,8 @@ called Actions, which names the mechanism and says nothing about the subject.
 - **Danger goes last, under a rule, in red.** A verb that cannot run right now stays in
   the list, dimmed, so nobody wonders where it went, and ends in the info mark
   (`verbs.SAYS_MORE`) that gives the reason. One this install can never perform is not in
-  the list at all.
+  the list at all. Neither is a move that can't happen, such as Move Up on the first row; a
+  move held back by something the person can change, such as a sorted grid, stays dimmed.
 - **A menu item is one line.** No item draws help or a reason under its label, because a
   reason can run two sentences and a menu is for choosing. The words go behind the item:
   a refused item ends in the info mark at full brightness while its label dims, and the

@@ -85,6 +85,16 @@ class Offer:
     main: bool = False
     label: str = ""
     index_key: str = ""
+    # A match by another form of the game's name, which is offered to a person and never
+    # filled in on its own.
+    name_match: bool = False
+    # A web page a person can open to see the file where it comes from.
+    page: str = ""
+
+    @property
+    def fillable(self) -> bool:
+        """Whether a fill may take it without being asked."""
+        return bool(self.url or self.index_key) and not self.name_match
 
     @property
     def check(self) -> tuple[str, str]:
@@ -136,12 +146,25 @@ ROLES = frozenset({SEARCH, FILL, SYNC})
 # Ids a ledger may hold from a catalog that has since gone. An extension of the same name that
 # comes with VPinFE may register one as its source's whole id; no other extension can take it
 # and be mistaken for that source.
-KEPT_IDS = frozenset({"vpinmediadb"})
+KEPT_IDS = frozenset({"vpinmediadb", "vpxmedia"})
 
 READY = "ready"
 NEEDS_SETUP = "needs_setup"
+# Waiting for a key its extension's page takes, which is what Needs Setup is for a source
+# with no key to give.
+NEEDS_KEY = "needs_key"
 UNREACHABLE = "unreachable"
-STATES = frozenset({READY, NEEDS_SETUP, UNREACHABLE})
+# A folder source with nothing to read yet, and one whose every folder cannot be read now.
+NO_FOLDERS = "no_folders"
+FOLDER_NOT_FOUND = "folder_not_found"
+# Only a list of sources says this one; anything asking the source is told it is ready.
+SOME_FOLDERS_MISSING = "some_folders_missing"
+STATES = frozenset({READY, NEEDS_SETUP, NEEDS_KEY, UNREACHABLE, NO_FOLDERS, FOLDER_NOT_FOUND,
+                    SOME_FOLDERS_MISSING})
+# The states in which a source offers nothing and holds nobody else back.
+PASSED_OVER = frozenset({NEEDS_SETUP, NEEDS_KEY, NO_FOLDERS, FOLDER_NOT_FOUND})
+# The states in which a source waits for something a person gives it.
+WAITING = frozenset({NEEDS_SETUP, NEEDS_KEY})
 
 
 def _reachable() -> bool:
@@ -161,6 +184,33 @@ def cached_only() -> Iterator[None]:
         yield
     finally:
         _cached_only.reset(token)
+
+
+_settled: ContextVar[dict[str, Any] | None] = ContextVar("sources_settled", default=None)
+
+
+@contextmanager
+def settled() -> Iterator[None]:
+    """Within this block the install's order, its switched-off sources and its preferred
+    sizes are read once. For a walk that asks every game: each ask would otherwise read the
+    settings file again. A change made while the block runs is not seen until it ends."""
+    if _settled.get() is not None:
+        yield
+        return
+    token = _settled.set({})
+    try:
+        yield
+    finally:
+        _settled.reset(token)
+
+
+def _read_once(key: str, read: Callable[[], Any]) -> Any:
+    held = _settled.get()
+    if held is None:
+        return read()
+    if key not in held:
+        held[key] = read()
+    return held[key]
 
 
 def may_fetch() -> bool:
@@ -203,10 +253,23 @@ class Source:
     hosts: frozenset[str] = field(default_factory=frozenset)
     # Asks an hour its service allows, 0 where it declares none.
     limits: int = 0
-    # READY, NEEDS_SETUP or UNREACHABLE. Takes over `reachable` where declared.
+    # READY, NEEDS_SETUP, NEEDS_KEY or UNREACHABLE. Takes over `reachable` where declared.
     state: Callable[[], str] | None = None
+    # The setting of its extension that holds the key NEEDS_KEY waits for, and why the key is
+    # not enough now in the source's own words.
+    key_setting: str = ""
+    reason: Callable[[], str] | None = None
     # One plain sentence on what it sends and to whom.
     sends: str = ""
+    # A source whose files are in folders on this device: `files(index_key)` turns a key of
+    # its own index into the file's path, and `roots()` are the folders it says it reads. Core
+    # reads a file only if it resolves inside one, and never takes a path from anyone else.
+    files: Callable[[str], str | None] | None = None
+    roots: Callable[[], Iterable[str]] | None = None
+    # Answers for a game that has no VPS entry, by the game's own name.
+    by_name: bool = False
+    # Whether a later version of a file it placed can be flagged.
+    newer: bool = True
     # Asked about many games at once: `catalog(whos)` answers {vps_id: {kind: [Offer]}}.
     catalog: Callable[[list[dict]], Mapping[str, Mapping[str, list[Offer]]]] | None = None
     # Answers every kind for a game in one ask: {kind: [Offer]}.
@@ -246,7 +309,8 @@ class Source:
     def status(self) -> str:
         """Whether asking it can get an answer now."""
         if self.state is not None:
-            return self.state()
+            found = self.state()
+            return READY if found == SOME_FOLDERS_MISSING else found
         return READY if self.reachable() else UNREACHABLE
 
 
@@ -354,6 +418,10 @@ def reserved_ids() -> frozenset[str]:
 
 def size_preferences() -> dict[str, str]:
     """The sizes the person asked for, which a source that answers by size may use."""
+    return dict(_read_once("sizes", _read_sizes))
+
+
+def _read_sizes() -> dict[str, str]:
     from common.config.config_access import MediaConfig
     from common.config.paths import get_ini_config
 
@@ -376,7 +444,8 @@ def _answer_key(source_id: str, who: Mapping[str, Any]) -> tuple[str, str, str, 
 
 def _asking(source: Source) -> Callable[[dict, str], list[Offer]]:
     """`offers` for a source that declares only `offers_all`: its answer for the game, held
-    for an hour, cut to the kind."""
+    for an hour, cut to the kind.  Inside `cached_only` the source is still asked, since only
+    it knows what it holds, and the answer is not kept."""
     ask = source.offers_all
     assert ask is not None
 
@@ -390,7 +459,7 @@ def _asking(source: Source) -> Callable[[dict, str], list[Offer]]:
                 return list(held[1].get(kind) or [])
             _answers.pop(key, None)
         if not may_fetch():
-            return []
+            return list(ask(dict(who)).get(kind) or [])
         answer = ask(dict(who))
         with _lock:
             _answers[key] = (now, answer)
@@ -409,6 +478,15 @@ def _drop_answers(*, source_id: str = "", vps_id: str | None = None,
                     or (game_id and one[1] == game_id)
                     or (vps_id is not None and (not vps_id or one[2] == vps_id))]:
             _answers.pop(key, None)
+
+
+def refresh_source(source: Source, config: ConfigStore) -> bool:
+    """Bring a source's own list up to date. True when it changed, which also drops what the
+    source said before, so no ask answers from the list it replaced."""
+    changed = bool(source.refresh(config)) if source.refresh else False
+    if changed:
+        _drop_answers(source_id=source.id)
+    return changed
 
 
 def game_changed(game_id: str, vps_id: str = "") -> None:
@@ -447,6 +525,10 @@ def register(source: Source) -> None:
         raise ValueError(f"{source.id!r} names a host that is not a bare host name")
     if source.limits < 0:
         raise ValueError(f"{source.id!r} has a negative limit")
+    if (source.files is None) != (source.roots is None):
+        raise ValueError(f"{source.id!r} declares files without roots, or roots without files")
+    if source.files is not None and (source.take is not None or source.hosts):
+        raise ValueError(f"{source.id!r} reads folders, so it takes no `take` and no hosts")
     unknown = sorted(source.kinds - slot_kinds())
     if unknown:
         raise ValueError(f"{source.id!r} offers {', '.join(unknown)}, which core has no slot "
@@ -474,7 +556,11 @@ def contribute(extension: str, key: str, name: str, kinds: frozenset[str],
                roles: Iterable[str] = (), hosts: Iterable[str] = (), limits: int = 0,
                state: Callable[[], str] | None = None, sends: str = "",
                offers_all: Callable[[dict], Mapping[str, list[Offer]]] | None = None,
-               kept: bool = False, url: str = "") -> None:
+               kept: bool = False, url: str = "",
+               files: Callable[[str], str | None] | None = None,
+               roots: Callable[[], Iterable[str]] | None = None, by_name: bool = False,
+               newer: bool = True, key_setting: str = "",
+               reason: Callable[[], str] | None = None) -> None:
     """Add the source an extension offers. Its id is namespaced by the extension, so two
     may name a source the same and a built-in id never collides with either. With `kept`,
     which only the extension named for a kept id may be given, the id is that name alone.
@@ -495,13 +581,66 @@ def contribute(extension: str, key: str, name: str, kinds: frozenset[str],
                     listing=listing, upgrades=upgrades, upgrades_for=frozenset(upgrades_for),
                     automatic=tuple(automatic), roles=frozenset(roles),
                     hosts=frozenset(hosts), limits=int(limits), state=state, sends=sends,
-                    offers_all=offers_all, url=url))
+                    offers_all=offers_all, url=url, files=files, roots=roots,
+                    by_name=by_name, newer=newer, key_setting=key_setting, reason=reason))
 
 
 def unregister(source_id: str) -> None:
     with _lock:
         _sources.pop(source_id, None)
     _drop_answers(source_id=source_id)
+
+
+@dataclass(frozen=True)
+class SwitchedOff:
+    """A source of an extension that is switched off, as last declared. It can be listed and
+    not asked."""
+
+    id: str
+    name: str
+    extension: str
+    key: str = ""
+    url: str = ""
+    kinds: tuple[str, ...] = ()
+    ships: bool = False
+    versions: bool = False
+    hands_files: bool = False
+    folders: bool = False
+    built_in = False
+
+    @classmethod
+    def read(cls, extension: str, held: object) -> SwitchedOff | None:
+        """`held` as `describe` wrote it, None where it is not that."""
+        if not isinstance(held, dict) or not held.get("id") or not held.get("name"):
+            return None
+        return cls(id=str(held["id"]), name=str(held["name"]), extension=extension,
+                   key=str(held.get("key") or ""), url=str(held.get("url") or ""),
+                   kinds=tuple(str(one) for one in held.get("kinds") or ()),
+                   ships=bool(held.get("ships")), versions=bool(held.get("versions")),
+                   hands_files=bool(held.get("catalog")), folders=bool(held.get("folders")))
+
+
+def describe(extension: str) -> list[dict[str, Any]]:
+    """What a list needs of each source `extension` contributed, to keep for while it is
+    switched off."""
+    return [{"id": one.id, "name": one.name, "key": one.key, "url": one.url,
+             "kinds": sorted(one.kinds), "ships": one.ships, "versions": one.versions,
+             "catalog": one.hands_files, "folders": one.files is not None}
+            for one in all_sources() if one.extension == extension]
+
+
+def listed(off: Iterable[SwitchedOff] = ()) -> list[Source | SwitchedOff]:
+    """Every source as a list shows them: the catalogs in the install's order, then the rest.
+    One that is switched off keeps the place it had."""
+    found: list[Source | SwitchedOff] = _by_extension([*all_sources(), *off])
+    return [*_ranked([one for one in found if one.hands_files]),
+            *(one for one in found if not one.hands_files)]
+
+
+def _by_extension(found: list[Any]) -> list[Any]:
+    """`found` in the order a source the install has not placed takes. By extension, not by
+    load order, so one that is switched off has a place too."""
+    return sorted(found, key=lambda one: (not one.built_in, not one.ships, one.extension))
 
 
 def forget(extension: str) -> None:
@@ -558,7 +697,8 @@ def named(extension: str, key: str) -> Source | None:
 def _switched_off() -> set[str]:
     from common.games.library_policy import get_library_policy
 
-    return {name.lower() for name in get_library_policy().get("hidden_sources")}
+    return set(_read_once("off", lambda: {
+        name.lower() for name in get_library_policy().get("hidden_sources")}))
 
 
 def enabled(source: Source) -> bool:
@@ -566,24 +706,67 @@ def enabled(source: Source) -> bool:
     return source.always_on or source.id.lower() not in _switched_off()
 
 
+def forget_answers(extension: str) -> None:
+    """Drop what the sources of `extension` said, so a changed setting is asked again."""
+    for one in all_sources():
+        if one.extension == extension:
+            _drop_answers(source_id=one.id)
+
+
+def needing_setup(extension: str) -> frozenset[str]:
+    """The ids of the sources of `extension` that come with VPinFE and are waiting to be set
+    up, read before a change to the extension's settings."""
+    return frozenset(one.id for one in all_sources()
+                     if one.extension == extension and one.ships
+                     and one.status() in WAITING)
+
+
+def welcome(extension: str, waiting: frozenset[str]) -> list[str]:
+    """Switch on, and put first in the install's order, each source in `waiting` that is no
+    longer waiting to be set up: it was off only because it had no key. Answers the ids
+    welcomed. One that is still waiting, or that the person has hidden or ordered, is left
+    as it is."""
+    from common.games.library_policy import get_library_policy
+    from common.settings import config_service
+
+    policy = get_library_policy()
+    placed = {name.lower() for name in (*policy.get("hidden_sources"), *policy.get("source_order"))}
+    ready = [one.id for one in all_sources()
+             if one.extension == extension and one.id in waiting
+             and one.status() not in WAITING and one.id.lower() not in placed]
+    if not ready:
+        return []
+    gone = {name.lower() for name in ready}
+    hidden = [name for name in policy.get("hidden_sources") if name.lower() not in gone]
+    order = [name for name in policy.get("source_order") if name.lower() not in gone]
+    config_service.apply({config_service.SETTINGS: {"library": {
+        "hidden_sources": hidden, "source_order": [*ready, *order]}}})
+    return ready
+
+
 # What hands files over directly: the catalogs core fetches from.
 
-def _ranked(found: list[Source]) -> list[Source]:
+def _ranked(found: list[Any]) -> list[Any]:
     """`found` in the order the install set in `source_order`. A source it does not name
     follows those it does, in the order it was declared; an id that names no source is
     ignored."""
+    rank = _read_once("rank", _read_rank)
+    return sorted(found, key=lambda one: rank.get(one.id.lower(), len(rank)))
+
+
+def _read_rank() -> dict[str, int]:
     from common.games.library_policy import get_library_policy
 
     rank: dict[str, int] = {}
     for name in get_library_policy().get("source_order"):
         rank.setdefault(name.strip().lower(), len(rank))
-    return sorted(found, key=lambda one: rank.get(one.id.lower(), len(rank)))
+    return rank
 
 
 def catalogs(enabled_ids: tuple[str, ...] | None = None) -> list[Source]:
     """The sources core fetches from, in the install's `source_order`. None means all of
     them."""
-    found = _ranked([one for one in all_sources() if one.hands_files])
+    found = _ranked(_by_extension([one for one in all_sources() if one.hands_files]))
     if enabled_ids is None:
         return found
     wanted = {name.strip().lower() for name in enabled_ids if name.strip()}
@@ -607,24 +790,32 @@ def offer_from(source_id: str, kind: str, one: Mapping[str, Any]) -> Offer | Non
     neither a `url` nor an `index_key`, or a field is not the kind of thing it should be."""
     words: dict[str, str] = {}
     for field_name in ("url", "index_key", "name", "size", "version", "hash", "hash_algorithm",
-                       "label"):
+                       "label", "page"):
         found = one.get(field_name, "")
         if not isinstance(found, str):
             return None
         words[field_name] = found.strip()
     length, main = one.get("bytes", 0), one.get("main", False)
+    name_match = one.get("name_match", False)
     if (isinstance(length, bool) or not isinstance(length, int) or length < 0
-            or not isinstance(main, bool) or not (words["url"] or words["index_key"])):
+            or not isinstance(main, bool) or not isinstance(name_match, bool)
+            or not (words["url"] or words["index_key"])):
         return None
     shown = words["name"] or words["url"].rsplit("/", 1)[-1] or words["index_key"]
+    # Imported here: the extensions package imports this module as it loads.
+    from common.extensions import pictures
+
+    page = words["page"] if pictures.is_openable(words["page"]) else ""
     md5 = words["hash"].lower() if words["hash_algorithm"].lower() in ("", "md5") else ""
     return Offer(source=source_id, name=shown, url=words["url"], kind=kind, size=words["size"],
                  md5=md5, length=length, version=words["version"], digest=words["hash"],
                  algorithm=words["hash_algorithm"].lower(), main=main, label=words["label"],
-                 index_key=words["index_key"])
+                 index_key=words["index_key"], name_match=name_match, page=page)
 
 
 def _declared(source: Source, offer: Offer) -> bool:
+    if offer.index_key and (source.files is None or offer.url):
+        return False
     return not offer.url or (urlsplit(offer.url).hostname or "").lower() in source.hosts
 
 
@@ -638,11 +829,14 @@ def passed_over(source: Source, *, automatic: bool = False) -> str:
     if not may_fetch():
         return ""
     state = source.status()
-    if state == NEEDS_SETUP:
-        said = t("said.source.needs_setup", source=source.name)
+    if state in WAITING:
+        said = ((source.reason() if source.reason is not None else "")
+                or t(f"said.source.{state}", source=source.name))
         source_notices.say(source.id, source_notices.NEEDS_SETUP, said)
         return said
     source_notices.clear(source.id, source_notices.NEEDS_SETUP)
+    if state in (NO_FOLDERS, FOLDER_NOT_FOUND):
+        return t(f"said.source.{state}", source=source.name)
     if state == UNREACHABLE:
         said = t("said.source.unreachable", source=source.name)
         source_notices.say(source.id, source_notices.UNREACHABLE, said)
@@ -689,7 +883,7 @@ def _ask(source: Source, kind: str, who: Mapping[str, Any], *,
         if _declared(source, offer):
             found.append(offer)
         else:
-            logger.warning("Source %s offered a file from a host it does not declare",
+            logger.warning("Source %s offered a file it does not declare",
                            source.id)
     return found
 
@@ -712,7 +906,7 @@ def reply_for(source: Source, kind: str, who: Mapping[str, Any], *,
     if passed_over(source, automatic=automatic):
         # An answer already kept costs the source nothing, so its limit does not hold it.
         kept = source.offers_all is not None and _held(source, {**size_preferences(), **who})
-        if source.status() == NEEDS_SETUP:
+        if source.status() in PASSED_OVER:
             return []
         if not (kept and source.status() == READY):
             return None
@@ -738,18 +932,23 @@ def answer_for(source: Source, kind: str, who: Mapping[str, Any], *,
 
 def first_offers(kind: str, vps_id: str, enabled_ids: tuple[str, ...] | None = None, *,
                  who: Mapping[str, Any] | None = None,
+                 usable: Callable[[Offer], bool] | None = None,
                  automatic: bool = False) -> tuple[list[Offer], Source | None]:
     """The offers of the first catalog in order that has a file for this kind, and the
     catalog that could not be asked where one above the answer could not.
 
     A catalog with none passes the slot down. One that could not be asked holds it: the
     walk stops there and nothing lower is asked, so a lower source never fills what a higher
-    one may yet have."""
+    one may yet have. With no VPS id only a source that answers by the game's own name is
+    asked. A file `usable` refuses is not one: the slot passes down past a source whose only
+    files are such."""
     for source in catalogs(enabled_ids):
+        if not vps_id and not source.by_name:
+            continue
         reply = reply_for(source, kind, {**(who or {}), "vps_id": vps_id}, automatic=automatic)
         if reply is None:
             return [], source
-        if any(one.url for one in reply):
+        if any(one.fillable and (usable is None or usable(one)) for one in reply):
             return reply, None
     return [], None
 
@@ -777,15 +976,35 @@ def offers(kind: str, vps_id: str, enabled_ids: tuple[str, ...] | None = None, *
 
 def url_for(source_id: str, kind: str, vps_id: str, size: str = "",
             enabled_ids: tuple[str, ...] | None = None, *,
-            who: Mapping[str, Any] | None = None) -> Offer | None:
+            who: Mapping[str, Any] | None = None, index_key: str = "",
+            version: str = "") -> Offer | None:
     """The offer a named catalog publishes, or None. The only way a URL is produced. Only
-    that catalog is asked."""
+    that catalog is asked. With `index_key`, only the offer carrying that key, so a key the
+    source no longer offers for this game finds nothing. With `version`, only the offer
+    holding that id, since a source may publish several files under one size. Of several
+    that fit, the source's own first choice."""
     if enabled_ids is not None and source_id.lower() not in {one.lower() for one in enabled_ids}:
         return None
-    for offer in offers(kind, vps_id, (source_id,), who=who):
-        if offer.source == source_id and (not size or offer.size == size):
-            return offer
-    return None
+    found = [offer for offer in offers(kind, vps_id, (source_id,), who=who)
+             if offer.source == source_id and (not size or offer.size == size)
+             and offer.index_key == index_key
+             and (not version or offer.ident.lower() == version.lower())]
+    return next((one for one in found if one.main), found[0] if found else None)
+
+
+def put_first(source_id: str) -> None:
+    """Switch the source on and put it ahead of every other catalog in the order. The other
+    sources keep the order they had."""
+    from common.games.library_policy import get_library_policy
+
+    policy = get_library_policy()
+    order = [name for name in policy.get("source_order")
+             if name.strip().lower() != source_id.lower()]
+    named = {name.lower() for name in order}
+    ahead = [one.id for one in catalogs() if one.id != source_id and one.id.lower() not in named]
+    policy.set("source_order", [source_id, *order, *ahead])
+    policy.set("hidden_sources", [name for name in policy.get("hidden_sources")
+                                  if name.strip().lower() != source_id.lower()])
 
 
 def watched() -> list[Source]:

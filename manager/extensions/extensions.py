@@ -33,12 +33,13 @@ from manager.kit import (
 from manager.kit.data import Library
 from manager.kit.failed_together import Failures
 from manager.kit.on_page import on_page
+from manager.overview import needs
 from manager.security import accept
 from manager.settings import settings
 
 logger = logging.getLogger("vpinfe.manager.extensions.extensions")
 
-SCOPE = "manager.extensions.columns"
+SCOPE = ext_page.LIST_SCOPE
 
 RELEASE_NEWER, RELEASE_CURRENT, RELEASE_NONE, RELEASE_UNSUPPORTED = (
     "newer", "current", "none", "unsupported")
@@ -100,7 +101,7 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         filters={"status": {"values": [ON, UPDATE, OFF, FAILED, CHANGED, NOT_TRUSTED]}}),
     "manager.view.updates": views.Preset(
         columns=_SHOWN, filters={"status": {"values": [UPDATE]}}),
-    "manager.view.extensions_available": views.Preset(
+    ext_page.AVAILABLE_VIEW: views.Preset(
         columns=_SHOWN, filters={"status": {"values": [NOT_INSTALLED]}}),
 }
 
@@ -220,8 +221,13 @@ def rows(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [when.said(_row(one), "updated") for one in entries]
 
 
-def author_of(entry: dict[str, Any]) -> str:
+def description_of(entry: dict[str, Any]) -> str:
     """The line under the name, in the grid and over the panel alike."""
+    record, listed = entry["record"] or {}, entry["listed"] or {}
+    return str(record.get("description") or listed.get("description") or "")
+
+
+def author_of(entry: dict[str, Any]) -> str:
     record, listed = entry["record"] or {}, entry["listed"] or {}
     return str(record.get("author") or listed.get("author") or "")
 
@@ -229,7 +235,7 @@ def author_of(entry: dict[str, Any]) -> str:
 def _row(entry: dict[str, Any]) -> dict[str, Any]:
     listed = entry["listed"] or {}
     return {"id": entry["name"], "name": shown(entry), "picture": _picture(entry),
-            "said": author_of(entry),
+            "said": description_of(entry),
             "status": status(entry), "trust": trust_state(entry),
             "version": version_of(entry), "updated": str(listed.get("updated") or ""),
             "repository": (ext_mark.source_shown(repository_of(entry))
@@ -419,6 +425,36 @@ def entry_run(library: Library, method: str) -> Callable[[str], Any]:
     return getattr(library, method)
 
 
+async def _asked(library: Library, record: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """What this running extension asks for that a setting answers and that it worded for its
+    own page, one row for each."""
+    if record is None:
+        return []
+    try:
+        raised = await offload.io(library.extension_needs)
+    except Exception:  # noqa: BLE001 - the notice is an extra, the page stands without it
+        logger.debug("manager: could not read what %s asks for", record.get("name"),
+                     exc_info=True)
+        return []
+    return [one for one in raised if one.get("extension") == record.get("name")
+            and one.get("opens") == "setting" and one.get("line") and one.get("button")]
+
+
+def _asks(asked: list[dict[str, Any]], record: dict[str, Any] | None,
+          state: dict[str, Any]) -> list[Callable[[], None]]:
+    """A strip under the header for each, whose button opens the setting that answers it."""
+    out = []
+    for one in asked:
+        async def go(setting: str = str(one["to"])) -> None:
+            await state["open_on"](needs.Opens("extensions", keys={
+                "extension": str((record or {}).get("name") or ""),
+                "section": ext_page.SETTINGS_RAIL, ext_page.FOCUS_FIELD: setting}))
+
+        out.append(ext_page.finding(str(one["line"]), "", panel.action(
+            str(one["button"]), go, icon=verbs.LOCK, hint=str(one.get("says") or ""))))
+    return out
+
+
 async def details(context: dict[str, Any]) -> None:
     entry = context["extension"]
     library = context["library"]
@@ -441,12 +477,12 @@ async def details(context: dict[str, Any]) -> None:
             await recount()
         await again()
 
+    asked = await _asked(library, record)
+
     with ui.column().classes("gap-0 manager-form w-full min-w-0"):
         entries: list[tuple[Any, ...]] = []
-        description = str((record or {}).get("description") or listed.get("description") or "")
-        if description:
-            entries.append(panel.intro(description))
         entries += [(panel.FULL, one) for one in _findings(entry, library, again, refill)]
+        entries += [(panel.FULL, one) for one in _asks(asked, record, context["state"])]
         if record is not None:
             entries.append(ext_page.enabled_row(record, refill))
         entries.append((t("manager.extensions.updates"),
@@ -472,6 +508,7 @@ async def details(context: dict[str, Any]) -> None:
         if trust_state(entry) and (record or {}).get("path"):
             entries.append((t("manager.ext_page.folder_path"),
                             panel.path_value(str(record["path"]))))
+        entries += _about_entries(record or {})
         pins = [str(one) for one in (record or {}).get("dependencies") or []]
         if pins:
             entries.append((panel.HEADING, t("manager.ext_page.dependencies")))
@@ -490,6 +527,23 @@ async def details(context: dict[str, Any]) -> None:
         panel.facts(ui, entries)
 
 
+def _about_entries(record: dict[str, Any]) -> list[tuple[Any, ...]]:
+    """What the thing the extension connects to is, under its own heading: the line its
+    manifest gives and where it is on the web. Nothing where it gives neither."""
+    said, site = str(record.get("about") or ""), str(record.get("about_site") or "")
+    if not said and not site:
+        return []
+    entries: list[tuple[Any, ...]] = [(panel.HEADING, t(
+        "manager.extensions.about", name=str(record.get("display_name") or record.get("name")
+                                             or "")))]
+    if said:
+        entries.append(panel.intro(said))
+    if site:
+        shown_site = site.split("//", 1)[-1].rstrip("/")
+        entries.append((t("word.website"), panel.links((shown_site, site))))
+    return entries
+
+
 def _foot(entry: dict[str, Any]) -> str:
     record = entry["record"]
     if record is None:
@@ -506,7 +560,8 @@ async def settings_section(context: dict[str, Any]) -> None:
     refill = refiller(context)
     found = await ext_page.read(record)
     with ui.column().classes("gap-0 manager-form w-full"):
-        panel.facts(ui, ext_page.settings_entries(record, found, refill))
+        panel.facts(ui, ext_page.settings_entries(
+            record, found, refill, str(context["state"].pop(ext_page.FOCUS_FIELD, "") or "")))
 
 
 def has_settings(context: dict[str, Any]) -> bool:
@@ -516,11 +571,13 @@ def has_settings(context: dict[str, Any]) -> bool:
 async def actions_section(context: dict[str, Any]) -> None:
     record = context["extension"]["record"] or {}
     with ui.column().classes("gap-0 manager-form w-full"):
-        panel.facts(ui, ext_page.action_entries(record, refiller(context)))
+        panel.facts(ui, ext_page.action_entries(record, refiller(context),
+                                                context.get("state")))
 
 
 def has_actions(context: dict[str, Any]) -> bool:
-    return bool(ext_page.unplaced(context["extension"]["record"] or {}))
+    record = context["extension"]["record"] or {}
+    return bool(ext_page.unplaced(record) or ext_page.unlisted_fillers(record))
 
 
 def _runs_later(entry: dict[str, Any]) -> bool:

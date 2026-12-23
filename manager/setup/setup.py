@@ -28,7 +28,14 @@ from common.vpinfe_version import get_version
 from manager.kit import deeplink, offload, wizard
 from manager.kit.on_page import on_page
 from manager.settings import presets, screens
-from manager.setup import setup_appearance, setup_controls, setup_screens, setup_tables, setup_vpx
+from manager.setup import (
+    setup_appearance,
+    setup_controls,
+    setup_media,
+    setup_screens,
+    setup_tables,
+    setup_vpx,
+)
 from manager.system import early_access
 
 logger = logging.getLogger("vpinfe.manager.setup.setup")
@@ -40,6 +47,7 @@ CONTROLS = "controls"
 VPX = "vpx"
 GLASS = "glass"
 VPX_KEYS = "vpxkeys"
+MEDIA = setup_media.KEY
 TABLES = "tables"
 # Where an import that Setup started is followed once Setup has closed.
 JOBS_VIEW = "/manager?" + deeplink.query({"view": "jobs"})
@@ -65,6 +73,7 @@ class Session:
     # Visual Pinball half of it is still to write once the program is known.
     bgset_due: bool = True
     screens: setup_screens.Screens = field(default_factory=setup_screens.Screens)
+    media: setup_media.Media = field(default_factory=setup_media.Media)
     tables: setup_tables.Tables = field(default_factory=setup_tables.Tables)
     # Set once the install has been finished, which a job that is polled more than once
     # must not do again.
@@ -218,6 +227,14 @@ async def _answer_keys(session: Session, values: dict[str, Any]) -> None:
     await setup_vpx.answer_keys(session.vpx, values)
 
 
+async def _ask_media(session: Session) -> dict[str, Any]:
+    return await setup_media.ask(session.media)
+
+
+async def _answer_media(session: Session, values: dict[str, Any]) -> None:
+    await setup_media.answer(session.media, values)
+
+
 async def _ask_tables(session: Session) -> dict[str, Any]:
     return await setup_tables.ask(session.tables, again=session.again)
 
@@ -239,6 +256,8 @@ STEPS: tuple[Step, ...] = (
          lambda session: _cabinet() and setup_vpx.expects_program(session.vpx)),
     Step(VPX_KEYS, "manager.setup.step.vpx", _ask_keys, _answer_keys,
          lambda session: setup_vpx.expects_program(session.vpx)),
+    Step(MEDIA, "manager.setup.step.media", _ask_media, _answer_media,
+         lambda session: session.media.here),
     Step(TABLES, "manager.setup.step.tables", _ask_tables, _answer_tables),
 )
 
@@ -346,7 +365,10 @@ def calls(session: Session) -> wizard.Calls:
             if setup_tables.inside(key):
                 return inside(await setup_tables.check(tables, values, key))
             return inside(await setup_tables.lead_on(tables, values))
-        await _answer(session, step, values)
+        try:
+            await _answer(session, step, values)
+        except setup_media.RefusedError:
+            return await _ask(session, step)
         return await _ask(session, _after(session, step) or step)
 
     async def act(key: str, values: dict[str, Any], step: str) -> dict:
@@ -354,6 +376,12 @@ def calls(session: Session) -> wizard.Calls:
             return inside(await setup_tables.act(tables, key, values, step))
         if key == setup_tables.IMPORT:
             return inside(await setup_tables.open_importer(tables))
+        if key == setup_media.SKIP:
+            owner = _step(MEDIA)
+            assert owner is not None
+            if not session.again:
+                await run.io_bound(install_setup.answer, MEDIA)
+            return await _ask(session, _after(session, owner) or owner)
         return await _ask(session, _step(step) or _resume(session))
 
     async def finish(values: dict[str, Any], key: str) -> dict:
@@ -365,7 +393,10 @@ def calls(session: Session) -> wizard.Calls:
                 await _done(session, TABLES)
             return inside(started) if started.get("step") else started
         step = _step(key) or _resume(session)
-        await _answer(session, step, values)
+        try:
+            await _answer(session, step, values)
+        except setup_media.RefusedError:
+            return await _ask(session, step)
         # The answer may have lengthened the path: a step drawn as the last was drawn
         # before the question that decides whether there is another had been answered.
         if (later := _after(session, step)) is not None:
@@ -391,6 +422,7 @@ async def open_setup(*, window: bool = False) -> None:
     vpx = await offload.io(setup_vpx.gather)
     session = Session(again=not install_setup.pending(_config()), window=window, vpx=vpx,
                       tables=await offload.io(setup_tables.gather, vpx.chosen))
+    session.media = await setup_media.gather()
     session.offer = await early_access.offer(get_version(), again=session.again)
     session.vpx.answered = not session.again and VPX in install_setup.answered()
     session.screens.answered = not session.again and SCREENS in install_setup.answered()

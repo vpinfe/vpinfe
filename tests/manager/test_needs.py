@@ -878,7 +878,7 @@ class WhatExtensionsAskFor(unittest.TestCase):
 
     def test_each_kind_of_act_opens_its_own_place(self):
         opened = {kind: needs.extension_rows([{**RAISED, "opens": kind, "to": "x"}])[0].opens
-                  for kind in ("list", "section", "action")}
+                  for kind in ("list", "section", "action", "setting")}
 
         self.assertEqual("community:site:x", opened["list"].view)
         self.assertEqual(("extensions", {"extension": "site", "section": "own:x"}),
@@ -886,6 +886,9 @@ class WhatExtensionsAskFor(unittest.TestCase):
         self.assertEqual(("site", "x", ""),
                          (opened["action"].extension, opened["action"].action,
                           opened["action"].view))
+        self.assertEqual(("extensions", {"extension": "site", "section": "extension_settings",
+                                         "focus_field": "x"}),
+                         (opened["setting"].view, opened["setting"].keys))
 
     def test_a_row_can_be_dismissed_and_comes_back_for_a_different_token(self):
         row = needs.extension_rows([RAISED])[0]

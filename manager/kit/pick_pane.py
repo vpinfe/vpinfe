@@ -37,6 +37,9 @@ class Card:
     detail: str = ""
     text: str = ""
     glyph: str = ""
+    # The web page it comes from, and that place's name.
+    site: str = ""
+    page: str = ""
 
 
 @dataclass(frozen=True)
@@ -46,12 +49,16 @@ class Trip:
     site: str
     to: str
     opened: Callable[[], Any] | None = None
+    name: str = ""
+    detail: str = ""
 
 
-def card_for(family: str, src: str, name: str, detail: str = "") -> Card:
+def card_for(family: str, src: str, name: str, detail: str = "", *, site: str = "",
+             page: str = "") -> Card:
     """The card a file of this media family is drawn as: a picture, a video or a file."""
     shape = {"image": PICTURE, "video": VIDEO, "audio": AUDIO}.get(family, FILE)
-    return Card(name=name, shape=shape, src=src if shape != FILE else "", detail=detail)
+    return Card(name=name, shape=shape, src=src if shape != FILE else "", detail=detail,
+                site=site, page=page)
 
 
 class Pane:
@@ -157,10 +164,11 @@ class Pane:
             if self.card is not None:
                 _card(self.card, self.enlarge, self.saves_as)
             elif self.trip is not None:
-                ui.label(t("manager.pane.trip", site=self.trip.site)) \
-                    .classes("manager-help manager-pair-trip--wide")
-                ui.label(t("manager.pane.trip_back", site=self.trip.site)) \
-                    .classes("manager-help manager-pair-trip--narrow")
+                if self.trip.name:
+                    ui.label(self.trip.name).classes("manager-source-name manager-pair-name")
+                if self.trip.detail:
+                    ui.label(self.trip.detail).classes("manager-help")
+                ui.label(t("manager.pane.trip", site=self.trip.site)).classes("manager-help")
                 panel.link_out(t("manager.pane.open_site", site=self.trip.site),
                                to=self.trip.to, on_click=self.trip.opened)()
             else:
@@ -168,7 +176,8 @@ class Pane:
                     ui.icon(verbs.FROM_FILE).classes("manager-pair-drop-icon")
                     ui.label(self.drop).classes("manager-help manager-drop-only")
         if self._choose is not None:
-            late = self.card is not None or self.trip is not None
+            # A trip keeps the button: its instruction ends in choosing a file.
+            late = self.card is not None
             self._choose.classes(add="manager-pair-choose--late" if late else "",
                                  remove="" if late else "manager-pair-choose--late")
 
@@ -197,3 +206,5 @@ def _card(card: Card, enlarge: Callable[[Card], None] | None = None, name: str =
             ui.label(name or card.name).classes("manager-source-name manager-pair-name")
         if card.detail:
             ui.label(card.detail).classes("manager-help")
+        if card.page:
+            panel.link_out(t("manager.pane.open_site", site=card.site), to=card.page)()

@@ -3115,9 +3115,14 @@ class FolderListing(ApiModel):
 class MediaSource(ApiModel):
     """An online source. `kinds` is what it can serve, so a client can tell a source
     with nothing for this slot from one that is switched off. `always_on` says it has no
-    switch, and `versions` that it names the version of what it lists. `catalog` says core
+    switch, and `versions` that it names the version of what it lists. `folders` says it reads
+    folders on this device, so its offers carry a key and not an address. `catalog` says core
     fetches its files, and so its place in the list is the order it is asked in; `status` is
-    `ready`, `needs_setup` or `unreachable`, with `notice` the sentence that says why."""
+    `ready`, `needs_setup`, `needs_key`, `no_folders`, `folder_not_found` or `unreachable`,
+    with `notice` the sentence that says why and, for `needs_key`, `key_setting` the setting of
+    its extension that holds the key. `contributor` is the extension that contributed it even
+    where it comes with VPinFE. `fillable_games` is how many games already in the library
+    lack a file this source would fill the slot with, counted from what it holds now."""
 
     id: str
     name: str
@@ -3126,11 +3131,15 @@ class MediaSource(ApiModel):
     kinds: list[str]
     extension: str = ""
     key: str = ""
+    contributor: str = ""
     always_on: bool = False
     versions: bool = False
     catalog: bool = False
     status: str = "ready"
     notice: str = ""
+    folders: bool = False
+    fillable_games: int = 0
+    key_setting: str = ""
 
 
 class MediaSourceList(ApiModel):
@@ -3145,6 +3154,31 @@ class MediaSourceChanges(ApiModel):
     vps_ids: list[str]
 
 
+class MediaFillKind(ApiModel):
+    """One kind of media a source gives: the games `missing` it, and how many of those the
+    source has a file for (`available`)."""
+
+    kind: str
+    missing: int
+    available: int
+
+
+class MediaFillPlan(ApiModel):
+    """What filling from one source would get: the library's `games`, the `files` it would
+    place, the games nothing can be looked up for (`unmatched`), and each kind."""
+
+    games: int
+    files: int
+    unmatched: int
+    kinds: list[MediaFillKind]
+
+
+class MediaSourceFillRequest(ApiModel):
+    """`kinds` limits the fill to those kinds; none sent is every kind the source has."""
+
+    kinds: list[str] | None = None
+
+
 class WheelSetList(ApiModel):
     sets: list[str]
 
@@ -3154,7 +3188,8 @@ class MediaOffer(ApiModel):
     variant - "4k" against a catalog that files art by resolution - and is empty for a
     source that publishes one of a thing; only the source that produced it has to understand
     it again. `md5` is the
-    hash of the file where the source publishes one, and empty where it does not."""
+    hash of the file where the source publishes one, and empty where it does not.
+    `page` is a web page a person can open for it."""
 
     source: str
     name: str
@@ -3162,6 +3197,10 @@ class MediaOffer(ApiModel):
     kind: str
     size: str = ""
     md5: str = ""
+    index_key: str = ""
+    label: str = ""
+    name_match: bool = False
+    page: str = ""
 
 
 class MediaOfferList(ApiModel):
@@ -3205,6 +3244,7 @@ class GameSourceOffers(ApiModel):
     name: str
     extension: str = ""
     key: str = ""
+    folders: bool = False
     kinds: list[GameKindOffers]
 
 
@@ -3283,13 +3323,17 @@ class CatalogEntry(ApiModel):
 class MediaFetch(ApiModel):
     """Which source to take a file from, for which VPS entry, and at which size.
 
-    No URL. Only links a source produced for that id and kind are followed, so a
-    caller can never point it at a host of their choosing."""
+    No URL and no path. Only links a source produced for that id and kind are followed, and
+    only a file in a person's folders that the source offers under `index_key` now, so a
+    caller can never point it at a host or a file of their choosing. `version` names which
+    of several files a source offers under one size."""
 
     source: str
-    vps_id: str
+    vps_id: str = ""
     size: str = ""
     table: str = ""
+    index_key: str = ""
+    version: str = ""
 
 
 class MediaList(ApiModel):

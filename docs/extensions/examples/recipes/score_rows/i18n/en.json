@@ -1,6 +1,6 @@
 {
   "name": "Score Rows",
-  "description": "Lists the scores on Example Scores and acts on the ones you pick.",
+  "description": "Acts on the scores you pick",
   "settings.site.label": "Site",
   "settings.key.label": "Key",
   "error.refused": "The site did not accept the key",

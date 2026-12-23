@@ -1,6 +1,6 @@
 {
   "name": "Slow Sync",
-  "description": "A job that takes ten seconds, reports how far it has got and can be stopped.",
+  "description": "A slow job that reports and can stop",
   "action.sync.label": "Start the Sync",
   "dialog.steps": "Steps",
   "dialog.start": "Start",

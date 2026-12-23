@@ -384,10 +384,10 @@ def build(collections: list[dict[str, Any]], library: Any,
                              (t("manager.collections.move_down"), "down"),
                              (t("manager.collections.move_first"), "top")):
             order = moved(name, where)
-            out.append(panel.Verb(
-                label, partial(arrange, order, name) if order else None,
-                hint=sorted_said() if not order and arrangement["sorted"] else "",
-                in_panel=False, one=True))
+            if order or arrangement["sorted"]:
+                out.append(panel.Verb(
+                    label, partial(arrange, order, name) if order else None,
+                    hint="" if order else sorted_said(), in_panel=False, one=True))
         return out
 
     def sorted_said() -> str:

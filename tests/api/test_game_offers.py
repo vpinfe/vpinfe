@@ -80,7 +80,8 @@ class Asking(TempTree):
         self.assertEqual({"one": {"wheel", "topper"}, "two": {"wheel"}},
                          {key: set(kinds) for key, kinds in self.by_source(answer).items()})
         self.assertEqual({"source": "one", "name": "wheel.png", "kind": "wheel", "size": "4k",
-                          "md5": "", "url": "https://example.invalid/vps-1/wheel.png"},
+                          "md5": "", "url": "https://example.invalid/vps-1/wheel.png",
+                          "index_key": "", "label": "", "name_match": False, "page": ""},
                          self.by_source(answer)["one"]["wheel"]["offers"][0])
         self.assertEqual(["one", "two"], [one["id"] for one in answer["sources"]])
 
@@ -232,7 +233,8 @@ class AskingAboutAnEntry(TempTree):
             [source] = self.get(kind=["wheel"]).json()["sources"]
 
         self.assertEqual({"source": "one", "name": "wheel.png", "kind": "wheel", "size": "4k",
-                          "md5": "", "url": "https://example.invalid/vps-9/wheel.png"},
+                          "md5": "", "url": "https://example.invalid/vps-9/wheel.png",
+                          "index_key": "", "label": "", "name_match": False, "page": ""},
                          source["kinds"][0]["offers"][0])
 
     def test_the_kinds_asked_narrow_it(self) -> None:

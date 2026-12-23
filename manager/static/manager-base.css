@@ -1009,12 +1009,19 @@ body::before {
   border-radius: 6px;
   line-height: 1.25;
 }
-/* A source row keeps its Set Up, menu and switch in the same place whether or not it has
-   each one, so the controls line up down the list. */
+/* A source row keeps its menu and switch in the same place whether or not it has each
+   one, so the controls line up down the list. */
 .manager-source-slot { display: flex; justify-content: flex-end; flex-shrink: 0; }
-.manager-source-slot--set-up { width: 7rem; }
 .manager-source-slot--menu { width: 2.25rem; }
 .manager-source-slot--switch { width: 3.25rem; }
+/* At a phone's width the row gives up its spare room, so the source's name is whole. */
+@container (max-width: 420px) {
+  .manager-media-source { column-gap: 4px; padding-inline: 4px; }
+  .manager-media-source .manager-source-slot--menu { width: 1.75rem; }
+  .manager-media-source .manager-source-slot--switch { width: 2.5rem; }
+}
+.manager-source-row--opens { cursor: pointer; }
+.manager-source-row--opens:hover { background: var(--accent-wash); }
 /* A row that has just been added, lit in the drop colour and let go. */
 @keyframes manager-member-arrived { from { background-color: var(--drop-lit); } }
 .manager-member-row--new { animation: manager-member-arrived 2.4s ease-out; }
@@ -1214,6 +1221,9 @@ body::before {
   .manager-kindswap .q-field { width: 100%; }
 }
 .manager-dialog--tall.q-card { height: var(--dialog-tall); display: flex; flex-direction: column; }
+/* A step that asks nothing, or a result that is one sentence, is a sentence and a button, not a list to scroll. */
+.manager-dialog--tall.q-card:has(.manager-wizard--short),
+.manager-dialog--tall.q-card:has(.manager-wizard-body > .manager-help:only-child) { height: auto; }
 .manager-dialog--full.q-card {
   width: 100%; height: 100%; max-height: none; border-radius: 0;
   display: flex; flex-direction: column;
@@ -1255,6 +1265,8 @@ body::before {
   align-self: stretch; margin-inline: calc(-1 * var(--dialog-inset));
   padding: 0 var(--dialog-inset) 10px; border-bottom: 1px solid var(--line);
 }
+/* The list of kinds is read after the window opens, so its place is held and the buttons stay put. */
+.manager-fill-body { min-height: 8rem; }
 .manager-dialog-footer {
   justify-content: flex-end; gap: 8px; align-self: stretch;
   margin: 2px calc(-1 * var(--dialog-inset)) 0; padding: 12px var(--dialog-inset) 0;
@@ -1827,7 +1839,7 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
   white-space: pre-line;
   max-width: 340px;
 }
-.q-notification__message { white-space: pre-line; }
+.q-notification__message { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
 /* A progress note leaves the moment its work is done, not over Quasar's 1s fade. */
 .q-notification[class*="-leave-active"]:has(.q-spinner) { transition: none; }
 
@@ -2219,6 +2231,20 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
    cropped by the parent instead of ellipsized. */
 .manager-panel-header .manager-workbench-title,
 .manager-panel-header .manager-workbench-label { max-width: 100%; }
+/* What an extension does is a sentence, so it is not set as a caption. */
+.manager-panel-header .manager-ext-picture--title + * .manager-workbench-label {
+  color: var(--ink-3);
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.2;
+}
+/* A phone has no hover to read a cut line by, so it wraps there. */
+@container (max-width: 420px) {
+  .manager-panel-header .manager-ext-picture--title + * .manager-workbench-label {
+    white-space: normal;
+    padding-bottom: 2px;
+  }
+}
 
 .manager-workbench-title {
   color: var(--ink);
@@ -3712,7 +3738,8 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 .manager-waiting-row > .manager-fact-edit:has(.q-toggle) { flex: 0 1 auto; }
 .manager-waiting-row > .manager-tier { flex: none; }
 /* Quasar draws a refusal below the field without making room for it. */
-.manager-waiting-row:has(.q-field--error) { margin-bottom: 16px; }
+.manager-waiting-row:has(.q-field--error),
+.manager-facts > :has(.q-field--error) { margin-bottom: 16px; }
 .manager-waiting-row .q-field__bottom { white-space: nowrap; }
 /* Text, a path, a list: the whole measure, because a value that truncates is unreadable
    and these are the ones that run long. */
@@ -3768,6 +3795,11 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   background: var(--wash-lift);
   padding: 0 8px;
   transition: border-color 120ms, background 120ms;
+}
+/* A saved key reads as dots in the text's own colour, where an empty box's hint is quiet. */
+.manager-edit-field.manager-secret-held .q-field__native::placeholder {
+  color: var(--ink);
+  opacity: 1;
 }
 /* A field that holds several lines cannot be one row tall. The fixed height above is
    what keeps a page of single-line controls on one rhythm; here the row count is the
@@ -4548,10 +4580,12 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
   border-bottom: 1px solid var(--line-soft); border-radius: 4px;
 }
 .manager-act:last-child { border-bottom: 0; }
+a.manager-act { text-decoration: none; color: inherit; }
 .manager-act:hover, .manager-act:focus-visible { background: var(--surface-hover); outline: none; }
 .manager-act-icon { font-size: var(--icon-act); color: var(--accent); flex: none; margin-top: 1px; }
 .manager-act-name { font-size: var(--fs-body); color: var(--ink); }
 .manager-act-does { font-size: var(--fs-caption); color: var(--ink-3); }
+.manager-act-out { font-size: var(--fs-caption); color: var(--ink-3); }
 .manager-act-also { font-size: var(--fs-caption); color: var(--ink-3); margin-top: 2px; }
 
 /* Room to judge the art when there is width to spare: at 240px a backglass in a
@@ -5922,7 +5956,8 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
 }
 .manager-pair-drop-icon { font-size: var(--icon-slot); color: var(--ink-3); }
 .manager-pair-choose--late { display: none; }
-.manager-pair-trip--narrow { display: none; }
+.manager-pair-art .manager-link-out { max-width: 100%; }
+.manager-pair-art .manager-link-out > :first-child { white-space: normal; }
 .manager-drop-hot .manager-pair-drop { border-color: var(--accent); background: var(--accent-wash); }
 .manager-source-list > .manager-source-row, .manager-pick-list > .manager-source-row,
 .manager-folder-list > .manager-source-row {
@@ -6007,8 +6042,6 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
   .manager-pair-drop { padding: 6px; }
   .manager-source-thumb--slot { width: 84px; height: 56px; }
   .manager-pair-choose--late { display: flex; }
-  .manager-pair-trip--wide { display: none; }
-  .manager-pair-trip--narrow { display: block; }
 }
 
 /* The mobile device: the menu opens over the page from a button in its header, and the

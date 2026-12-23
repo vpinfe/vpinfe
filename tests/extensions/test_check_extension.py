@@ -151,6 +151,19 @@ class AMissingReadme(CheckCase):
         self.assertFalse([one for one in lines if one.startswith("warns")])
 
 
+class ALongDescription(CheckCase):
+    def test_it_warns_past_the_length_that_fits_and_still_passes(self) -> None:
+        for length, warned in ((check.DESCRIPTION_LIMIT, False),
+                               (check.DESCRIPTION_LIMIT + 1, True)):
+            with self.subTest(length):
+                lines, passed = check.check(
+                    build(self.root / str(length), description="x" * length))
+
+                self.assertTrue(passed, lines)
+                self.assertEqual(any(one.startswith("warns      the description")
+                                     for one in lines), warned, lines)
+
+
 class AGroupOnAPanel(CheckCase):
     BODY = (
         "def register(ctx):\n"

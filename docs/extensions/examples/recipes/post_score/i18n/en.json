@@ -1,6 +1,6 @@
 {
   "name": "Post Score",
-  "description": "Checks a key against Example Scores, then posts a score to it.",
+  "description": "Posts a score to Example Scores",
   "settings.site.label": "Site",
   "action.post.label": "Post a Score",
   "dialog.key.title": "Sign In",

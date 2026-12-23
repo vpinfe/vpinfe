@@ -482,7 +482,7 @@ class TheRealStepsTests(_Fresh):
             step = _ran(setup.calls(setup.Session(again=False)).first(None))
 
         self.assertEqual([setup.HOW, setup.APPEARANCE, setup.SCREENS, setup.CONTROLS, setup.VPX,
-                          setup.GLASS, setup.VPX_KEYS, setup.TABLES],
+                          setup.GLASS, setup.VPX_KEYS, setup.MEDIA, setup.TABLES],
                          [one.key for one in setup.STEPS])
         self.assertEqual(step["step"], setup.HOW)
         self.assertNotIn("confirm", step, "Visual Pinball's pages follow it")
