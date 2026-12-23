@@ -28,6 +28,7 @@ from common.runtime import jobs as job_registry
 from httpapi import events as event_stream
 from httpapi import jobs as jobs_api
 from httpapi.errors import NotFoundError
+from tests.support.job_threads import wait_for_job_threads
 
 
 def _request(tier: str) -> Request:
@@ -59,6 +60,7 @@ class JobReachTests(unittest.TestCase):
         self.addCleanup(patched.stop)
         job_registry.reset_for_tests()
         self.addCleanup(job_registry.reset_for_tests)
+        wait_for_job_threads(self)
 
     def _listed(self, tier: str) -> set[str]:
         found = jobs_api.list_jobs(_request(tier), kind="", limit=20)
@@ -127,6 +129,8 @@ class JobEventReachTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(job_registry.reset_for_tests)
         self.addCleanup(events.clear)
         self.addCleanup(event_stream.reset)
+        wait_for_job_threads(self)
+        self.ours: set[str] = set()
 
     def _open(self, tier: str, last_event_id: str | None = None):
         stream = event_stream._stream(None, last_event_id, tier)
@@ -148,16 +152,9 @@ class JobEventReachTests(unittest.IsolatedAsyncioTestCase):
         release = threading.Event()
         job = job_registry.submit(f"{extension or 'core'}.{tier}", lambda _job: release.wait(5),
                                   extension=extension, tier=tier)
+        self.ours.add(job.id)
 
-        def settle() -> None:
-            # A job that finishes after the next test's setUp has cleared the registry puts
-            # itself back, and its done event is then a frame that stream was never meant to see.
-            release.set()
-            for worker in threading.enumerate():
-                if worker.name == f"job-{job.kind}":
-                    worker.join(2.0)
-
-        self.addCleanup(settle)
+        self.addCleanup(release.set)
         return job
 
     async def _names_seen(self, stream) -> list[str]:
@@ -171,6 +168,10 @@ class JobEventReachTests(unittest.IsolatedAsyncioTestCase):
             data = [line for line in frame.splitlines() if line.startswith("data: ")]
             if data:
                 payload = json.loads(data[0][6:])
+                # Any job of the process publishes on the same bus: a late one from another
+                # test is not what this stream is being asked about.
+                if payload.get("job_id") not in self.ours:
+                    continue
                 seen.append(payload.get("message") or payload.get("error") or "")
 
     async def test_a_play_subscriber_is_not_sent_a_library_jobs_progress(self) -> None:
@@ -238,6 +239,7 @@ class JobEventReachTests(unittest.IsolatedAsyncioTestCase):
         play = self._open(reach.PLAY)
         await self._hello(play)
 
+        self.ours.add("gone")
         events.emit(events.JOB_PROGRESS, job_id="gone", pct=1, message="who knows")
 
         self.assertEqual(await self._names_seen(play), [])

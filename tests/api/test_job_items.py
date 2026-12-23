@@ -24,6 +24,7 @@ from common.extensions import reach
 from common.extensions.context import ExtensionJobs
 from common.runtime import jobs
 from httpapi import jobs as jobs_api
+from tests.support.job_threads import wait_for_job_threads
 
 
 def _request() -> Request:
@@ -47,6 +48,7 @@ class _Registry(unittest.TestCase):
         self.addCleanup(patched.stop)
         jobs.reset_for_tests()
         self.addCleanup(jobs.reset_for_tests)
+        wait_for_job_threads(self)
 
     def _read(self, job: jobs.Job):
         return jobs_api.get_job(job.id, _request()).model_dump(by_alias=True)
