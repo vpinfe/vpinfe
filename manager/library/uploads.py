@@ -433,12 +433,14 @@ async def confirmed_import(library: Any, upload_id: str, analysis: dict[str, Any
                            source: str, on_done: Callable[[], Any], file_count: int = 0,
                            game_id: str = "",
                            game_dir: str = "", allow_new_game: bool = False,
+                           new_folder: str = "",
                            media_kind: str = "", location_id: str = "",
                            asset_kind: str = "", add_table: bool = False,
                            replace_table: str = "", instead: bool = False,
                            table_id: str = "", scope: str = "", page: int = 1,
                            on_imported: Callable[[dict, dict], Any] | None = None,
-                           release: import_dialog.ReleaseMatch | None = None) -> None:
+                           release: import_dialog.ReleaseMatch | None = None,
+                           back: Callable[[], Any] | None = None) -> None:
     """From staged files to the import confirmation, and what follows a yes.
 
     A `release` adds the VPS Match line to the confirmation.
@@ -455,7 +457,8 @@ async def confirmed_import(library: Any, upload_id: str, analysis: dict[str, Any
                                 media_kind=media_kind, location_id=location_id,
                                 asset_kind=asset_kind, add_table=add_table,
                                 replace_table=replace_table, instead=instead,
-                                table_id=table_id, scope=scope, page=page)
+                                table_id=table_id, scope=scope, page=page,
+                                new_game_dir_name=new_folder or None)
     except Exception as exc:  # noqa: BLE001
         logger.warning("manager: upload %s has no destination", upload_id, exc_info=True)
         ui.notify(t("manager.uploads.no_destination"), caption=why(exc),
@@ -463,10 +466,15 @@ async def confirmed_import(library: Any, upload_id: str, analysis: dict[str, Any
         await run.io_bound(library.abort_upload, upload_id)
         return
     if not any(plan.get(name) for name in ("items", "groups", "unclaimed")):
-        reasons = dict.fromkeys(drop_sheet.Sheet(plan).refusals())
+        reasons = list(dict.fromkeys(drop_sheet.Sheet(plan).refusals()))
         for said in reasons or [t("manager.uploads.nothing_import")]:
             logger.warning("manager: upload %s had nothing to import: %s", upload_id, said)
-            ui.notify(said, type="warning")
+        if len(reasons) > 1:
+            ui.notify(t("manager.uploads.nothing_added", count=len(reasons)),
+                      caption="; ".join(reasons), type="warning")
+        else:
+            ui.notify(reasons[0] if reasons else t("manager.uploads.nothing_import"),
+                      type="warning")
         await run.io_bound(library.abort_upload, upload_id)
         return
 
@@ -489,7 +497,7 @@ async def confirmed_import(library: Any, upload_id: str, analysis: dict[str, Any
         asset_kind=asset_kind, add_table=add_table, replace_table=replace_table,
         instead=instead, table_id=table_id, scope=scope, page=page,
         declared=_declared(analysis, game_id),
-        release=release, on_done=done)
+        release=release, on_done=done, back=back)
 
 
 def _rom_of(library: Any, game_id: str) -> str:

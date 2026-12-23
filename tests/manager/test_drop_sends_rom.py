@@ -76,6 +76,19 @@ class ThePlanNamesTheGamesRom(_Dropping):
         self.shown.assert_not_awaited()
         self.library.abort_upload.assert_called_once_with("u-1")
 
+    async def test_several_files_all_refused_are_said_in_one_notice_with_the_count(self) -> None:
+        refused = {"game_dir": "/games/Held", "items": [], "blocked": [
+            {"kind": "table", "file": f"Table {number}.vpx",
+             "reason": t("error.uploads.same_file", file=f"Table {number}.vpx")}
+            for number in (1, 2, 3)]}
+        self.library.upload_plan.return_value = refused
+
+        await self._confirmed(WITHOUT_ROM)
+
+        self.said.assert_called_once()
+        self.assertIn(t("manager.uploads.nothing_added", count=3), self.said.call_args.args)
+        self.assertIn("Table 2.vpx", self.said.call_args.kwargs["caption"])
+
     async def test_a_drop_that_names_no_game_names_no_rom(self) -> None:
         await self._confirmed(None)
 

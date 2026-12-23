@@ -377,7 +377,7 @@ def _nothing_yet(words: str, library: Any, state: dict[str, Any],
     add some, and a way to pick up ones that arrived by hand. A link's filter is spent
     here, not held for the first row that appears."""
     for key in ("arriving", "launcher", "sets", "reported", NEW_KEY, UNFILLED_KEY, LACKING_KEY,
-                UPDATES_KEY):
+                UPDATES_KEY, JUST_KEY):
         state.pop(key, None)
     sections.metadata_line(library, state)
     placed = library.has_a_folder()
@@ -440,9 +440,16 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
     unfilled = state.pop(UNFILLED_KEY, None)
     lacking = state.pop(LACKING_KEY, None)
     updating = state.pop(UPDATES_KEY, None)
-    rows = stamp_updates(
-        stamp_lacking(stamp_unfilled(stamp_new(rows, only_new), unfilled), lacking), updating)
+    just = state.get(JUST_KEY)
+    just_first = state.pop(JUST_OPEN_KEY, False)
+    rows = stamp_just_added(
+        stamp_updates(
+            stamp_lacking(stamp_unfilled(stamp_new(rows, only_new), unfilled), lacking),
+            updating),
+        just)
     columns = grid_columns(rows, kinds, library)
+    if just is not None:
+        columns.append(just_added_column())
     if only_new is not None:
         columns.append(new_column())
     if unfilled is not None:
@@ -476,7 +483,9 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
                 arriving[UPDATES_COLUMN] = {"values": [updates_label()]}
         wire_views, view_picker, showing, describe = view_control(
             library, SCOPE, presets, all_fields, columns, bar=bar,
-            arriving=arriving, art_in_lists=True)
+            arriving=arriving, art_in_lists=True,
+            opened=just_added_view(all_fields) if just is not None else None,
+            open_on_it=bool(just_first))
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.games.search_games"))
@@ -684,8 +693,8 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
         """These games' rows, read as a full draw reads them."""
         await run.io_bound(library.load_games_grid, True)
         renderers.install_collection_looks(library.smart_collections(), table.client)
-        return [{**row, **_marks_of(by_id.get(str(row["id"])))}
-                for row in await offload.io(library.game_rows) if row.get("id") in ids]
+        again = [row for row in await offload.io(library.game_rows) if row.get("id") in ids]
+        return stamp_just_added(carry_marks(again, by_id), state.get(JUST_KEY))
 
     async def refresh_game(game_id: str) -> None:
         """Put one game's row back on screen after something changed it.
@@ -877,6 +886,15 @@ REPORTED_COLUMN = "reported"
 # column that lets a grid narrow to them.
 NEW_KEY = "only_new"
 NEW_COLUMN = "new_since"
+
+# The ids of the games the last Add made or gave a table, as `state[JUST_KEY]`, and the
+# column the Just Added view filters on. The column is never drawn: every row it holds would
+# say the same thing.
+JUST_KEY = "just_added"
+# Set when a drop has just made them, so the page opens on the view once and not on every
+# later draw.
+JUST_OPEN_KEY = "just_added_first"
+JUST_COLUMN = "just_added"
 
 # The ids of the games with a blank slot that no source has a file for, as
 # `state[UNFILLED_KEY]`, and the column that lets the Games grid narrow to them.
@@ -1184,6 +1202,25 @@ def new_column() -> dict[str, Any]:
                             help=t("manager.games.new_column.help"))
 
 
+def just_added_label() -> str:
+    return t("manager.games.just_added")
+
+
+def just_added_column() -> dict[str, Any]:
+    return grid.list_column(JUST_COLUMN, just_added_label(), 120,
+                            help=t("manager.games.just_added.help"))
+
+
+def just_added_view(all_fields: list[str]) -> views.View:
+    """The grid on the games the last Add brought in, beside the other built-in views."""
+    base = views.builtins(GAME_VIEWS)[0]
+    shown = views.visible_columns(base, all_fields) or list(all_fields)
+    return replace(
+        views.opened(base, just_added_label(), {JUST_COLUMN: {"values": [just_added_label()]}},
+                     all_fields),
+        columns=tuple(shown))
+
+
 def unfilled_label() -> str:
     return t("manager.games.unfilled_group")
 
@@ -1211,15 +1248,6 @@ def updates_column() -> dict[str, Any]:
                             help=t("manager.games.updates_column.help"))
 
 
-_MARKED = (NEW_COLUMN, UNFILLED_COLUMN, LACKING_COLUMN, UPDATES_COLUMN)
-
-
-def _marks_of(shown: dict[str, Any] | None) -> dict[str, Any]:
-    """The marks a row on screen carries. A row read again comes without them, and the
-    list it was opened from filters on them."""
-    return {column: shown[column] for column in _MARKED if shown and column in shown}
-
-
 def _stamped(built: list[dict[str, Any]], ids: Collection[str] | None, column: str,
              label: str) -> list[dict[str, Any]]:
     """Copies, so the library's own rows carry no mark."""
@@ -1228,10 +1256,27 @@ def _stamped(built: list[dict[str, Any]], ids: Collection[str] | None, column: s
     return [{**row, column: [label] if str(row.get("id")) in ids else []} for row in built]
 
 
+MARK_COLUMNS = (JUST_COLUMN, NEW_COLUMN, UNFILLED_COLUMN, LACKING_COLUMN, UPDATES_COLUMN)
+
+
+def carry_marks(fresh: list[dict[str, Any]],
+                shown: Mapping[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rows read again, each with the marks the grid's own row for the game carries. A row put
+    back without them leaves the view that was narrowed to them."""
+    return [{**{key: shown[str(row.get("id"))][key] for key in MARK_COLUMNS
+                if key in shown.get(str(row.get("id")), {})}, **row} for row in fresh]
+
+
 def stamp_new(built: list[dict[str, Any]],
               ids: Collection[str] | None) -> list[dict[str, Any]]:
     """Each row says whether it joined a dismissed row's count since, in the New column."""
     return _stamped(built, ids, NEW_COLUMN, new_label())
+
+
+def stamp_just_added(built: list[dict[str, Any]],
+                     ids: Collection[str] | None) -> list[dict[str, Any]]:
+    """Each row says whether the last Add brought it in, in the Just Added column."""
+    return _stamped(built, ids, JUST_COLUMN, just_added_label())
 
 
 def stamp_unfilled(built: list[dict[str, Any]],
@@ -1675,6 +1720,7 @@ def view_control(library: Any, scope: str,
                  art_in_lists: bool = False,
                  opened: views.View | None = None,
                  left_opened: Callable[[], None] | None = None,
+                 open_on_it: bool = True,
                  unfiltered: frozenset[str] = frozenset()) -> Any:
     """One control for how the rows are presented: which view, and what is in it.
 
@@ -1696,7 +1742,8 @@ def view_control(library: Any, scope: str,
     `opened` is a view the page was sent to (`views.opened`): listed after the built-ins,
     showing first, and kept out of the user's own views until they save it. `left_opened`
     is called once another view is picked or the opened one is saved, so a redraw of the
-    page does not bring it back.
+    page does not bring it back. Without `open_on_it` the opened view is only listed, and
+    the page opens on the view it was last on.
 
     `unfiltered` names columns whose filters are not put on the grid yet, whether the view
     is a built-in or a saved one: a grid whose rows are blank there would be emptied by
@@ -1713,7 +1760,7 @@ def view_control(library: Any, scope: str,
 
     held: dict[str, Any] = {"custom": custom}
     known = listing()
-    if opened is not None:
+    if opened is not None and open_on_it:
         active = opened.id
     elif active not in {view.id for view in known}:
         active = known[0].id

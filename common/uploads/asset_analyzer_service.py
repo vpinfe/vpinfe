@@ -95,6 +95,9 @@ class DetectedAsset:
     # as (0 leaves it to the planner) and the table a per-table file is named for.
     page: int = 0
     table_id: str = ""
+    # Set by the arrival engine for a file the sender put with one game of a drop of several,
+    # by that game's key (`game_titles.game_keys`).
+    game: str | None = None
     # Set by the arrival engine for a picture, sound or video the install converts: what it
     # is written as. None for every file placed as it arrived.
     convert: Conversion | None = None

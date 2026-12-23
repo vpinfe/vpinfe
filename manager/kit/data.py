@@ -1375,16 +1375,6 @@ class Library:
         self.forget_media(game_id)
         return result
 
-    def forget_all_media(self) -> None:
-        """For a fill that wrote into many games: every game's media read again, from one
-        listing. Off the loop."""
-        for game_id in list(self.media) + [key[0] for key in self.table_media]:
-            self.forget_media(game_id)
-        # One whole read of the tables, not a request per game forgotten.
-        self._table_rows = None
-        self._art_stale.clear()
-        self._read_missing_media()
-
     def forget_media(self, game_id: str) -> None:
         """Every tier, not just the one written: a shared file changes what each build
         resolves, so leaving the per-build reads cached would show the old answer."""
@@ -1824,6 +1814,21 @@ class Library:
         for game_id in game_ids:
             self.forget_media(game_id)
         self._read_missing_media()
+
+    def media_after_fill(self) -> list[str]:
+        """Every game's media read again, after files arrived that no write of this page
+        made. The ids of the games whose media is not what it was. Off the loop."""
+        before = self.media
+        self.media = {}
+        self.table_media.clear()
+        self._overrides.clear()
+        for game in self.games:
+            self._client.forget_media(game["id"])
+        self._read_missing_media()
+        changed = [game_id for game_id, found in self.media.items()
+                   if found != before.get(game_id)]
+        self._art_stale.update(changed)
+        return changed
 
     def _read_hidden_checks(self) -> None:
         """Off the loop. A policy that cannot be read leaves every check on."""
@@ -2549,6 +2554,9 @@ class Library:
 
     def upload_from_path(self, path: str) -> str:
         return self._client.upload_from_path(path)
+
+    def upload_from_paths(self, paths: list[str]) -> str:
+        return self._client.upload_from_paths(paths)
 
     def upload_image(self, upload_id: str) -> tuple[str, bytes]:
         return self._client.upload_image(upload_id)

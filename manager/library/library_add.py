@@ -35,9 +35,11 @@ def add_action(library: Any, state: dict[str, Any], view: str) -> Any:
                             main=True, after=ext_verbs.added(state, view))
 
 
-def open_dialog(library: Any, state: dict[str, Any], view: str) -> None:
+def open_dialog(library: Any, state: dict[str, Any], view: str,
+                kept: dict[str, dict[str, Any]] | None = None) -> None:
+    kept = {} if kept is None else kept
     mediasource.open_library_sources(
-        library, t(NAMES[view]), partial(_took, state),
+        library, t(NAMES[view]), partial(_took, library, state, view, kept), kept=kept,
         tables=view in ("games", "tables"),
         referenced=partial(_game_from_table, library, state),
         find=_discovery(state, view))
@@ -52,8 +54,9 @@ def _discovery(state: dict[str, Any], view: str) -> tuple[str, Any] | None:
     return words, partial(state["go"], "discovery")
 
 
-async def _took(state: dict[str, Any], drop: uploads.Drop) -> None:
-    await state["took_a_drop"](drop)
+async def _took(library: Any, state: dict[str, Any], view: str,
+                kept: dict[str, dict[str, Any]], drop: uploads.Drop) -> None:
+    await state["took_a_drop"](drop, back=partial(open_dialog, library, state, view, kept))
 
 
 @on_page

@@ -1208,6 +1208,13 @@ body::before {
     height: min(76vh, 640px);
   }
   .manager-dialog-body--split > .manager-pane { order: -1; overflow: visible; }
+  /* The footer stays in the window and the list is what scrolls. */
+  .manager-sources-card.q-card {
+    display: flex; flex-direction: column; max-height: calc(100dvh - 24px);
+  }
+  .manager-sources-card .manager-dialog-body--split {
+    height: auto; flex: 1 1 auto; min-height: 0;
+  }
 }
 .manager-dialog-title {
   font-size: var(--fs-body); font-weight: 600; color: var(--ink); line-height: 1.35;
@@ -1226,6 +1233,12 @@ body::before {
 .manager-dialog-footer > .manager-dialog-aside { margin-right: auto; }
 .manager-dialog-tick { font-size: var(--fs-body); color: var(--ink); }
 .manager-dialog-footer .q-btn .q-icon { font-size: var(--icon-button); }
+/* A button named for a long game stays one line and cuts the name, never wraps in its own box. */
+.manager-dialog-footer .q-btn { max-width: 100%; }
+.manager-dialog-footer .q-btn__content { flex-wrap: nowrap; min-width: 0; }
+.manager-dialog-footer .q-btn__content > .block {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 /* A heading over what follows, its count or one quiet act on the same line. */
 .manager-band {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; align-self: stretch;
@@ -3164,7 +3177,13 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 }
 
 .manager-import-rows { max-height: 46vh; overflow-y: auto; }
+.manager-import-rows > .manager-fact-heading:first-child {
+  border-top: none; margin-top: 0; padding-top: 0;
+}
 .manager-import-row { padding: 4px 6px; border-radius: 4px; }
+.manager-which-pickers { flex-wrap: wrap; }
+.manager-which-pickers > * { flex: 1 1 12rem; min-width: 0; }
+.manager-which-pickers > .manager-member-chip { flex: none; }
 .manager-import-rows > .manager-import-row:nth-child(even) { background: var(--grid-stripe); }
 /* A file with no place in the drop reads as set aside, not as an error. */
 .manager-import-row--refused .manager-member-name { color: var(--ink-2); }
@@ -3760,6 +3779,16 @@ input.manager-path-input { padding-right: 0.6ch; }
   border-top: 1px solid var(--line-soft);
   margin-top: 14px;
   padding: 12px 0 4px;
+}
+.manager-game-head {
+  flex-wrap: wrap;
+}
+.manager-game-head > :first-child {
+  flex: 1 1 14rem;
+}
+.manager-game-head .manager-fact-edit,
+.manager-game-head .q-field {
+  width: 100%;
 }
 .manager-heading-row .manager-fact-heading {
   border-top: none;

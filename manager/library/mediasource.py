@@ -605,10 +605,14 @@ class _Sources:
                 places=picker_memory.places(self.memory_kind(), self.kinds_word(),
                                             _places(starts)),
                 file_row=self.file_row, keep=self.fits, pickable=self.folder_entry,
-                empty=self.nothing_here(), limit=_LIST_MAX, embedded=True)
+                empty=self.nothing_here(), limit=_LIST_MAX, embedded=True,
+                arrived=self.folder_opened)
 
     def nothing_here(self) -> str:
         return t("manager.mediasource.nothing_use", kind=self.label)
+
+    def folder_opened(self, listing: dict[str, Any]) -> None:
+        """The host list went down into a folder."""
 
     def _first_folder(self, today: str, starts: list[dict[str, Any]]) -> str:
         """Where the host tab opens: the game's own folder where this dialog is for one game."""
@@ -1664,7 +1668,8 @@ class _Library(_ManyFiles):
 
     def __init__(self, library: Any, name: str, took: Callable[[uploads.Drop], Any], *,
                  tables: bool, referenced: Callable[[str], Any] | None = None,
-                 find: tuple[str, Callable[[], Any]] | None = None) -> None:
+                 find: tuple[str, Callable[[], Any]] | None = None,
+                 kept: dict[str, dict[str, Any]] | None = None) -> None:
         super().__init__(library, name, took)
         self.took = took
         # Whether a table file from the device may stay where it is.
@@ -1672,6 +1677,13 @@ class _Library(_ManyFiles):
         self.referenced = referenced
         self.find = find
         self.copies = True
+        # The files ticked in the host list, by path. `kept` holds the ticks of the dialog
+        # that sent them on, so one opened again from the next step shows them still ticked.
+        self.kept = kept if kept is not None else {}
+        self.ticked: dict[str, dict[str, Any]] = dict(self.kept)
+        # The folder the host list is in while it is offered whole, else empty.
+        self.here = ""
+        self.at = ""
         self.extensions = {*(ext for spec in ASSET_SPECS for ext in live(spec).extensions),
                            *DOC_FAMILY}
 
@@ -1727,7 +1739,82 @@ class _Library(_ManyFiles):
         archive = _suffix(item) in ARCHIVE_EXTENSIONS
         glyph = "folder_zip" if archive else icons.TABLES \
             if _suffix(item) in apps.table_suffixes() else verbs.FROM_FILE
-        _list_file(self, item, partial(self._chosen, item["path"]), glyph)
+        path = str(item["path"])
+        with ui.row().classes("items-center gap-1 w-full no-wrap"):
+            box = ui.checkbox(value=path in self.ticked).props("dense")
+            box.props["aria-label"] = t("manager.mediasource.tick_file", name=item["name"])
+            box.on_value_change(lambda event, one=item: self._tick(one, bool(event.value)))
+            _list_file(self, item, partial(self._chosen, path), glyph).row.classes("grow min-w-0")
+
+    def _tick(self, item: dict[str, Any], on: bool) -> None:
+        """The files ticked in the list are the pick: one is taken as a click on it would,
+        several arrive together as one drop, so the review sees them side by side. New keeps
+        its drop zone and file button while they are ticked."""
+        path = str(item["path"])
+        if on:
+            self.ticked[path] = item
+        else:
+            self.ticked.pop(path, None)
+        held = list(self.ticked.values())
+        if not held:
+            self._unticked()
+            return
+        if len(held) == 1:
+            self.choose(self.entry(None, partial(self._chosen, str(held[0]["path"]))))
+        else:
+            self.choose(self.entry(None, self._take_ticked))
+        self._say(t("manager.mediasource.next_files", count=len(held)), verbs.NEXT)
+
+    async def host_tab(self, body: ui.column) -> None:
+        await super().host_tab(body)
+        held = list(self.ticked.values())
+        if held:
+            self.choose(self.entry(None, partial(self._chosen, str(held[0]["path"]))
+                                   if len(held) == 1 else self._take_ticked))
+            self._say(t("manager.mediasource.next_files", count=len(held)), verbs.NEXT)
+
+    def _unticked(self) -> None:
+        """Nothing is ticked: the folder the list is in is the pick, where it holds files."""
+        if self.here:
+            self.choose(self.entry(None, partial(self._take, self.here)))
+            self._say(self.verb_label(), verbs.ACCEPT)
+            return
+        self._let_go(None)
+        self.pane.reset()
+        self.pane.mark(None)
+        self.verb.disable()
+        self._say(self.verb_label(), verbs.ACCEPT)
+
+    def _say(self, label: str, icon: str) -> None:
+        self.verb.set_text(label)
+        self.verb.props(f"icon={icon}")
+
+    def folder_opened(self, listing: dict[str, Any]) -> None:
+        """A folder the list went down into holds its files for one table: nothing ticked
+        there offers all of it."""
+        path = str(listing["path"])
+        if path == self.at:
+            return
+        self.at = path
+        inside = path not in {str(one["path"]) for one in self.browse_roots}
+        self.here = path if inside and listing.get("files") else ""
+        self.ticked.clear()
+        self._unticked()
+
+    @on_page
+    async def _take_ticked(self) -> None:
+        paths = [str(one["path"]) for one in self.ticked.values()]
+        self.kept.clear()
+        self.kept.update(self.ticked)
+        try:
+            upload_id = await offload.io(self.library.upload_from_paths, paths)
+        except Exception as exc:  # noqa: BLE001
+            ui.notify(t("manager.uploads.read_failed"), caption=why(exc), type="negative")
+            return
+        self.remember(paths[0])
+        await self.use_drop(uploads.Drop(upload_id=upload_id,
+                                         name=t("manager.mediasource.n_files", count=len(paths)),
+                                         count=len(paths)))
 
     async def use_drop(self, drop: uploads.Drop) -> None:
         self.dialog.close()
@@ -2194,11 +2281,14 @@ def open_table_sources(context: dict[str, Any], done: Callable) -> None:
 
 def open_library_sources(library: Any, name: str, took: Callable[[uploads.Drop], Any], *,
                          tables: bool, referenced: Callable[[str], Any] | None = None,
-                         find: tuple[str, Callable[[], Any]] | None = None) -> None:
+                         find: tuple[str, Callable[[], Any]] | None = None,
+                         kept: dict[str, dict[str, Any]] | None = None) -> None:
     """The Add dialog of a library page. `took` hears what arrives as it would hear a drop
     on the page's empty space. `referenced` takes a table the person asked to leave where
-    it is; `find` is the words and the way to Discovery."""
-    _Library(library, name, took, tables=tables, referenced=referenced, find=find).open()
+    it is; `find` is the words and the way to Discovery. `kept` is filled with the files
+    ticked when the dialog sends them on, and ticks them again in a dialog opened with it."""
+    _Library(library, name, took, tables=tables, referenced=referenced, find=find,
+             kept=kept).open()
 
 
 def take_drops(element: Any, arrived: Callable[[uploads.Drop], Any]) -> None:

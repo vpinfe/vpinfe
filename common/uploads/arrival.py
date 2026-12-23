@@ -42,6 +42,7 @@ from common.media.media_specs import (
     media_family,
     unsupported_named,
 )
+from common.online.vpsdb import parse_folder_name
 from common.uploads import picture_shape, working_folder
 from common.uploads.asset_analyzer_service import (
     AnalysisResult,
@@ -64,6 +65,7 @@ from common.uploads.asset_import_service import (
     tables_to_choose,
 )
 from common.uploads.conversion import Conversion
+from common.uploads.game_titles import belongs_to, game_groups, game_keys, same_game
 from common.uploads.picture_shape import Shape
 
 logger = logging.getLogger("vpinfe.common.uploads.arrival")
@@ -99,6 +101,7 @@ class Claim:
     # An extra is offered beside what the target asked for and left unticked.
     extra: bool = False
     table_id: str = ""
+    game: str | None = None
 
 
 @dataclass(frozen=True)
@@ -138,6 +141,8 @@ class Unclaimed:
     name: str
     size: int
     choices: tuple[Choice, ...]
+    # The game of a drop of several that its name ties it to, by its key; None where none.
+    game: str | None = None
 
 
 @dataclass(frozen=True)
@@ -619,16 +624,63 @@ def _names_a_table(claim: Claim, arrival: Arrival) -> bool:
     return _stem_for(arrival.target, claim.table_id) != _stem_for(arrival.target, "")
 
 
+def _unplaced(arrival: Arrival) -> tuple[list[Claim], tuple[Unclaimed, ...]]:
+    """The pool, less the pictures of a drop that makes several games that no name ties to
+    one of them, and those as files to ask a game for, each starting on the slot its name
+    gave it."""
+    pool = list(arrival.pool)
+    if arrival.target.game_dir is not None:
+        return pool, ()
+    stems = [PurePosixPath(one.members[0]).stem for one in pool
+             if one.kind == "table" and not one.extra]
+    if len(game_groups(stems)) < 2:
+        return pool, ()
+    loose = [one for one in pool
+             if one.kind == "media" and not one.extra and one.game is None
+             and len(one.members) == 1 and one.basis != DECLARED
+             and belongs_to(PurePosixPath(one.members[0]).stem, stems) is None]
+    strays = tuple(
+        Unclaimed(one.members[0], _name(one.members[0]), arrival.entries[one.members[0]].size,
+                  (Choice("media", one.media_kind, _media_spec(one.media_kind).label,
+                          suggested=True), Choice("", "", t("arrival.choice.skip"))))
+        for one in loose)
+    return [one for one in pool if one not in loose], strays
+
+
+def _game_of(claim: Claim, arrival: Arrival) -> str:
+    """The game of a drop that makes several a claim is for, by its key: the one the sender
+    said, else the one its name ties it to, else the first. "" where the drop is one game or
+    goes to a game that is there."""
+    if arrival.target.game_dir is not None:
+        return ""
+    stems = [PurePosixPath(one.members[0]).stem for one in arrival.pool
+             if one.kind == "table" and not one.extra]
+    groups = game_groups(stems)
+    if len(groups) < 2:
+        return ""
+    keys = game_keys(stems)
+    if claim.game in keys:
+        return str(claim.game)
+    if claim.kind == "table" and not claim.extra:
+        return next(keys[number] for number, held in enumerate(groups)
+                    if stems.index(PurePosixPath(claim.members[0]).stem) in held)
+    named = belongs_to(PurePosixPath(claim.members[0]).stem, stems)
+    return keys[0] if named is None else next(
+        keys[number] for number, held in enumerate(groups) if named in held)
+
+
 def _place(claim: Claim, arrival: Arrival) -> str:
     """The one place a claim writes, or "" where it writes nowhere that two could meet."""
     at = f"@{claim.table_id}" if _names_a_table(claim, arrival) else ""
+    game = _game_of(claim, arrival)
+    of = f"#game:{game}" if game else ""
     if claim.kind == "media":
-        return "" if claim.media_kind in PAGED_KINDS else f"media:{claim.media_kind}{at}"
+        return "" if claim.media_kind in PAGED_KINDS else f"media:{claim.media_kind}{at}{of}"
     if claim.kind in SIDECAR_KINDS:
         table = _sidecar_table(claim, arrival)
-        return f"{claim.kind}@{table}" if table else claim.kind
+        return f"{claim.kind}@{table}{of}" if table else f"{claim.kind}{of}"
     if claim.kind == "readme" and claim.basis == DECLARED:
-        return "readme"
+        return f"readme{of}"
     return ""
 
 
@@ -673,7 +725,10 @@ def _measured(arrival: Arrival, members: list[str]) -> None:
 
 def _settle(arrival: Arrival) -> Arrival:
     """Number the pages, and split the pool into single claims and groups."""
-    pool = _pages(list(arrival.pool), arrival.target)
+    pool, strays = _unplaced(arrival)
+    pool = _pages(pool, arrival.target)
+    arrival = replace(arrival, unclaimed=_named_for_a_game(
+        arrival, _not_guessed_for_another_game(arrival, arrival.unclaimed + strays)))
     places: dict[tuple[str, bool], list[Claim]] = {}
     for claim in pool:
         if place := _place(claim, arrival):
@@ -699,6 +754,43 @@ def _settle(arrival: Arrival) -> Arrival:
     has_game = any(one.kind == "table" and not one.extra for one in pool)
     return replace(arrival, claims=tuple(singles), groups=tuple(groups), tables=tables,
                    has_game=has_game)
+
+
+def _not_guessed_for_another_game(arrival: Arrival, files: tuple[Unclaimed, ...]
+                                  ) -> tuple[Unclaimed, ...]:
+    """A picture whose name is a full "Name (Maker Year)" that no table of the drop answers to
+    is another game's, so its shape does not pick a place for it: it is asked about."""
+    if arrival.target.game_dir is not None:
+        return files
+    stems = [PurePosixPath(one.members[0]).stem for one in arrival.pool
+             if one.kind == "table" and not one.extra]
+    found = []
+    for one in files:
+        stem = PurePosixPath(one.member).stem
+        other = (parse_folder_name(stem) is not None and belongs_to(stem, stems) is None
+                 and not any(same_game(stem, table) for table in stems))
+        found.append(replace(one, choices=tuple(replace(choice, suggested=False)
+                                                for choice in one.choices)) if other else one)
+    return tuple(found)
+
+
+def _named_for_a_game(arrival: Arrival, files: tuple[Unclaimed, ...]) -> tuple[Unclaimed, ...]:
+    """The files to ask about, each with the game of a drop of several its name gives it."""
+    if arrival.target.game_dir is not None:
+        return files
+    stems = [PurePosixPath(one.members[0]).stem for one in arrival.pool
+             if one.kind == "table" and not one.extra]
+    groups = game_groups(stems)
+    if len(groups) < 2:
+        return files
+    keys = game_keys(stems)
+    found = []
+    for one in files:
+        named = belongs_to(PurePosixPath(one.member).stem, stems)
+        game = None if named is None else next(
+            keys[number] for number, held in enumerate(groups) if named in held)
+        found.append(replace(one, game=game))
+    return tuple(found)
 
 
 def _tables_to_choose(arrival: Arrival, pool: list[Claim]) -> tuple[dict, ...]:
@@ -733,7 +825,7 @@ def _member_fits(kind: str, media_kind: str, member: str) -> bool:
 def apply(result: Arrival, assignments: Sequence[Mapping]) -> Arrival:
     """The arrival with the sender's assignments taken in.
 
-    Each is `{member, kind?, media_kind?, page?, table_id?, skip?}`. A member the arrival
+    Each is `{member, kind?, media_kind?, page?, table_id?, game?, skip?}`. A member the arrival
     does not hold is refused, as is a kind its file cannot be, a table the game does not
     hold, and a member of a folder. An assigned file is claimed on basis `declared`.
     """
@@ -767,8 +859,10 @@ def apply(result: Arrival, assignments: Sequence[Mapping]) -> Arrival:
         asset = (_media_asset(entry, canonical_kind(media_kind)) if kind == "media"
                  else DetectedAsset(kind, spec_for(kind).label, (entry,), size=entry.size,
                                     detail=_name(member)))
+        game = item.get("game")
         pool.append(Claim((member,), kind, asset, asset.media_kind, DECLARED,
-                          page=int(item.get("page") or 0), table_id=table_id))
+                          page=int(item.get("page") or 0), table_id=table_id,
+                          game=str(game) if game is not None else None))
     refusal = "" if any(not c.extra for c in pool) else result.refusal
     return _settle(replace(result, pool=tuple(pool), unclaimed=tuple(unclaimed),
                            left_out=tuple(left_out), refusal=refusal))
@@ -811,6 +905,7 @@ def plan(result: Arrival, *, game_dir: str | Path | None = None,
     target = result.target
     assets = tuple(replace(c.asset, page=c.page or c.asset.page,
                            table_id=c.table_id or c.asset.table_id,
+                           game=c.game if c.game is not None else c.asset.game,
                            convert=converting(c.asset) if converting and c.kind == "media"
                            else None) for c in chosen)
     analysis = AnalysisResult(result.source_kind, result.source_name, assets,

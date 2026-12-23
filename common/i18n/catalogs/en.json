@@ -2696,6 +2696,8 @@
   "manager.games.import_group.help": "Which group of an import's report this table's game is in",
   "manager.games.new_group": "New",
   "manager.games.new_column": "New",
+  "manager.games.just_added": "Just Added",
+  "manager.games.just_added.help": "Added by the last Add",
   "manager.games.new_column.help": "Added since you dismissed this on the Overview",
   "manager.games.unfilled_group": "Not Offered",
   "manager.games.unfilled_column": "Get Media",
@@ -2847,30 +2849,52 @@
   "manager.import_dialog.remember_failed": "Could not remember that",
   "manager.import_dialog.search_failed": "Could not search",
   "manager.import_dialog.place_failed": "Could not work out where new games go",
-  "manager.import_dialog.folder_note": "Files keep their names; only the folder is named here",
-  "manager.import_dialog.pick_note": "The folder is named Name (Maker Year), as other tools expect",
   "manager.import_dialog.from": "from {source}",
-  "manager.import_dialog.game_folder": "the game folder",
   "manager.import_dialog.import": "Import",
   "manager.import_dialog.match_failed": "Imported, but could not match it",
+  "manager.import_dialog.added_games": {
+    "one": "Added {count:n} game",
+    "other": "Added {count:n} games"
+  },
+  "manager.import_dialog.added_game": "Added {name}",
+  "manager.import_dialog.added_both": "Added {games} and {tables}",
+  "manager.import_dialog.mixed_drop_done": "Added {added} and replaced {replaced}",
+  "manager.import_dialog.both_kinds": "{games} and {tables}",
+  "manager.import_dialog.n_games": {
+    "one": "{count:n} game",
+    "other": "{count:n} games"
+  },
+  "manager.import_dialog.n_tables": {
+    "one": "{count:n} table",
+    "other": "{count:n} tables"
+  },
   "manager.import_dialog.imported_item": {
-    "one": "Imported {count:n} item",
-    "other": "Imported {count:n} items"
+    "one": "Added {count:n} file",
+    "other": "Added {count:n} files"
+  },
+  "manager.import_dialog.replaced_item": {
+    "one": "Replaced {count:n} file",
+    "other": "Replaced {count:n} files"
   },
   "manager.import_dialog.renamed": "{was} was saved as {now}",
   "manager.import_dialog.importing": "Importing…",
+  "manager.import_dialog.in_games": "In Your Games",
   "manager.import_dialog.match": "Match",
-  "manager.import_dialog.match_hint": "Name the folder from the VPS entry",
+  "manager.import_dialog.match_vps": "Match to VPS…",
+  "manager.import_dialog.unmatched": "Unmatched",
+  "manager.import_dialog.match_hint": "Find this game on VPS",
   "manager.import_dialog.none_selected": "Nothing was selected, so nothing was imported",
-  "manager.import_dialog.no_match": "Nothing in the spreadsheet matches that name",
   "manager.import_dialog.no_place": "There is nowhere to put a new game",
-  "manager.import_dialog.one": "Which one is this?",
   "manager.import_dialog.use": "Use This",
   "manager.drop_sheet.choose_one": "Choose One {kind}",
   "manager.drop_sheet.pick_none": "None of These",
   "manager.drop_sheet.dimensions": "{width} x {height}",
   "manager.drop_sheet.unplaced": "Select File Type",
   "manager.drop_sheet.skip": "Skip",
+  "manager.drop_sheet.which_game": "Which Game?",
+  "manager.drop_sheet.which_choose": "Choose a Game",
+  "manager.drop_sheet.choose_kind": "Choose a Kind for “{name}”",
+  "manager.drop_sheet.choose_game": "Choose a Game for “{name}”",
   "manager.drop_sheet.needs_a_place": "Choose where it goes first",
   "manager.drop_sheet.shape_guess": "Suggested",
   "manager.drop_sheet.shape_guess_why": "Guessed from the shape of the image",
@@ -2882,6 +2906,7 @@
   "manager.drop_sheet.add_to": "Add to {game}",
   "manager.drop_sheet.title_new_named": "New Game from {name}",
   "manager.drop_sheet.title_new_drop": "New Game from This Drop",
+  "manager.drop_sheet.title_games": "Add Games",
   "manager.drop_sheet.from_pack": {
     "one": "{source} - {count:n} file",
     "other": "{source} - {count:n} files"
@@ -2889,6 +2914,22 @@
   "manager.drop_sheet.import_n": {
     "one": "Import {count:n} File",
     "other": "Import {count:n} Files"
+  },
+  "manager.drop_sheet.add_games": {
+    "one": "Add Game",
+    "other": "Add {count:n} Games"
+  },
+  "manager.drop_sheet.add_tables": {
+    "one": "Add Table",
+    "other": "Add {count:n} Tables"
+  },
+  "manager.drop_sheet.new_games": {
+    "one": "Add {count:n} Game",
+    "other": "Add {count:n} Games"
+  },
+  "manager.drop_sheet.and_tables": {
+    "one": "and 1 Table",
+    "other": "and {count:n} Tables"
   },
   "manager.drop_sheet.named_for": "For",
   "manager.drop_sheet.whole_game": "The Whole Game",
@@ -3437,6 +3478,11 @@
   "manager.mediasource.no_game_pictures": "None of its games has a picture",
   "manager.mediasource.table_verb": "Add This Table",
   "manager.mediasource.file_verb": "Add This File",
+  "manager.mediasource.next_files": {
+    "one": "Next, {count:n} File",
+    "other": "Next, {count:n} Files"
+  },
+  "manager.mediasource.tick_file": "Select “{name}”",
   "manager.mediapages.add": "Add Page",
   "manager.mediapages.add_hint": "Put another image after the last page",
   "manager.mediapages.clear": "Remove All Pages",
@@ -3507,6 +3553,10 @@
   "manager.drop.orphan": "Named for a table this folder does not have",
   "manager.drop.covered": "Still covered by a more specific file",
   "manager.drop.not_here": "This page does not take dropped files",
+  "manager.drop.row_table": "Add “{name}” to “{game}”, or make a new game?",
+  "manager.drop.row_tables": "Add these tables to “{game}”, or make new games?",
+  "manager.drop.row_or_named": "Add “{name}” to “{game}”, or to “{other}”?",
+  "manager.drop.new_game": "New Game",
   "manager.page.import_done": "Import finished",
   "manager.page.import_problems": "Import finished - not imported: {count:n}",
   "manager.page.import_stopped": "Import stopped",
@@ -6799,6 +6849,11 @@
   "error.uploads.kind_switched_off": "Switched off in Settings",
   "error.uploads.convert_failed": "{name} could not be converted: {reason}. Nothing was added.",
   "error.uploads.import_busy": "Another import is already running",
+  "manager.uploads.nothing_added": {
+    "one": "Nothing was added: {count:n} file was left out",
+    "other": "Nothing was added: {count:n} files were left out"
+  },
+  "error.uploads.same_file": "{file} is already in the library",
   "error.uploads.drop_unreadable": "Could not read the dropped item",
   "error.uploads.picture_file": "A picture takes one image file",
   "error.uploads.not_picture": "{name} is not a picture",
@@ -6807,8 +6862,10 @@
   "error.uploads.target_game": "Drop this on the game it belongs to",
   "error.uploads.target_library": "Drop this on the library to make a new game",
   "error.uploads.folder_exists": "A folder called {name} is already there",
+  "error.uploads.games_partly_added": "Added {added}. Not added: {missed}.",
   "error.uploads.folder_unnamed": "The new game's folder needs a name",
   "error.uploads.rom_in_shared": "{name} is already in the PinMAME Folder, so it was left as it is",
+  "error.uploads.files_not_found": "Those files are not all there, or two of them share a name",
   "error.uploads.no_rom": "This game has no ROM yet. Import it first.",
   "error.uploads.pack_needs_name": "Add the pack as a folder, so it has a name",
   "error.uploads.dmd_needs_name": "Add the DMD as a folder, so it has a name",
@@ -8072,12 +8129,13 @@
   "manager.import_swap.keep_both": "Keep Both",
   "manager.import_swap.which": "Replace",
   "manager.import_swap.with": "With",
-  "manager.import_swap.carry": "Carry over to {new}",
-  "manager.import_swap.to_backups": "Anything not carried goes to Backups with {old}",
+  "manager.import_swap.carry": "Files to Keep",
+  "manager.import_swap.to_backups": "Anything not kept goes to Backups with {old}",
   "manager.import_swap.brings": "{new} brings its own",
   "manager.import_swap.replaced": "Replaced {old} with {new}",
   "manager.import_swap.swapped_back": "Back to {old}",
   "manager.import_swap.replaced_partly": "Replaced {old} with {new}, but another item failed to import",
+  "manager.import_swap.same_name": "This game already has a file by that name",
   "manager.import_swap.stays": "{old} stays as it is",
   "manager.getting_file.title": "Get the File",
   "manager.getting_file.update_to": "Update to {version}",

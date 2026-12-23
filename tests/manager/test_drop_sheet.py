@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 
 from manager.kit import candidates
 from manager.library import drop_sheet, import_dialog
+from manager.library.drop_sheet import GAME
 
 
 def _item(index: int = 0, **more: Any) -> dict:
@@ -367,6 +368,17 @@ class Refused(unittest.TestCase):
         self.assertIn("ROM - This game has no ROM name", lines)
         self.assertIn("notes.txt - A text file that isn't a README", lines)
 
+    def test_each_refused_table_keeps_a_line_and_its_file_name(self) -> None:
+        blocked = [{"kind": "table", "media_kind": "", "reason": "Held already",
+                    "file": "Fish Tales.vpx"},
+                   {"kind": "table", "media_kind": "", "reason": "Held already",
+                    "file": "Diamond Lady.vpx"}]
+        sheet = drop_sheet.Sheet(_plan(items=[_item()], blocked=blocked))
+
+        refused = [one["name"] for one in sum((s.refused for s in sheet.sections()), [])]
+
+        self.assertEqual(["Fish Tales.vpx", "Diamond Lady.vpx"], refused)
+
 
 class TableLine(unittest.TestCase):
     TABLES = [{"id": "t1", "label": "Alpha", "default": True},
@@ -434,6 +446,10 @@ class Titles(unittest.TestCase):
         self.assertEqual("Add to Medieval Madness",
                          drop_sheet.title(game="Medieval Madness", asked={}))
 
+    def test_a_drop_for_more_than_one_game_is_add_games_whatever_the_file_order(self) -> None:
+        self.assertEqual("Add Games", drop_sheet.title(
+            game="Medieval Madness", asked={}, several=True))
+
     def test_a_new_game_is_named_for_what_it_came_in(self) -> None:
         self.assertEqual("New Game from pack.zip", drop_sheet.title(
             game="", asked={}, new_game=True, source="pack.zip"))
@@ -448,6 +464,59 @@ class TheButton(unittest.TestCase):
         self.assertEqual("Import 2 Files", drop_sheet.go_label(sheet, "Import", 2))
         self.assertEqual("Import", drop_sheet.go_label(sheet, "Import", 0))
 
+    def test_it_names_the_games_a_drop_makes(self) -> None:
+        plan = _plan(items=[_item(0, kind="table", game=0),
+                            _item(1, kind="table", member="b", name="b", game=1)])
+        plan["new_game_dir_name"] = "One"
+        sheet = drop_sheet.Sheet(plan)
+        chosen = {0: True, 1: True}
+
+        self.assertEqual("Add 2 Games", drop_sheet.go_label(sheet, "Import", 2, plan, chosen))
+        self.assertEqual("Add Game",
+                         drop_sheet.go_label(sheet, "Import", 1, plan, {0: True, 1: False}))
+
+    def test_it_counts_the_games_made_and_the_tables_added_beside_one_held(self) -> None:
+        plan = _plan(items=[_item(0, kind="table", game=0),
+                            _item(1, kind="table", member="b", name="b", game=1),
+                            _item(2, kind="table", member="c", name="c", game=2)])
+        plan["new_game_dir_name"] = "One"
+        plan["also"] = [{"game_dir": "/g/Held", "new_game_dir_name": ""},
+                        {"game_dir": "/g/Three", "new_game_dir_name": "Three"}]
+        sheet = drop_sheet.Sheet(plan)
+
+        every = {0: True, 1: True, 2: True}
+        held_only = {0: False, 1: True, 2: False}
+        self.assertEqual("Add 2 Games and 1 Table",
+                         drop_sheet.go_label(sheet, "Import", 3, plan, every))
+        self.assertEqual("Add Table", drop_sheet.go_label(sheet, "Import", 1, plan, held_only))
+
+    def test_one_game_and_one_table_beside_it_are_counted_in_figures(self) -> None:
+        plan = _plan(items=[_item(0, kind="table", game=0),
+                            _item(1, kind="table", member="b", name="b", game=1)])
+        plan["new_game_dir_name"] = "One"
+        plan["also"] = [{"game_dir": "/g/Held", "new_game_dir_name": ""}]
+        sheet = drop_sheet.Sheet(plan)
+
+        self.assertEqual("Add 1 Game and 1 Table", drop_sheet.go_label(
+            sheet, "Import", 2, plan, {0: True, 1: True}))
+
+    def test_a_table_with_its_files_for_a_held_game_says_add_table(self) -> None:
+        plan = _plan(items=[_item(0, kind="table"),
+                            _item(1, kind="media", member="b", name="b"),
+                            _item(2, kind="media", member="c", name="c")])
+        sheet = drop_sheet.Sheet(plan)
+
+        self.assertEqual("Add Table", drop_sheet.go_label(
+            sheet, "Import", 3, plan, {0: True, 1: True, 2: True}))
+
+    def test_files_with_no_table_are_still_files(self) -> None:
+        plan = _plan(items=[_item(0, kind="media"),
+                            _item(1, kind="media", member="b", name="b")])
+        sheet = drop_sheet.Sheet(plan)
+
+        self.assertEqual("Import 2 Files", drop_sheet.go_label(
+            sheet, "Import", 2, plan, {0: True, 1: True}))
+
     def test_a_swap_keeps_its_own_words(self) -> None:
         sheet = drop_sheet.Sheet(_plan(items=[_item(0), _item(1, member="b", name="b")]))
 
@@ -457,6 +526,165 @@ class TheButton(unittest.TestCase):
         sheet = drop_sheet.Sheet(_plan(groups=[_group()]))
 
         self.assertEqual("Choose One Wheel", drop_sheet.go_label(sheet, "Import", 0))
+
+
+class WhichGame(unittest.TestCase):
+    def _sheet(self) -> drop_sheet.Sheet:
+        return drop_sheet.Sheet(_plan(
+            items=[_item(0, kind="table", game=0), _item(1, kind="table", game=1, member="b")],
+            also=[{"game_dir": "/games/Two", "new_game_dir_name": "Two", "rom_name": "",
+                   "key": "two"}],
+            unclaimed=[_unclaimed()]))
+
+    def test_the_import_waits_for_a_game_and_a_place_and_says_which_file(self) -> None:
+        sheet = self._sheet()
+
+        self.assertEqual("Choose a Game for “IMG_0002.png”", sheet.reason())
+        sheet.home("IMG_0002.png", GAME + "two")
+        self.assertNotEqual("", sheet.reason())
+        sheet.place("IMG_0002.png", drop_sheet.choice_key(_unclaimed()["choices"][0]))
+        self.assertEqual("", sheet.reason())
+
+    def test_the_answer_goes_with_the_game_it_names(self) -> None:
+        sheet = self._sheet()
+        sheet.home("IMG_0002.png", GAME + "two")
+        sheet.place("IMG_0002.png", drop_sheet.choice_key(_unclaimed()["choices"][0]))
+
+        self.assertEqual([{"member": "IMG_0002.png", "kind": "media", "media_kind": "backglass",
+                           "game": "two"}], sheet.asked()["assignments"])
+
+    def test_a_place_with_no_game_is_not_sent(self) -> None:
+        sheet = self._sheet()
+        sheet.place("IMG_0002.png", drop_sheet.choice_key(_unclaimed()["choices"][0]))
+
+        self.assertNotIn("assignments", sheet.asked())
+
+    def test_skipping_a_file_stops_the_import_waiting_for_it(self) -> None:
+        sheet = self._sheet()
+        sheet.home("IMG_0002.png", drop_sheet.LEAVE)
+
+        self.assertEqual("", sheet.reason())
+        self.assertNotIn("assignments", sheet.asked())
+
+    def test_a_drop_of_one_game_asks_no_game(self) -> None:
+        sheet = drop_sheet.Sheet(_plan(unclaimed=[_unclaimed()]))
+
+        self.assertEqual({}, sheet.which)
+        self.assertEqual("", sheet.reason())
+
+    def test_a_file_named_for_a_game_starts_on_it_and_asks_only_what_it_is(self) -> None:
+        sheet = drop_sheet.Sheet(_plan(
+            items=[_item(0, kind="table", game=0), _item(1, kind="table", game=1, member="b")],
+            also=[{"game_dir": "/games/Two", "new_game_dir_name": "Two", "rom_name": "",
+                   "key": "two"}],
+            unclaimed=[{**_unclaimed(), "game": "two"}]))
+
+        self.assertEqual(GAME + "two", sheet.homed("IMG_0002.png"))
+        self.assertIn("IMG_0002.png", sheet.unplaced())
+
+    def test_the_game_picker_lists_its_prompt_only_while_nothing_is_chosen(self) -> None:
+        sheet = self._sheet()
+        games, keys = ["One", "Two"], ["one", "two"]
+
+        self.assertEqual(["choose", GAME + "one", GAME + "two", "leave"],
+                         list(sheet.home_options("IMG_0002.png", games, keys)))
+        self.assertNotIn(drop_sheet.CHOOSE, sheet.kind_options("IMG_0002.png"))
+        sheet.home("IMG_0002.png", GAME + "one")
+        sheet.place("IMG_0002.png", drop_sheet.choice_key(_unclaimed()["choices"][0]))
+
+        self.assertEqual([GAME + "one", GAME + "two", "leave"],
+                         list(sheet.home_options("IMG_0002.png", games, keys)))
+        self.assertNotIn(drop_sheet.CHOOSE, sheet.kind_options("IMG_0002.png"))
+        self.assertNotIn(drop_sheet.LEAVE, sheet.kind_options("IMG_0002.png"))
+
+    def test_a_file_with_its_game_chosen_waits_on_its_kind(self) -> None:
+        sheet = self._sheet()
+        self.assertEqual("Choose a Game for “IMG_0002.png”", sheet.reason())
+
+        sheet.home("IMG_0002.png", GAME + "one")
+
+        self.assertEqual("Choose a Kind for “IMG_0002.png”", sheet.reason())
+
+    def test_the_card_names_every_game_and_a_way_out(self) -> None:
+        sheet = self._sheet()
+
+        ui = _drawn(drop_sheet.draw_which_game, sheet, ["One", "Two"], ["one", "two"],
+                    upload_id="u",
+                    changed=Mock())
+
+        self.assertIn("Which Game?", _said(ui))
+
+
+class TheNoticeAfterAnImport(unittest.TestCase):
+    def test_one_new_game_is_named(self) -> None:
+        made = [{"game_dir": "/g/Fish Tales (Williams 1992)", "new_game": True}]
+
+        self.assertEqual("Added Fish Tales", import_dialog._added_notice(made, 0))
+
+    def test_several_new_games_are_counted(self) -> None:
+        made = [{"game_dir": "/g/A", "new_game": True}, {"game_dir": "/g/B", "new_game": True}]
+
+        self.assertEqual("Added 2 games", import_dialog._added_notice(made, 0))
+
+    def test_games_and_the_tables_that_joined_held_ones_are_counted_together(self) -> None:
+        made = [{"game_dir": "/g/A", "new_game": True}]
+
+        self.assertEqual("Added 1 game and 1 table", import_dialog._added_notice(made, 1))
+
+    def test_a_drop_that_also_replaced_a_table_says_all_of_it(self) -> None:
+        made = [{"game_dir": "/g/A", "new_game": True}]
+
+        self.assertEqual("Added 1 game and replaced 1 table",
+                         import_dialog._added_and_replaced(made, 0, 1))
+        self.assertEqual("Added 1 game and 2 tables and replaced 1 table",
+                         import_dialog._added_and_replaced(made, 2, 1))
+        self.assertEqual("Added 2 tables and replaced 2 tables",
+                         import_dialog._added_and_replaced([], 2, 2))
+
+
+class MatchEachGame(unittest.TestCase):
+    def test_each_game_sends_the_match_chosen_for_it(self) -> None:
+        named = {"folder": "", "vps_id": "", "games": {"ww": "Whirlwind", "zone": "Zone"},
+                 "matches": {"zone": "tz"}}
+
+        sent = import_dialog._naming(named, "Whirlwind")
+
+        self.assertEqual(sent, {"game_names": {"ww": "Whirlwind", "zone": "Zone"},
+                                "game_vps": {"zone": "tz"}})
+
+    def test_the_match_opens_the_managers_own_window_on_the_name_typed(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+
+        library = Mock()
+        library.vps_entry.return_value = {"folder_name": "Whirlwind (Williams 1990)"}
+        with patch.object(import_dialog.vps_match, "ask", AsyncMock(return_value="ww")) as ask, \
+                patch.object(import_dialog.offload, "io",
+                             AsyncMock(side_effect=lambda f, *a: f(*a))):
+            picked = asyncio.run(import_dialog._offer(library, "Whirlwind (Williams)"))
+
+        self.assertEqual(("ww", "Whirlwind (Williams 1990)"), picked)
+        awaited = ask.await_args
+        assert awaited is not None
+        self.assertEqual({"name": "Whirlwind"}, awaited.args[1])
+
+    def test_leaving_the_match_window_picks_nothing(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+
+        from manager.library import vps_match
+
+        with patch.object(import_dialog.vps_match, "ask",
+                          AsyncMock(return_value=vps_match.CANCELLED)):
+            picked = asyncio.run(import_dialog._offer(Mock(), "Whirlwind"))
+
+        self.assertIsNone(picked)
+
+    def test_a_lone_game_sends_its_folder_and_no_per_game_match(self) -> None:
+        named = {"folder": "Whirlwind", "vps_id": "", "games": [], "matches": []}
+
+        self.assertEqual(import_dialog._naming(named, "Whirlwind"),
+                         {"new_game_dir_name": "Whirlwind"})
 
 
 if __name__ == "__main__":

@@ -4415,6 +4415,10 @@ class UploadFromPath(ApiModel):
     path: str
 
 
+class UploadFromFiles(ApiModel):
+    paths: list[str]
+
+
 class UploadSummary(ApiModel):
     file_count: int
     total_bytes: int
@@ -4447,7 +4451,10 @@ class Analysis(ApiModel):
     a rule claimed it; `unrecognized` lists the ones none did and `placeable` those of them
     that are pictures, sounds or videos, which an import still offers places to;
     `bundle_info` is the parsed .info when the upload carried one; `names_game` is the id of
-    the game whose folder the table's file name gives, which a new-game import adds to."""
+    the game whose folder the table's file name gives, which a new-game import adds to;
+    `names_game_guess` is true where that game was found by the table's title and not by
+    its folder name, and `new_game_name` is the folder a new game for the first table
+    would be given."""
 
     source_kind: str
     source_name: str
@@ -4460,11 +4467,18 @@ class Analysis(ApiModel):
     placeable: list[str]
     bundle_info: dict | None
     names_game: str
+    names_game_guess: bool = False
+    new_game_name: str = ""
 
 
 class BlockedAsset(ApiModel):
+    """`media_kind` names a refused picture or video by its slot; `file` is the name of the
+    refused file, where it has one."""
+
     kind: str
     reason: str
+    media_kind: str = ""
+    file: str = ""
 
 
 class SwapFile(ApiModel):
@@ -4496,11 +4510,14 @@ class ChoiceTable(ApiModel):
 
 class ImportChoice(ApiModel):
     """What the confirmation offers a game that already has a table. `table` is the one
-    `replace` is about; `tables` lists every table the game holds that can be replaced."""
+    `replace` is about; `tables` lists every table the game holds that can be replaced.
+    `same_name` is true where a table in the drop has the file name of one the game holds,
+    which can only replace it."""
 
     tables: list[ChoiceTable]
     replace: bool
     table: str
+    same_name: bool = False
 
 
 class DropConvertOption(ApiModel):
@@ -4567,6 +4584,8 @@ class PlanItem(ApiModel):
     """`index` addresses this item in the `selected` list of an import request."""
 
     index: int
+    # Which game of the plan the item goes into: 0 is the plan's own, n is `also[n - 1]`.
+    game: int = 0
     kind: str
     label: str
     # The catalog key behind `label`, for a client that resolves its own words.
@@ -4652,6 +4671,8 @@ class UnclaimedFile(ApiModel):
     name: str
     size: int
     choices: list[FileChoice]
+    # The game of a drop of several that its name gives the file, by its `key`; null where none.
+    game: str | None = None
 
 
 class LeftOutFile(ApiModel):
@@ -4661,6 +4682,16 @@ class LeftOutFile(ApiModel):
     name: str
     reason_key: str
     reason: str
+
+
+class PlannedGame(ApiModel):
+    game_dir: str
+    new_game_dir_name: str
+    rom_name: str
+    # What names the game in `game_names`, `game_vps`, `game_swaps` and `assignments`: the
+    # same for as long as the drop holds the game, whichever other games are in the plan.
+    key: str = ""
+    vps_guess: str = ""
 
 
 class ImportPlanResource(ApiModel):
@@ -4674,9 +4705,18 @@ class ImportPlanResource(ApiModel):
     game_dir: str
     new_game_dir_name: str
     rom_name: str
+    # The key of the first game, where the drop holds tables of more than one title.
+    game_key: str = ""
+    # The id of the catalog entry a new game's folder name points at, empty where there is none.
+    vps_guess: str = ""
+    # The games after the first, where the drop holds tables of more than one title. Each
+    # item's `game` says which it goes into.
+    also: list[PlannedGame] = []
     items: list[PlanItem]
     blocked: list[BlockedAsset]
     choice: ImportChoice | None = None
+    # One per game, the plan's own first, where the drop holds tables of more than one title.
+    choices: list[ImportChoice | None] = []
     tables: list[PlanTable] = []
     # What media in the drop is named for, `table` or `game`, where it landed on a table of a
     # game with several; empty otherwise.
@@ -4699,6 +4739,8 @@ class ImportReport(ApiModel):
     new_game: bool
     media_kinds: list[str]
     blocked: list[BlockedAsset]
+    # The key of the game this reports, where the drop held more than one title.
+    game_key: str = ""
     vps_associated: bool | None = None
     vps_matched: bool | None = None
     vps_error: str | None = None
@@ -4708,6 +4750,12 @@ class ImportReport(ApiModel):
     # The files of the drop that were written, and every other file the plan showed.
     written: list[str] = []
     not_written: list[str] = []
+    # The reports of the games after the first, where the drop held more than one title.
+    also: list[dict] = []
+    # The files the sender declared an identity for that were recorded, and the files that
+    # were given another name to fit the game, as `{was, now}`.
+    declared: list[str] = []
+    renamed: list[dict] = []
 
 
 class DeclaredIdentity(ApiModel):
@@ -4731,6 +4779,15 @@ class DeclaredIdentity(ApiModel):
     confirmed_by: str = ""
 
 
+class GameSwap(ApiModel):
+    """For one game of a drop of several that the library holds: the table the drop takes the
+    place of. `replace_table` left out keeps both."""
+
+    replace_table: str = ""
+    carry: list[str] | None = None
+    instead: bool = False
+
+
 class FileAssignment(ApiModel):
     """What one file of the drop is, said by the sender. It names the file, what it is and
     which table it is for, never where it goes: the destination is worked out on this side.
@@ -4741,6 +4798,8 @@ class FileAssignment(ApiModel):
     media_kind: str = ""
     page: int = Field(default=0, ge=0)
     table_id: str = ""
+    # In a drop of several games, the `key` of the game it goes with.
+    game: str | None = None
     skip: bool = False
 
 
@@ -4802,6 +4861,19 @@ class PlanRequest(ApiModel):
     page: int = Field(default=1, ge=1)
     # A new game's folder. Omitted falls back to the VPS-derived name, then the vpx stem.
     new_game_dir_name: str | None = None
+    # For a drop holding several games: the folder of each new game, by the game's `key` in
+    # the plan. "" keeps a game's planned name; it takes the place of `new_game_dir_name`.
+    game_names: dict[str, str] = {}
+    # For a drop holding several games: the VPS entry chosen for each new game, by the game's
+    # `key`. "" chooses none. A game with one takes its folder name from the entry, unless
+    # `game_names` names it, and is tied to the entry once imported; a game with none is
+    # matched by its name as before.
+    game_vps: dict[str, str] = {}
+    # For a drop holding several games: what the drop does to each game the library holds, by
+    # the game's `key`. A game with a `replace_table` has its table taken the place of, with
+    # `carry` and `instead` as for a lone game; any other keeps both. It takes the place of
+    # `replace_table`, `carry` and `instead` for these games.
+    game_swaps: dict[str, GameSwap] = {}
     # Files of the drop the sender has placed by hand, by path inside it; each takes its
     # file out of whatever it was and claims it as stated.
     assignments: list[FileAssignment] = []

@@ -333,5 +333,65 @@ class ShapeSuggestionTests(_Arrivals):
         self.assertEqual(1, len(result.unclaimed))
 
 
+class TwoGamesInOneDropTests(_Arrivals):
+    """Protects: (c) a drop of two games could add only one backglass, wheel or ini."""
+
+    ZONE = "Twilight Zone (Bally 1993)"
+    WIND = "Whirlwind (Williams 1990)"
+
+    def _both(self, *extra: str) -> list[str]:
+        return [f"{self.ZONE}.vpx", f"{self.WIND}.vpx", *extra]
+
+    def test_each_games_backglass_wheel_and_ini_are_its_own(self) -> None:
+        names = self._both(
+            f"{self.ZONE}.directb2s", f"{self.WIND}.directb2s",
+            f"{self.ZONE}.ini", f"{self.WIND}.ini",
+            f"(Wheel) {self.ZONE}.png", f"(Wheel) {self.WIND}.png")
+
+        result = self.read(self.zip(names))
+
+        self.assertEqual(result.groups, ())
+        built = arrival.plan(result, games_path=str(self.tmp / "games"), allow_new_game=True)
+        landed = {Path(item.asset.entries[0].arcname).name: Path(item.destination).parent.name
+                  for item in built.items}
+        self.assertEqual(landed[f"{self.WIND}.directb2s"], self.WIND)
+        self.assertEqual(landed[f"{self.ZONE}.directb2s"], self.ZONE)
+
+    def test_two_backglasses_of_one_game_are_still_rivals(self) -> None:
+        names = [f"{self.ZONE}.vpx", f"{self.ZONE}.directb2s", f"{self.ZONE} VR.directb2s"]
+
+        (group,) = self.read(self.zip(names)).groups
+
+        self.assertEqual(group.kind, "backglass")
+
+    def test_two_backglasses_for_one_of_two_games_are_rivals_there_alone(self) -> None:
+        names = self._both(f"{self.ZONE}.directb2s", f"{self.ZONE} VR.directb2s",
+                           f"{self.WIND}.directb2s")
+
+        (group,) = self.read(self.zip(names)).groups
+
+        self.assertEqual({one.name for one in group.candidates},
+                         {f"{self.ZONE}.directb2s", f"{self.ZONE} VR.directb2s"})
+
+    def test_a_picture_no_name_ties_to_a_game_is_asked_for_not_given_to_the_first(self) -> None:
+        names = self._both("wheel.png", f"{self.WIND} wheel.png")
+
+        result = self.read(self.zip(names))
+
+        self.assertEqual([one.name for one in result.unclaimed], ["wheel.png"])
+        self.assertEqual(result.unclaimed[0].choices[0].media_kind, "wheel")
+        built = arrival.plan(result, games_path=str(self.tmp / "games"), allow_new_game=True)
+        landed = {Path(item.asset.entries[0].arcname).name: item.game for item in built.items}
+        self.assertNotIn("wheel.png", landed)
+        self.assertEqual(landed[f"{self.WIND} wheel.png"], 1)
+
+    def test_a_closing_word_for_the_kind_does_not_hide_the_game(self) -> None:
+        names = self._both(f"{self.ZONE} backglass.png", f"{self.WIND} wheel.png")
+
+        result = self.read(self.zip(names))
+
+        self.assertEqual(result.unclaimed, ())
+
+
 if __name__ == "__main__":
     unittest.main()

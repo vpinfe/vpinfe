@@ -11,8 +11,10 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import logging
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+import os
+import shutil
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import IO, Any
 
@@ -46,6 +48,8 @@ from common.uploads.asset_import_service import (
     FACTS,
     FILL,
     INFO_MODES,
+    BlockedItem,
+    GamesPartlyAddedError,
     ImportPlan,
     PlannedItem,
     SwapKeptError,
@@ -53,8 +57,12 @@ from common.uploads.asset_import_service import (
     existing_game_for,
     find_vps_entry,
     first_mode,
+    games_of,
+    names_game_by_guess,
+    new_game_name,
     require_plain_rom,
     select_plan_items,
+    targets_of,
     vps_folder_name,
 )
 from common.uploads.upload_session_service import (
@@ -116,6 +124,8 @@ def _analysis_to_dict(analysis: AnalysisResult) -> dict:
         "placeable": [one for one in analysis.unrecognized if arrival.offers_places(one)],
         "bundle_info": analysis.bundle_info,
         "names_game": (existing_game_for(analysis) or ("",))[0],
+        "names_game_guess": names_game_by_guess(analysis),
+        "new_game_name": new_game_name(analysis),
     }
 
 
@@ -191,7 +201,8 @@ def _unclaimed_dict(one: arrival.Unclaimed) -> dict:
     return {"member": one.member, "name": one.name, "size": one.size,
             "choices": [{"kind": c.kind, "media_kind": c.media_kind, "label": c.label,
                          "table_id": c.table_id, "suggested": c.suggested}
-                        for c in one.choices]}
+                        for c in one.choices],
+            "game": one.game}
 
 
 def _left_out_dict(one: arrival.LeftOut) -> dict:
@@ -217,17 +228,36 @@ def _info_of(plan: ImportPlan, item: PlannedItem, request: Mapping[str, Any]) ->
     return {"existing": True, "mode": asked or FILL, "modes": list(INFO_MODES)}
 
 
+def _vps_guess(folder_name: str) -> str:
+    """The id of the catalog entry a new game's folder name points at, as the match made
+    after the import will find it; empty for a game that is not new or matches nothing."""
+    from common.games import auto_match, game_service
+    from common.online import vpsdb
+
+    if not folder_name or not auto_match.enabled():
+        return ""
+    entry = vpsdb.guess(game_service.load_vpsdb(), folder_name)
+    return str((entry or {}).get("id") or "")
+
+
 def _plan_to_dict(plan: ImportPlan, found: arrival.Arrival | None = None,
                   drop: drop_convert.Drop | None = None,
                   request: Mapping[str, Any] | None = None) -> dict:
     views = [_convert_of(drop, item) for item in plan.items]
+    games = games_of(plan)
     return {
         "game_dir": plan.game_dir,
         "new_game_dir_name": plan.new_game_dir_name,
         "rom_name": plan.rom_name,
+        "game_key": plan.game_key,
+        "vps_guess": _vps_guess(plan.new_game_dir_name),
+        "also": [{"game_dir": one.game_dir, "new_game_dir_name": one.new_game_dir_name,
+                  "rom_name": one.rom_name, "key": one.key,
+                  "vps_guess": _vps_guess(one.new_game_dir_name)} for one in plan.also],
         "items": [
             {
                 "index": index,
+                "game": item.game,
                 "kind": item.asset.kind,
                 "label": spec_for(item.asset.kind).label,
                 "label_key": f"asset.kind.{item.asset.kind}.label",
@@ -241,20 +271,21 @@ def _plan_to_dict(plan: ImportPlan, found: arrival.Arrival | None = None,
                 # Both are answers about this machine's disk, so a caller cannot work
                 # them out and would have to ask anyway.
                 "name": _item_name(item),
-                "replaces": _replaces(plan, item),
-                "made_from_it": _made_from_replaced(plan, item),
-                "swap": _swap_of(plan, item),
+                "replaces": _replaces(games[item.game], item),
+                "made_from_it": _made_from_replaced(games[item.game], item),
+                "swap": _swap_of(games[item.game], item),
                 "member": item.member,
                 "basis": item.basis,
                 "extra": item.extra,
                 "convert": views[index],
-                "info": _info_of(plan, item, request or {}),
+                "info": _info_of(games[item.game], item, request or {}),
             }
             for index, item in enumerate(plan.items)
         ],
         "convert": _convert_state(drop, views),
         "blocked": _blocked(plan),
-        "choice": _choice_of(plan),
+        "choice": _choice_of(games[0]),
+        "choices": [_choice_of(one) for one in games],
         "tables": list(plan.tables or (found.tables if found else ())),
         "scope": _scope_of(found),
         "groups": [_group_dict(one) for one in found.groups] if found else [],
@@ -310,12 +341,17 @@ def _choice_of(plan: ImportPlan) -> dict | None:
     if not held:
         return None
     swap = next((one.table_id for one in joining if one.action == "replace_vpx"), "")
-    return {"tables": held, "replace": bool(swap),
+    held_names = {str(one["filename"]).casefold() for one in held}
+    same_name = any(Path(one.destination).name.casefold() in held_names
+                    for one in joining if one.action == "replace_vpx")
+    return {"tables": held, "replace": bool(swap), "same_name": same_name,
             "table": swap or next((one["id"] for one in held if one["default"]), held[0]["id"])}
 
 
 def _blocked(plan: ImportPlan) -> list[dict]:
-    return [{"kind": one.asset.kind, "media_kind": one.asset.media_kind, "reason": one.reason}
+    return [{"kind": one.asset.kind, "media_kind": one.asset.media_kind, "reason": one.reason,
+             "file": next((PurePosixPath(entry.arcname).name for entry in one.asset.entries
+                           if not entry.is_dir), "")}
             for one in plan.blocked]
 
 
@@ -352,6 +388,28 @@ def begin_from(path: str) -> dict[str, Any]:
         raise service_errors.RefusedError(t("error.filesystem.nothing_there"),
                                           details={"path": path})
     return begin_over(source)
+
+
+def begin_over_files(sources: Sequence[Path]) -> dict[str, Any]:
+    """A session holding each of `sources` side by side under its own name. A file is
+    linked into the session where the drive allows, else copied: the original stays where
+    it is and is never moved or removed with the session."""
+    names = [one.name for one in sources]
+    if not sources or len(set(names)) != len(names) or not all(one.is_file() for one in sources):
+        raise service_errors.RefusedError(t("error.uploads.files_not_found"))
+    session = upload_session_service.begin_session(
+        expected_bytes=sum(one.stat().st_size for one in sources))
+    try:
+        for one in sources:
+            target = Path(session.directory) / one.name
+            try:
+                os.link(one, target)
+            except OSError:
+                shutil.copy2(one, target)
+    except Exception:
+        upload_session_service.cleanup_session(session.upload_id)
+        raise
+    return {"id": session.upload_id}
 
 
 def begin_over(source: Path) -> dict[str, Any]:
@@ -559,7 +617,7 @@ def _built_plan(found: arrival.Arrival, request: dict[str, Any], *,
                 require_picks: bool, drop: drop_convert.Drop | None = None,
                 picked_folder: str = "") -> ImportPlan:
     try:
-        return arrival.plan(
+        return _without_the_unchanged(arrival.plan(
             found, picks=request.get("picks"), require_picks=require_picks,
             converting=drop.conversion_for if drop else None,
             allow_new_game=request.get("allow_new_game", False),
@@ -568,7 +626,8 @@ def _built_plan(found: arrival.Arrival, request: dict[str, Any], *,
             add_table=bool(request.get("add_table")),
             replace_table=request.get("replace_table") or "",
             carry=request.get("carry"), instead=bool(request.get("instead")),
-            picked_folder=picked_folder)
+            game_swaps=request.get("game_swaps") or None,
+            picked_folder=picked_folder), found.source_path)
     except arrival.ChooseOneError as exc:
         raise PicksNeededError(
             why(exc), details={"groups": [_group_dict(one) for one in exc.groups]}) from exc
@@ -579,6 +638,47 @@ def _built_plan(found: arrival.Arrival, request: dict[str, Any], *,
         # Nowhere to put it. Something a person fixes - a share to mount, a location to
         # pick - so it is blocked rather than a fault.
         raise service_errors.BlockedError(why(exc)) from exc
+
+
+def _digest(path: Path) -> str:
+    one = hashlib.sha256()
+    with path.open("rb") as handle:
+        while block := handle.read(1 << 20):
+            one.update(block)
+    return one.hexdigest()
+
+
+def _without_the_unchanged(plan: ImportPlan, source: Path) -> ImportPlan:
+    """The plan with a table that is the file already in its place, byte for byte, taken
+    out and named as blocked: replacing a file with itself changes nothing."""
+    same: list[PlannedItem] = []
+    reader = None
+    try:
+        for item in plan.items:
+            target = Path(item.destination)
+            if item.asset.kind != "table" or item.action != "replace_vpx" \
+                    or not target.is_file() or target.stat().st_size != item.asset.size:
+                continue
+            if reader is None:
+                reader, _entries, _error = open_listed(source)
+            if reader is None:
+                return plan
+            with working_folder.scratch_file(target.suffix) as held:
+                reader.extract_member(item.asset.entries[0].path, held)
+                if _digest(held) == _digest(target):
+                    same.append(item)
+    except OSError:
+        return plan
+    finally:
+        if reader is not None:
+            reader.close()
+    if not same:
+        return plan
+    refused = tuple(BlockedItem(one.asset, t("error.uploads.same_file",
+                                                  file=Path(one.destination).name))
+                    for one in same)
+    return replace(plan, items=tuple(one for one in plan.items if one not in same),
+                   blocked=plan.blocked + refused)
 
 
 def plan_for(upload_id: str, request: dict[str, Any]) -> dict[str, Any]:
@@ -599,9 +699,28 @@ def _as_asked(plan: ImportPlan, request: dict[str, Any], vps_entry: dict | None,
     if new_name is None and vps_entry is not None:
         new_name = vps_folder_name(vps_entry)
     try:
-        return select_plan_items(plan, selected, new_name)
+        return select_plan_items(plan, selected, new_name, _folder_names(request))
     except ValueError as exc:
         raise service_errors.RefusedError(why(exc)) from exc
+
+
+def _entries_each(request: Mapping[str, Any]) -> dict[str, dict | None]:
+    """The VPS entry chosen for each game of a drop of several, by the game's key."""
+    return {key: _vps_entry(wanted) for key, wanted in (request.get("game_vps") or {}).items()}
+
+
+def _entries_kept(plan: ImportPlan, entries: Mapping[str, dict | None]) -> tuple[dict | None, ...]:
+    """The entries of the games of the narrowed plan, in the order it holds them."""
+    return tuple(entries.get(one.key) for one in targets_of(plan))
+
+
+def _folder_names(request: Mapping[str, Any]) -> dict[str, str]:
+    """The folder asked for each game: the name sent, else the one the chosen entry gives."""
+    names = dict(request.get("game_names") or {})
+    for key, entry in _entries_each(request).items():
+        if entry is not None:
+            names[key] = names.get(key) or vps_folder_name(entry)
+    return names
 
 
 def _declared_identities(declared: Mapping[str, Any] | None) -> dict:
@@ -675,6 +794,8 @@ class _Prepared:
     drop: drop_convert.Drop
     vps_entry: dict | None
     info_modes: Mapping[str, str]
+    # The entry chosen for each game the import makes, first game first.
+    entries: tuple[dict | None, ...] = ()
 
 
 def _prepared(upload_id: str, request: dict[str, Any],
@@ -692,6 +813,10 @@ def _prepared(upload_id: str, request: dict[str, Any],
                        picked_folder=_picked_folder(upload_id))
     if vps_entry is not None and not plan.new_game_dir_name:
         raise service_errors.RefusedError(t("error.uploads.vps_new_only"))
+    new_games = {one.key: one.new_game_dir_name for one in targets_of(plan)}
+    for key, entry in _entries_each(request).items():
+        if entry is not None and not new_games.get(key):
+            raise service_errors.RefusedError(t("error.uploads.vps_new_only"))
 
     # No selection sent takes what the plan ticked: an extra or an unticked file is offered,
     # not imported.
@@ -703,16 +828,23 @@ def _prepared(upload_id: str, request: dict[str, Any],
         raise NothingImportableError(t("error.uploads.nothing_importable"),
                                      details={"blocked": _blocked(asked)})
     return _Prepared(found, asked, identities, drop, vps_entry,
-                     request.get("info_modes") or {})
+                     request.get("info_modes") or {},
+                     _entries_kept(asked, _entries_each(request)))
 
 
-def _record(job: jobs.Job, plan: ImportPlan, report: Mapping[str, Any]) -> None:
-    """The game the import went into, and each file it placed."""
+def _record_game(job: jobs.Job, report: Mapping[str, Any]) -> None:
     here = Path(str(report["game_dir"])).resolve()
     game_id = next((found for found, game in game_repository.catalog().items()
                     if Path(str(game.full_path_game)).resolve() == here), "")
     label = game_repository.labelled(game_id) if game_id else here.name
     job.add_target("game", label, id=game_id)
+
+
+def _record(job: jobs.Job, plan: ImportPlan, report: Mapping[str, Any]) -> None:
+    """The games the import went into, and each file it placed."""
+    _record_game(job, report)
+    for other in report.get("also") or ():
+        _record_game(job, other)
     for item in plan.items:
         job.add_item("file", PurePosixPath(item.member or item.destination).name)
 
@@ -728,13 +860,23 @@ def _finished(upload_id: str, ready: _Prepared, said: drop_convert.Said | None =
     held = set(_accounted(found))
     written = sorted({one.arcname for item in plan.items for one in item.asset.entries
                       if one.arcname in held})
+    report.setdefault("game_key", plan.game_key)
     report["written"] = written
     report["not_written"] = [member for member in _accounted(found) if member not in written]
+    entries = list(ready.entries) or [None]
+    first = ready.vps_entry or entries[0]
     if report.get("new_game"):
-        if ready.vps_entry is not None:
-            _associate(report, ready.vps_entry)
+        if first is not None:
+            _associate(report, first)
         else:
             _guess(report)
+    for number, other in enumerate(report.get("also") or (), 1):
+        if other.get("new_game"):
+            entry = entries[number] if number < len(entries) else None
+            if entry is not None:
+                _associate(other, entry)
+            else:
+                _guess(other)
     return report
 
 
@@ -766,8 +908,11 @@ def start_import(upload_id: str, request: dict[str, Any],
             job.stopped = True
             return {"stopped": True}
         except Exception as exc:
+            failure = jobs.failure_of(exc)
+            if isinstance(exc, GamesPartlyAddedError) and exc.__cause__ is not None:
+                failure["detail"] = why(exc.__cause__)
             job.add_item("file", Path(str(ready.found.source_path)).name,
-                         state=jobs.ITEM_FAILED, error=jobs.failure_of(exc))
+                         state=jobs.ITEM_FAILED, error=failure)
             kept = (getattr(exc, "details", None) or {}).get("replaced_tables")
             if not isinstance(exc, service_errors.RefusedError) or not kept:
                 raise

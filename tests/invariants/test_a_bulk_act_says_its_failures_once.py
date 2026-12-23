@@ -40,8 +40,6 @@ KEPT: dict[tuple[str, str], str] = {
     ("manager/library/media_fill.py", "get"): _POLLING,
     ("manager/library/media_convert.py", "run"): _POLLING,
     ("manager/library/media_rotate.py", "run"): _POLLING,
-    ("manager/library/uploads.py", "confirmed_import"):
-        "each distinct reason once, then the act ends",
     ("manager/page.py", "_rescan"): _POLLING,
 }
 

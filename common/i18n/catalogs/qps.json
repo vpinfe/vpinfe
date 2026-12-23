@@ -2696,6 +2696,8 @@
   "manager.games.import_group.help": "Ŵĥîçĥ ĝřöûþ öƒ àñ îɱþöřţ'š řèþöřţ ţĥîš ţàƀŀè'š ĝàɱè îš îñ",
   "manager.games.new_group": "Ñèŵ",
   "manager.games.new_column": "Ñèŵ",
+  "manager.games.just_added": "Ĵûšţ Àđđèđ",
+  "manager.games.just_added.help": "Àđđèđ ƀý ţĥè ŀàšţ Àđđ",
   "manager.games.new_column.help": "Àđđèđ šîñçè ýöû đîšɱîššèđ ţĥîš öñ ţĥè Öṽèřṽîèŵ",
   "manager.games.unfilled_group": "Ñöţ Öƒƒèřèđ",
   "manager.games.unfilled_column": "Ĝèţ Ḿèđîà",
@@ -2847,30 +2849,52 @@
   "manager.import_dialog.remember_failed": "Çöûŀđ ñöţ řèɱèɱƀèř ţĥàţ",
   "manager.import_dialog.search_failed": "Çöûŀđ ñöţ šèàřçĥ",
   "manager.import_dialog.place_failed": "Çöûŀđ ñöţ ŵöřķ öûţ ŵĥèřè ñèŵ ĝàɱèš ĝö",
-  "manager.import_dialog.folder_note": "Ƒîŀèš ķèèþ ţĥèîř ñàɱèš; öñŀý ţĥè ƒöŀđèř îš ñàɱèđ ĥèřè",
-  "manager.import_dialog.pick_note": "Ţĥè ƒöŀđèř îš ñàɱèđ Ñàɱè (Ḿàķèř Ýèàř), àš öţĥèř ţööŀš èẋþèçţ",
   "manager.import_dialog.from": "ƒřöɱ {source}",
-  "manager.import_dialog.game_folder": "ţĥè ĝàɱè ƒöŀđèř",
   "manager.import_dialog.import": "Îɱþöřţ",
   "manager.import_dialog.match_failed": "Îɱþöřţèđ, ƀûţ çöûŀđ ñöţ ɱàţçĥ îţ",
+  "manager.import_dialog.added_games": {
+    "one": "Àđđèđ {count:n} ĝàɱè",
+    "other": "Àđđèđ {count:n} ĝàɱèš"
+  },
+  "manager.import_dialog.added_game": "Àđđèđ {name}",
+  "manager.import_dialog.added_both": "Àđđèđ {games} àñđ {tables}",
+  "manager.import_dialog.mixed_drop_done": "Àđđèđ {added} àñđ řèþŀàçèđ {replaced}",
+  "manager.import_dialog.both_kinds": "{games} àñđ {tables}",
+  "manager.import_dialog.n_games": {
+    "one": "{count:n} ĝàɱè",
+    "other": "{count:n} ĝàɱèš"
+  },
+  "manager.import_dialog.n_tables": {
+    "one": "{count:n} ţàƀŀè",
+    "other": "{count:n} ţàƀŀèš"
+  },
   "manager.import_dialog.imported_item": {
-    "one": "Îɱþöřţèđ {count:n} îţèɱ",
-    "other": "Îɱþöřţèđ {count:n} îţèɱš"
+    "one": "Àđđèđ {count:n} ƒîŀè",
+    "other": "Àđđèđ {count:n} ƒîŀèš"
+  },
+  "manager.import_dialog.replaced_item": {
+    "one": "Řèþŀàçèđ {count:n} ƒîŀè",
+    "other": "Řèþŀàçèđ {count:n} ƒîŀèš"
   },
   "manager.import_dialog.renamed": "{was} ŵàš šàṽèđ àš {now}",
   "manager.import_dialog.importing": "Îɱþöřţîñĝ…",
+  "manager.import_dialog.in_games": "Îñ Ýöûř Ĝàɱèš",
   "manager.import_dialog.match": "Ḿàţçĥ",
-  "manager.import_dialog.match_hint": "Ñàɱè ţĥè ƒöŀđèř ƒřöɱ ţĥè ṼÞŠ èñţřý",
+  "manager.import_dialog.match_vps": "Ḿàţçĥ ţö ṼÞŠ…",
+  "manager.import_dialog.unmatched": "Ûñɱàţçĥèđ",
+  "manager.import_dialog.match_hint": "Ƒîñđ ţĥîš ĝàɱè öñ ṼÞŠ",
   "manager.import_dialog.none_selected": "Ñöţĥîñĝ ŵàš šèŀèçţèđ, šö ñöţĥîñĝ ŵàš îɱþöřţèđ",
-  "manager.import_dialog.no_match": "Ñöţĥîñĝ îñ ţĥè šþřèàđšĥèèţ ɱàţçĥèš ţĥàţ ñàɱè",
   "manager.import_dialog.no_place": "Ţĥèřè îš ñöŵĥèřè ţö þûţ à ñèŵ ĝàɱè",
-  "manager.import_dialog.one": "Ŵĥîçĥ öñè îš ţĥîš?",
   "manager.import_dialog.use": "Ûšè Ţĥîš",
   "manager.drop_sheet.choose_one": "Çĥööšè Öñè {kind}",
   "manager.drop_sheet.pick_none": "Ñöñè öƒ Ţĥèšè",
   "manager.drop_sheet.dimensions": "{width} ẋ {height}",
   "manager.drop_sheet.unplaced": "Šèŀèçţ Ƒîŀè Ţýþè",
   "manager.drop_sheet.skip": "Šķîþ",
+  "manager.drop_sheet.which_game": "Ŵĥîçĥ Ĝàɱè?",
+  "manager.drop_sheet.which_choose": "Çĥööšè à Ĝàɱè",
+  "manager.drop_sheet.choose_kind": "Çĥööšè à Ķîñđ ƒöř “{name}”",
+  "manager.drop_sheet.choose_game": "Çĥööšè à Ĝàɱè ƒöř “{name}”",
   "manager.drop_sheet.needs_a_place": "Çĥööšè ŵĥèřè îţ ĝöèš ƒîřšţ",
   "manager.drop_sheet.shape_guess": "Šûĝĝèšţèđ",
   "manager.drop_sheet.shape_guess_why": "Ĝûèššèđ ƒřöɱ ţĥè šĥàþè öƒ ţĥè îɱàĝè",
@@ -2882,6 +2906,7 @@
   "manager.drop_sheet.add_to": "Àđđ ţö {game}",
   "manager.drop_sheet.title_new_named": "Ñèŵ Ĝàɱè ƒřöɱ {name}",
   "manager.drop_sheet.title_new_drop": "Ñèŵ Ĝàɱè ƒřöɱ Ţĥîš Đřöþ",
+  "manager.drop_sheet.title_games": "Àđđ Ĝàɱèš",
   "manager.drop_sheet.from_pack": {
     "one": "{source} - {count:n} ƒîŀè",
     "other": "{source} - {count:n} ƒîŀèš"
@@ -2889,6 +2914,22 @@
   "manager.drop_sheet.import_n": {
     "one": "Îɱþöřţ {count:n} Ƒîŀè",
     "other": "Îɱþöřţ {count:n} Ƒîŀèš"
+  },
+  "manager.drop_sheet.add_games": {
+    "one": "Àđđ Ĝàɱè",
+    "other": "Àđđ {count:n} Ĝàɱèš"
+  },
+  "manager.drop_sheet.add_tables": {
+    "one": "Àđđ Ţàƀŀè",
+    "other": "Àđđ {count:n} Ţàƀŀèš"
+  },
+  "manager.drop_sheet.new_games": {
+    "one": "Àđđ {count:n} Ĝàɱè",
+    "other": "Àđđ {count:n} Ĝàɱèš"
+  },
+  "manager.drop_sheet.and_tables": {
+    "one": "àñđ 1 Ţàƀŀè",
+    "other": "àñđ {count:n} Ţàƀŀèš"
   },
   "manager.drop_sheet.named_for": "Ƒöř",
   "manager.drop_sheet.whole_game": "Ţĥè Ŵĥöŀè Ĝàɱè",
@@ -3437,6 +3478,11 @@
   "manager.mediasource.no_game_pictures": "Ñöñè öƒ îţš ĝàɱèš ĥàš à þîçţûřè",
   "manager.mediasource.table_verb": "Àđđ Ţĥîš Ţàƀŀè",
   "manager.mediasource.file_verb": "Àđđ Ţĥîš Ƒîŀè",
+  "manager.mediasource.next_files": {
+    "one": "Ñèẋţ, {count:n} Ƒîŀè",
+    "other": "Ñèẋţ, {count:n} Ƒîŀèš"
+  },
+  "manager.mediasource.tick_file": "Šèŀèçţ “{name}”",
   "manager.mediapages.add": "Àđđ Þàĝè",
   "manager.mediapages.add_hint": "Þûţ àñöţĥèř îɱàĝè àƒţèř ţĥè ŀàšţ þàĝè",
   "manager.mediapages.clear": "Řèɱöṽè Àŀŀ Þàĝèš",
@@ -3507,6 +3553,10 @@
   "manager.drop.orphan": "Ñàɱèđ ƒöř à ţàƀŀè ţĥîš ƒöŀđèř đöèš ñöţ ĥàṽè",
   "manager.drop.covered": "Šţîŀŀ çöṽèřèđ ƀý à ɱöřè šþèçîƒîç ƒîŀè",
   "manager.drop.not_here": "Ţĥîš þàĝè đöèš ñöţ ţàķè đřöþþèđ ƒîŀèš",
+  "manager.drop.row_table": "Àđđ “{name}” ţö “{game}”, öř ɱàķè à ñèŵ ĝàɱè?",
+  "manager.drop.row_tables": "Àđđ ţĥèšè ţàƀŀèš ţö “{game}”, öř ɱàķè ñèŵ ĝàɱèš?",
+  "manager.drop.row_or_named": "Àđđ “{name}” ţö “{game}”, öř ţö “{other}”?",
+  "manager.drop.new_game": "Ñèŵ Ĝàɱè",
   "manager.page.import_done": "Îɱþöřţ ƒîñîšĥèđ",
   "manager.page.import_problems": "Îɱþöřţ ƒîñîšĥèđ - ñöţ îɱþöřţèđ: {count:n}",
   "manager.page.import_stopped": "Îɱþöřţ šţöþþèđ",
@@ -6799,6 +6849,11 @@
   "error.uploads.kind_switched_off": "Šŵîţçĥèđ öƒƒ îñ Šèţţîñĝš",
   "error.uploads.convert_failed": "{name} çöûŀđ ñöţ ƀè çöñṽèřţèđ: {reason}. Ñöţĥîñĝ ŵàš àđđèđ.",
   "error.uploads.import_busy": "Àñöţĥèř îɱþöřţ îš àŀřèàđý řûññîñĝ",
+  "manager.uploads.nothing_added": {
+    "one": "Ñöţĥîñĝ ŵàš àđđèđ: {count:n} ƒîŀè ŵàš ŀèƒţ öûţ",
+    "other": "Ñöţĥîñĝ ŵàš àđđèđ: {count:n} ƒîŀèš ŵèřè ŀèƒţ öûţ"
+  },
+  "error.uploads.same_file": "{file} îš àŀřèàđý îñ ţĥè ŀîƀřàřý",
   "error.uploads.drop_unreadable": "Çöûŀđ ñöţ řèàđ ţĥè đřöþþèđ îţèɱ",
   "error.uploads.picture_file": "À þîçţûřè ţàķèš öñè îɱàĝè ƒîŀè",
   "error.uploads.not_picture": "{name} îš ñöţ à þîçţûřè",
@@ -6807,8 +6862,10 @@
   "error.uploads.target_game": "Đřöþ ţĥîš öñ ţĥè ĝàɱè îţ ƀèŀöñĝš ţö",
   "error.uploads.target_library": "Đřöþ ţĥîš öñ ţĥè ŀîƀřàřý ţö ɱàķè à ñèŵ ĝàɱè",
   "error.uploads.folder_exists": "À ƒöŀđèř çàŀŀèđ {name} îš àŀřèàđý ţĥèřè",
+  "error.uploads.games_partly_added": "Àđđèđ {added}. Ñöţ àđđèđ: {missed}.",
   "error.uploads.folder_unnamed": "Ţĥè ñèŵ ĝàɱè'š ƒöŀđèř ñèèđš à ñàɱè",
   "error.uploads.rom_in_shared": "{name} îš àŀřèàđý îñ ţĥè ÞîñḾÀḾÈ Ƒöŀđèř, šö îţ ŵàš ŀèƒţ àš îţ îš",
+  "error.uploads.files_not_found": "Ţĥöšè ƒîŀèš àřè ñöţ àŀŀ ţĥèřè, öř ţŵö öƒ ţĥèɱ šĥàřè à ñàɱè",
   "error.uploads.no_rom": "Ţĥîš ĝàɱè ĥàš ñö ŘÖḾ ýèţ. Îɱþöřţ îţ ƒîřšţ.",
   "error.uploads.pack_needs_name": "Àđđ ţĥè þàçķ àš à ƒöŀđèř, šö îţ ĥàš à ñàɱè",
   "error.uploads.dmd_needs_name": "Àđđ ţĥè ĐḾĐ àš à ƒöŀđèř, šö îţ ĥàš à ñàɱè",
@@ -8072,12 +8129,13 @@
   "manager.import_swap.keep_both": "Ķèèþ Ɓöţĥ",
   "manager.import_swap.which": "Řèþŀàçè",
   "manager.import_swap.with": "Ŵîţĥ",
-  "manager.import_swap.carry": "Çàřřý öṽèř ţö {new}",
-  "manager.import_swap.to_backups": "Àñýţĥîñĝ ñöţ çàřřîèđ ĝöèš ţö Ɓàçķûþš ŵîţĥ {old}",
+  "manager.import_swap.carry": "Ƒîŀèš ţö Ķèèþ",
+  "manager.import_swap.to_backups": "Àñýţĥîñĝ ñöţ ķèþţ ĝöèš ţö Ɓàçķûþš ŵîţĥ {old}",
   "manager.import_swap.brings": "{new} ƀřîñĝš îţš öŵñ",
   "manager.import_swap.replaced": "Řèþŀàçèđ {old} ŵîţĥ {new}",
   "manager.import_swap.swapped_back": "Ɓàçķ ţö {old}",
   "manager.import_swap.replaced_partly": "Řèþŀàçèđ {old} ŵîţĥ {new}, ƀûţ àñöţĥèř îţèɱ ƒàîŀèđ ţö îɱþöřţ",
+  "manager.import_swap.same_name": "Ţĥîš ĝàɱè àŀřèàđý ĥàš à ƒîŀè ƀý ţĥàţ ñàɱè",
   "manager.import_swap.stays": "{old} šţàýš àš îţ îš",
   "manager.getting_file.title": "Ĝèţ ţĥè Ƒîŀè",
   "manager.getting_file.update_to": "Ûþđàţè ţö {version}",

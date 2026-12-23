@@ -13,6 +13,7 @@ one that was already made.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -28,7 +29,7 @@ from common.media.media_specs import CONVERTIBLE_IMAGE, IMAGE_FAMILY, media_labe
 from manager.kit import art, candidates, game_tables, offload, panel, verbs
 from manager.kit import dialog as frame
 from manager.kit.on_page import on_page
-from manager.library import convert_row, drop_sheet, import_swap, info_row
+from manager.library import convert_row, drop_sheet, import_swap, info_row, vps_match
 
 logger = logging.getLogger("vpinfe.manager.library.import_dialog")
 
@@ -72,9 +73,13 @@ def kept_ticks(ticks: dict[int, bool], was: dict[str, Any],
 
 
 def _where(plan: dict[str, Any], item: dict[str, Any]) -> str:
-    """Where this lands, relative to the game folder - the folder itself is named by the
-    title, and repeating it on every row buries the part that differs."""
+    """Where this lands, relative to the game folder; "" for a file straight in it, which
+    every row would otherwise repeat."""
     base = Path(str(plan.get("game_dir") or ""))
+    if item.get("game"):
+        # A later game of the drop lands in a folder of its own.
+        other = (plan.get("also") or [])[int(item["game"]) - 1]
+        base = Path(str(other.get("game_dir") or ""))
     found = Path(str(item.get("destination") or ""))
     try:
         rel = found.relative_to(base)
@@ -87,7 +92,7 @@ def _where(plan: dict[str, Any], item: dict[str, Any]) -> str:
     if rel.name != str(item.get("name") or ""):
         return rel.as_posix()
     if str(rel.parent) == ".":
-        return t("manager.import_dialog.game_folder")
+        return ""
     return f"{rel.parent.as_posix()}/"
 
 
@@ -184,8 +189,12 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
                    replace_table: str = "", instead: bool = False,
                    table_id: str = "", scope: str = "", page: int = 1,
                    declared: dict | None = None, release: ReleaseMatch | None = None,
-                   on_done: Callable[[dict], Any] | None = None) -> None:
+                   on_done: Callable[[dict], Any] | None = None,
+                   back: Callable[[], Any] | None = None) -> None:
     """Show the plan and, if it is confirmed, run it.
+
+    `back`, where the files came from a choice the person can make again, adds a Back that
+    throws the staged files away and runs it.
 
     The dialog owns the upload from here: whichever way it closes, the staged files are
     either imported or thrown away. A session left behind is invisible rubbish in a temp
@@ -199,16 +208,32 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
     sheet = drop_sheet.Sheet(plan)
     new_folder = str(plan.get("new_game_dir_name") or "")
     chosen = initial_ticks(plan)
-    named: dict[str, Any] = {"folder": new_folder, "vps_id": ""}
+    named: dict[str, Any] = {"folder": new_folder, "vps_id": "", "games": {}, "matches": {},
+                             "catalog": {}, "folders_open": set()}
+    if plan.get("also"):
+        named["games"] = dict(zip(import_swap.game_keys(plan), _game_names(plan), strict=True))
     asked = {"game_dir": game_dir, "rom_name": rom_name, "allow_new_game": allow_new_game,
              "media_kind": media_kind, "location_id": location_id,
              "asset_kind": asset_kind, "add_table": add_table, "replace_table": replace_table,
              "instead": instead, "table_id": table_id, "scope": scope, "page": page}
-    swapping = import_swap.Swapping.of(plan.get("choice"), instead=instead)
+    several = bool(plan.get("also"))
+    swapping = None if several else import_swap.Swapping.of(
+        plan.get("choice"), instead=instead,
+        keep_first=not replace_table and not table_id and not instead)
+    swaps = {key: import_swap.Swapping.of(one, keep_first=True, game=key)
+             for key, one in zip(import_swap.game_keys(plan), plan.get("choices") or (),
+                                 strict=False)} if several else {}
+    named["swaps"] = swaps
+    starts_over = bool(swapping and plan["choice"].get("replace") and not swapping.replace)
     game_name = Path(str(plan.get("game_dir") or "")).name
-    base_title = drop_sheet.title(game=game_name, asked=asked, new_game=bool(new_folder),
-                                  source=source)
-    waiting = {"on": sheet.seeded}
+
+    def base_title(shown: dict[str, Any]) -> str:
+        return drop_sheet.title(game=Path(str(shown.get("game_dir") or "")).name or game_name,
+                                asked=asked, new_game=bool(shown.get("new_game_dir_name")),
+                                source=source, several=bool(shown.get("also")))
+
+    waiting = {"on": sheet.seeded or starts_over}
+    seen: dict[str, Any] = {"guess": None}
     progress = convert_row.Progress()
     stopping = {"asked": False}
 
@@ -216,6 +241,10 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
         return import_swap.table_on(live["plan"], chosen)
 
     def asking() -> dict[str, Any]:
+        if swaps:
+            each = {key: one.entry(import_swap.table_on(live["plan"], chosen, key))
+                    for key, one in swaps.items() if one}
+            return {**asked, "game_swaps": each, **sheet.asked()}
         return {**asked, **(swapping.asked(table_on()) if swapping else {}), **sheet.asked()}
 
     def items_of(shown: dict[str, Any]) -> list[dict[str, Any]]:
@@ -223,15 +252,17 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
 
     if swapping is not None:
         swapping.settle(plan)
+    for one in swaps.values():
+        if one is not None:
+            one.settle(plan)
 
+    await _know(library, named, plan)
     with frame.opened("", size="wide", ignore_outside_click=True,
                       classes="manager-import-card") as dialog:
         heading = ui.label("").classes("manager-dialog-title")
-        if new_folder:
-            ui.label(t("manager.import_dialog.folder_note")) \
-                .classes("manager-help")
-            _folder_row(library, named, plan)
-        elif not sheet.single() and source:
+        lone = ui.column().classes("gap-0 w-full") if new_folder and not plan.get("also") \
+            else None
+        if lone is None and not sheet.single() and source and not plan.get("also"):
             ui.label(t("manager.drop_sheet.from_pack", source=source, count=file_count)
                      if file_count > 1 else t("manager.import_dialog.from", source=source)) \
                 .classes("manager-help")
@@ -248,7 +279,7 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
             wanted = sum(1 for value in chosen.values() if value)
             base = import_swap.confirm_label(swapping, import_swap.table_on(live["plan"], chosen))
             go.text = (t("manager.import_dialog.importing") if progress.running
-                       else drop_sheet.go_label(sheet, base, wanted))
+                       else drop_sheet.go_label(sheet, base, wanted, live["plan"], chosen))
             if (items_of(live["plan"]) and not sheet.reason() and not waiting["on"]
                     and not progress.running):
                 go.enable()
@@ -261,7 +292,7 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
             rows.clear()
             with rows:
                 _draw_sheet(sheet, shown, chosen, upload_id, replan, recount, progress,
-                            repaint)
+                            repaint, named, library)
             table_box.clear()
             with table_box:
                 drop_sheet.draw_table_line(sheet, asked, replan)
@@ -270,13 +301,26 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
                 with notice_box:
                     convert_row.draw_notice(library, replan)
             footer_aside()
+            if "" not in named["folders_open"] \
+                    and str(shown.get("vps_guess") or "") != seen["guess"]:
+                lone_head()
             on = import_swap.table_on(shown, chosen)
             heading.text = (import_swap.title(shown, swapping, release.label if release else "",
-                                              on) or base_title)
+                                              on) or base_title(shown))
             if swapping is not None and choice_box is not None:
                 import_swap.draw(choice_box, shown, swapping, game=game_name,
                                  release_label=release.label if release else "",
                                  changed=replan, on=on)
+
+        def lone_head() -> None:
+            """The heading of the one new game; drawn again only when its match or its folder
+            button changes it, so typing in the folder field is not interrupted."""
+            if lone is None:
+                return
+            seen["guess"] = str(live["plan"].get("vps_guess") or "")
+            lone.clear()
+            with lone:
+                _lone_heading(library, named, seen["guess"], lone_head, replan)
 
         def repaint() -> None:
             """The rows drawn again from the plan already held, for what the server need not
@@ -301,8 +345,7 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
             try:
                 fresh = await offload.io(
                     library.upload_plan, upload_id, **asking(),
-                    vps_id=str(named["vps_id"] or ""),
-                    new_game_dir_name=(str(named["folder"]) if new_folder else None))
+                    vps_id=str(named["vps_id"] or ""), **_naming(named, new_folder))
             except Exception as exc:  # noqa: BLE001
                 logger.warning("manager: no plan for %r", asking(), exc_info=True)
                 if not quiet:
@@ -312,6 +355,7 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
                 recount()
                 thaw()
                 return
+            await _know(library, named, fresh)
             ticks = kept_ticks(chosen, live["plan"], fresh)
             chosen.clear()
             chosen.update(ticks)
@@ -319,6 +363,9 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
             sheet.take(fresh)
             if swapping is not None:
                 swapping.settle(fresh, import_swap.table_on(fresh, chosen))
+            for one in swaps.values():
+                if one is not None:
+                    one.settle(fresh, import_swap.table_on(fresh, chosen, one.game))
             seeded = sheet.seeded
             waiting["on"] = seeded
             draw(fresh)
@@ -347,20 +394,27 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
             if not wanted:
                 dialog.submit({"none": True})
                 return
+            live["wanted"] = wanted
             progress.running = True
             progress.parts = {}
+            if back is not None:
+                backing.set_visibility(False)
             # Escape cannot leave a run: the answer it ends on is drawn from this dialog.
             dialog.props("persistent")
             repaint()
             try:
                 job = await offload.io(
                     library.start_upload_import, upload_id, **asking(),
-                    vps_id=str(named["vps_id"] or ""),
-                    new_game_dir_name=(str(named["folder"]) if new_folder else None),
+                    vps_id=str(named["vps_id"] or ""), **_naming(named, new_folder),
                     selected=wanted, declared=declared)
             except Exception as exc:  # noqa: BLE001
-                reason = why(exc)
-                dialog.submit({"failed": reason, "kept": []})
+                ui.notify(t("manager.import_dialog.import_failed"), caption=why(exc),
+                          type="negative")
+                progress.running = False
+                if back is not None:
+                    backing.set_visibility(True)
+                dialog.props(remove="persistent")
+                repaint()
                 return
             if stopping["asked"]:
                 # Cancel was pressed before the server had a job to stop.
@@ -370,6 +424,9 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
 
         with frame.footer():
             aside = ui.row().classes("items-center gap-2 manager-dialog-aside")
+            if back is not None:
+                backing = frame.quiet(t("word.back"), lambda: dialog.submit({"back": True}),
+                                      icon=verbs.BACK)
             frame.cancel(leave)
             go = frame.answer(import_swap.confirm_label(swapping), run_import,
                               icon=verbs.IMPORT)
@@ -388,6 +445,12 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
             await offload.io(library.stop_upload_import)
         await run.io_bound(library.abort_upload, upload_id)
         return
+    if said.get("back") and back is not None:
+        await run.io_bound(library.abort_upload, upload_id)
+        answer = back()
+        if inspect.isawaitable(answer):
+            await answer
+        return
     if said.get("none"):
         await run.io_bound(library.abort_upload, upload_id)
         ui.notify(t("manager.import_dialog.none_selected"), type="warning")
@@ -402,17 +465,32 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
         await run.io_bound(library.abort_upload, upload_id)
         kept = list(said.get("kept") or ())
         if kept:
-            await _swap_kept(library, kept, swapping, live["plan"], release, on_done)
+            await _swap_kept(library, kept,
+                             swapping or next((one for one in swaps.values() if one), None),
+                             live["plan"], release, on_done)
         return
     report = said["report"]
-    swapped = list(report.get("replaced_tables") or ())
-    if not report.get("added_tables") and not swapped:
-        brought = len(report.get("imported") or ())
-        ui.notify(t("manager.import_dialog.imported_item", count=brought), type="positive")
-    for one in swapped:
-        import_swap.said(library, one,
-                         old=swapping.label_of(swapping.table) if swapping else "",
-                         new=import_swap.new_name(live["plan"], release.label if release else ""),
+    every = (report, *(report.get("also") or ()))
+    swapped = [(number, one) for number, each in enumerate(every)
+               for one in each.get("replaced_tables") or ()]
+    made = [one for one in every if one.get("new_game")]
+    beside = sum(len(one.get("added_tables") or ()) for one in every if not one.get("new_game"))
+    if made and not swapped:
+        ui.notify(_added_notice(made, beside), type="positive")
+    elif not any(each.get("added_tables") for each in every) and not swapped:
+        brought = sum(len(one.get("imported") or ()) for one in every)
+        replaced = _replaced_files(live["plan"], live.get("wanted") or ())
+        ui.notify(t("manager.import_dialog.replaced_item", count=replaced)
+                  if replaced and replaced >= brought
+                  else t("manager.import_dialog.imported_item", count=brought),
+                  type="positive")
+    said_all = _added_and_replaced(made, beside, len(swapped)) if made or beside else ""
+    for at, (number, one) in enumerate(swapped):
+        mine = swaps.get(str(every[number].get("game_key") or "")) if swaps else swapping
+        import_swap.said(library, one, line=said_all if at == 0 else "",
+                         old=mine.label_of(mine.table) if mine else "",
+                         new=import_swap.new_name(live["plan"], release.label if release else "",
+                                                  mine.game if mine else None),
                          after=(lambda: on_done(report)) if on_done is not None else None)
     for one in report.get("renamed") or ():
         ui.notify(t("manager.import_dialog.renamed", was=one["was"], now=one["now"]),
@@ -426,6 +504,39 @@ async def open_for(library: Any, upload_id: str, plan: dict[str, Any], *,
         answer = on_done(report)
         if hasattr(answer, "__await__"):
             await answer
+
+
+def _replaced_files(plan: dict[str, Any], wanted: Any) -> int:
+    """How many of the files being added take the place of a file the game has."""
+    said = t("asset.plan.replaces_current")
+    return sum(1 for one in plan.get("items") or ()
+               if int(one.get("index") or 0) in wanted and one.get("replaces") == said)
+
+
+def _added_and_replaced(made: list[dict[str, Any]], beside: int, replaced: int) -> str:
+    """The one line for an import that added games or tables and replaced tables too."""
+    added = [t("manager.import_dialog.n_games", count=len(made))] if made else []
+    if beside:
+        added.append(t("manager.import_dialog.n_tables", count=beside))
+    return t("manager.import_dialog.mixed_drop_done",
+             added=t("manager.import_dialog.both_kinds", games=added[0], tables=added[1])
+             if len(added) == 2 else added[0],
+             replaced=t("manager.import_dialog.n_tables", count=replaced))
+
+
+def _added_notice(made: list[dict[str, Any]], beside: int) -> str:
+    """What an import that made games says: the game's name for one, else how many games,
+    and the tables that went into games already held."""
+    if beside:
+        return t("manager.import_dialog.added_both",
+                 games=t("manager.import_dialog.n_games", count=len(made)),
+                 tables=t("manager.import_dialog.n_tables", count=beside))
+    if len(made) == 1:
+        folder = Path(str(made[0].get("game_dir") or "")).name
+        name = folder.split("(")[0].strip() or folder
+        if name:
+            return t("manager.import_dialog.added_game", name=name)
+    return t("manager.import_dialog.added_games", count=len(made))
 
 
 @on_page
@@ -442,7 +553,8 @@ async def _swap_kept(library: Any, kept: list[dict[str, Any]],
     for one in kept:
         import_swap.said(library, one,
                          old=swapping.label_of(swapping.table) if swapping else "",
-                         new=import_swap.new_name(plan, release.label if release else ""),
+                         new=import_swap.new_name(plan, release.label if release else "",
+                                                  swapping.game if swapping else None),
                          after=(lambda: on_done(report)) if on_done is not None else None,
                          partly=True)
 
@@ -497,9 +609,17 @@ def _pictured(item: dict[str, Any]) -> bool:
             and Path(name).suffix.lower() in IMAGE_FAMILY + CONVERTIBLE_IMAGE)
 
 
+def _naming(named: dict[str, Any], new_folder: str) -> dict[str, Any]:
+    """The folder names to send: one for each game of a drop of several, else the one."""
+    if named["games"]:
+        return {"game_names": dict(named["games"]), "game_vps": dict(named["matches"])}
+    return {"new_game_dir_name": str(named["folder"]) if new_folder else None}
+
+
 def _draw_sheet(sheet: drop_sheet.Sheet, shown: dict[str, Any], chosen: dict[int, bool],
                 upload_id: str, replan: Callable[[], Any], recount: Callable[[], Any],
-                progress: convert_row.Progress, repaint: Callable[[], Any]) -> None:
+                progress: convert_row.Progress, repaint: Callable[[], Any],
+                named: dict[str, Any] | None = None, library: Any = None) -> None:
     """The rows: a lone file as it is, anything more under a heading for each kind of thing
     it holds, with the variants to choose between above the plain rows of their kind."""
     def changed(one: dict[str, Any]) -> Callable[[], Any]:
@@ -516,6 +636,10 @@ def _draw_sheet(sheet: drop_sheet.Sheet, shown: dict[str, Any], chosen: dict[int
             row(one, True)
         return
     sections = sheet.sections()
+    if shown.get("also"):
+        _draw_games(sheet, shown, sections, row, upload_id, replan, named or {}, library,
+                    repaint, chosen)
+        return
     for section in sections:
         if len(sections) > 1:
             ui.label(drop_sheet.heading(section.key)).classes("manager-fact-heading")
@@ -528,6 +652,174 @@ def _draw_sheet(sheet: drop_sheet.Sheet, shown: dict[str, Any], chosen: dict[int
             drop_sheet.draw_unclaimed(sheet, one, upload_id=upload_id, changed=replan)
         for one in section.refused:
             drop_sheet.draw_refused(one)
+
+
+def _game_names(shown: dict[str, Any]) -> list[str]:
+    """What each game of the drop is called, first game first, as its folder will be."""
+    found = [{"game_dir": shown.get("game_dir"),
+              "new_game_dir_name": shown.get("new_game_dir_name")}, *(shown.get("also") or ())]
+    return [str(one.get("new_game_dir_name") or Path(str(one.get("game_dir") or "")).name)
+            for one in found]
+
+
+def _draw_games(sheet: drop_sheet.Sheet, shown: dict[str, Any],
+                sections: list[drop_sheet.Section],
+                row: Callable[..., None], upload_id: str,
+                replan: Callable[[], Any], named: dict[str, Any], library: Any,
+                repaint: Callable[[], Any], chosen: dict[int, bool]) -> None:
+    """A drop of several games: each under its own name, its table first, then what goes
+    with it. A game the library holds is asked, in its own card, whether its table takes the
+    place of one it has. What is not one game's - a choice among variants, a file nobody
+    claimed, what was left out - follows them."""
+    names = _game_names(shown)
+    keys = import_swap.game_keys(shown)
+    guesses = dict(zip(keys, _guesses(shown), strict=True))
+    game_names = named.get("games")
+    drop_sheet.draw_which_game(sheet, names, keys, upload_id=upload_id, changed=replan)
+    for number, name in sorted(enumerate(names), key=lambda one: one[1].casefold()):
+        key = keys[number]
+        mine = [one for section in sections for one in section.items
+                if int(one.get("game") or 0) == number and one.get("member") not in sheet.which]
+        if not mine:
+            continue
+        if _is_new(shown, number) and game_names is not None:
+            game_names.setdefault(key, name)
+            _new_heading(library, named, key, name, guesses[key], repaint)
+        elif _is_new(shown, number):
+            ui.label(name).classes("manager-fact-heading w-full")
+        else:
+            with ui.row().classes("items-center gap-2 w-full no-wrap manager-heading-row"):
+                ui.label(name).classes("manager-fact-heading")
+                ui.label(t("manager.import_dialog.in_games")) \
+                    .classes("manager-member-chip manager-chip-quiet")
+        swapping = (named.get("swaps") or {}).get(key)
+        if swapping is not None:
+            import_swap.draw(ui.column().classes("gap-2 w-full"), shown, swapping,
+                             game=name, release_label="", changed=replan,
+                             on=import_swap.table_on(shown, chosen, key))
+        for one in mine:
+            row(one, False, drop_sheet.place_select(sheet, str(one["member"]), replan)
+                if sheet.has_place(one) else None)
+    for section in sections:
+        for group in section.groups:
+            drop_sheet.draw_group(sheet, group, upload_id=upload_id, changed=replan)
+        for one in section.unclaimed:
+            if one["member"] not in sheet.which:
+                drop_sheet.draw_unclaimed(sheet, one, upload_id=upload_id, changed=replan)
+        for one in section.refused:
+            drop_sheet.draw_refused(one)
+
+
+def _is_new(shown: dict[str, Any], number: int) -> bool:
+    """Whether game `number` of the plan is created by the drop, and so has a folder to
+    name."""
+    one = shown if number == 0 else (shown.get("also") or [])[number - 1]
+    return bool(one.get("new_game_dir_name"))
+
+
+def _new_heading(library: Any, named: dict[str, Any], key: str, name: str, guess: str,
+                 repaint: Callable[[], Any]) -> None:
+    """A game the drop creates, headed by what it is matched to, or by its own name with an
+    Unmatched chip where nothing matches."""
+    opened: set[str] = named["folders_open"]
+    vps_id = str(named["matches"].get(key) or guess)
+    names = named["games"]
+    _game_head(name, named["catalog"].get(vps_id) if vps_id else None,
+               lambda: _match_game(library, named, key, repaint),
+               lambda: _show_folder(opened, key, repaint),
+               typed=(str(names[key]), lambda value: names.__setitem__(key, value)))
+    if key in opened and vps_id in named["catalog"]:
+        _folder_field(names[key], lambda value: names.__setitem__(key, value))
+
+
+def _lone_heading(library: Any, named: dict[str, Any], guess: str,
+                  redraw: Callable[[], Any], replan: Callable[..., Any]) -> None:
+    """The one new game of a drop, headed as each of several are."""
+    opened: set[str] = named["folders_open"]
+    vps_id = str(named["vps_id"] or guess)
+    _game_head(str(named["folder"]), named["catalog"].get(vps_id) if vps_id else None,
+               lambda: _match(library, named, redraw, replan),
+               lambda: _show_folder(opened, "", redraw))
+    if "" in opened:
+        _folder_field(str(named["folder"]), lambda value: named.__setitem__("folder", value))
+
+
+def _game_head(name: str, entry: dict[str, Any] | None, on_match: Callable[[], Any],
+               on_folder: Callable[[], Any],
+               typed: tuple[str, Callable[[str], Any]] | None = None) -> None:
+    """What the game is called - the catalog's name and maker, or the file's own with an
+    Unmatched chip - with the buttons to match it and to see its folder.  With `typed`, an
+    unmatched game's name is a field to type in and its folder button is left out."""
+    entry = entry or {}
+    matched = bool(entry.get("name"))
+    with ui.row().classes("items-center gap-2 w-full manager-heading-row manager-game-head"):
+        with ui.column().classes("gap-0 grow min-w-0"):
+            if typed is not None and not matched:
+                field = frame.field(typed[0], name=t("word.name"))
+                field.on_value_change(lambda: typed[1](field.value or ""))
+            else:
+                ui.label(str(entry["name"]) if matched else name) \
+                    .classes("manager-fact-heading truncate")
+            if matched and entry.get("made"):
+                ui.label(str(entry["made"])).classes("manager-member-table truncate")
+        if not matched:
+            ui.label(t("manager.import_dialog.unmatched")) \
+                .classes("manager-member-chip manager-chip-warn")
+        panel.action(t("manager.workbench.change_match" if matched
+                       else "manager.import_dialog.match_vps"), on_match,
+                     icon=verbs.MATCH, inline=True,
+                     hint=panel.NO_HINT if matched else t("manager.import_dialog.match_hint"))()
+        if typed is None or matched:
+            panel.icon_action(t("word.folder"), on_folder, icon=verbs.BROWSE,
+                              hint=t("word.folder"))()
+
+
+def _folder_field(folder: str, say: Callable[[str], Any]) -> None:
+    def draw() -> None:
+        field = frame.field(folder)
+        field.on_value_change(lambda: say(field.value or ""))
+
+    panel.facts(ui, [(t("word.folder"), draw)])
+
+
+def _show_folder(opened: set[str], key: str, repaint: Callable[[], Any]) -> None:
+    opened.symmetric_difference_update({key})
+    repaint()
+
+
+def _guesses(shown: dict[str, Any]) -> list[str]:
+    """The catalog entry each game's folder name points at, first game first."""
+    return [str(one.get("vps_guess") or "") for one in (shown, *(shown.get("also") or ()))]
+
+
+async def _know(library: Any, named: dict[str, Any], shown: dict[str, Any]) -> None:
+    """What the catalog calls each entry the plan's games point at, asked once for each."""
+    for vps_id in sorted(set(_guesses(shown)) - {""} - set(named["catalog"])):
+        await _learn(library, named, vps_id)
+
+
+async def _learn(library: Any, named: dict[str, Any], vps_id: str) -> dict[str, Any]:
+    try:
+        entry = await offload.io(library.vps_entry, vps_id)
+    except Exception:  # noqa: BLE001
+        logger.warning("manager: no catalog entry %r", vps_id, exc_info=True)
+        entry = {}
+    named["catalog"][vps_id] = {"name": str(entry.get("name") or ""),
+                                "made": game_tables.made(entry) if entry else ""}
+    return entry
+
+
+@on_page
+async def _match_game(library: Any, named: dict[str, Any], key: str,
+                      repaint: Callable[[], Any]) -> None:
+    picked = await _offer(library, str(named["games"][key]))
+    if picked is None:
+        return
+    named["matches"][key] = picked[0]
+    await _learn(library, named, picked[0])
+    if picked[1]:
+        named["games"][key] = picked[1]
+    repaint()
 
 
 def _slot(item: dict[str, Any]) -> str:
@@ -543,13 +835,13 @@ GLYPHS = {"sound": "graphic_eq", "video": "movie"}
 def _sub_line(plan: dict[str, Any], item: dict[str, Any],
               view: dict[str, Any] | None) -> str:
     """What the file is for, where it lands, what it replaces, how big it is and what
-    converting does to it. A fact appears once: a file kept in the game folder says so in
-    place of the folder."""
+    converting does to it."""
     line = [_slot(item)]
     if item.get("basis") == "other":
         line.append(t("manager.drop_sheet.other_saved"))
     elif not item.get("media_kind"):
-        line.append(_where(plan, item))
+        if where := _where(plan, item):
+            line.append(where)
     if item.get("replaces"):
         line.append(str(item["replaces"]))
     line.append(i18n.size(int(item.get("size") or 0)))
@@ -621,25 +913,6 @@ def _draw_row(sheet: drop_sheet.Sheet, item: dict[str, Any], plan: dict[str, Any
                 follows.append(info_sync)
 
 
-def _folder_row(library: Any, named: dict[str, Any], plan: dict[str, Any]) -> None:
-    """The folder a new game is created as, and the upstream record it is named from.
-
-    Searched rather than typed where there is a match: the folder name is a convention
-    other tools read, and getting it from the record is how it stays one.
-    """
-    def draw() -> None:
-        with ui.row().classes("items-center gap-2 w-full no-wrap manager-field-row"):
-            field = frame.field(str(named["folder"] or ""))
-            field.on_value_change(lambda: named.__setitem__("folder", field.value or ""))
-            panel.action(t("manager.import_dialog.match"),
-                         lambda: _match(library, named, field), icon=verbs.MATCH,
-                         inline=True,
-                         hint=t("manager.import_dialog.match_hint"))()
-
-    panel.facts(ui, [(t("word.folder"), draw)])
-    del plan
-
-
 def _release_row(release: ReleaseMatch) -> None:
     """The VPS file this file is, under its own heading with the match on a row below it, and
     why it was matched where nobody chose it."""
@@ -692,41 +965,32 @@ def _following(named: dict[str, Any], replan: Callable[..., Any]) -> ui.timer:
 
 
 @on_page
-async def _match(library: Any, named: dict[str, Any], field: Any) -> None:
+async def _match(library: Any, named: dict[str, Any], redraw: Callable[[], Any],
+                 replan: Callable[..., Any]) -> None:
     """Offer what the catalog has for this name, and take the folder name from it."""
-    term = str(field.value or "").split("(")[0].strip()
+    picked = await _offer(library, str(named["folder"] or ""))
+    if picked is None:
+        return
+    named["vps_id"] = picked[0]
+    await _learn(library, named, picked[0])
+    if picked[1]:
+        named["folder"] = picked[1]
+    redraw()
+    await replan(quiet=True)
+
+
+@on_page
+async def _offer(library: Any, name: str) -> tuple[str, str] | None:
+    """What the catalog has for `name`, in the Manager's own match window with the name
+    filled in: the entry's id and the folder name it gives. None where nothing was chosen."""
+    term = name.split("(")[0].strip()
+    picked = await vps_match.ask(library, {"name": term})
+    if not picked or picked in (vps_match.CANCELLED, vps_match.CLEARED, vps_match.STOPPED):
+        return None
     try:
-        found = await offload.io(library.vps_search, term, 8)
+        entry = await offload.io(library.vps_entry, picked)
     except Exception as exc:  # noqa: BLE001
         ui.notify(t("manager.import_dialog.search_failed"), caption=why(exc),
                   type="negative")
-        return
-    if not found:
-        ui.notify(t("manager.import_dialog.no_match"), type="warning")
-        return
-    offered = {str(one.get("vps_id") or ""):
-               str(one.get("name") or "") + (f" ({made})" if (made := game_tables.made(one))
-                                             else "")
-               for one in found}
-    holds = {"id": next(iter(offered), "")}
-    with frame.opened(t("manager.import_dialog.one")) as picker:
-        ui.label(t("manager.import_dialog.pick_note")) \
-            .classes("manager-help")
-        panel.facts(ui, [(t("word.game"), panel.select(
-            offered, holds["id"], lambda e: holds.__setitem__("id", str(e.value or ""))))])
-        with frame.footer():
-            frame.cancel(lambda: picker.submit(""))
-            frame.answer(t("manager.import_dialog.use"),
-                         lambda: picker.submit(holds["id"]), icon=verbs.ACCEPT)
-
-    picked = await picker
-    if not picked:
-        return
-    entry = next((one for one in found if str(one.get("vps_id")) == picked), None)
-    if entry is None:
-        return
-    named["vps_id"] = picked
-    folder = str(entry.get("folder_name") or "")
-    if folder:
-        named["folder"] = folder
-        field.value = folder
+        return None
+    return picked, str(entry.get("folder_name") or "")

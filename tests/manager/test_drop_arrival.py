@@ -165,6 +165,10 @@ class WhatIsPutRightAfterASlotDrop(ADrop):
 
 
 class ATableDrop(ADrop):
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        self.analyzed.return_value = {"has_game": True, "names_game": "g-1"}
+
     async def test_a_tables_row_replaces_that_table(self) -> None:
         await self._dropped("tables", row_id="t-2")
 
@@ -186,6 +190,166 @@ class ATableDrop(ADrop):
         sent = self._sent()
         self.assertEqual((sent["asset_kind"], sent["table_id"], sent["replace_table"]),
                          ("pov", "t-2", ""))
+
+
+class ANewGameDrop(ADrop):
+    """A table dropped on nothing makes a game, and the page goes to it when it made one."""
+
+    async def _finished(self, report: dict[str, Any], **state: Any) -> Mock:
+        redraw = Mock()
+        drop = uploads.Drop(where=Where(), upload_id="u-1", name="Foo.vpx")
+        with patch("manager.library.import_dialog.ask_where", new=AsyncMock(return_value="")):
+            await press(page._took_a_drop, self.library, {"view": "games", **state}, redraw,
+                        drop)
+        sent = self._sent()
+        sent["on_imported"](report, {})
+        await press(sent["on_done"])
+        return redraw
+
+    async def test_one_new_game_is_opened_by_the_page(self) -> None:
+        opens = AsyncMock(return_value=True)
+
+        redraw = await self._finished({"new_game": True, "game_dir": "/g/Foo"},
+                                      open_game=opens)
+
+        opens.assert_awaited_once_with("/g/Foo")
+        redraw.assert_not_called()
+
+    async def test_several_new_games_open_nothing(self) -> None:
+        opens = AsyncMock(return_value=True)
+
+        redraw = await self._finished(
+            {"new_game": True, "game_dir": "/g/Foo", "also": [{"game_dir": "/g/Bar"}]},
+            open_game=opens)
+
+        opens.assert_not_awaited()
+        redraw.assert_called_once_with()
+
+    async def test_a_game_that_was_not_made_opens_nothing(self) -> None:
+        opens = AsyncMock(return_value=True)
+
+        await self._finished({"new_game": False, "game_dir": "/g/Foo"}, open_game=opens)
+
+        opens.assert_not_awaited()
+
+    async def test_a_view_that_cannot_open_it_redraws(self) -> None:
+        opens = AsyncMock(return_value=False)
+
+        redraw = await self._finished({"new_game": True, "game_dir": "/g/Foo"},
+                                      open_game=opens)
+
+        redraw.assert_called_once_with()
+
+
+class ATableOnARow(ADrop):
+    """A table dropped on a game's row in a library list is offered as a new game too."""
+
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        self.analyzed.return_value = {"has_game": True, "names_game": "", "files": ["Foo.vpx"]}
+        self.read = Mock(return_value={"has_game": True, "names_game": "", "files": ["Foo.vpx"]})
+        self.library.upload_analysis = self.read  # type: ignore[method-assign]
+        self.asked = AsyncMock(return_value=page.confirm.Answer.CONFIRM)
+        patched = patch.object(page.confirm, "ask", new=self.asked)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def _asked_first(self) -> str:
+        assert self.asked.await_args is not None
+        return str(self.asked.await_args.kwargs["confirm"])
+
+    async def _dropped_table(self, view: str, name: str = "Foo.vpx", **where: Any) -> None:
+        drop = uploads.Drop(where=Where(**where), upload_id="u-1", name=name)
+        with patch("manager.library.import_dialog.ask_where", new=AsyncMock(return_value="")):
+            await press(page._took_a_drop, self.library, {"view": view}, Mock(), drop)
+
+    async def test_a_name_that_is_no_games_has_new_game_first(self) -> None:
+        await self._dropped_table("games", row_id="g-1")
+
+        self.asked.assert_awaited_once()
+        self.assertEqual(self._asked_first(), t("manager.drop.new_game"))
+        sent = self._sent()
+        self.assertTrue(sent["allow_new_game"])
+        self.assertEqual((sent["game_dir"], sent["game_id"]), ("", ""))
+
+    async def test_the_other_answer_adds_it_to_that_game(self) -> None:
+        self.asked.return_value = page.confirm.Answer.SECOND
+
+        await self._dropped_table("games", row_id="g-1")
+
+        sent = self._sent()
+        self.assertFalse(sent["allow_new_game"])
+        self.assertEqual((sent["game_dir"], sent["add_table"]), (GAME["folder"], True))
+
+    async def test_a_name_the_game_carries_has_adding_first(self) -> None:
+        game = {**GAME, "name": "Foo"}
+        self.library.games = [game]
+
+        await self._dropped_table("games", row_id="g-1")
+
+        self.assertEqual(self._asked_first(), t("manager.drop_sheet.add_to", game="Foo"))
+
+    async def test_cancelling_lets_go_of_the_upload(self) -> None:
+        self.asked.return_value = page.confirm.Answer.CANCEL
+
+        await self._dropped_table("games", row_id="g-1")
+
+        self.aborted.assert_called_once_with("u-1")
+        self.confirmed.assert_not_awaited()
+
+    async def test_a_table_that_names_a_game_goes_into_it_without_asking(self) -> None:
+        self.analyzed.return_value = {"has_game": True, "names_game": "g-1"}
+
+        await self._dropped_table("games", row_id="g-1")
+
+        self.asked.assert_not_awaited()
+        self.assertTrue(self._sent()["add_table"])
+
+    async def test_a_drop_on_an_open_panel_asks_nothing(self) -> None:
+        await self._dropped_table("games", declared={"game": "g-1"})
+
+        self.asked.assert_not_awaited()
+        self.assertTrue(self._sent()["add_table"])
+
+    async def test_the_media_list_reads_a_table_on_a_row_as_that_game(self) -> None:
+        await self._dropped_table("media", row_id="g-1:wheel:")
+
+        self.asked.assert_awaited_once()
+        sent = self._sent()
+        self.assertEqual(sent["media_kind"], "")
+        self.assertEqual((sent["table_id"], sent["replace_table"]), ("", ""))
+
+    async def test_a_table_on_a_row_of_the_assets_list_replaces_no_table(self) -> None:
+        self.asked.return_value = page.confirm.Answer.SECOND
+
+        await self._dropped_table("assets", row_id="g-1:pov:")
+
+        sent = self._sent()
+        self.assertEqual((sent["asset_kind"], sent["replace_table"], sent["add_table"]),
+                         ("", "", True))
+
+    async def test_a_picture_on_a_media_row_is_still_a_slot_drop(self) -> None:
+        self.read.return_value = {"has_game": False}
+
+        await self._dropped_table("media", name="Other.png", row_id="g-1:wheel:")
+
+        self.asked.assert_not_awaited()
+        self.read.assert_not_called()
+        self.assertEqual(self._sent()["media_kind"], "wheel")
+
+    async def test_an_archive_with_no_table_on_a_media_row_is_still_a_slot_drop(self) -> None:
+        self.read.return_value = {"has_game": False}
+
+        await self._dropped_table("media", name="Wheels.zip", row_id="g-1:wheel:")
+
+        self.asked.assert_not_awaited()
+        self.assertEqual(self._sent()["media_kind"], "wheel")
+
+    async def test_a_slot_cell_of_the_games_list_is_still_a_slot_drop(self) -> None:
+        await self._dropped_table("games", row_id="g-1", col_id="media_wheel", cell=SLOT)
+
+        self.asked.assert_not_awaited()
+        self.assertEqual(self._sent()["media_kind"], "wheel")
 
 
 class ARowThatTakesNothing(ADrop):

@@ -27,7 +27,8 @@ UPLOADS_WRITE = "uploads:write"
 PLAN_KEYS = frozenset({"vps_id", "game_id", "rom_name", "allow_new_game", "media_kind",
                        "asset_kind", "location_id", "add_table", "new_game_dir_name",
                        "replace_table", "carry", "instead", "table_id", "scope",
-                       "page", "assignments", "picks", "convert", "info_modes"})
+                       "page", "assignments", "picks", "convert", "info_modes",
+                       "game_names", "game_vps", "game_swaps"})
 EXECUTE_KEYS = PLAN_KEYS | {"selected"}
 
 _TEXT = frozenset({"vps_id", "game_id", "rom_name", "media_kind", "asset_kind", "location_id",
@@ -130,6 +131,12 @@ class ExtensionUploads:
             right = isinstance(value, int) and not isinstance(value, bool) and value >= 1
         elif key == "new_game_dir_name":
             right = value is None or isinstance(value, str)
+        elif key in ("game_names", "game_vps"):
+            right = isinstance(value, dict) and all(
+                isinstance(k, str) and isinstance(v, str) for k, v in value.items())
+        elif key == "game_swaps":
+            right = isinstance(value, dict) and all(
+                isinstance(k, str) and isinstance(v, dict) for k, v in value.items())
         elif key == "assignments":
             right = isinstance(value, list) and all(isinstance(one, dict) for one in value)
         elif key == "convert":

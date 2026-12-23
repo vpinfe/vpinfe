@@ -538,7 +538,7 @@ class ImportWithoutPickTests(TempTree):
     def imported(self, name: str) -> tuple[dict, Path]:
         _offline(self, [_entry("fathom", "Fathom")])
         folder = write_game(self.root, name)
-        plan = MagicMock(new_game_dir_name=name)
+        plan = MagicMock(new_game_dir_name=name, game_key="")
         found = MagicMock(source_path=self.root)
         with patch.object(upload_ops, "_arrival_for", return_value=found), \
                 patch.object(upload_ops, "_drop_for"), \

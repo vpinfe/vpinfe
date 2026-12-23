@@ -21,6 +21,8 @@ from manager.kit import art, candidates, panel
 
 LEAVE = "leave"
 CHOOSE = "choose"
+# Starts each game option of the picker, so a key cannot be taken for LEAVE or CHOOSE.
+GAME = "game:"
 ORDER = ("table", "media", "with")
 
 
@@ -53,15 +55,23 @@ def _blocked_label(one: dict[str, Any]) -> str:
 
 def _refused(blocked: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
     """`(family, names, reason)` with one line for each family and reason, so a cause that
-    stops three files in a section is said once and not three times."""
+    stops three pictures in a section is said once and not three times. A table keeps a
+    line, and its file name, of its own."""
     grouped: dict[tuple[str, str], list[str]] = {}
+    tables: list[tuple[str, str, str]] = []
     for one in blocked:
         family = _family(str(one.get("kind") or ""))
-        names = grouped.setdefault((family, str(one.get("reason") or "")), [])
+        reason = str(one.get("reason") or "")
+        if family == "table" and one.get("file"):
+            if (found := (family, str(one["file"]), reason)) not in tables:
+                tables.append(found)
+            continue
+        names = grouped.setdefault((family, reason), [])
         label = _blocked_label(one)
         if label not in names:
             names.append(label)
-    return [(family, ", ".join(names), reason) for (family, reason), names in grouped.items()]
+    return tables + [(family, ", ".join(names), reason)
+                     for (family, reason), names in grouped.items()]
 
 
 class Sheet:
@@ -81,6 +91,8 @@ class Sheet:
         self.seeded = False
         self.suggestions: set[str] = set()
         self.tried: set[str] = set()
+        self.homes: dict[str, str] = {}
+        self.which: dict[str, str] = {}
         self.take(plan)
 
     def take(self, plan: dict[str, Any]) -> None:
@@ -102,6 +114,10 @@ class Sheet:
         for one in plan.get("unclaimed") or ():
             member = str(one["member"])
             self.offered[member] = list(one.get("choices") or ())
+            if plan.get("also"):
+                self.which[member] = str(one.get("name") or member)
+                if one.get("game") is not None and member not in self.left:
+                    self.homes.setdefault(member, str(one["game"]))
             self._take_suggestion(member)
         if plan.get("tables"):
             self.tables = list(plan["tables"])
@@ -126,8 +142,11 @@ class Sheet:
     def asked(self) -> dict[str, Any]:
         """What a plan or an import is told, for the parts that have an answer."""
         found: dict[str, Any] = {}
-        if self.places:
-            found["assignments"] = list(self.places.values())
+        sent = [{**where, "game": self.homes[member]} if member in self.which else where
+                for member, where in self.places.items()
+                if member not in self.which or member in self.homes]
+        if sent:
+            found["assignments"] = sent
         if self.picks:
             found["picks"] = dict(self.picks)
         if self.convert or not self.wait:
@@ -168,10 +187,39 @@ class Sheet:
     def reason(self) -> str:
         """Why the import cannot go yet, or empty."""
         found = self.open_groups()
-        if not found:
-            return ""
-        label = str(found[0].get("label") or "")
-        return t("manager.drop_sheet.choose_one", kind=label)
+        if found:
+            label = str(found[0].get("label") or "")
+            return t("manager.drop_sheet.choose_one", kind=label)
+        waiting = self.unplaced()
+        if waiting:
+            first = waiting[0]
+            key = "choose_kind" if first in self.homes else "choose_game"
+            return t(f"manager.drop_sheet.{key}", name=self.which[first])
+        return ""
+
+    def unplaced(self) -> list[str]:
+        """The files of a drop of several games not yet given a game and a place, or left
+        out."""
+        return [member for member in self.which
+                if member not in self.left
+                and (member not in self.homes or member not in self.places)]
+
+    def home(self, member: str, key: str) -> None:
+        """Put a file with the game whose option this is; anything else takes it back."""
+        if key == LEAVE:
+            self.homes.pop(member, None)
+            self.leave(member)
+            return
+        self.left.discard(member)
+        if key.startswith(GAME):
+            self.homes[member] = key[len(GAME):]
+        else:
+            self.homes.pop(member, None)
+
+    def homed(self, member: str) -> str:
+        if member in self.left:
+            return LEAVE
+        return f"{GAME}{self.homes[member]}" if member in self.homes else CHOOSE
 
     def single(self) -> bool:
         plan = self.plan
@@ -235,6 +283,21 @@ class Sheet:
         found[LEAVE] = t("manager.drop_sheet.skip")
         return found
 
+    def home_options(self, member: str, games: list[str], keys: list[str]) -> dict[str, str]:
+        """The games a file of a drop of several could go with, and leaving it out. The prompt
+        is listed only while nothing is chosen."""
+        found = {CHOOSE: t("manager.drop_sheet.which_choose")} \
+            if self.homed(member) == CHOOSE else {}
+        found.update({f"{GAME}{key}": name for key, name in zip(keys, games, strict=True)})
+        found[LEAVE] = t("manager.drop_sheet.skip")
+        return found
+
+    def kind_options(self, member: str) -> dict[str, str]:
+        """What a file could be there. Leaving it out is the game picker's choice, and the
+        prompt is the box's label, not a choice."""
+        return {key: label for key, label in self.options(member).items()
+                if key not in (CHOOSE, LEAVE)}
+
     def placed(self, member: str) -> str:
         return choice_key(self.places[member]) if member in self.places else ""
 
@@ -268,8 +331,11 @@ class Sheet:
         self.left.add(member)
 
 
-def title(*, game: str, asked: dict[str, Any], new_game: bool = False, source: str = "") -> str:
+def title(*, game: str, asked: dict[str, Any], new_game: bool = False, source: str = "",
+          several: bool = False) -> str:
     """The target in the person's words."""
+    if several:
+        return t("manager.drop_sheet.title_games")
     if new_game:
         if source:
             return t("manager.drop_sheet.title_new_named", name=source)
@@ -284,16 +350,51 @@ def title(*, game: str, asked: dict[str, Any], new_game: bool = False, source: s
     return t("manager.drop_sheet.add_to", game=game)
 
 
-def go_label(sheet: Sheet, base: str, wanted: int) -> str:
+def go_label(sheet: Sheet, base: str, wanted: int, plan: dict[str, Any] | None = None,
+             chosen: dict[int, bool] | None = None) -> str:
     """The button: what is still to choose, else what it does."""
     reason = sheet.reason()
     if reason:
         return reason
     if not sheet.items() and sheet.plan.get("unclaimed"):
         return t("manager.drop_sheet.unplaced")
-    if wanted > 1 and base == t("manager.import_dialog.import"):
+    if base != t("manager.import_dialog.import"):
+        return base
+    said = _adds(plan, chosen)
+    if said:
+        return said
+    if wanted > 1:
         return t("manager.drop_sheet.import_n", count=wanted)
     return base
+
+
+def _adds(plan: dict[str, Any] | None, chosen: dict[int, bool] | None) -> str:
+    """"Add 3 Games", "Add Table", "Add 2 Games and 1 Table": what the ticked files make,
+    when they make games or tables and nothing else."""
+    if plan is None or chosen is None:
+        return ""
+    ticked = [one for one in plan.get("items") or () if chosen.get(int(one["index"]), True)]
+    if not ticked:
+        return ""
+    tabled = [one for one in ticked if one.get("kind") == "table"]
+    if plan.get("new_game_dir_name") or plan.get("also"):
+        made = [bool(plan.get("new_game_dir_name")),
+                *(bool(one.get("new_game_dir_name")) for one in plan.get("also") or ())]
+
+        def is_new(one: dict[str, Any]) -> bool:
+            number = int(one.get("game") or 0)
+            return made[number] if number < len(made) else True
+
+        games = len({int(one.get("game") or 0) for one in tabled if is_new(one)})
+        beside = sum(1 for one in tabled if not is_new(one))
+        if games and beside:
+            return (t("manager.drop_sheet.new_games", count=games) + " "
+                    + t("manager.drop_sheet.and_tables", count=beside))
+        if games:
+            return t("manager.drop_sheet.add_games", count=games)
+    if tabled:
+        return t("manager.drop_sheet.add_tables", count=len(tabled))
+    return ""
 
 
 def _picture(upload_id: str, member: str) -> str:
@@ -393,6 +494,40 @@ def draw_unclaimed(sheet: Sheet, one: dict[str, Any], *, upload_id: str,
             ui.label(str(one.get("name") or member)).classes("manager-member-name truncate")
         ui.label(i18n.size(int(one.get("size") or 0))).classes("manager-member-qualifier")
         place_select(sheet, member, changed)()
+
+
+def _prompted(control: Any) -> None:
+    control.props(f'label="{t("manager.drop_sheet.unplaced")}"')
+
+
+def draw_which_game(sheet: Sheet, games: list[str], keys: list[str], *, upload_id: str,
+                    changed: Callable[[], Any]) -> None:
+    """The files nothing ties to one game of a drop of several: each is asked which game it
+    goes with and what it is there, and the import waits for both."""
+    if not sheet.which:
+        return
+    ui.label(t("manager.drop_sheet.which_game")).classes("manager-fact-heading w-full")
+    for member, name in sheet.which.items():
+        def chose(e: Any, member: str = member) -> Any:
+            sheet.home(member, str(e.value or CHOOSE))
+            return changed()
+
+        def kind(e: Any, member: str = member) -> Any:
+            sheet.place(member, str(e.value or CHOOSE))
+            return changed()
+
+        with ui.column().classes("gap-1 w-full manager-import-row"):
+            with ui.row().classes("items-center gap-3 w-full no-wrap"):
+                if _picture(upload_id, member):
+                    candidates.thumb(_picture(upload_id, member), "")
+                ui.label(name).classes("manager-member-name truncate grow min-w-0")
+            with ui.row().classes("items-center gap-2 w-full manager-which-pickers"):
+                panel.select(sheet.home_options(member, games, keys), sheet.homed(member), chose)()
+                if sheet.homed(member) not in (LEAVE, CHOOSE):
+                    panel.select(sheet.kind_options(member),
+                                 None if sheet.shown(member) == CHOOSE else sheet.shown(member),  # type: ignore[arg-type]
+                                 kind, on_control=_prompted)()
+                    draw_suggested(sheet, member)
 
 
 def draw_table_line(sheet: Sheet, asked: dict[str, Any], changed: Callable[[], Any]) -> None:

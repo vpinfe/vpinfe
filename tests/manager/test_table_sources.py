@@ -99,7 +99,8 @@ class ADropOnAGamesRow(unittest.IsolatedAsyncioTestCase):
         self.said = Mock()
         for patched in (patch("manager.kit.offload.run.io_bound", new=_now),
                         patch.object(uploads, "analyzed",
-                                     new=AsyncMock(return_value={"has_game": True})),
+                                     new=AsyncMock(return_value={"has_game": True,
+                                                                   "names_game": "g-1"})),
                         patch.object(uploads, "confirmed_import", new=self.confirmed),
                         patch.object(ui, "notify", new=self.said)):
             patched.start()

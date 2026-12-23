@@ -176,12 +176,22 @@ def default_carry(brings: set[str], instead: bool) -> set[str]:
     return set(CARRY_INSTEAD if instead else CARRY_UPDATE) - brings
 
 
-def shared_by_name(folder: Path, source_name: str) -> set[str]:
+def shared_by_name(folder: Path, source_name: str, replacing: str = "") -> set[str]:
     """The kinds that cannot be renamed to `source_name`: its stem is the folder's, so a
-    file under it is the one every table in the folder falls back to."""
+    file under it is the one every table in the folder falls back to. Where `replacing`
+    names the table being swapped out and no other table is in the folder, nothing falls
+    back to it and nothing is held."""
     if Path(source_name).stem.lower() != folder.name.lower():
         return set()
+    if replacing and not _others_in(folder, replacing):
+        return set()
     return set(_FOLDER_FALLBACK)
+
+
+def _others_in(folder: Path, replacing: str) -> bool:
+    suffixes = apps.table_suffixes()
+    return any(one.is_file() and one.suffix.lower() in suffixes
+               and one.name.lower() != replacing.lower() for one in folder.iterdir())
 
 
 def plan(game_id: str, table_id: str, source: str = "", instead: bool = False,
@@ -196,7 +206,8 @@ def plan(game_id: str, table_id: str, source: str = "", instead: bool = False,
     held = _held(game_id, table_id, writing=False)
     brings = set(brings) if brings is not None else brought(Path(source) if source else None)
     chosen = default_carry(brings, instead)
-    shared = shared_by_name(held.folder, Path(source).name) if source else set()
+    shared = (shared_by_name(held.folder, Path(source).name, held.filename)
+              if source else set())
     files = [{"kind": kind, "file": path.name,
               "carry": kind in chosen and kind not in shared,
               "brought": kind in brings}
@@ -320,7 +331,7 @@ def replace(game_id: str, table_id: str, path: str, *, carry: Iterable[str] | No
         table_ops.refuse_unplayable_release(find_vps_release(wanted), held.entry, table_id, wanted)
 
     chosen = default_carry(brought(source), instead) if carry is None else set(carry)
-    chosen -= shared_by_name(held.folder, source.name)
+    chosen -= shared_by_name(held.folder, source.name, held.filename)
     old = held.folder / held.filename
     new = held.folder / source.name
     new_stem = Path(source.name).stem
