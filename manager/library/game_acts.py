@@ -38,7 +38,7 @@ logger = logging.getLogger("vpinfe.manager.library.game_acts")
 Refresh = Callable[[list[str]], Awaitable[None]]
 After = Callable[[list[str], bool], Awaitable[None]]
 Rate = Callable[[list[str], int], Awaitable[bool]]
-Collections = Callable[[Callable[[], Any]], None]
+Collections = Callable[..., None]
 
 PLAYED = ("last_played", "play_count", "play_time_seconds")
 
@@ -675,7 +675,7 @@ def collections_of(offer: collection_adds.Offer,
     if known is None:
         return None
 
-    def draw(close: Callable[[], Any]) -> None:
-        collection_adds.draw(offer, known, close)
+    def draw(close: Callable[[], Any], flat: bool = False) -> None:
+        collection_adds.draw(offer, known, close, flat=flat)
 
     return draw

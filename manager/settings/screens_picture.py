@@ -270,7 +270,7 @@ class Picture:
             return
         self.container.clear()
         with self.container:
-            with ui.element("div").classes("manager-screens-head"):
+            with ui.element("div").classes("manager-screens-head manager-note-row"):
                 ui.label(t("manager.screens.hint_cabinet" if self.cabinet
                            else "manager.screens.hint_desk")).classes("manager-help")
                 if self.show is not None or self.presets is not None:

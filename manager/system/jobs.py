@@ -41,7 +41,7 @@ def build(library: Library, state: dict[str, Any], on_select: Callable[[Any], An
     }
 
     with ui.column().classes("w-full grow min-h-0 gap-2"):
-        bar = ui.row().classes("items-center gap-2 w-full no-wrap px-3 pt-2")
+        bar = ui.row().classes("items-center gap-2 w-full px-3 pt-2 manager-filter-row")
         # The grid's own container: a flex column, so the grid takes the height left.
         box = ui.element("div").classes("w-full grow min-h-0 flex flex-col")
 

@@ -131,7 +131,7 @@ class DropSheetDrive(unittest.TestCase):
                 " return click.call(this); }; })()")
             await browser.evaluate(
                 "[...document.querySelectorAll('.manager-grid-bar .q-btn')]"
-                ".find(b => b.innerText.trim() === 'add').click()")
+                ".find(b => b.innerText.trim() === 'add\\nAdd Games…').click()")
             await browser.wait_for("!!document.querySelector('.q-menu .q-item')")
             await browser.evaluate("document.querySelector('.q-menu .q-item').click()")
             await browser.wait_for(f"!!document.querySelector('{SOURCES} .manager-split .q-btn')")

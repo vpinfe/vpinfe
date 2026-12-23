@@ -14,6 +14,7 @@ import html
 import inspect
 import json
 import logging
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
@@ -841,44 +842,125 @@ def bar_end() -> Any:
     return ui.row().classes("items-center gap-2 no-wrap min-w-0 manager-bar-end")
 
 
-def add_action(choices: Any, *, empty: bool, heading: str = "",
-               after: Sequence[Verb] = ()) -> Any:
-    """The verb that fills a page, from one choice or several.
+MOBILE_PX = 640
+MOBILE_BAR = "manager_mobile_bar"
 
-    Several collapse into one `+` with a menu rather than a row of identical glyphs:
-    two of the same icon side by side say there are two of something without saying
+
+class MobileBar:
+    """The page header's end on a narrow screen: the page's Add beside a menu holding its
+    Reload. The page draws them in its own bar; this takes them up to the header and puts
+    them back, so the page never draws a second copy."""
+
+    def __init__(self, actions: Any) -> None:
+        self.actions = actions
+        self.narrow = False
+        self.menu: Any = None
+        self.more: Any = None
+        self.reloads: dict[str, tuple[Any, Any]] = {}
+        self.hoisted: list[tuple[Any, Any, int, str]] = []
+
+    def hoist(self, button: Any) -> None:
+        self._forget_gone()
+        slot = button.parent_slot
+        self.hoisted.append((button, slot.parent, list(slot.children).index(button), slot.name))
+        if self.narrow:
+            button.move(self.actions, 0)
+
+    def _forget_gone(self) -> None:
+        """What a redraw cleared goes: a hoisted Add whose bar is gone is deleted rather than
+        left in the header beside its replacement, and a Reload whose button is gone leaves
+        the menu."""
+        for button, parent, _index, _slot in self.hoisted:
+            if parent.is_deleted and not button.is_deleted:
+                button.delete()
+        self.hoisted = [one for one in self.hoisted if not one[1].is_deleted]
+        for label, (item, source) in list(self.reloads.items()):
+            if source.is_deleted:
+                self.menu.remove(item)
+                del self.reloads[label]
+        if self.menu is not None:
+            self.more.set_visibility(bool(self.reloads))
+
+    def reload(self, label: str, icon: str, on_click: Callable[[], Any], source: Any) -> None:
+        self._forget_gone()
+        if self.menu is None:
+            with self.actions:
+                self.more = ui.button(icon=verbs.MORE).props("flat dense round size=sm") \
+                    .classes("manager-mobile-only").tooltip(t("word.actions"))
+                with self.more:
+                    self.menu = ui.menu()
+        if label in self.reloads:
+            self.menu.remove(self.reloads[label][0])
+        with self.menu:
+            self.reloads[label] = (ui.menu_item(label, on_click, auto_close=True)
+                                   .classes("manager-menu-item"), source)
+        self.more.set_visibility(True)
+
+    def seat(self, narrow: bool) -> None:
+        self.narrow = narrow
+        self._forget_gone()
+        for button, parent, index, slot in self.hoisted:
+            if narrow:
+                button.move(self.actions, 0)
+            else:
+                button.move(parent, index, target_slot=slot)
+
+
+def mobile_bar() -> MobileBar | None:
+    return getattr(ui.context.client, MOBILE_BAR, None)
+
+
+def add_action(choices: Any, *, main: bool = False, heading: str = "", short: str = "",
+               after: Sequence[Verb] = (), hoist: bool = True) -> Any:
+    """The verb that fills a page, from one choice or several, always in words.
+
+    `main` is the page's one filled button: a list has one, and everything else beside it
+    is plain. Several choices are one button with a menu rather than a row of identical
+    ones: two of the same icon side by side say there are two of something without saying
     which is which.
 
-    An icon once there are rows and the full words while there are none: the bar is
-    scarce width on a page you already know, and a glyph is a guess on one you do not.
+    `short` is the one word a menu button shows on a narrow screen, where its heading would
+    not fit (New for New Launcher). Without it a menu button keeps its heading: the first
+    word of Back Up is not the verb.
 
-    `after` is what extensions add: the `+` is then always a menu, core's choices first and
-    each extension's block under its name, as in a verb menu.
+    `after` is what extensions add: the button is then always a menu, core's choices first
+    and each extension's block under its name, as in a verb menu.
     """
     items = list(choices.items()) if isinstance(choices, dict) else list(choices)
+    props = "dense no-caps no-wrap size=sm " + ("unelevated color=primary" if main else "flat")
+    classes = "shrink-0 manager-action"
     if len(items) == 1 and not after:
         label, act = items[0]
-        if empty:
-            return ui.button(label, icon="add", on_click=act) \
-                .props("flat dense no-caps size=sm").classes("shrink-0 manager-action")
-        return ui.button(icon="add", on_click=act) \
-            .props("flat dense round size=sm").classes("shrink-0 manager-action") \
-            .tooltip(label)
-
-    if empty and (after or len(items) > 1):
-        said = items[0][0] if after else t("word.add")
-        button = ui.button(said, icon="add").props("flat dense no-caps size=sm") \
-            .classes("shrink-0 manager-action")
+        button = ui.button(label, icon="add", on_click=act).props(props).classes(classes)
+        _shortened(button, label)
     else:
-        button = ui.button(icon="add").props("flat dense round size=sm") \
-            .classes("shrink-0 manager-action").tooltip(heading or t("word.add"))
-    with button, ui.menu():
-        if heading:
-            ui.item_label(heading).props("header").classes("manager-menu-header")
-        for label, act in items:
-            ui.menu_item(label, act).classes("manager-menu-item")
-        verb_entries(after)
+        title = heading or (items[0][0] if len(items) == 1 else t("word.add"))
+        button = ui.button(title, icon="add").props(props).classes(classes)
+        if short:
+            _shortened(button, title, short)
+        elif not heading:
+            _shortened(button, title)
+        with button, ui.menu():
+            if heading:
+                ui.item_label(heading).props("header").classes("manager-menu-header")
+            for label, act in items:
+                ui.menu_item(label, act).classes("manager-menu-item")
+            verb_entries(after)
+    bar = mobile_bar() if hoist else None
+    if bar is not None:
+        bar.hoist(button)
     return button
+
+
+def _shortened(button: Any, label: str, short: str = "") -> None:
+    """On a narrow screen the button keeps only its first word, Add or New, or the `short`
+    word it is given. The words stay the button's own label, so a screen reader and the
+    page's tests read all of them."""
+    first, _, rest = label.partition(" ")
+    first = short or first
+    if rest:
+        button.classes("manager-action-short").props(f'aria-label="{label}"') \
+            .style(f"--short: '{first}'")
 
 
 def search(placeholder: str) -> Any:
@@ -893,11 +975,19 @@ def search(placeholder: str) -> Any:
         .props("dense outlined clearable clear-icon=close").classes("w-64")
 
 
-def refresh(on_click: Callable[[], Any], hint: str) -> Any:
-    """The round Refresh at the end of a grid's bar, after its count. Returned, so a
+def refresh(on_click: Callable[[], Any], label: str, hint: str = "") -> Any:
+    """The Reload at the end of a grid's bar, in words, after its count. Returned, so a
     caller whose read takes a while can disable it until the read is back."""
-    return ui.button(icon=verbs.REFRESH, on_click=on_click) \
-        .props("flat dense round size=sm").classes("shrink-0").tooltip(hint)
+    button = ui.button(label, icon=verbs.REFRESH, on_click=on_click) \
+        .props("flat dense no-caps no-wrap size=sm") \
+        .classes("shrink-0 manager-action manager-bar-reload")
+    if hint:
+        button.tooltip(hint)
+    bar = mobile_bar()
+    if bar is not None:
+        button.classes("manager-reload")
+        bar.reload(label, verbs.REFRESH, on_click, button)
+    return button
 
 
 def icon_only(icon: str, on_click: Callable[[], Any], *, hint: str = "") -> Any:
@@ -915,6 +1005,13 @@ def chip(label: str, on: bool, on_click: Callable[..., Any], hint: str) -> ui.bu
     return ui.button(text=label, color=None).props("no-caps unelevated dense") \
         .classes("remote-chip" + (" remote-chip--on" if on else "")) \
         .on("click", on_click).tooltip(hint)
+
+
+def filter_chip(label: str, on_clear: Callable[..., Any], hint: str) -> ui.button:
+    """What a list is narrowed to, as a chip whose x shows everything again."""
+    return ui.button(label, icon=verbs.CLOSE, color=None, on_click=on_clear) \
+        .props("dense no-caps no-wrap unelevated size=sm") \
+        .classes("shrink-0 manager-filter-chip").tooltip(hint)
 
 
 def open_row(label: str, on_click: Callable[..., Any]) -> ui.button:
@@ -938,6 +1035,26 @@ def path_text(path: str, *, icon: str = "", classes: str = "") -> Any:
         if icon:
             ui.icon(icon).classes("manager-path-mark")
         ui.label(f"{ltr}{path}{ltr}").classes("manager-path-end min-w-0").tooltip(path)
+        copy_text(path)
+    return row
+
+
+def path_middle(path: str, *, classes: str = "") -> Any:
+    """A path drawn as text: its last two names and its first part kept, the middle given
+    up to an ellipsis when the row is too narrow, with Copy path after it. Returns the row."""
+    names = [one for one in re.split(r"[\\/]+", path) if one]
+    head, tail = "", path
+    if len(names) > 2:
+        whole = path.rstrip("\\/")
+        cut = len(whole[:len(whole) - len(names[-1])].rstrip("\\/")) - len(names[-2])
+        if cut > 0:
+            head, tail = path[:cut], path[cut:]
+    with ui.row().classes(f"items-center gap-1 no-wrap min-w-0 manager-path-mid {classes}"
+                          .strip()) as row:
+        with ui.row().classes("items-center gap-0 no-wrap min-w-0"):
+            if head:
+                ui.label(head).classes("manager-path-head").tooltip(path)
+            ui.label(tail).classes("shrink-0" if head else "min-w-0 truncate").tooltip(path)
         copy_text(path)
     return row
 
@@ -2079,11 +2196,14 @@ class Verb:
     field. `icon` is for where it is also drawn as a button; a menu item takes none.
     `draw` stands in for an entry of its own: it draws several into the menu being built,
     given what closes that menu, for the one list that is a submenu with state of its own.
+    A button's menu passes `flat=True`: the list is the menu, with no submenu to open.
     `one` is a verb with no meaning over several rows: with several chosen it stays in the
     menu, dimmed (`for_selection`). `tip` is what a hover adds to the label.
     `block` is the extension an entry comes from: its entries follow core's, each block under
     a rule and its name. `block_mark` draws before that name, for an extension VPinFE did
     not ship. `group` names what an entry acts on: a rule is drawn where it changes.
+    `lead` takes the entry out of the panel header's menu and into buttons at the top of the
+    panel (`lead_actions`); a grid's row menu still lists it.
     """
     label: str
     run: Callable[[], Any] | None = None
@@ -2093,12 +2213,13 @@ class Verb:
     in_panel: bool = True
     icon: str = ""
     to: str = ""
-    draw: Callable[[Callable[[], Any]], None] | None = None
+    draw: Callable[..., None] | None = None
     one: bool = False
     tip: str = ""
     block: str = ""
     block_mark: Callable[[], None] | None = None
     group: str = ""
+    lead: bool = False
 
 
 def for_selection(entries: Sequence[Verb], count: int) -> list[Verb]:
@@ -2221,16 +2342,52 @@ def menu_button(icon: str, hint: str) -> tuple[Any, Any]:
     return button, menu
 
 
-def subject_menu(slot: Any, entries: Sequence[Verb]) -> None:
-    """The panel header's menu, for the subject the panel is about."""
+def subject_menu(slot: Any, entries: Sequence[Verb], *, lead: bool = False) -> None:
+    """The panel header's menu, for the subject the panel is about.
+
+    With `lead`, the subject's main verb is drawn first, as a filled button in words
+    at the end of the name, the place a game's Play has.
+    """
     slot.clear()
-    shown = [one for one in entries if one.in_panel]
-    if not shown:
-        return
+    shown = [one for one in entries if one.in_panel and not one.lead]
+    main = [one for one in entries if one.in_panel and one.lead][:1] if lead else []
     with slot:
+        for one in main:
+            _lead_button(one, primary=True)
+        if not shown:
+            return
         _button, menu = menu_button(verbs.MORE, t("word.actions"))
         with menu:
             verb_entries(shown, menu.close)
+
+
+def _lead_button(one: Verb, *, primary: bool) -> None:
+    """One main verb as a button in words: filled when it is the panel's first, else plain.
+
+    A verb with `draw` opens its own menu from the button instead of acting.
+    """
+    props = "dense no-caps no-wrap size=sm " + (
+        "unelevated color=primary" if primary else "flat")
+    button = ui.button(one.label, icon=one.icon or verbs.MORE,
+                       on_click=one.run if one.draw is None else None) \
+        .props(props).classes("manager-action")
+    if one.run is None and one.draw is None:
+        button.disable()
+        if one.hint:
+            button.tooltip(one.hint)
+    if one.draw is not None:
+        with button, ui.menu() as menu:
+            one.draw(menu.close, flat=True)
+
+
+def lead_actions(entries: Sequence[Verb]) -> None:
+    """The panel's main verbs as buttons in words: the first filled, the rest plain."""
+    leading = [one for one in entries if one.lead and one.in_panel]
+    if not leading:
+        return
+    with ui.row().classes("items-center gap-2 w-full px-3 py-2 manager-lead-actions"):
+        for index, one in enumerate(leading):
+            _lead_button(one, primary=index == 0)
 
 
 # A plain left click on a rail entry or an in-place link navigates in place; anything else is

@@ -812,7 +812,7 @@ async def _fill(extension: dict[str, Any], declared: dict[str, Any], library: Li
                                            str(declared.get("title") or ""),
                                            {"tags": [str(tagging["tag"])]})
                 if adding:
-                    panel.add_action(adding, empty=not built)
+                    panel.add_action(adding, main=True)
                 search = panel.search(t("manager.community.search"))
             with bar.bottom, panel.bar_end():
                 line.append(ui.element("div"))
@@ -831,6 +831,7 @@ async def _fill(extension: dict[str, Any], declared: dict[str, Any], library: Li
                     not_running(now)
                 else:
                     again = panel.refresh(lambda: read_again(asked=True),
+                                          t("manager.community.reload"),
                                           t("manager.community.read_again", name=said))
 
         async def on_header_context(col_id: str | None) -> None:

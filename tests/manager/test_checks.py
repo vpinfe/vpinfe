@@ -155,6 +155,9 @@ class _Client:
     def games(self):
         return [game("g1"), game("g2")]
 
+    def locations(self):
+        return {"locations": [{"path": "tables"}]}
+
     def media(self, game_id):
         return {"wheel": {"present": False}}
 

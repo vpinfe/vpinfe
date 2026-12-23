@@ -6,7 +6,7 @@ The Manager at `/manager` is desk-first and organized as a workbench, a grid bes
 
 ## Getting in
 
-A mobile device gets in by scanning the Remote Code, which is the QR on the sheet that **On your mobile device** opens at the foot of the Manager rail, and on the frontend's main menu under **Remote Control**. The code carries a pass that holds Play and nothing else, so a mobile device can browse, launch, stop, press buttons and rate, and cannot change the library or anything Protected (`docs/http-api.md`, Authorization).
+A mobile device gets in by scanning the Remote Code, which is the QR on the sheet that **Remote** opens at the foot of the Manager rail, and on the frontend's main menu under **Remote Control**. The code carries a pass that holds Play and nothing else, so a mobile device can browse, launch, stop, press buttons and rate, and cannot change the library or anything Protected (`docs/http-api.md`, Authorization).
 
 - Anyone who can see the main menu can scan it, which is how a visitor joins (see Join below).
 - **New Remote Code**, on the same sheet, makes the old pass stop working. Mobile devices that used it are signed out.

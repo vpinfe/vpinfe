@@ -265,6 +265,23 @@ html[data-surface="remote"] .remote-body { overflow-x: hidden; }
   min-height: var(--target-min);
 }
 .manager-invite:hover { color: var(--accent); }
+/* Remote and the power control share the line at the foot, each centred in its own half
+   so the two sit evenly either side of the logo's centre line. Collapsed to icons they
+   stack, because they are two icons wide in a rail that is one. */
+.manager-foot-line > *, .manager-foot-line > .manager-nav-mark {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.q-drawer--mini .manager-foot-line { flex-direction: column; }
+.q-drawer--mini .manager-foot-line > *, .q-drawer--mini .manager-foot-line > .manager-nav-mark {
+  flex: 0 0 auto;
+}
+/* The logo file keeps clear space under its artwork, so the version sits a little up
+   into it to read as part of the mark. */
+.manager-foot-version { margin-top: -10px; }
 /* The drawing carries its own quiet zone, so this only has to stop it filling the
    dialog. White behind it because a camera reads contrast, not palette. */
 .manager-qr {
@@ -493,6 +510,8 @@ body { background: var(--surface-0); }
 .q-drawer--left .q-drawer__content {
   /* The third of the three panes, held clear of its top edge by `HEADER_TOP_PX`. */
   padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  gap: 0 !important;
   display: flex; flex-direction: column; overflow: hidden;
 }
 .q-drawer--left .manager-nav-header,
@@ -500,6 +519,10 @@ body { background: var(--surface-0); }
 .manager-nav-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
 }
+/* The rail is 57px wide and an always-shown scroll bar is about 15 of them, drawn over the
+   right of every icon. It still scrolls by wheel and touch; the bar is what goes. */
+.q-drawer--mini .manager-nav-body { scrollbar-width: none; }
+.q-drawer--mini .manager-nav-body::-webkit-scrollbar { display: none; }
 /* A rail entry is an anchor so the browser can offer it in a new tab, and an anchor
    arrives underlined and in the link color. It is a place in a list of places, and it
    is lit by `manager-nav-active` when you are on it - a rule already answering "which one
@@ -1620,26 +1643,26 @@ body::before {
      which puts them on the wrong side of it in one mode or another. */
   color: var(--ink-on-fill);
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   line-height: 1;
-  padding: 2px 4px;
-  min-width: 15px;
+  padding: 2px 3px;
+  min-width: 13px;
   text-align: center;
   /* On the icon's upper right, and it may not overhang far: the rail's body scrolls, so
      anything past the row's box is clipped once the rail is collapsed - which is exactly
      where the badge is the only thing left saying the entry wants attention. */
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -3px;
+  right: -3px;
 }
 
 /* The same badge with no number: something is waiting behind a control that has no room
    for one. */
 .manager-nav-badge--dot {
   min-width: 0;
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   padding: 0;
 }
 
@@ -1666,7 +1689,13 @@ body::before {
   right: -4px;
   font-size: 0.95em;
 }
-.q-drawer--mini .manager-ext-mark--corner { display: block; }
+.q-drawer--mini .manager-ext-mark--corner {
+  display: block;
+  /* A corner mark as big as the icon hid it: Downloads read as one dark smudge. */
+  font-size: 0.65em !important;
+  bottom: -3px;
+  right: -5px;
+}
 .manager-menu-header--owned,
 .manager-heading-owned { display: flex; align-items: center; gap: 6px; }
 .manager-tier--glyph { display: inline-flex; align-items: center; gap: 4px; }
@@ -1993,7 +2022,6 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
 .manager-nav-item {
   /* Sampled from 2.x: 14px at weight 500 with normal tracking. Mine were 12px with
      0.06em, which read noticeably smaller and tighter than the nav beside it. */
-  text-transform: uppercase;
   font-family: sans-serif;
   font-size: var(--fs-body);
   font-weight: 500;
@@ -2002,6 +2030,24 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
      --ink-muted but never wins, and the items render at nicegui's default primary. The
      label above them is the only cyan in the panel. */
   color: var(--ink-2);
+}
+/* A group's name, which is a heading over its entries rather than a place. */
+.manager-nav-item.manager-nav-group {
+  text-transform: uppercase; font-size: var(--fs-caption); letter-spacing: 0.07em;
+}
+/* A section starts at a hairline and wears a softer tint of the accent than the panel
+   headings do, so a heading is not read as the page you are on - that one has the bar.
+   The line sits in the 1px margin above the row and adds no height: the open menu
+   already ends flush with About at 950px, and the rail fits to the pixel. */
+.manager-nav-section { position: relative; }
+.manager-nav-section::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px;
+  background: var(--line);
+}
+.q-drawer--left .manager-nav-section .manager-nav-item.manager-nav-group,
+.q-drawer--left .manager-nav-section .manager-nav-mark > .q-icon {
+  color: color-mix(in srgb, var(--accent) 45%, var(--ink));
+  opacity: 1;
 }
 .q-drawer--left .cursor-pointer:hover .manager-nav-item { color: var(--ink); }
 .q-drawer--left .cursor-pointer:hover .q-icon { color: var(--ink); opacity: 1; }
@@ -2037,10 +2083,10 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
 }
 
 .manager-nav-row {
-  min-height: 48px;
-  padding: 12px 16px !important;
-  border-radius: 12px;
-  margin: 2px 8px;
+  min-height: 36px;
+  padding: 6px 16px !important;
+  border-radius: 8px;
+  margin: 1px 8px;
   /* w-full plus a horizontal margin overhangs on the right, which put the highlight
      off-center. 2.x's .nav-btn solves it the same way. */
   max-width: calc(100% - 16px);
@@ -2053,9 +2099,9 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
   /* Subordinate, not just shifted: a child that matches its parent in height, icon and
      type is a sibling wearing an indent. 38px against 48, 19px against 24, caption
      against body - each one step down, none of them a different treatment. */
-  min-height: 38px;
-  padding-top: 6px !important;
-  padding-bottom: 6px !important;
+  min-height: 26px;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -2071,19 +2117,26 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
    height, and the icons centre in it either way. */
 .q-drawer--mini .manager-nav-row--nested {
   padding-left: 0 !important;
-  min-height: 48px;
+}
+/* Every icon in the rail has to be on screen whole at an ordinary window height, so the
+   rail's one height is 32px: 21 entries and the foot fit under 950px, and a shorter
+   window scrolls the list rather than cutting the foot off. */
+.q-drawer--mini .manager-nav-row,
+.q-drawer--mini .manager-nav-row--nested {
+  min-height: 32px;
 }
 
 /* The parent row holds a spacer to push its caret right. Collapsed, the label and the
    caret are hidden but the spacer is not - and a zero-width flex item still earns the
    row's gap, so the icon sat 6px left of every other one in the rail. */
 .q-drawer--mini .manager-nav-row .q-space { display: none; }
-
-/* The page you are on stays lit while you are on it - --surface-2 behind it and
-   --glow-purple around it, which is what 2.x does. */
+/* The page you are on stays lit while you are on it: a tint and a bar of the accent. */
 .manager-nav-active {
-  background: var(--surface-current);
-  box-shadow: var(--fx-glow-nav);
+  /* The bar is the row's whole left edge, drawn as a background so the row's own corners
+     trim it. A bar inset from the top and bottom reads as a pill inside the pill. */
+  background: linear-gradient(var(--accent), var(--accent)) left / 4px 100% no-repeat,
+    var(--surface-current);
+  position: relative;
 }
 
 /* One accent, not three. Purple is surface - gradients, borders, the grid header - and
@@ -2298,6 +2351,34 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
   color: var(--ink) !important;
 }
 .q-btn--flat.text-negative, .q-btn--flat.text-negative .q-icon { color: var(--danger); }
+
+/* A button that is off has no fill, no brand color and gray words, whatever it was drawn
+   as: Quasar leaves a filled one blue at 70%, which reads as ready. It is not faded as
+   well. The reason it is off is often on its tooltip or its label, and a faded button
+   cannot be read. A button that has an edge when on keeps one, in gray, so it is still a
+   button; a plain one stays without. Quasar's own `!important` on `.bg-primary` and
+   `.text-*` sits in the `quasar_importants` layer, and an important declaration in an
+   earlier layer beats a later one, so this is declared in `overrides`: an unlayered
+   `!important` here would lose. */
+@layer overrides {
+  .q-btn.disabled, .q-btn[disabled] {
+    background: transparent !important;
+    color: var(--ink-3) !important;
+    opacity: 1 !important;
+    box-shadow: none !important;
+  }
+  .q-btn.disabled:not(.q-btn--flat, .q-btn--outline, .manager-action),
+  .q-btn[disabled]:not(.q-btn--flat, .q-btn--outline, .manager-action) {
+    box-shadow: inset 0 0 0 1px var(--line) !important;
+  }
+  .q-btn.disabled .q-btn__content, .q-btn.disabled .q-icon,
+  .q-btn[disabled] .q-btn__content, .q-btn[disabled] .q-icon {
+    color: var(--ink-3) !important;
+  }
+  .manager-action.q-btn.disabled, .manager-action.q-btn[disabled] {
+    border-color: var(--line) !important;
+  }
+}
 
 /* An action has to look like one, and color alone never says so - it is silent to
    anyone who cannot see the hue. The border is the affordance; hover fills it. */
@@ -3066,6 +3147,9 @@ body.manager-dragging-rows .manager-rail-drops { display: block; padding: 2px 8p
   min-height: 30px; padding: 4px 10px; border-radius: 8px;
   color: var(--ink-2);
 }
+.manager-drop-heading {
+  padding: 2px 10px; font-size: var(--fs-caption); color: var(--ink-3);
+}
 .manager-drop-name {
   font-size: var(--fs-caption);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -3362,6 +3446,14 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   .manager-bar-foot { flex-wrap: wrap; row-gap: 2px; }
   .manager-bar-foot > .manager-view-line { flex-wrap: wrap; row-gap: 2px; }
   .manager-view-purpose-text { white-space: normal; overflow: visible; }
+  /* The buttons carry words, so a row that cannot hold them wraps rather than running
+     off the edge: the search drops under the picker, the count and buttons share a line. */
+  .manager-bar-row { flex-wrap: wrap; row-gap: 4px; }
+  .manager-bar-end { flex-wrap: wrap; row-gap: 4px; justify-content: flex-end; }
+  .manager-bar-row > .manager-bar-end:has(.q-field) { flex: 1 1 100%; order: -1; }
+  .manager-bar-end .q-field { flex: 1 1 8rem; }
+  .manager-bar-foot > .manager-bar-end { flex: 1 1 auto; max-width: 100%; }
+  .manager-view-picker { flex: 1 1 8rem; }
 }
 
 /* The line and whatever annotates it take the row together; the description alone sizes
@@ -3369,6 +3461,22 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
    drawn beside it, which pins the key against the count and makes it read as one of the
    controls there. */
 .manager-view-line { flex: 1 1 auto; min-width: 0; }
+/* The count follows the line and the filter chip that narrowed it; the buttons stay at
+   the far end. */
+.manager-bar-foot > .manager-view-line { flex: 0 1 auto; }
+.manager-bar-foot > .manager-bar-end { flex: 1 0 auto; justify-content: flex-end; }
+.manager-bar-foot > .manager-bar-end > :first-child { margin-right: auto; }
+/* What the list is narrowed to. Filled with the accent wash and no edge, so it reads as a
+   state of the list and not as one more button beside Columns and Add. */
+.manager-filter-chip.q-btn {
+  background: var(--accent-wash);
+  border-radius: 999px;
+  padding: 1px 8px 1px 10px !important;
+  font-weight: 500;
+}
+.manager-filter-chip.q-btn .q-btn__content { flex-direction: row-reverse; }
+.manager-filter-chip.q-btn .q-icon { font-size: 1.1em; margin: 0 0 0 4px; }
+.manager-filter-chips { flex: 0 1 auto; min-width: 0; }
 .manager-view-purpose { flex: 0 1 auto; min-width: 0; }
 
 /* The second row carries text and a count, not controls to hit, so it gives back the
@@ -3757,13 +3865,16 @@ input.manager-path-input { padding-right: 0.6ch; }
    finding, ending in the act that fixes it. Amber, which is already the exception color
    here - not red: none of these is an error, they are things to go and fix. */
 .manager-attention {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
+  display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap;
   border: 1px solid var(--notice-edge);
   background: var(--notice-wash);
   border-radius: 6px; padding: 6px 10px;
 }
 .manager-attention-icon { color: var(--tier-table); font-size: var(--icon-mark); flex: 0 0 auto; }
-.manager-attention-line { font-size: var(--fs-body); color: var(--ink); }
+.manager-attention-line { font-size: var(--fs-body); color: var(--ink); min-width: 0; }
+/* Only a message that sits directly in the block shares its row with the button and
+   wraps under it. Inside a column the same basis would be a height, a tall blank box. */
+.manager-attention > .manager-attention-line { flex: 1 1 14rem; }
 .manager-attention > .q-btn, .manager-attention > .manager-link { flex: 0 0 auto; }
 /* One detail against its replacement. The old value is struck rather than merely dim:
    it is not a lesser version of the new one, it is the wrong machine's. */
@@ -4762,6 +4873,13 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
   display: flex; align-items: center; gap: 12px; margin-top: 6px; padding-top: 8px;
   border-top: 1px solid var(--line-soft);
 }
+/* Text beside buttons: the buttons go under the text when it has less than the basis to
+   itself, in a wide panel and a dialog alike. */
+.manager-note-row { flex-wrap: wrap !important; row-gap: 8px; }
+.manager-note-row > :first-child { flex: 1 1 14rem; min-width: 0; }
+/* Filters beside each other: a second row when they do not fit, and none wider than the page. */
+.manager-filter-row { flex-wrap: wrap !important; row-gap: 6px; min-width: 0; max-width: 100%; }
+.manager-filter-row > * { max-width: 100%; }
 .manager-screens-differs-title { color: var(--tier-table); font-size: var(--fs-body); }
 /* At a desk the screens are drawn where the system arranges them, each in its own shape, with
    the parts to drag onto them beside. */
@@ -4865,7 +4983,9 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
 .manager-picker-note { width: 100%; max-width: none; padding: 6px 4px 0; border-top: 1px solid var(--line); margin-top: 4px; }
 /* A path drawn as text: right to left so a long one gives up its start to the ellipsis and
    the end stays read; the whole path is the tooltip. */
-.manager-path-text { max-width: 100%; }
+.manager-path-text, .manager-path-mid { max-width: 100%; }
+.manager-path-head { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis;
+                     white-space: nowrap; }
 .manager-path-end {
   direction: rtl; text-align: left; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; color: var(--ink); font-size: var(--fs-body);
@@ -5700,3 +5820,78 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
   .manager-pair-trip--wide { display: none; }
   .manager-pair-trip--narrow { display: block; }
 }
+
+/* The mobile device: the menu opens over the page from a button in its header, and the
+   page's Add and Reload move up there beside it. */
+.manager-mobile-only { display: none !important; }
+@media (max-width: 640px) {
+  .manager-mobile-only { display: inline-flex !important; }
+  .manager-nav-mark.manager-mobile-only { display: flex !important; }
+  .manager-reload { display: none !important; }
+  .manager-action-short .q-btn__content > .block {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .manager-action-short .q-btn__content::after { content: var(--short); }
+  .manager-filter-row > .q-field.grow { flex: 1 1 100%; order: -1; }
+  .manager-nav-row, .manager-nav-row--nested { min-height: 44px; }
+  .manager-tabs-row { flex-wrap: wrap !important; height: auto; row-gap: 0; }
+  .manager-tabs-row .manager-search-slot { flex: 1 1 100%; margin: 0 0 8px; }
+}
+
+/* A header never shows its place in the sort. A view sorts on columns that are not drawn
+   (Devices puts this device first, then by state), so the figure read "3" beside Name when
+   Name was the only one sorted that a person could see. The arrow says which way. */
+.ag-header-cell .ag-sort-order { display: none; }
+
+/* The bar above a list is one row while it fits: View, a Search that takes the room left,
+   the count and its buttons, Columns, Reload, Add. The two drawn rows and their ends
+   dissolve into the bar, and `order` seats each control. A view's own line, when it has
+   something to say, takes the row under that. */
+@media (min-width: 641px) {
+  .manager-grid-bar:not(.manager-grid-bar--flow) {
+    flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 4px;
+  }
+  .manager-grid-bar:not(.manager-grid-bar--flow) > .manager-bar-row,
+  .manager-grid-bar:not(.manager-grid-bar--flow) > .manager-bar-row > .manager-bar-end {
+    display: contents;
+  }
+  .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-end > .q-field {
+    order: 10; flex: 1 1 14rem; min-width: 10rem; width: auto;
+  }
+  .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-foot > .manager-bar-end > * {
+    order: 20; margin-right: 0;
+  }
+  .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-row > .manager-view-menu {
+    order: 30;
+  }
+  .manager-grid-bar:not(.manager-grid-bar--flow)
+    .manager-bar-foot > .manager-bar-end > .manager-bar-reload { order: 40; }
+  .manager-grid-bar:not(.manager-grid-bar--flow)
+    .manager-bar-row:not(.manager-bar-foot) > .manager-bar-end > :not(.q-field) { order: 50; }
+  .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-foot > .manager-view-line {
+    order: 100; flex: 1 1 100%;
+  }
+
+  /* A list squeezed beside an open panel keeps the bar to two rows: the view and the search
+     on the first, the count and the buttons on the second. Columns and Reload keep their
+     icon and their hover words, so the second row holds the count, both and Add. The class
+     is the page's own reading of the list's width (page.py), not a container query: a
+     container would hold the grid inside it and take its drag and hover with it. */
+  body.manager-list-narrow .manager-grid-bar:not(.manager-grid-bar--flow) .manager-view-picker {
+    flex: 1 1 8.5rem; min-width: 8rem;
+  }
+  body.manager-list-narrow .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-end > .q-field {
+    flex: 1 1 10rem;
+  }
+  body.manager-list-narrow .manager-grid-bar:not(.manager-grid-bar--flow)
+    :is(.manager-bar-reload, .manager-view-menu) .q-btn__content > .block {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+/* Nothing to say: no row of its own either, and on a narrow screen no gap before the count
+   that makes it start further in than the search box above it. */
+.manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-foot > .manager-view-line
+  :is(.manager-view-purpose:empty, .manager-filter-chips:empty) { display: none; }
+.manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-foot > .manager-view-line:not(
+  :has(> :not(.manager-view-purpose, .manager-filter-chips))):not(
+  :has(.manager-view-purpose-text, .manager-filter-chip)) { display: none; }

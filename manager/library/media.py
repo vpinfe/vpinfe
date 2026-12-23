@@ -98,7 +98,8 @@ def rows(found: list[dict[str, Any]], devices: list[dict[str, Any]] | None = Non
     return [{**row,
              "year": game_tables.year_of(row.get("year")),
              "scope": game_tables.scope_of(row),
-             # One path, not a name and a folder: `medias/` or the game folder is two
+             "kind_said": str(row.get("named") or row.get("label") or ""),
+                          # One path, not a name and a folder: `medias/` or the game folder is two
              # values across a whole library, which is a column that says the same
              # thing on nearly every row.
              "path": row.get("path") or "",
@@ -120,7 +121,7 @@ _SOURCE = "word.source"
 
 COLUMNS: list[dict[str, Any]] = [
     grid.identifier("game", t("word.name"), 240, pinned="left", group=t(_FILE),
-                subtitle=("said", "", "said_built"), picture=thumbnails.FIELD,
+                subtitle=("said", "", "said_built"), picture=thumbnails.FIELD, lead="kind_said",
                 glyph=icons.GAMES, built_tip=t("manager.media_ownership.named_for"),
                 help=t("manager.media.name.help")),
     grid.column("scope", t("manager.media.scope"), 100, group=t(_FILE),
@@ -285,15 +286,15 @@ def build(found: list[dict[str, Any]], library: Any,
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.media.search_media"))
+            library_add.add_action(library, state, "media")
         with bar.bottom, panel.bar_end():
             count = ui.label(said(0)).classes("text-xs manager-label")
             show_selection = panel.selection_menu(
                 t("manager.media.media_menu"), lambda: grid.selection(table),
                 lambda chosen: acts_on(chosen),
                 lambda: table.run_grid_method("deselectAll"))
-            library_add.add_action(library, state, "media", empty=False)
             if rescan is not None:
-                panel.refresh(rescan, t("manager.media.rescan"))
+                panel.refresh(rescan, t("manager.games.rescan"), t("manager.media.rescan"))
 
     async def changed(ids: list[str]) -> None:
         await refill(library, table, built, by_id, ids, shape)

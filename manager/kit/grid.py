@@ -756,6 +756,11 @@ IDENTIFIER_CLASS = "manager-cell-identifier"
 
 SUBTITLE_CLASS = "manager-cell-said"
 TWO_LINE_CLASS = "manager-cell-two-line"
+# A name with a second line only on a mobile device, where the columns that would say it
+# are off the edge: the rows are one line high everywhere else.
+LEAD_ONLY_CLASS = "manager-cell-lead-only"
+MOBILE_WIDTH_PX = 640
+NARROW_GRID_PX = 520
 FILE_CLASS = "manager-file-name"
 FILE_LINE_CLASS = "manager-cell-said-file"
 PICTURED_CLASS = "manager-cell-art-lead"
@@ -771,12 +776,16 @@ _SUBTITLE_RENDERER = (
     " const d = params.data || {};"
     " const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
     ".replace(/\"/g, '&quot;');"
+    " const lead = window.innerWidth <= 640 || ((params.context || {}).narrow"
+    " && String(params.colDef.cellClass).includes('" + LEAD_ONLY_CLASS + "')) ? {lead} : '';"
     " const made = d['{made}'] || '';"
     " const built = {built};"
     " const file = {file};"
     " const name = params.valueFormatted != null ? params.valueFormatted"
     " : (params.value == null ? '' : params.value);"
     " let said = '';"
+    " if (lead) said += '<span class=\"manager-cell-made\">' + esc(lead) + '</span>'"
+    " + (made || built ? '<span class=\"manager-cell-join\"> \u00b7 </span>' : '');"
     " if (made) said += '<span class=\"manager-cell-made\">' + esc(made) + '</span>';"
     " if (made && built) said += '<span class=\"manager-cell-join\"> \u00b7 </span>';"
     " const tip = {tip};"
@@ -800,7 +809,7 @@ _SUBTITLE_RENDERER = (
 def identifier(field: str, header: str, width: int = 0, help: str = "",
                subtitle: str | tuple[str, str, str] = "", link: str = "",
                picture: str = "", glyph: str = "", frame: str = thumbnails.LIST,
-               built_tip: str = "", **extra: Any) -> dict[str, Any]:
+               built_tip: str = "", lead: str = "", **extra: Any) -> dict[str, Any]:
     """The column this grid's rows are scanned *by*, which is not their unique key.
 
     Exactly one per grid; `build` refuses anything else.
@@ -812,6 +821,8 @@ def identifier(field: str, header: str, width: int = 0, help: str = "",
     `link` makes the value an anchor on rows carrying `<link>_href`, titled `<link>_tip`.
     A row carrying a true `<built>_file` has a filename for its second part, and keeps
     the end of it when the line runs out.
+    `lead` names a field drawn first on the line under the value while the window is as
+    narrow as a mobile device, where the columns that say it are off the edge.
     `picture` names the field holding an image address drawn in a `frame` ahead of both
     lines, with `glyph` in it where the address is "". A row without the field draws no
     frame. All of them need a subtitle to be drawn.
@@ -819,11 +830,14 @@ def identifier(field: str, header: str, width: int = 0, help: str = "",
     extra_classes = extra.pop("cellClass", "")
     classes = f"{extra_classes} {IDENTIFIER_CLASS}".strip() if extra_classes \
         else IDENTIFIER_CLASS
+    if lead and not subtitle:
+        subtitle = "_"
+        classes = f"{classes} {LEAD_ONLY_CLASS}"
     if subtitle:
         classes = f"{classes} {TWO_LINE_CLASS}" + (
             f" {PICTURED_CLASS}" if picture and frame == thumbnails.PREVIEW else "")
         extra.setdefault(":cellRenderer", _two_lines(subtitle, link, picture, glyph, frame,
-                                                      built_tip))
+                                                      built_tip, lead))
     return column(field, header, width, help, cellClass=classes, **extra)
 
 
@@ -834,12 +848,13 @@ def _key(name: str) -> str:
 
 
 def _two_lines(subtitle: str | tuple[str, str, str], link: str, picture: str, glyph: str,
-               frame: str, built_tip: str) -> str:
+               frame: str, built_tip: str, lead: str = "") -> str:
     made, _, built = subtitle if isinstance(subtitle, tuple) else (subtitle, "", "")
     return (_SUBTITLE_RENDERER
             .replace("{picture}", f"(d['{_key(picture)}'] ?? null)" if picture else "null")
             .replace("{link}", _key(link) or "_")
             .replace("{tip}", json.dumps(built_tip))
+            .replace("{lead}", f"d['{_key(lead)}'] || ''" if lead else "''")
             .replace("{made}", _key(made))
             .replace("{built}", f"d['{_key(built)}'] || ''" if built else "''")
             .replace("{file}", f"!!d['{_key(built)}_file']" if built else "false")
@@ -1024,7 +1039,8 @@ def base_row_px(columns: list[dict[str, Any]]) -> int:
     classes = " ".join(str(definition.get("cellClass") or "") for definition in columns)
     if PICTURED_CLASS in classes:
         return PICTURED_ROW_PX
-    own = TWO_LINE_ROW_PX if TWO_LINE_CLASS in classes else ONE_LINE_ROW_PX
+    own = TWO_LINE_ROW_PX if TWO_LINE_CLASS in classes and LEAD_ONLY_CLASS not in classes \
+        else ONE_LINE_ROW_PX
     look = _art_look(columns)
     return max(own, look.row_px) if look is not None else own
 
@@ -1051,6 +1067,38 @@ def _fit_of(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 _FIT = "params => window.__hubFit && window.__hubFit(params.api, params.context)"
+
+# A sort the person picks at a header stays and wins. Any other change (a view's own sort,
+# the first draw) clears the mark, so a view change starts from the view's order again.
+# A list that opens sorted on some other column, a view by date, keeps that order too: only
+# a sort on the name column, or none, gives way to the ranking.
+_SORT_CHOSEN = (
+    "params => { params.context.sortChosen = params.source === 'uiColumnSorted' "
+    "&& params.api.getColumnState().some(one => one.sort); }")
+
+# While a search is on and no sort is chosen, rows that start with the typed text come
+# first, then a word that starts with it, then anywhere in the name, then a match in
+# another column. Within a rank the order the grid already had is kept (Array.sort is
+# stable), so this must mutate `params.nodes` in place.
+_RANK_BY_SEARCH = """params => {
+  const context = params.context || params.api.getGridOption('context') || {};
+  const fold = text => String(text ?? '').normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const typed = fold(params.api.getGridOption('quickFilterText')).trim();
+  if (!typed || context.sortChosen || !context.identifier) return;
+  if (params.api.getColumnState().some(one => one.sort && one.colId !== context.identifier)) return;
+  const isLetter = char => /[\\p{L}\\p{N}]/u.test(char);
+  const rank = node => {
+    const name = fold(node.data && node.data[context.identifier]);
+    if (name.startsWith(typed)) return 0;
+    for (let at = name.indexOf(typed); at > 0; at = name.indexOf(typed, at + 1)) {
+      if (!isLetter(name[at - 1])) return 1;
+    }
+    return name.includes(typed) ? 2 : 3;
+  };
+  const ranks = new Map(params.nodes.map(node => [node, rank(node)]));
+  params.nodes.sort((a, b) => ranks.get(a) - ranks.get(b));
+}"""
 
 
 def build(columns: list[dict[str, Any]], rows: list[dict[str, Any]], scope: str,
@@ -1091,11 +1139,21 @@ def build(columns: list[dict[str, Any]], rows: list[dict[str, Any]], scope: str,
         "columnDefs": for_grid(columns),
         "rowData": rows,
         "rowHeight": base_row_px(columns),
+        **({":getRowHeight": f"params => window.innerWidth <= {MOBILE_WIDTH_PX} "
+                             f"|| params.context.narrow ? {TWO_LINE_ROW_PX} : {ONE_LINE_ROW_PX}",
+            # A panel open beside the list narrows the grid without narrowing the window:
+            # the date under the name stands in for the column that no longer fits.
+            ":onGridSizeChanged":
+                f"params => {{ const c = params.context; const n = params.clientWidth <= "
+                f"{NARROW_GRID_PX}; if (c.narrow !== n) {{ c.narrow = n; "
+                "params.api.resetRowHeights(); params.api.refreshCells({force: true}); } }"}
+           if LEAD_ONLY_CLASS in " ".join(str(one.get("cellClass") or "") for one in columns)
+           else {}),
         # Which grid a cell belongs to, for a column drawn by name. The focus follow keeps
         # its state here too, since the grid hands the same object to every callback.
         "context": {"scope": scope, "identifier": marked[0],
                     "landing": _LANDING.get(ui.context.client, {}).pop(scope, None),
-                    "fit": fit},
+                    "fit": fit, "narrow": False},
         "defaultColDef": DEFAULT_COL_DEF,
         "accentedSort": True,
         **({"rowSelection": {**ROW_SELECTION, **({
@@ -1156,6 +1214,8 @@ def build(columns: list[dict[str, Any]], rows: list[dict[str, Any]], scope: str,
         # this.
         ":onBodyScroll": "() => { window.__hubMarkFocus && window.__hubMarkFocus(); }",
         ":onRowDataUpdated": "params => { params.context.changed = true; }",
+        ":onSortChanged": _SORT_CHOSEN,
+        ":postSortRows": _RANK_BY_SEARCH,
         ":onModelUpdated":
             "params => window.__hubFollowFocus && "
             "window.__hubFollowFocus(params.api, params.context)",
@@ -1480,8 +1540,23 @@ async def apply_layout(grid: ui.aggrid, scope: str, columns: list[dict[str, Any]
         _LAYOUTS.pop(grid, None)
         return
     kept = _LAYOUTS[grid] = Layout.read(where, held)
-    grid.run_grid_method("applyColumnState",
-                         {"state": applied_state(columns, kept), "applyOrder": True})
+    state = applied_state(columns, kept)
+    if grid.options.get("rowSelection"):
+        # Named in the order too, or `applyOrder` sends the tick column after every column
+        # the state does name, and a pinned name column ends up ahead of it.
+        state.insert(0, {"colId": "ag-Grid-SelectionColumn", "pinned": "left"})
+    grid.run_grid_method("applyColumnState", {"state": state, "applyOrder": True})
+    if grid.options.get("rowSelection"):
+        # Too narrow to pin the name beside the ticks: AG Grid may drop the tick column's
+        # pin, so the ticks stay at the left edge and the name scrolls. Not a gesture of the
+        # person's, so nothing is saved.
+        grid.client.run_javascript(
+            f"const g = getElement({grid.id}).api; if (window.innerWidth <= 640) {{ "
+            "const ids = g.getColumns().filter(c => c.getPinned() "
+            "&& c.getColId() !== 'ag-Grid-SelectionColumn').map(c => c.getColId()); "
+            "if (ids.length) g.applyColumnState({state: ids.map(colId => "
+            "({colId, pinned: null}))}); "
+            "g.applyColumnState({state: [{colId: 'ag-Grid-SelectionColumn', pinned: 'left'}]}); }")
     try:
         kept.seen = _widths(await grid.run_grid_method("getColumnState"))
     except TimeoutError:

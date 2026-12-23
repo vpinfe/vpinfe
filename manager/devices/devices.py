@@ -913,18 +913,19 @@ def build(found: list[dict[str, Any]], library: Any, state: dict[str, Any],
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.devices.search_devices"))
-        with bar.bottom, panel.bar_end():
-            count = ui.label(said()).classes("text-xs manager-label")
             panel.add_action(
                 [(t("manager.devices.add_mobile"),
                   lambda: _add_mobile(rerender, state.get("open_pane")))],
-                empty=all(row.get("self") for row in built))
+                main=True)
+        with bar.bottom, panel.bar_end():
+            count = ui.label(said()).classes("text-xs manager-label")
             show_selection = panel.selection_menu(
                 t("manager.devices.bulk_menu"), lambda: grid.selection(table),
                 lambda chosen: acts_on(chosen),
                 lambda: table.run_grid_method("deselectAll"))
             if probe is not None:
-                panel.refresh(probe, t("manager.devices.probe_all"))
+                panel.refresh(probe, t("manager.devices.probe_label"),
+                              t("manager.devices.probe_all"))
 
     by_id = {row["id"]: row for row in built}
     grid.on_row_focus(SCOPE,

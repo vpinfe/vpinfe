@@ -71,6 +71,9 @@ from manager.workbench.tag import _tag_details, _tag_games
 # The subjects whose panel is a place a picture can be dropped, and the field naming whose.
 PICTURE_OWNERS = {"collection": "name", "player": "id"}
 
+# The panels whose main verb sits at the end of the name, not on a row of its own.
+LEAD_IN_HEADER = {"backup"}
+
 # The panels whose subject is the file itself: narrow, they open on the file as it looks
 # and the details come after. The game's panel keeps the map first.
 VIEWER_FIRST = frozenset({"media_file", "asset_file"})
@@ -128,7 +131,7 @@ async def _rail(context: dict[str, Any], subject: str,
     header = context.get("menu") or state.get("subject_menu")
     verbs_of = SUBJECT_VERBS.get(subject)
     if header is not None and verbs_of is not None:
-        panel.subject_menu(header, verbs_of(context))
+        panel.subject_menu(header, verbs_of(context), lead=subject in LEAD_IN_HEADER)
     if subject in ("game", "table") and (declare_drop := state.get("declare_drop")):
         declare_drop(game=context["game_id"], table=context.get("lens") or "")
     elif subject in PICTURE_OWNERS and (declare_drop := state.get("declare_drop")):

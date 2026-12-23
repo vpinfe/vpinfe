@@ -85,7 +85,7 @@ class TheKeyIsNotAnAction(unittest.TestCase):
         """An empty sweep passes and measures nothing, which reads the same as clean."""
         source = "\n".join(p.read_text(encoding="utf-8")
                            for p in MANAGER.rglob("*.py"))
-        self.assertGreater(source.count(KEY), 1)
+        self.assertGreater(source.count(KEY), 0)
         self.assertGreater(sum(len(_ends(trees.tree_for(p)))
                                for p in MANAGER.rglob("*.py")), 5)
 

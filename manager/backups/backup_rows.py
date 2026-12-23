@@ -27,7 +27,7 @@ SCOPE = "backups.subject"
 
 COLUMNS = [
     grid_module.identifier("taken", t("manager.backups.taken"), 190, pinned="left",
-                           tooltipField="taken_utc", help=t("manager.backups.taken.help"),
+                           tooltipField="taken_seconds", help=t("manager.backups.taken.help"),
                            **backups.TAKEN_FILTER),
     grid_module.column("reason_text", t("manager.backups.reason"), 150,
                        help=t("manager.backups.reason.help")),

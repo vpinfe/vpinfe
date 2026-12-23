@@ -246,6 +246,7 @@ async def dragging(library: Any, state: dict[str, Any]) -> None:
         return
     box.clear()
     with box:
+        ui.label(t("manager.adds.drop_heading")).classes("manager-drop-heading")
         for one in sorted(collections, key=lambda one: str(one.get("name") or "").casefold()):
             name = str(one.get("name") or "")
             row = ui.element("div").classes("manager-drop-target")

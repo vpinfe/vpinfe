@@ -88,7 +88,7 @@ async def _assets_block(context: dict[str, Any]) -> None:
                         else:
                             ui.label(t("manager.workbench.no_files")).classes("manager-help grow")
                         if addable := _addable(context):
-                            panel.add_action(addable, empty=not sections)
+                            panel.add_action(addable, hoist=False)
                     for _kind, section in sections:
                         section()
             else:

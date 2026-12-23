@@ -198,7 +198,6 @@ _SYNTHWAVE = """
       linear-gradient(0deg, rgba(0, 217, 255, 0.2) 1px, transparent 1px),
       linear-gradient(90deg, rgba(0, 217, 255, 0.2) 1px, transparent 1px);
   --fx-glow-panel: 0 2px 8px rgba(180, 41, 249, 0.2);
-  --fx-glow-nav: 0 0 4px rgba(180, 41, 249, 0.5), 0 0 8px rgba(180, 41, 249, 0.3);
   /* Two, because they are two jobs. The brand in the rail is the loudest text in the
      Manager and says so with a double glow; a panel's title is a heading and takes a
      single soft one. Collapsing them would make every panel heading shout. */
@@ -328,7 +327,6 @@ _DARK = """
      stays - a shadow says "above the page", which is true in any palette. */
   --fx-backdrop: none;
   --fx-glow-panel: none;
-  --fx-glow-nav: none;
   --fx-glow-brand: none;
   --fx-glow-text: none;
   --viewer-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
@@ -426,7 +424,7 @@ _LIGHT = """
   --line-soft: #e8ebef;
   --line-band: rgba(74, 83, 97, 0.22);
   --surface-hover: #eef0f3;
-  --surface-current: #e3e8ef;
+  --surface-current: #ffffff;
   --warm: #8a5a00;
   /* Not --warm. The brown that reads as a word on white is a dark blob as a badge,
      and on a page where everything else is dark-on-white a dark blob is one more dark
@@ -456,7 +454,6 @@ _LIGHT = """
      changes. */
   --fx-backdrop: none;
   --fx-glow-panel: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.10);
-  --fx-glow-nav: none;
   --fx-glow-brand: none;
   --fx-glow-text: none;
   --viewer-shadow: 0 24px 60px rgba(16, 24, 40, 0.18);

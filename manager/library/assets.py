@@ -83,7 +83,8 @@ def rows(found: list[dict[str, Any]],
              "year": game_tables.year_of(row.get("year")),
              "unsaved": (str(row.get("game_id") or ""), str(row.get("path") or "")) in unsaved,
              "scope": game_tables.scope_of(row),
-             "used_by": row.get("serves"),
+             "kind_said": str(row.get("label") or ""),
+                          "used_by": row.get("serves"),
              "reason": _reason(row),
              "source": media_ownership.source_name(str(row.get("origin") or "")),
              "match": str(row.get("matched_to") or ""),
@@ -113,7 +114,7 @@ _SOURCE = "word.source"
 
 COLUMNS: list[dict[str, Any]] = [
     grid.identifier("game", t("word.name"), 240, pinned="left", group=t(_FILE),
-                subtitle=("said", "", "said_built"), picture=thumbnails.FIELD,
+                subtitle=("said", "", "said_built"), picture=thumbnails.FIELD, lead="kind_said",
                 glyph=icons.GAMES, built_tip=t("manager.media_ownership.named_for"),
                 help=t("manager.assets.name.help")),
     grid.column("scope", t("manager.assets.scope"), 100, group=t(_FILE),
@@ -208,15 +209,15 @@ def build(found: list[dict[str, Any]], library: Any,
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.assets.search_assets"))
+            library_add.add_action(library, state, "assets")
         with bar.bottom, panel.bar_end():
             count = ui.label(said()).classes("text-xs manager-label")
             show_selection = panel.selection_menu(
                 t("manager.assets.assets_menu"), lambda: grid.selection(table),
                 lambda chosen: acts_on(chosen),
                 lambda: table.run_grid_method("deselectAll"))
-            library_add.add_action(library, state, "assets", empty=False)
             if rescan is not None:
-                panel.refresh(rescan, t("manager.assets.rescan"))
+                panel.refresh(rescan, t("manager.games.rescan"), t("manager.assets.rescan"))
 
     by_id = {row["id"]: row for row in built}
 

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
+from common.i18n import t
 from manager.backups import backups as backups_page
 from manager.devices import devices as devices_page
 from manager.extensions import ext_links, ext_row
@@ -13,7 +15,7 @@ from manager.extensions import extensions as extensions_page
 from manager.frontend import launchers as launchers_page
 from manager.frontend import players as players_page
 from manager.frontend import themes as themes_page
-from manager.kit import deeplink, game_tables, panel
+from manager.kit import deeplink, game_tables, panel, verbs
 from manager.kit.on_page import on_page
 from manager.library import (
     collection_adds,
@@ -94,7 +96,9 @@ def _backup_verbs(context: dict[str, Any]) -> list[panel.Verb]:
         if callable(again):
             await again()
 
-    return backups_page.acts(context["library"], [context["backup"]], refresh)
+    entries = backups_page.acts(context["library"], [context["backup"]], refresh)
+    return [replace(one, lead=True, icon=verbs.RESTORE) if one.label == t("word.restore") else one
+            for one in entries]
 
 
 def _discovery_verbs(context: dict[str, Any]) -> list[panel.Verb]:
@@ -209,9 +213,25 @@ def _selection_verbs(context: dict[str, Any]) -> list[panel.Verb]:
     return verbs_of() if callable(verbs_of) else []
 
 
+def game_selection_verbs(context: dict[str, Any]) -> list[panel.Verb]:
+    """The ticked games' menu, with the two verbs people come for lifted to the panel's top."""
+    get_missing = t("manager.media_fill.get_missing")
+    collections = t("manager.adds.menu")
+    lifted: list[panel.Verb] = []
+    for one in _selection_verbs(context):
+        if one.label == get_missing:
+            lifted.append(replace(one, lead=True, icon=verbs.FETCH))
+        elif one.label == collections:
+            lifted.append(replace(one, label=t("manager.adds.to_collection"), lead=True,
+                                  icon=verbs.ADD_TO_LIST))
+        else:
+            lifted.append(one)
+    return lifted
+
+
 SUBJECT_VERBS: dict[str, Callable[[dict[str, Any]], list[panel.Verb]]] = {
     "selection": _selection_verbs,
-    "game_selection": _selection_verbs,
+    "game_selection": game_selection_verbs,
     "game": _game_verbs,
     "table": _table_verbs,
     "tag": _tag_verbs,

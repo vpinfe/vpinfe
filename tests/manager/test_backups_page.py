@@ -34,7 +34,8 @@ class Rows(unittest.TestCase):
 
         self.assertEqual("2026-09-09T11:09:17Z", row["taken"])
         self.assertEqual("2026-09-09T11:09:17Z", row["taken_utc"])
-        self.assertEqual(when.local_seconds("2026-09-09T11:09:17Z"), row["taken_text"])
+        self.assertEqual(when.local("2026-09-09T11:09:17Z"), row["taken_text"])
+        self.assertEqual(when.local_seconds("2026-09-09T11:09:17Z"), row["taken_seconds"])
 
     def test_the_size_is_drawn_as_a_size(self) -> None:
         self.assertEqual(i18n.size(2048), backups.rows([_copy()])[0]["size_text"])

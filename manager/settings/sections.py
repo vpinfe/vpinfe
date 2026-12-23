@@ -411,7 +411,7 @@ def _library(library: Library, state: dict[str, Any]) -> None:
         if empty:
             names = [media_label_map().get(kind, kind) for kind in empty]
             shown = ", ".join(names[:_NAMED_KINDS])
-            with ui.row().classes("items-center gap-3 w-full no-wrap"):
+            with ui.row().classes("items-center gap-3 w-full manager-note-row"):
                 folded = len(names) > _NAMED_KINDS
                 panel.line(t("manager.sections.none_have", count=len(empty),
                              kinds=t("manager.sections.more", names=shown) if folded else shown),

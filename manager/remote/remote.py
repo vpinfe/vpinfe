@@ -2772,4 +2772,4 @@ def invite(labels: list) -> None:
     with ui.row().classes("items-center justify-center gap-2 w-full no-wrap "
                           "manager-invite").on("click", show):
         ui.icon("qr_code_2").classes("shrink-0")
-        labels.append(ui.label(t("manager.remote.mobile_device")).classes("text-xs"))
+        labels.append(ui.label(t("manager.remote.name")).classes("text-xs"))

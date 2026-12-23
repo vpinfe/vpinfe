@@ -20,8 +20,10 @@ def _words(body: ui.element) -> str:
 
 
 class EmptyListTests(unittest.TestCase):
-    def _drawn(self, build: Any, state: dict[str, Any], rescan: Any = None) -> ui.element:
+    def _drawn(self, build: Any, state: dict[str, Any], rescan: Any = None,
+               folders: bool = True) -> ui.element:
         library = Mock()
+        library.has_a_folder.return_value = folders
         with mock.patch.object(sections, "metadata_line") as line, ui.column() as body:
             build([], library, lambda _row: None, state, None, rescan=rescan)
         line.assert_called_once()
@@ -32,17 +34,22 @@ class EmptyListTests(unittest.TestCase):
                rerender: Any, rescan: Any = None) -> None:
         games.build(rows, [], library, on_select, state, rerender, rescan=rescan)
 
-    def test_games_with_no_rows_point_at_library_folders(self) -> None:
+    def test_games_with_no_rows_say_so(self) -> None:
         body = self._drawn(self._games, {"view": "games"})
 
-        self.assertIn(t("manager.games.empty", page=t("manager.section.library_folders")),
-                      _words(body))
+        self.assertIn(t("manager.games.empty"), _words(body))
 
     def test_tables_say_tables(self) -> None:
         body = self._drawn(games.build_tables, {"view": "tables"})
 
-        self.assertIn(t("manager.games.empty_tables",
-                        page=t("manager.section.library_folders")), _words(body))
+        self.assertIn(t("manager.games.empty_tables"), _words(body))
+
+    def test_no_folder_asks_for_one_and_offers_nothing_else(self) -> None:
+        body = self._drawn(self._games, {"view": "games"}, rescan=lambda: None, folders=False)
+
+        buttons = [one.text for one in body.descendants() if isinstance(one, ui.button)]
+        self.assertIn(t("manager.games.empty_no_folder"), _words(body))
+        self.assertEqual([t("manager.games.add_folder")], buttons)
 
     def test_a_scan_can_be_asked_for_from_the_empty_page(self) -> None:
         body = self._drawn(self._games, {"view": "games"}, rescan=lambda: None)

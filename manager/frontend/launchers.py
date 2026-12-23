@@ -232,6 +232,11 @@ async def _fill(library: Library, state: dict[str, Any], on_select: Callable[[di
             describe()
             with bar.top, panel.bar_end():
                 search = panel.search(t("manager.launchers.search_launchers"))
+                panel.add_action(
+                    [(t("manager.launchers.add", app=one["name"]),
+                      (lambda a=one: _add(library, state, redraw, a)))
+                     for one in apps_known],
+                    main=True, heading=t("manager.launchers.new_launcher"), short=t("word.new"))
             with bar.bottom, panel.bar_end():
                 count = ui.label(t("manager.launchers.launcher", count=len(built))) \
                     .classes("text-xs manager-label")
@@ -239,11 +244,6 @@ async def _fill(library: Library, state: dict[str, Any], on_select: Callable[[di
                     t("manager.launchers.launchers_menu"), lambda: grid.selection(table),
                     lambda chosen: acts_on(chosen),
                     lambda: table.run_grid_method("deselectAll"), ready=playing_now)
-                panel.add_action(
-                    [(t("manager.launchers.add", app=one["name"]),
-                      (lambda a=one: _add(library, state, redraw, a)))
-                     for one in apps_known],
-                    empty=not built, heading=t("manager.launchers.new_launcher"))
 
         if not built:
             panel.facts(ui, [panel.intro(
