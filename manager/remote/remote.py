@@ -42,6 +42,7 @@ from manager.frontend.players import (
     CLAIM,
     CONSENT,
     PERSON,
+    has_name,
     kind_of,
     picture_address,
     save_card,
@@ -1381,8 +1382,8 @@ def _playing(play: dict[str, Any], state: dict[str, Any], client_for_target: Cal
     game_id = str(play.get("game_id") or "")
     held: dict[str, Any] = next(
         (one for one in state.get("games") or [] if one.get("id") == game_id), {})
-    _hero(state, game_id, str(play.get("game_name") or t("manager.remote.table")),
-          game_tables.made(held) if held else "",
+    named = str(play.get("game_name") or t("manager.remote.table"))
+    _hero(state, game_id, named, _made_under(named, held),
           badge=t("manager.remote.paused" if paused else "manager.remote.playing"),
           pulse=not paused, tall=True)
     if note:
@@ -1663,6 +1664,12 @@ def _up_section(state: dict[str, Any], client_for_target: Callable[[], Any]) -> 
     drawn()
 
 
+def _made_under(name: str, row: dict[str, Any]) -> str:
+    """The maker and year to show under `name`: none where the name already ends with them."""
+    made = game_tables.made(row)
+    return "" if made and name.rstrip(") ").lower().endswith(made.lower()) else made
+
+
 def _thumb(state: dict[str, Any], game_id: str) -> None:
     address = table_picture(state, game_id, art.CELL)
     with ui.element("span").classes("remote-thumb"):
@@ -1721,7 +1728,7 @@ def _idle(state: dict[str, Any], client_for_target: Callable[[], Any],
             with ui.column().classes("grow min-w-0 gap-0"):
                 ui.label(str(game.get("name") or "")).classes("remote-headline")
                 line = " \u00b7 ".join(part for part in (
-                    game_tables.made(game),
+                    _made_under(str(game.get("name") or ""), game),
                     _when(str((game.get("user") or {}).get("last_played") or ""))) if part)
                 if line:
                     ui.label(line).classes("remote-note")
@@ -1834,7 +1841,8 @@ def _result_card(state: dict[str, Any], client_for_target: Callable[[], Any]) ->
         ui.label(str(result.get("game_name") or "")).classes("manager-card-title")
         for row in rows:
             with ui.column().classes("w-full gap-0"):
-                ui.label(shown_name(row["player"])).classes("remote-headline")
+                if has_name(row["player"]):
+                    ui.label(shown_name(row["player"])).classes("remote-headline")
                 if row.get("entry"):
                     ui.label(row["entry"]).classes("remote-note")
                 for said in row.get("statuses") or []:
@@ -2117,7 +2125,9 @@ def _entry_list(found: list[dict[str, Any]], state: dict[str, Any],
         if left > 0:
             # The count, not a "load more": what is wanted is one game, and typing two
             # more letters reaches it faster than paging to it does.
-            ui.label(t("manager.remote.search_more", left=left)).classes("remote-note p-3")
+            ui.label(t("manager.remote.search_more", left=left) if state.get("find")
+                     else t("manager.remote.search_more_idle", left=left)
+                     ).classes("remote-note p-3")
 
 
 def _entry(item: dict[str, Any], state: dict[str, Any], client_for_target: Callable[[], Any],
@@ -2155,10 +2165,10 @@ def _entry(item: dict[str, Any], state: dict[str, Any], client_for_target: Calla
     identity = state.get("identity")
     if by_table:
         rating = 0 if is_someone_else(identity) else int(item.get("rating") or 0)
-        line = game_tables.table_name(item) or game_tables.made(game)
+        line = game_tables.table_name(item) or _made_under(str(game.get("name") or ""), game)
     else:
         rating = _rating_of(game_id, game, identity, state.get("record") or {})
-        line = game_tables.made(game)
+        line = _made_under(str(game.get("name") or ""), game)
     name = str(game.get("name") or "")
     classes = ("remote-tile" if tiles else "w-full items-center gap-2 no-wrap remote-row") \
         + (" remote-row--here" if here else "")
@@ -2205,7 +2215,7 @@ def _game_sheet(game: dict[str, Any], state: dict[str, Any], client_for_target: 
     with frame.made().props("position=bottom") as sheet, \
             ui.card().classes("w-full remote-sheet"):
         ui.label(str(game.get("name") or "")).classes("remote-headline")
-        made = game_tables.made(game)
+        made = _made_under(str(game.get("name") or ""), game)
         if made:
             ui.label(made).classes("remote-note")
         if table is not None and game_tables.table_name(table):
@@ -2528,7 +2538,8 @@ def _wheel(state: dict[str, Any],
         def open_sheet() -> None:
             _game_sheet(game, state, client_for_target, redraw)
 
-        _hero(state, game_id, str(game.get("name") or ""), game_tables.made(game),
+        _hero(state, game_id, str(game.get("name") or ""),
+              _made_under(str(game.get("name") or ""), game),
               badge=t("manager.remote.wheel_title"), open_sheet=open_sheet,
               heart=_heart(state, game, client_for_target, lambda: head.refill()))
         with ui.row().classes("w-full justify-center"):

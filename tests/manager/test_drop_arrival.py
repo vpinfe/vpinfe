@@ -63,7 +63,7 @@ class ADrop(unittest.IsolatedAsyncioTestCase):
         return dict(self.confirmed.await_args.kwargs)
 
     def _turned_away_with(self, key: str) -> None:
-        self.said.assert_called_once_with(t(key), type="warning")
+        self.said.assert_called_once_with(t(key), type="warning", caption=None)
         self.confirmed.assert_not_awaited()
 
 
@@ -433,7 +433,8 @@ class APictureDrop(ADrop):
 
         await self._on(row_id="Favorites")
 
-        self.said.assert_called_once_with("A picture takes one image file", type="warning")
+        self.said.assert_called_once_with(
+            "A picture takes one image file", type="warning", caption=None)
         self.set_image.assert_not_called()
         self.reread.assert_not_awaited()
         self.aborted.assert_called_once_with("u-1")

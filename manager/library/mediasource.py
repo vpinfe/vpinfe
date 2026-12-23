@@ -31,7 +31,7 @@ from common.backups import media as backup_media
 from common.capture import preflight
 from common.capture.run import FILL
 from common.capture.session import AUDIO, FSS, FSS_VIDEO
-from common.failures import why
+from common.failures import why, why_known
 from common.games.asset_registry import (
     ARCHIVE_EXTENSIONS,
     ASSET_SPECS,
@@ -713,9 +713,15 @@ class _OneFile(_Sources):
         else:
             ui.notify(t("manager.mediasource.one_file"), type="warning")
 
+    @on_page
     async def _arrived(self, event: Any) -> None:
         try:
             data = await event.file.read()
+        except Exception as exc:
+            logger.exception("mediasource: an uploaded file could not be read")
+            ui.notify(t("manager.uploads.not_work"), type="negative",
+                      caption=why_known(exc) or None)
+            return
         finally:
             self._read()
         name = event.file.name

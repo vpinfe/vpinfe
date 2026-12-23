@@ -466,10 +466,13 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
                          t("manager.needs.wont_play.tip"), DANGER, verbs.CANNOT_PLAY,
                          wont_play_opens(), media_found.wont_play, _UNIT_FILES))
 
-    if any(one.where == feature_checks.WHERE_LAUNCHERS for one in state.get("trouble") or ()):
+    if launcher_trouble := [one for one in state.get("trouble") or ()
+                            if one.where == feature_checks.WHERE_LAUNCHERS]:
+        which = next((one.launcher_id for one in launcher_trouble if one.launcher_id), "")
         rows.append(Need("launchers", t("manager.needs.launchers"),
                          t("manager.needs.launchers.tip"), DANGER, verbs.CANNOT_PLAY,
-                         Opens("launchers"), token=("launchers",)))
+                         Opens("launchers", keys={"launcher": which} if which else {}),
+                         token=("launchers",)))
 
     if left := leftovers_row(watched.get("leftovers") or ()):
         rows.append(left)

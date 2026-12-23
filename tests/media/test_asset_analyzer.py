@@ -45,6 +45,64 @@ class AssetAnalyzerTests(unittest.TestCase):
             self.assertEqual(kinds(result), ["backglass", "ini", "table"])
             self.assertEqual(result.error, "")
 
+    def test_a_text_file_renamed_to_a_backglass_is_refused_by_name(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "Foo.directb2s"
+            fake.write_text("this is not a backglass", encoding="utf-8")
+            result = analyze_path(fake)
+            self.assertEqual(result.assets, ())
+            self.assertEqual(result.error, "Foo.directb2s is not a backglass file")
+
+    def test_a_fake_backglass_inside_a_zip_with_its_table_is_left_out_and_named(self):
+        import zipfile
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "Foo.zip"
+            with zipfile.ZipFile(zip_path, "w") as archive:
+                archive.writestr("Foo.vpx", b"x" * 16)
+                archive.writestr("Foo.directb2s", b"<html></html>")
+            result = analyze_path(zip_path)
+            self.assertEqual(kinds(result), ["table"])
+            self.assertIn("Foo.directb2s is not a backglass file", result.notes)
+            self.assertIn("Foo.directb2s", result.unrecognized)
+
+    def test_a_fake_backglass_among_other_files_is_left_out_by_name_with_no_place(self):
+        import zipfile
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from common.uploads import arrival
+        with TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "Foo.zip"
+            with zipfile.ZipFile(zip_path, "w") as archive:
+                archive.writestr("Foo.vpx", b"x" * 16)
+                archive.writestr("Rally.directb2s", b"<html></html>")
+            found = arrival.read(zip_path)
+            self.assertEqual([one.name for one in found.left_out], ["Rally.directb2s"])
+            self.assertEqual(found.left_out[0].reason, "Not a backglass file")
+            self.assertEqual(found.unclaimed, ())
+            self.assertNotIn("Rally.directb2s", [m for c in found.pool for m in c.members])
+
+    def test_a_backglass_is_judged_from_its_first_bytes_not_a_whole_unpack(self):
+        import zipfile
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "Foo.zip"
+            with zipfile.ZipFile(zip_path, "w") as archive:
+                archive.writestr("Foo.directb2s", b"<DirectB2SData />" + b"x" * 100_000)
+            source = asset_analyzer_service.ZipSource(zip_path)
+            try:
+                with mock.patch.object(asset_analyzer_service.ZipSource, "extract_member",
+                                       side_effect=AssertionError("unpacked")):
+                    self.assertTrue(asset_analyzer_service._looks_like_a_backglass(
+                        source, source.entries()[0]))
+            finally:
+                source.close()
+
     def test_pup_marker_and_root(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

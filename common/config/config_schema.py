@@ -266,9 +266,11 @@ CAPTURE_KINDS = ("both", "image", "video", "none")
 EDITOR_CHROME_LEAVE_OUT = "chrome_leave_out"
 # A choice that also has to reach the pages already open, which a plain write does not.
 EDITOR_OPEN_LINKS = "open_links"
+# A window's place, `x, y, width, height`, as four boxes.
+EDITOR_WINDOW_RECT = "window_rect"
 EDITORS = (EDITOR_BINDING, EDITOR_MANAGER_APPEARANCE, EDITOR_FRONTEND_THEME, EDITOR_THUMBNAIL,
            EDITOR_CAPTURE_COMMAND, EDITOR_CAPTURE_KINDS, EDITOR_CHROME_LEAVE_OUT,
-           EDITOR_OPEN_LINKS)
+           EDITOR_OPEN_LINKS, EDITOR_WINDOW_RECT)
 
 # What a folder setting's files are, for `ConfigOption.moves_with`.
 MOVES_BACKUPS = "backups"
@@ -356,6 +358,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             type="string",
             default="",
             legacy=(("Displays", "bgwindowoverride"),),
+            editor=EDITOR_WINDOW_RECT,
         ),
     ),
     *in_section(
@@ -374,6 +377,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             type="string",
             default="",
             legacy=(("Displays", "dmdwindowoverride"),),
+            editor=EDITOR_WINDOW_RECT,
         ),
     ),
     *in_section(

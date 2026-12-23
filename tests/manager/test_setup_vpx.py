@@ -56,6 +56,18 @@ class AskProgramTests(unittest.TestCase):
         keys = [choice[0] for choice in self._field(step)["choices"]]
         self.assertEqual(["0", "1", setup_vpx.SOMEWHERE_ELSE, setup_vpx.NOT_INSTALLED], keys)
 
+    def test_a_find_is_titled_by_its_program_with_its_folder_under_it(self) -> None:
+        deep = "/very/long/folder/of/some/long/named/builds/of/pinball/VPinballX_BGFX.app"
+        first, second = self._field(self._ask(setup_vpx.Vpx(
+            finds=[_one(NEW), _one(deep, vpx_find.APPLICATIONS)])))["choices"][:2]
+
+        self.assertEqual("VPinballX_BGFX", first[1])
+        self.assertEqual("VPinballX_BGFX", second[1])
+        self.assertEqual(str(pathlib.Path(NEW).parent), first[2])
+        folder = second[2].split("\n")[0]
+        self.assertIn("…", folder)
+        self.assertTrue(folder.endswith(str(pathlib.Path(deep).parent)[-10:]))
+
     def test_the_newest_find_is_chosen_and_one_find_says_nothing_of_its_date(self) -> None:
         one = self._field(self._ask(setup_vpx.Vpx(finds=[_one(updated=1.0)])))
 
@@ -67,7 +79,7 @@ class AskProgramTests(unittest.TestCase):
             finds=[_one(NEW, updated=1_760_000_000), _one(OLD, updated=1_700_000_000)])))
 
         self.assertEqual("0", several["value"])
-        self.assertTrue(all("updated" in choice[2] for choice in several["choices"][:2]))
+        self.assertTrue(all("updated" in choice[2].lower() for choice in several["choices"][:2]))
 
     def test_nothing_found_says_so_above_the_rows_and_chooses_somewhere_else(self) -> None:
         step = self._ask(setup_vpx.Vpx())
@@ -141,7 +153,7 @@ class AskProgramTests(unittest.TestCase):
                          [call.kwargs["to"] for call in link.call_args_list])
         self.assertIn("sign in", link.call_args_list[1].kwargs["hint"])
         texts = [one.text for one in holder.descendants() if isinstance(one, ui.label)]
-        self.assertEqual(["Set it up later in Launchers › Visual Pinball X"],
+        self.assertEqual(["Add it later in Launchers"],
                          texts)
 
 

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 import requests
 
 from common.i18n import t
-from common.service_errors import CertificateChangedError
+from common.service_errors import CertificateChangedError, NotAFileError
 
 # errno: the key with no path, and the key naming the path.
 _FILES: dict[int, tuple[str, str]] = {
@@ -61,6 +61,8 @@ def why(exc: BaseException, at: str | os.PathLike[str] = "") -> str:
     """
     exc = _unwrapped(exc)
     host, path = _where(at)
+    if isinstance(exc, NotAFileError):
+        return _raw(exc)
     if upstream(exc):
         return _unanswered(exc, host)
     if isinstance(exc, OSError) and _errno(exc) in _FILES:
@@ -70,6 +72,15 @@ def why(exc: BaseException, at: str | os.PathLike[str] = "") -> str:
     if isinstance(exc, sqlite3.Error):
         return t(_DATABASE.get(getattr(exc, "sqlite_errorcode", 0) & 0xFF, _DATABASE[0]))
     return _raw(exc)
+
+
+def why_known(exc: BaseException, at: str | os.PathLike[str] = "") -> str:
+    """`why`, but empty where the cause is not one a person can act on, so the caller keeps
+    its own plain words instead of an exception's text."""
+    exc = _unwrapped(exc)
+    named = isinstance(exc, (NotAFileError, sqlite3.Error)) or upstream(exc) \
+        or (isinstance(exc, OSError) and _errno(exc) in _FILES)
+    return why(exc, at) if named else ""
 
 
 def _errno(exc: OSError) -> int:

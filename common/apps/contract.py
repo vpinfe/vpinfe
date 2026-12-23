@@ -66,6 +66,8 @@ class Field:
     # Arguments the app's own command already gives, refused where a person types them.
     # Why, for each, is `field.<key>.taken.<the word without its dashes>`.
     taken: tuple[str, ...] = ()
+    # Rarely touched, so drawn under an Advanced heading after the rest.
+    advanced: bool = False
 
 
 @dataclass(frozen=True)

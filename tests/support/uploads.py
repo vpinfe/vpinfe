@@ -10,16 +10,20 @@ from __future__ import annotations
 
 import zipfile
 
+# The least a `.directb2s` can hold and still be taken for one.
+BACKGLASS_BYTES = b"<DirectB2SData />"
+
 
 def make_zip(path, names) -> None:
     """An archive with the given members, each holding filler bytes.
 
     The members are what every analyzer rule reads; the contents are not, so they are
-    the same sixteen bytes throughout.
+    the same sixteen bytes throughout, except a backglass, whose first bytes are read.
     """
     with zipfile.ZipFile(path, "w") as archive:
         for name in names:
-            archive.writestr(name, b"x" * 16)
+            archive.writestr(name, BACKGLASS_BYTES if name.endswith(".directb2s")
+                             else b"x" * 16)
 
 
 def kinds(result) -> list[str]:

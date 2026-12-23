@@ -815,7 +815,7 @@ def _asset_actions(context: dict[str, Any], kind: str, label: str, present: bool
                 .classes("manager-action manager-action--danger")
             return
         if not loose:
-            ui.button(t("word.replace") if present else t("word.add"),
+            ui.button(t("manager.files.replace") if present else t("manager.files.add"),
                       icon=verbs.REPLACE if present else verbs.ADD,
                       on_click=lambda: mediasource.open_asset_sources(
                           context, kind, label, context["rebuild"], path)) \
@@ -860,7 +860,7 @@ def _rom_actions(context: dict[str, Any]) -> None:
                      lambda: mediasource.open_folder_sources(
                          context, rom_acts.KIND, str(row.get("label") or ""), context["rebuild"]),
                      icon=verbs.ADD, hint=t("manager.rom.add.help"))()
-        panel.action(t("word.replace"),
+        panel.action(t("manager.files.replace"),
                      lambda: rom_acts.replace(context, row, context["rebuild"]),
                      icon=verbs.REPLACE, hint=t("manager.rom.replace.help"))()
         _match_button(context, row.get("kind") or rom_acts.KIND, str(row.get("label") or ""),
@@ -904,7 +904,7 @@ def _folder_actions(context: dict[str, Any], kind: str, label: str, present: boo
     a_pack = kind == "pup_pack" and "/" in path
     with ui.row().classes("items-center gap-2 w-full manager-slot-actions"):
         if not a_pack:
-            panel.action(t("word.replace") if present else t("word.add"),
+            panel.action(t("manager.files.replace") if present else t("manager.files.add"),
                          lambda: mediasource.open_folder_sources(context, kind, label,
                                                                  context["rebuild"], path),
                          icon=verbs.REPLACE if present else verbs.ADD,

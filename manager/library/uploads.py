@@ -25,7 +25,7 @@ from uuid import uuid4
 
 from nicegui import context, run, ui
 
-from common.failures import why
+from common.failures import why, why_known
 from common.i18n import t
 from manager.kit import offload
 from manager.kit.on_page import on_page
@@ -373,10 +373,11 @@ async def _handle(state: dict[str, Any], payload: dict[str, Any],
             answer = on_drop(found)
             if asyncio.iscoroutine(answer):
                 await answer
-    except Exception:
+    except Exception as exc:
         logger.exception("manager: a drop could not be handled")
         with client:
-            ui.notify(t("manager.uploads.not_work"), type="negative")
+            ui.notify(t("manager.uploads.not_work"), type="negative",
+                      caption=why_known(exc) or None)
     finally:
         state["busy"] = False
 

@@ -46,7 +46,7 @@ KINDS: frozenset[str] = frozenset({
 FIELDS: tuple[Field, ...] = (
     Field("bin_path", path="exe"),
     Field("args"),
-    Field("launch_env", type="text", lines=3),
+    Field("launch_env", type="text", lines=3, advanced=True),
     Field("table_types", type="list"),
 )
 

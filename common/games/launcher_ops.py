@@ -95,7 +95,7 @@ def _described(launcher: launchers.Launcher) -> dict[str, Any]:
         "fields": [{"key": f.key, **apps.field_words(launcher.app, f), "type": f.type,
                     "default": f.default, "path": f.path, "suffixes": list(f.suffixes),
                     "lines": f.lines, "choices": dict(f.choices),
-                    "min": f.minimum, "max": f.maximum,
+                    "min": f.minimum, "max": f.maximum, "advanced": f.advanced,
                     **_standing_words(launcher.app, f, standing.get(f.key))}
                    for f in launcher.fields()],
         "command_line": command_line.shown(launcher),

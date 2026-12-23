@@ -19,6 +19,7 @@ from unittest.mock import patch
 from common.games import identity_claims as claims
 from common.games.info_file import MetaConfig
 from tests.support.library import TempTree, write_game
+from tests.support.uploads import BACKGLASS_BYTES
 
 
 def _identity(**kw) -> claims.DeclaredIdentity:
@@ -197,7 +198,7 @@ class ImportRecordingTests(TempTree):
         session.mkdir()
         archive = session / "drop.zip"
         with zipfile.ZipFile(archive, "w") as zf:
-            zf.writestr("Target.directb2s", "b2s bytes")
+            zf.writestr("Target.directb2s", BACKGLASS_BYTES)
 
         analysis, source = analyze_upload_session(session)
         plan = build_import_plan(analysis, game_dir=game)
@@ -205,7 +206,7 @@ class ImportRecordingTests(TempTree):
         execute_import_plan(plan, source, declared=declared)
         return MetaConfig(str(game / "Target.info"))
 
-    def _import_again(self, identity, body: str):
+    def _import_again(self, identity, body: bytes):
         """Another drop of the same file name into the game `_plan_and_import` made."""
         import zipfile
 
@@ -240,7 +241,7 @@ class ImportRecordingTests(TempTree):
             first = self._plan_and_import(identity)
         release["version"] = "1.2"
         with patch("common.games.game_service.load_vpsdb", return_value=listing):
-            again = self._import_again(identity, "newer b2s bytes")
+            again = self._import_again(identity, BACKGLASS_BYTES + b" newer")
 
         self.assertEqual("1.0", self._tie_of(first)["vps_version"])
         self.assertEqual("1.2", self._tie_of(again)["vps_version"])
@@ -252,7 +253,7 @@ class ImportRecordingTests(TempTree):
         with patch("common.games.game_service.load_vpsdb", return_value=listing):
             first = self._plan_and_import(identity)
             before = dict(self._tie_of(first))
-            again = self._import_again(identity, "same b2s bytes")
+            again = self._import_again(identity, BACKGLASS_BYTES)
 
         self.assertEqual(before, self._tie_of(again))
 

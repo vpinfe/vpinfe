@@ -123,6 +123,11 @@ def shown_name(player: dict[str, Any]) -> str:
             or t("manager.players.no_name"))
 
 
+def has_name(player: dict[str, Any]) -> bool:
+    """Whether the player has a name or initials, so `shown_name` is not the placeholder."""
+    return bool(str(player.get("name") or "").strip() or str(player.get("initials") or "").strip())
+
+
 def kind_of(player: dict[str, Any]) -> str:
     return OWNER if player.get("owner") else GUEST if player.get("guest") else ""
 

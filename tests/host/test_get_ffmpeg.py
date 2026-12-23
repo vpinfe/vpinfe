@@ -160,6 +160,8 @@ class DownloadProgressTests(unittest.TestCase):
             def __exit__(self, *_args: Any) -> None:
                 return None
 
+            headers: dict[str, str] = {}
+
             def raise_for_status(self) -> None:
                 return None
 

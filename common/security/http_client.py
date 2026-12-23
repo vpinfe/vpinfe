@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from common import service_errors
 from common.i18n import t
 from common.security import pinned_certificates
 
@@ -251,6 +252,9 @@ def download_file(
     dest.parent.mkdir(parents=True, exist_ok=True)
     with _asked(requests.get, url, timeout=timeout, headers=headers, stream=True) as response:
         response.raise_for_status()
+        if response.headers.get("content-type", "").partition(";")[0].strip().lower() \
+                == "text/html":
+            raise service_errors.NotAFileError(urlsplit(url).hostname or "")
         written = 0
         with open(dest, "wb") as fh:
             for chunk in response.iter_content(chunk_size=chunk_size):

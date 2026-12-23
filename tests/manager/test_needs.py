@@ -140,13 +140,22 @@ class OrderedByCost(unittest.TestCase):
             [table("g1", rom_installed=False, update_available=True)],
             watched={"update": update, "recordings": ["r1"]},
             unreadable=[{"folder": "x"}])
-        trouble = [SimpleNamespace(where=feature_checks.WHERE_LAUNCHERS)]
+        trouble = [SimpleNamespace(where=feature_checks.WHERE_LAUNCHERS, launcher_id="")]
 
         order = keys(needs.collect(lib, {"trouble": trouble}))
 
         self.assertEqual(["rom_missing", "launchers", "unreadable", "unmatched",
                           "no_playfield", "no_backglass", "no_media", "update",
                           "recordings", "no_year"], order)
+
+    def test_the_launcher_row_opens_the_launcher_with_the_trouble(self):
+        def found(which):
+            trouble = [SimpleNamespace(where=feature_checks.WHERE_LAUNCHERS, launcher_id=which)]
+            return next(row for row in needs.collect(FakeLibrary(), {"trouble": trouble})
+                        if row.key == "launchers")
+
+        self.assertEqual({"launcher": "vpx-main"}, dict(found("vpx-main").opens.keys))
+        self.assertEqual({}, dict(found("").opens.keys))
 
     def test_the_tones_follow_the_cost(self):
         lib = FakeLibrary([game("g1", year="", vps_id="")], [table("g1", rom_installed=False)])
@@ -601,7 +610,7 @@ class RowsAreGroupedByWhoRaisedThem(unittest.TestCase):
                           ("This Device", ["update"])], groups)
 
     def test_a_group_goes_by_its_costliest_row(self):
-        trouble = [SimpleNamespace(where=feature_checks.WHERE_LAUNCHERS)]
+        trouble = [SimpleNamespace(where=feature_checks.WHERE_LAUNCHERS, launcher_id="")]
         lib = FakeLibrary([game("g1", vps_id="")], watched={
             "extension_needs": [raised("acme", "weekly")]})
         order = [one.label for one in needs.grouped(needs.collect(lib, {"trouble": trouble}))]

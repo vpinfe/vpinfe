@@ -152,7 +152,7 @@ class WhichFilesGetWhichMenuItemTests(unittest.TestCase):
     def test_a_backglass_the_game_serves_offers_choosing_tables(self) -> None:
         one = self.file(binding="game")
 
-        self.assertEqual(self.labels(one, "asset"), ["Move to a Table"])
+        self.assertEqual(self.labels(one, "asset"), ["Move to a Table…"])
 
     def test_a_backglass_a_table_has_of_its_own_offers_moving_to_the_game(self) -> None:
         one = self.file(binding="table", table="t2")
@@ -168,7 +168,7 @@ class WhichFilesGetWhichMenuItemTests(unittest.TestCase):
         game = self.file(via="game", kind="wheel")
         table = self.file(via="table", kind="wheel", table="t2")
 
-        self.assertEqual(self.labels(game, "media"), ["Move to a Table"])
+        self.assertEqual(self.labels(game, "media"), ["Move to a Table…"])
         self.assertEqual(self.labels(table, "media"), ["Move to Game"])
 
     def test_a_pov_or_script_named_like_the_folder_is_offered_whichever_table_reads_it(
@@ -177,8 +177,8 @@ class WhichFilesGetWhichMenuItemTests(unittest.TestCase):
         script = self.file(binding="game", kind="script", path="Cactus.vbs", table="")
         other = self.file(binding="table", kind="pov", path="Cactus B.pov", table="t2")
 
-        self.assertEqual(self.labels(pov, "asset"), ["Move to a Table"])
-        self.assertEqual(self.labels(script, "asset"), ["Move to a Table"])
+        self.assertEqual(self.labels(pov, "asset"), ["Move to a Table…"])
+        self.assertEqual(self.labels(script, "asset"), ["Move to a Table…"])
         self.assertEqual(self.labels(other, "asset"), [])
 
     def test_a_kind_with_no_tables_to_choose_says_why_it_cannot(self) -> None:

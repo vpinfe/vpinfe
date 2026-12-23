@@ -31,6 +31,7 @@ from manager.workbench.all_settings import (
     _agreed_to_switch_off,
     _program_is_there,
     _program_note,
+    _program_state,
     _why_not_the_default,
     awaiting_file,
 )
@@ -389,14 +390,21 @@ async def _launcher_details(context: dict[str, Any]) -> None:
         hint=t("manager.workbench.only_launcher") if only_one else "")))
 
     entries.append((HEADING, t("word.program")))
-    if note := _program_note(launcher):
+    if (note := _program_note(launcher)) and _program_state(launcher) != path_state.UNSET:
         entries.append(panel.note(note))
     playing = bool(context.get("playing"))
-    for field in launcher.get("fields") or []:
+    fields = launcher.get("fields") or []
+    fields = [*(one for one in fields if not one.get("advanced")),
+              *(one for one in fields if one.get("advanced"))]
+    advanced_drawn = False
+    for field in fields:
         if field["key"] == file_types.KEY:
             continue
         if field["key"] == COMMANDS_FROM:
             entries.append((HEADING, t("manager.workbench.commands")))
+        if field.get("advanced") and not advanced_drawn:
+            advanced_drawn = True
+            entries.append((HEADING, t("manager.workbench.advanced")))
         if field["key"] == "args":
             # Refused where it is typed rather than in a toast, and on opening for one a
             # launch would refuse.
@@ -414,6 +422,9 @@ async def _launcher_details(context: dict[str, Any]) -> None:
                 check=(launcher.get("checks") or {}).get(field["key"]),
                 browse=library.folders)
         entries.append((field["label"], control))
+        if field.get("path") == "exe" and _program_state(launcher) == path_state.UNSET:
+            entries.append((panel.ASIDE, lambda: panel.line(
+                t("manager.launchers.no_program"), classes="manager-help text-negative")))
         if field["key"] == SETTINGS_FILE and awaiting_file(launcher):
             entries.append((panel.ASIDE, _file_state(launcher, field, make_file, playing)))
         if field.get("description"):

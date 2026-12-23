@@ -13,6 +13,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from tests.support.uploads import BACKGLASS_BYTES
+
 JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
 
 
@@ -70,7 +72,7 @@ def pack_zip(directory) -> Path:
     README) and junk."""
     members = {
         "Medieval Madness.vpx": b"x" * 16,
-        "Medieval Madness.directb2s": b"x" * 16,
+        "Medieval Madness.directb2s": BACKGLASS_BYTES,
         "Medieval Madness.ini": b"x" * 16,
         "Medieval Madness.pov": b"x" * 16,
         "(Wheel) Medieval Madness.png": png_bytes(512, 512),
@@ -88,7 +90,7 @@ def mixed_folder(directory) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     png(folder / "(Wheel) Medieval Madness.png", 400, 200)
     png(folder / "IMG_0001.png", 800, 800)
-    (folder / "Medieval Madness.directb2s").write_bytes(b"x" * 16)
+    (folder / "Medieval Madness.directb2s").write_bytes(BACKGLASS_BYTES)
     (folder / "notes.txt").write_bytes(b"x" * 16)
     (folder / "mystery.xyz").write_bytes(b"x" * 16)
     (folder / ".DS_Store").write_bytes(b"x" * 16)

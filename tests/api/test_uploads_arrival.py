@@ -17,6 +17,7 @@ from tests.support.drops import png_bytes
 from tests.support.library import fake_game, game_info
 from tests.support.saved import save_record
 from tests.support.swaps import library_of
+from tests.support.uploads import BACKGLASS_BYTES
 
 GAME = "Multi00000001"
 
@@ -109,7 +110,7 @@ class UploadPlanTableTests(_Api):
         self.assertEqual(plan.json()["tables"], [])
 
     def test_an_empty_body_plans_the_upload_as_it_stands(self) -> None:
-        upload_id = self._session("Other.directb2s", b"x" * 16)
+        upload_id = self._session("Other.directb2s", BACKGLASS_BYTES)
 
         plan = self.client.post(f"/uploads/{upload_id}/plan", json={})
 
@@ -288,7 +289,7 @@ class AssignmentTests(_Api):
 class ImportReportTests(_Api):
     PARSED = {"version": "1.2"}
     DROP = {"(Wheel) One.png": png_bytes(64, 64), "photo.png": png_bytes(90, 90),
-            "Multi.directb2s": b"x" * 16, "notes.txt": b"x" * 16, "mystery.xyz": b"x" * 16}
+            "Multi.directb2s": BACKGLASS_BYTES, "notes.txt": b"x" * 16, "mystery.xyz": b"x" * 16}
 
     @staticmethod
     def _shown(plan: dict) -> set[str]:

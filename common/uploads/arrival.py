@@ -23,6 +23,7 @@ from common.games.asset_registry import (
     DOC_EXTENSIONS,
     IMAGE_EXTENSIONS,
     AssetSpec,
+    backglass_file_kind,
     match_media_kind,
     spec_for,
     specs_named,
@@ -442,7 +443,9 @@ def _read_general(files: list[SourceEntry], source: AssetSource, target: Target)
     left_out: list[LeftOut] = []
     for member in leftovers:
         entry = by_path[member]
-        if lone := _lone_sidecar(entry):
+        if backglass_file_kind(member) == "backglass":
+            left_out.append(_left(entry, "arrival.left_out.bad_backglass"))
+        elif lone := _lone_sidecar(entry):
             claims.append(lone)
         elif named := unsupported_named(_name(member)):
             claims.append(_claim(_media_asset(entry, named.kind)))
@@ -452,8 +455,10 @@ def _read_general(files: list[SourceEntry], source: AssetSource, target: Target)
             claims.append(_other_file(entry))
     unclaimed = _suggested_once(unclaimed, claims)
     recognized = any(one.basis != OTHER for one in claims)
-    refusal = ("" if recognized or unclaimed or target.game_dir is not None and claims
-               else t("error.uploads.nothing_recognized"))
+    refused = [one for one in left_out if one.reason_key == "arrival.left_out.bad_backglass"]
+    refusal = "" if recognized or unclaimed or target.game_dir is not None and claims else (
+        t("error.backglass.file_not_backglass", name=refused[-1].name) if refused
+        else t("error.uploads.nothing_recognized"))
     return claims, unclaimed, left_out, refusal, has_game, notes, bundle
 
 
@@ -468,7 +473,9 @@ def _extras_and_leftovers(rest: list[SourceEntry], source: AssetSource,
     to be left out."""
     claims, leftovers, has_game, notes, bundle = _classify(rest, source, extra=True)
     by_path = {one.arcname: one for one in rest}
-    left_out = [(_no_place(by_path[member]) if _suffix(member) in _TEXT_SUFFIXES
+    left_out = [(_left(by_path[member], "arrival.left_out.bad_backglass")
+                 if backglass_file_kind(member) == "backglass" else
+                 _no_place(by_path[member]) if _suffix(member) in _TEXT_SUFFIXES
                  else _left(by_path[member], "arrival.left_out.doesnt_fit", **doesnt_fit))
                 for member in leftovers]
     return claims, left_out, has_game, notes, bundle
