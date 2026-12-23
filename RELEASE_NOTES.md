@@ -13,4 +13,5 @@
 - **Frontend** - A tap of Back on the game wheel no longer does nothing. Holding Back, or Quit in the menu, still leaves VPinFE.
 - **Manager** - The Remote's Collections button is now called Collection Menu, and its Back goes up like the cabinet's.
 - **Frontend** - An install that already has a settings file gets the board's bindings added once, so a board's flippers start moving the wheel. A button you already use for something else is left alone.
+- **Frontend** - On a portrait playfield, the table's Playfield picture on the loading screen is no longer sideways, and a theme's turned loading file is centred.
 - **Frontend** - Like DOF, the board is handed to Visual Pinball while a table plays, so its buttons do nothing in VPinFE until the table exits.
