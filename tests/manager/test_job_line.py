@@ -15,6 +15,7 @@ from manager.library import record
 from manager.page import (
     comparisons_ended_since,
     failed_since,
+    fills_ended_since,
     imports_ended_since,
     list_is_idle,
     orders_unset_since,
@@ -121,6 +122,19 @@ class ReadsEndedSinceTests(unittest.TestCase):
     def test_other_work_is_not_a_read(self) -> None:
         self.assertEqual(reads_ended_since([_read("j1", kind=KIND_MEDIA_FILL)], OPENED, set()),
                          [])
+
+
+class FillsEndedSinceTests(unittest.TestCase):
+    """The panel of an open game counts its media again once a fill has written into it."""
+
+    def test_a_fill_that_ended_after_the_page_opened_is_told_once(self) -> None:
+        fill = {**_job("f1", "done", 1010.0), "kind": KIND_MEDIA_FILL}
+
+        self.assertEqual(fills_ended_since([fill], OPENED, set()), ["f1"])
+        self.assertEqual(fills_ended_since([fill], OPENED, {"f1"}), [])
+
+    def test_a_read_is_not_a_fill(self) -> None:
+        self.assertEqual(fills_ended_since([_read("j1")], OPENED, set()), [])
 
 
 def _comparison(job_id: str, state: str = "done", finished_at: float | None = 1010.0,

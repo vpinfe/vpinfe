@@ -7,6 +7,7 @@ here writes the game's `.info` and answers with what a caller would ask for next
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
@@ -351,6 +352,14 @@ def _dof_event(value: Any) -> str:
         raise service_errors.RefusedError(t("dof.event.malformed")) from exc
 
 
+def _year(value: Any) -> str:
+    """One four-digit year, or empty to go back to what the catalog says."""
+    year = str(value).strip()
+    if year and not re.fullmatch(r"\d{4}", year):
+        raise service_errors.RefusedError(t("error.games.year"))
+    return year
+
+
 def set_overrides(game_id: str, changes: dict) -> dict:
     """What the user says about the machine, kept beside what VPS said.
 
@@ -365,6 +374,9 @@ def set_overrides(game_id: str, changes: dict) -> dict:
             t("error.games.table_keys", keys=", ".join(sorted(unknown))))
     if changes.get("frontend_dof_event") is not None:
         changes = {**changes, "frontend_dof_event": _dof_event(changes["frontend_dof_event"])}
+
+    if changes.get("alt_year") is not None:
+        changes = {**changes, "alt_year": _year(changes["alt_year"])}
 
     game_dir = Path(game.full_path_game)
     try:

@@ -6474,6 +6474,7 @@
   "error.games.swap_no_id": "This game has no id to keep a copy of its table under",
   "error.games.delete_location": "That folder is a library location, so it cannot be deleted",
   "error.games.no_info_entry": "The game's .info file has no entry for that table",
+  "error.games.year": "A year is four digits",
   "error.games.created_unseen": "It was created, but this device does not read the folder it went into",
   "error.games.already_inside": "That file is already in this game's folder, so it is one of its tables and not a link to another file",
   "error.games.unusable_name": "That file has no usable name",

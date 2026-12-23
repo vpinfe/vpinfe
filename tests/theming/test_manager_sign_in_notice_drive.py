@@ -250,7 +250,7 @@ class ManagerSignInNoticeDrive(unittest.TestCase):
     def test_the_dialog_after_show_says_who_it_is_for_and_shows_six_digits(self) -> None:
         words = str(self.seen["asked"])
         self.assertIn(t("manager.security.signin_title"), words)
-        self.assertIn("wants to sign in. Type this code there to let it in.", words)
+        self.assertIn("wants to sign in; type this code there to allow it", words)
         self.assertIn(t("manager.security.code_good", count=10), words)
         self.assertIn(t("manager.security.lasts_sign_in", count=sign_in.SESSION_DAYS), words)
         digits = [part for part in words.split() if part.isdigit() and len(part) == 6]

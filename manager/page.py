@@ -25,6 +25,7 @@ from common.runtime.jobs import (
     KIND_BACKGLASS_ORDER,
     KIND_LIBRARY_SCAN,
     KIND_MEDIA_CAPTURE,
+    KIND_MEDIA_FILL,
     KIND_VPS_ROLLUP,
 )
 from manager import extension_count as extension_count_module
@@ -357,6 +358,15 @@ def reads_ended_since(jobs: list[dict[str, Any]], opened: float,
     """The ids of the library reads that finished after `opened`, not yet told."""
     return [str(job.get("id") or "") for job in jobs
             if job.get("kind") == KIND_LIBRARY_SCAN and job.get("state") == DONE
+            and float(job.get("finished_at") or 0) >= opened
+            and str(job.get("id") or "") not in told]
+
+
+def fills_ended_since(jobs: list[dict[str, Any]], opened: float,
+                      told: set[str]) -> list[str]:
+    """The ids of the media fills that finished after `opened`, not yet told."""
+    return [str(job.get("id") or "") for job in jobs
+            if job.get("kind") == KIND_MEDIA_FILL and job.get("state") == DONE
             and float(job.get("finished_at") or 0) >= opened
             and str(job.get("id") or "") not in told]
 
@@ -1205,6 +1215,14 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             if not wizard.watching(str(job.get("id") or "")):
                 _redraw_if_idle()
                 _tell_import(job)
+        if filled := fills_ended_since(found, opened, told):
+            told.update(filled)
+            await run.io_bound(library.forget_all_media)
+            shown = state.get("panel_rebuild")
+            # A rebuild closes a picture open full screen.
+            if state.get("game") and callable(shown) and not await ui.run_javascript(
+                    "!!document.querySelector('.manager-viewer-stage')"):
+                await shown()
         for job_id in orders_unset_since(found, opened, told):
             told.add(job_id)
             background_tasks.create(_tell_order(job_id), name="manager-tell-order")

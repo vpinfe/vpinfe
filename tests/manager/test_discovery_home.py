@@ -51,7 +51,7 @@ class TabTests(unittest.TestCase):
         self.assertEqual(discovery.tab_of({"discovery_tab": discovery.MARKS}), discovery.MARKS)
 
     def test_a_tab_that_is_not_one_falls_back_to_the_front_page(self) -> None:
-        self.assertEqual(discovery.tab_of({"discovery_tab": "games"}), discovery.HOME)
+        self.assertEqual(discovery.tab_of({"discovery_tab": "nothing"}), discovery.HOME)
 
     def test_a_shelf_opens_the_grid_on_the_tab_it_names(self) -> None:
         state: dict[str, Any] = {"discovery_tab": discovery.HOME}
