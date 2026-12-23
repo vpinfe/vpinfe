@@ -477,7 +477,7 @@ class SharedTests(unittest.TestCase):
 
     def test_a_launch_lets_the_board_go_with_dof_and_takes_it_back_after(self) -> None:
         with mock.patch.object(peripherals, "stop_dof_service"), \
-                mock.patch.object(peripherals, "stop_libdmdutil_service"), \
+                mock.patch.object(peripherals, "hand_over_panel"), \
                 mock.patch.object(peripherals, "start_dof_service_if_enabled"), \
                 mock.patch.object(peripherals.opd_reader, "release") as release, \
                 mock.patch.object(peripherals.opd_reader, "reacquire") as reacquire:

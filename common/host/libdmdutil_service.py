@@ -22,6 +22,10 @@ from common.host.third_party import (
 from common.i18n import t
 
 _LOCK = threading.Lock()
+# Held across a still-image send and the player's size query, so that `hand_over_panel`
+# returns only once neither is under way. Video frames are sent outside it.
+_SEND = threading.Lock()
+_HANDED_OVER = False
 _CONTROLLER = None
 _CURRENT_IMAGE = None
 _PLAYER: _VideoPlayer | None = None
@@ -248,7 +252,7 @@ def start_libdmdutil_service_if_enabled(iniconfig: ConfigStore) -> bool:
         return False
 
     with _LOCK:
-        if _CONTROLLER is not None:
+        if _CONTROLLER is not None or _HANDED_OVER:
             return False
 
         controller_class, module_dir = _load_controller_class()
@@ -303,6 +307,22 @@ def stop_libdmdutil_service(clear: bool = False) -> bool:
         return False
 
 
+def hand_over_panel() -> bool:
+    """Stop the panel and keep it closed until `take_back_panel`. A queued or mid-send
+    update is refused rather than opening it again."""
+    global _HANDED_OVER
+    with _LOCK:
+        _HANDED_OVER = True
+    with _SEND:
+        return stop_libdmdutil_service(clear=False)
+
+
+def take_back_panel() -> None:
+    global _HANDED_OVER
+    with _LOCK:
+        _HANDED_OVER = False
+
+
 def restart_libdmdutil_service_if_enabled(iniconfig: ConfigStore) -> bool:
     stop_libdmdutil_service(clear=False)
     return start_libdmdutil_service_if_enabled(iniconfig)
@@ -343,22 +363,27 @@ def show_image(iniconfig: ConfigStore, image_path: str | Path | None) -> bool:
         current_image = _CURRENT_IMAGE
 
     try:
-        if resolved_path is None:
-            controller.clear()
+        with _SEND:
             with _LOCK:
-                _CURRENT_IMAGE = None
-            logger.debug("Cleared libdmdutil display because image was missing.")
-            return False
+                stale = _HANDED_OVER or _CONTROLLER is not controller
+            if stale:
+                return False
+            if resolved_path is None:
+                controller.clear()
+                with _LOCK:
+                    _CURRENT_IMAGE = None
+                logger.debug("Cleared libdmdutil display because image was missing.")
+                return False
 
-        image_str = str(resolved_path)
-        if current_image == image_str:
+            image_str = str(resolved_path)
+            if current_image == image_str:
+                return True
+
+            controller.hold_image(image_str)
+            with _LOCK:
+                _CURRENT_IMAGE = image_str
+            logger.debug("Displayed real DMD image: %s", image_str)
             return True
-
-        controller.hold_image(image_str)
-        with _LOCK:
-            _CURRENT_IMAGE = image_str
-        logger.debug("Displayed real DMD image: %s", image_str)
-        return True
     except Exception as e:
         logger.error("Failed to display real DMD image %s: %s", resolved_path, e)
         return False
@@ -384,7 +409,12 @@ def _start_player(controller: Any, video: str) -> tuple[_VideoPlayer | None, str
     if ffmpeg is None:
         return None, t("error.real_dmd_video.no_ffmpeg")
     try:
-        info = controller.info()
+        with _SEND:
+            with _LOCK:
+                stale = _HANDED_OVER or _CONTROLLER is not controller
+            if stale:
+                return None, None
+            info = controller.info()
         width, height = int(info.width), int(info.height)
     except Exception:
         logger.debug("Asking the panel its size failed", exc_info=True)
@@ -396,6 +426,8 @@ def _start_player(controller: Any, video: str) -> tuple[_VideoPlayer | None, str
     # Held while it opens: a launch or the next selection stops it through `_stop_player`,
     # and the first frame can take as long as the file's disk does.
     with _LOCK:
+        if _HANDED_OVER:
+            return None, None
         _PLAYER = player
     reason = player.start()
     with _LOCK:

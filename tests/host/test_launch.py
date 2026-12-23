@@ -25,7 +25,7 @@ from common import events, mounts
 from common.games import player_records, tables
 from common.games.library_folders import Location, LocationStore
 from common.games.score_parser import ParsedEntry
-from common.host import commands, launch, launch_state, table_commands
+from common.host import commands, launch, launch_state, peripherals, table_commands
 from common.players import players
 
 
@@ -267,6 +267,18 @@ class LifecycleTests(LaunchTests):
 
         self.assertEqual(started, [], "nothing was launched")
         self.assertFalse(launch_state.current().launching)
+
+    def test_a_refused_launch_gives_the_peripherals_back(self) -> None:
+        """No table.exited follows a refusal, so nothing else would."""
+        events.hook(events.TABLE_LAUNCHING, lambda **_: (_ for _ in ()).throw(
+            RuntimeError("device busy")))
+
+        with mock.patch.object(peripherals, "reacquire_after_exit") as taken_back, \
+                self.assertRaises(RuntimeError):
+            self._run(popen=_recording_popen([]))
+
+        taken_back.assert_called_once()
+        self.assertIn("ini_config", taken_back.call_args.kwargs)
 
     def test_the_launch_is_announced_and_then_cleared(self) -> None:
         during = []
