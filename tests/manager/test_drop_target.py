@@ -21,7 +21,7 @@ MEDIA = [
      "via": "table"},
     {"id": "g-1:flyer::2", "game_id": "g-1", "kind": "flyer", "page": 2, "table": "",
      "via": None},
-    {"id": "g-1:topper:", "game_id": "g-1", "kind": "topper", "page": 1, "table": "",
+    {"id": "g-1:cab:", "game_id": "g-1", "kind": "cab", "page": 1, "table": "",
      "via": "unused"},
     {"id": "g-1:flyer:t-9", "game_id": "g-1", "kind": "flyer", "page": 1, "table": "t-9",
      "via": "orphan"},
@@ -92,8 +92,8 @@ class AMediaViewRow(unittest.TestCase):
                          Target(game="g-1", folder=GAME["folder"], slot="flyer", page=2))
 
     def test_an_unused_row_names_its_slot_and_says_it_is_covered(self) -> None:
-        self.assertEqual(_resolved("media", row_id="g-1:topper:"),
-                         Target(game="g-1", folder=GAME["folder"], slot="topper",
+        self.assertEqual(_resolved("media", row_id="g-1:cab:"),
+                         Target(game="g-1", folder=GAME["folder"], slot="cab",
                                 covered=True))
 
     def test_an_orphan_row_is_refused_for_the_table_it_is_named_for(self) -> None:

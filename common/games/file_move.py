@@ -61,7 +61,7 @@ def goes_to_game(family: str, kind: str) -> bool:
 _ASSET_KINDS = {kind.key: kind for kind in VPX_ASSET_KINDS}
 _MEDIA_KINDS = {spec.kind for spec in MEDIA_SPECS if spec.token}
 MEDIA_KINDS = tuple(sorted(_MEDIA_KINDS))
-_KEPT = 32
+_KEPT = 1000
 
 # Journals of moves that can still be undone, newest last.
 _done: OrderedDict[str, _Done] = OrderedDict()
@@ -110,6 +110,17 @@ class KindChanged:
     def as_dict(self) -> dict[str, Any]:
         return {"changed": self.changed, "replaced": self.replaced, "swapped": self.swapped,
                 "skipped": self.skipped, "undo": self.undo}
+
+
+@dataclass
+class Removed:
+    """What a removal took, as paths in the game's folder, and the token that puts it back."""
+
+    removed: list[str] = field(default_factory=list)
+    undo: str = ""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"removed": self.removed, "undo": self.undo}
 
 
 # --- slots ------------------------------------------------------------------------
@@ -324,6 +335,8 @@ def _reverse(op: _Op) -> None:
     elif op.kind == "rmdir":
         op.path.mkdir()
     elif op.kind == "delete" and op.source is not None:
+        if op.path.exists():
+            raise FileExistsError(str(op.path))
         shutil.copy2(op.source, op.path)
         op.source.unlink(missing_ok=True)
         backups_media.prune(op.source)
@@ -404,7 +417,7 @@ def _writable(game_id: str) -> tuple[Game, Path]:
 
 
 def _finish(game_id: str, game_dir: Path, family: str, kind: str, run: _Run,
-            result: Moved | KindChanged, keep: int = _KEPT) -> dict[str, Any]:
+            result: Moved | KindChanged | Removed, keep: int = _KEPT) -> dict[str, Any]:
     try:
         before = _ledger(game_dir, run)
     except Exception as exc:  # noqa: BLE001 - said, and put back
@@ -503,6 +516,26 @@ def remove_in_place(game_id: str, game_dir: Path, path: Path, *, keep_copy: bool
         return str(kept)
     _forget_copy(kept)
     return ""
+
+
+def take_out(game_id: str, game_dir: Path, family: str, kind: str, files: list[Path],
+             renames: list[tuple[Path, Path]] | None = None) -> dict[str, Any]:
+    """Take each of `files` out after a copy goes to Backups, then rename each of
+    `renames` (from, to). Any failure puts everything back; the answer carries the token
+    `undo` takes."""
+    run = _Run(game_id, game_dir, family)
+    result = Removed()
+    try:
+        for one in files:
+            run.delete(one, REASON_DELETE)
+            result.removed.append(one.relative_to(game_dir).as_posix())
+        for source, target in renames or []:
+            run.rename(source, target)
+    except Exception as exc:  # noqa: BLE001 - said, and every step put back
+        raise _blocked(run, exc) from exc
+    if not run.ops:
+        return result.as_dict()
+    return _finish(game_id, game_dir, family, kind, run, result)
 
 
 def remove_folder_in_place(game_id: str, game_dir: Path, folder: Path, *, keep: bool) -> None:
@@ -650,6 +683,8 @@ class _Shift:
     # took this file's kind.
     held: list[media_placement.Piece]
     given: list[Path]
+    # Whether the target kind shows a file for this game now, at this tier or a wider one.
+    shown: bool = False
 
 
 def _skip(piece_path: str, reason: str) -> dict[str, str]:
@@ -666,8 +701,8 @@ def _locate(game_dir: Path, stems: list[str], kind: str,
     return None
 
 
-def _pages_apart(game_dir: Path, kind: str, to_kind: str, stem: str, page: int,
-                 going: set[str]) -> str:
+def _pages_apart(game_dir: Path, kind: str, to_kind: str, stem: str, to_stem: str,
+                 page: int, going: set[str]) -> str:
     """The message key for why moving this page would strand the others, or empty. Pages
     after the first are only shown while page 1 is there, so the first goes only with every
     page after it, and a later page only where page 1 is, or goes, to the new kind."""
@@ -675,7 +710,7 @@ def _pages_apart(game_dir: Path, kind: str, to_kind: str, stem: str, page: int,
     if page == 1:
         stays = [one for one in here if one.page > 1 and str(one.path).lower() not in going]
         return "error.file_move.kind_pages" if stays else ""
-    there = media_placement.pieces(game_dir, to_kind, stem)
+    there = media_placement.pieces(game_dir, to_kind, to_stem)
     first_goes = any(one.page == 1 and str(one.path).lower() in going for one in here)
     if any(one.page == 1 for one in there) or first_goes:
         return ""
@@ -702,51 +737,54 @@ def _shifts(game: Game, game_dir: Path, items: list[tuple[str, str]], to_kind: s
             skipped.append(_skip(name, t("error.file_move.kind_gone")))
             continue
         stem, piece = found
+        into = game_dir.name if stem == media_placement.FIXED else stem
         if kind == to_kind:
             skipped.append(_skip(name, t("error.file_move.kind_same")))
             continue
         try:
             target = piece.path.with_name(media_placement.target_name(
-                to_kind, stem, piece.path.suffix, piece.page, game_dir=game_dir))
+                to_kind, into, piece.path.suffix, piece.page, game_dir=game_dir))
         except media_placement.UnplaceableError as exc:
             skipped.append(_skip(name, why(exc)))
             continue
-        except RuntimeError:
-            skipped.append(_skip(name, t("error.file_move.kind_default")))
-            continue
-        left_behind = _pages_apart(game_dir, kind, to_kind, stem, piece.page, going)
+        left_behind = _pages_apart(game_dir, kind, to_kind, stem, into, piece.page, going)
         if left_behind:
             skipped.append(_skip(name, t(left_behind)))
             continue
-        if (stem, piece.page) in taken:
+        if (into, piece.page) in taken:
             skipped.append(_skip(name, t("error.file_move.kind_twice")))
             continue
-        held = [one for one in media_placement.pieces(game_dir, to_kind, stem)
+        held = [one for one in media_placement.pieces(game_dir, to_kind, into)
                 if one.page == piece.page]
         try:
             given = [one.path.with_name(media_placement.target_name(
-                kind, stem, one.path.suffix, piece.page, game_dir=game_dir)) for one in held]
-        except (media_placement.UnplaceableError, RuntimeError):
+                kind, into, one.path.suffix, piece.page, game_dir=game_dir)) for one in held]
+        except media_placement.UnplaceableError:
             given = []
         if any(back.exists() and not _same(str(back), str(piece.path)) for back in given):
             given = []
         if any(str(one.path).lower() in going for one in held):
             skipped.append(_skip(name, t("error.file_move.kind_also_chosen")))
             continue
-        taken.add((stem, piece.page))
-        shifts.append(_Shift(kind, stem, piece, target, held, given))
+        taken.add((into, piece.page))
+        shown = bool(held) or any(
+            one.page == piece.page for tier in dict.fromkeys([game_dir.name, media_placement.FIXED])
+            for one in media_placement.pieces(game_dir, to_kind, tier))
+        shifts.append(_Shift(kind, into, piece, target, held, given, shown))
     return shifts, skipped
 
 
 def kind_check(game_id: str, items: list[tuple[str, str]], to_kind: str) -> dict[str, Any]:
     """What a change to `to_kind` would run into: how many of `items` have a file of that
     kind already (`filled`), how many cannot swap with it (`unswappable`) and each file
-    that cannot change at all (`skipped`)."""
+    that cannot change at all (`skipped`). `shown` counts those whose game already shows a
+    file for that kind, at any tier, though only `filled` ones would be replaced."""
     game = game_lens.game_or_refuse(game_id)
     game_dir = Path(game.full_path_game or "")
     shifts, skipped = _shifts(game, game_dir, items, to_kind)
     filled = [one for one in shifts if one.held]
     return {"movable": len(shifts), "filled": len(filled),
+            "shown": sum(1 for one in shifts if one.shown),
             "unswappable": sum(1 for one in filled if len(one.given) != len(one.held)),
             "skipped": skipped, "playing": playing(game, game_id)}
 

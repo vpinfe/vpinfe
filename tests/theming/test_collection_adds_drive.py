@@ -336,7 +336,7 @@ class CollectionAddsDrive(unittest.TestCase):
 
     def test_a_first_menu_offers_the_rest_through_a_dialog(self) -> None:
         labels = [label for label, _inert in self.seen["first_menu"]]
-        self.assertEqual("Launch", labels[0])
+        self.assertEqual("Play", labels[0])
         self.assertEqual("Collections / chevron_right", labels[-2])
         self.assertEqual("Delete from Disk", labels[-1])
         self.assertLess(labels.index("Back Up Now…"), len(labels) - 2)

@@ -23,7 +23,7 @@ MEDIA = [
      "via": None},
     {"id": "g-1:flyer::2", "game_id": "g-1", "kind": "flyer", "page": 2, "table": "",
      "via": None},
-    {"id": "g-1:topper:", "game_id": "g-1", "kind": "topper", "page": 1, "table": "",
+    {"id": "g-1:cab:", "game_id": "g-1", "kind": "cab", "page": 1, "table": "",
      "via": "unused"},
     {"id": "g-1:flyer:t-9", "game_id": "g-1", "kind": "flyer", "page": 1, "table": "t-9",
      "via": "orphan"},
@@ -470,10 +470,10 @@ class APictureDroppedOnAPlayer(ADrop):
 
 class AnUnusedRow(ADrop):
     async def test_it_says_the_slot_is_still_covered_and_then_takes_the_file(self) -> None:
-        await self._dropped("media", row_id="g-1:topper:")
+        await self._dropped("media", row_id="g-1:cab:")
 
         self.said.assert_called_once_with(t("manager.drop.covered"), type="info")
-        self.assertEqual(self._sent()["media_kind"], "topper")
+        self.assertEqual(self._sent()["media_kind"], "cab")
 
 
 class APageThatTakesNoFiles(ADrop):

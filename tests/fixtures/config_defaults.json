@@ -117,7 +117,8 @@
     "hidden_sources": "",
     "instruction_card_name": "visual_pinball",
     "new_roms_in": "game",
-    "pinmame_folder": ""
+    "pinmame_folder": "",
+    "shown_media_kinds": ""
   },
   "logger": {
     "level": "debug",

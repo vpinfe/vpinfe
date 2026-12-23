@@ -122,7 +122,7 @@ SIZES = {"question", "form", "wide", "large", "full"}
 # A class a dialog may carry beside the frame's own is a hook a rule reaches it by, never a
 # look. A need the parts do not meet becomes a new part in `dialog.py`.
 HOOKS = {"manager-wizard-card", "manager-dialog--series", "manager-sources-card",
-         "manager-import-card"}
+         "manager-import-card", "manager-kindswap-box"}
 
 # A side margin on a dialog's content, which is the frame's to set.
 SIDE_MARGIN = re.compile(r"(?<![\w-])(?:px|mx)-\d")

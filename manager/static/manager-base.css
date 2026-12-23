@@ -1183,6 +1183,30 @@ body::before {
 .manager-dialog--question.q-card { width: min(var(--dialog-question), 92vw); }
 .manager-dialog--wide.q-card { width: min(var(--dialog-wide), 94vw); }
 .manager-dialog--large.q-card { width: min(var(--dialog-large), 94vw); }
+/* Change Kind: the file as it is, an arrow, and what the new kind holds. One height for every pick. */
+.manager-kindswap-here { width: 38%; flex: none; gap: 6px; }
+.manager-kindswap-there { gap: 6px; width: 100%; }
+.manager-kindswap-pic {
+  height: 128px; width: 100%; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--surface-sunken);
+  overflow: hidden;
+}
+.manager-kindswap-pic img, .manager-kindswap-pic video {
+  max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+}
+.manager-kindswap-arrow { align-self: center; margin-top: 20px; }
+.manager-kindswap-note { min-height: 2.6em; }
+.manager-kindswap-row { min-height: 60px; }
+.manager-kindswap-thumb { width: 76px; height: 57px; flex: none; }
+.manager-kindswap-box .manager-segmented { align-self: flex-start; }
+/* A phone is too narrow for the file, the arrow and the picker side by side. */
+@media (max-width: 559px) {
+  .manager-kindswap { flex-wrap: wrap !important; }
+  .manager-kindswap-here { width: 100%; }
+  .manager-kindswap-arrow { display: none; }
+  .manager-kindswap > .grow { flex: 1 1 100%; }
+  .manager-kindswap .q-field { width: 100%; }
+}
 .manager-dialog--tall.q-card { height: var(--dialog-tall); display: flex; flex-direction: column; }
 .manager-dialog--full.q-card {
   width: 100%; height: 100%; max-height: none; border-radius: 0;
@@ -2259,6 +2283,7 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
 .manager-busy--over { position: absolute; inset: 0; z-index: 2; padding: 0; }
 /* The panel toggles match: nav and workbench are the same control, same color. */
 .manager-panel-header .q-icon { color: var(--ink-2); }
+.manager-panel-header .bg-primary .q-icon { color: inherit; }
 .manager-nav-title {
   /* The old page title, sampled: --ink with --glow-cyan behind it at 20px/900. The white
      comes from the near-white glyph and the color from the halo, which is why a cyan
@@ -2706,13 +2731,17 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
 /* An empty slot the catalog can fill. Quiet: it is information, not a warning - a
    library is allowed to be missing a topper, and amber here would shout on every
    second tile. */
-.manager-mediatile-offered { color: var(--ink-3); opacity: 0.7; }
+.manager-mediatile-offered { color: var(--ink-3); opacity: 0.7; position: absolute; top: 4px; right: 4px; }
+.manager-mediatile-add { color: var(--ink-3); }
+.manager-mediatile:hover .manager-mediatile-add { color: var(--accent); }
 .manager-mediatile:hover .manager-mediatile-offered { opacity: 1; color: var(--accent); }
 .manager-mediatile-zoom {
   position: absolute; top: 2px; right: 2px; opacity: 0;
   background: var(--scrim-media) !important; transition: opacity 120ms ease;
 }
-.manager-mediatile:hover .manager-mediatile-zoom { opacity: 1; }
+.manager-mediatile:hover .manager-mediatile-zoom,
+.manager-mediatile-zoom:focus-visible { opacity: 1; }
+@media (hover: none) { .manager-mediacard .manager-mediatile-zoom { opacity: 1; } }
 /* A picture's menu: top right, on hover and on keyboard focus. Touch has no hover and
    shows it always. */
 .manager-mediatile-more {
@@ -2793,9 +2822,18 @@ body:has(.q-menu.manager-detailed) .q-tooltip.manager-menu-tip { display: none !
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.manager-mediatile-rule {
-  height: 1px; width: 100%; margin: 8px 0 5px; background: var(--line-soft);
+/* The row of pictures at the top of a game: small, in their own shapes, on one line. */
+.manager-mediacards {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start;
+  gap: 8px; max-width: 520px; padding: 2px 0 6px;
 }
+.manager-mediacard { min-width: 0; }
+.manager-mediacard-well { height: 64px; display: flex; align-items: center; justify-content: center; }
+.manager-mediakinds-menu {
+  display: grid; grid-template-columns: repeat(2, max-content); column-gap: 8px;
+}
+.manager-mediacard--empty { border-style: dashed; background: transparent; }
+.manager-mediacard-add { color: var(--ink-2); }
 .manager-mediatile-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3282,14 +3320,36 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   grid-template-rows: minmax(0, 1fr) auto var(--dock-h, 300px);
   min-height: 0;
 }
-/* The file's own panel, narrow: the viewer on top, then the grip, then the details. */
+/* The file's own panel, narrow: one card that scrolls, the viewer on top and the details
+   under it. No divider, so nothing has a height of its own to leave empty. */
 @container (max-width: 899.98px) {
   .manager-has-dock[data-viewer-first] {
-    grid-template-rows: var(--dock-h, 300px) auto minmax(0, 1fr);
+    grid-template-rows: auto auto; align-content: start; overflow-y: auto;
   }
-  .manager-has-dock[data-viewer-first] > .manager-dock { grid-row: 1; }
-  .manager-has-dock[data-viewer-first] > .manager-dock-grip { grid-row: 2; }
-  .manager-has-dock[data-viewer-first] > .manager-workbench-body { grid-row: 3; }
+  .manager-has-dock[data-viewer-first] > .manager-dock { grid-row: 1; overflow: visible; }
+  .manager-has-dock[data-viewer-first]:has(> .manager-dock .manager-stage .manager-doc-frame,
+      > .manager-dock .manager-stage .manager-rulesheet) > .manager-dock {
+    height: clamp(240px, 52vh, 520px);
+  }
+  .manager-has-dock[data-viewer-first] .manager-stage,
+  .manager-has-dock[data-viewer-first] .manager-stage .manager-slot-art { flex: 0 0 auto; }
+  .manager-has-dock[data-viewer-first] .manager-stage .manager-slot-art img,
+  .manager-has-dock[data-viewer-first] .manager-stage .manager-slot-art video {
+    max-height: min(46vh, 460px);
+  }
+  .manager-has-dock[data-viewer-first]:has(> .manager-dock .manager-file-text) {
+    grid-template-rows: minmax(240px, 1fr) auto; overflow-y: auto;
+  }
+  .manager-has-dock[data-viewer-first]:has(> .manager-dock .manager-file-text) > .manager-dock {
+    height: auto; overflow: auto;
+  }
+  .manager-has-dock[data-viewer-first]:has(> .manager-dock .manager-file-text) .manager-stage {
+    flex: 1 1 0;
+  }
+  .manager-has-dock[data-viewer-first] > .manager-dock-grip { display: none; }
+  .manager-has-dock[data-viewer-first] > .manager-workbench-body {
+    grid-row: 2; overflow: visible;
+  }
 }
 @container (min-width: 900px) {
   .manager-has-dock {
@@ -3305,6 +3365,25 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   .manager-dock {
     width: min(max(320px, var(--dock-w, max(50cqw, 100cqw - 680px))), 100cqw - 440px);
   }
+}
+/* A picked file's card takes the whole section below 900px of panel, under a strip that
+   goes back to the map and on to the next file. Beside the list there is room for both, so
+   the strip is not shown. The strip asks the panel's width by name: its own nearest
+   container is the dock, which is narrower than the panel. */
+.manager-fillstrip {
+  display: none; position: sticky; top: 0; z-index: 1;
+  margin: 0 calc(-1 * var(--panel-gutter)); padding: 4px var(--panel-gutter);
+  background: var(--surface-work); border-bottom: 1px solid var(--line-soft);
+}
+@container manager-bench (max-width: 899.98px) {
+  .manager-fillstrip { display: flex; }
+  .manager-has-dock:has(> .manager-dock .manager-fillstrip) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .manager-has-dock:has(> .manager-dock .manager-fillstrip) > :is(.manager-workbench-body,
+      .manager-dock-grip) { display: none; }
+  .manager-has-dock:has(> .manager-dock .manager-fillstrip) > .manager-dock { grid-row: 1; }
+  .manager-dock:has(.manager-fillstrip) > .manager-stage { min-height: 160px; }
 }
 /* The handle between browse and work. Only where they are stacked - side by side the
    split is the panel's own width, which the outer splitter already owns. */
@@ -3381,6 +3460,29 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
    running off it; there is simply more panel to use first. A cap belongs on an input,
    where a 900px text box is genuinely useless, not on the text. */
 .manager-form { width: 100%; }
+/* The two lists share one label column, so values line up from the first to the last; with
+   the panel to itself each list takes a column of its own. */
+.manager-form--cols {
+  display: grid; grid-template-columns: fit-content(var(--label-max)) minmax(0, 1fr);
+}
+.manager-form--cols > div {
+  display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-content: start;
+}
+.manager-form--cols > div > * { grid-column: 1 / -1; }
+.manager-form--cols .manager-facts { grid-template-columns: subgrid; }
+.manager-form--cols > div + div .manager-facts > .manager-fact-heading:first-child {
+  border-top: 1px solid var(--line-soft); margin-top: 14px; padding-top: 12px;
+}
+.manager-full .manager-form--cols > div + div .manager-facts > .manager-fact-heading:first-child {
+  border-top: none; margin-top: 0; padding-top: 0;
+}
+.manager-full .manager-form--cols {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start;
+  max-width: none;
+}
+.manager-full .manager-form--cols > div {
+  grid-column: auto; grid-template-columns: fit-content(var(--label-max)) minmax(0, 1fr);
+}
 
 /* The facts a section is *for*, so they read at body size like everything else. They
    used to be captions - 12px label and 12px value, smaller than the section heading
@@ -3946,7 +4048,7 @@ input.manager-path-input { padding-right: 0.6ch; }
 .manager-dock > .manager-slot { flex: 0 0 auto; }
 :where(.manager-dock > .manager-slot) .manager-slot-art { flex: 0 0 auto; min-height: 120px; }
 .manager-dock > .manager-slot .manager-slot-art img,
-.manager-dock > .manager-slot .manager-slot-art video { max-height: min(52vh, 520px); }
+.manager-dock > .manager-slot .manager-slot-art video { max-height: min(46vh, 460px); }
 /* On the art, the way the map's tiles do it - so the same gesture works in both
    places and the title row is a title again. */
 .manager-slot-zoom {
@@ -4410,7 +4512,7 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
    this view is for. */
 @container (min-width: 900px) {
   .manager-slot-art { min-height: 200px; }
-  .manager-slot-art img, .manager-slot-art video { max-height: min(52vh, 520px); }
+  .manager-slot-art img, .manager-slot-art video { max-height: min(46vh, 460px); }
 }
 
 /* --- a machine's high score table, in a game's Play section -------------- */
@@ -5064,6 +5166,11 @@ a.manager-slot-file, a.manager-slot-file:visited { color: var(--accent); }
 }
 .manager-source-thumb--slot img, .manager-source-thumb--slot video { object-fit: contain; }
 .manager-source-thumb--small .manager-source-thumb-glyph { font-size: var(--icon-slot-small); }
+@media (max-width: 640px) {
+  .manager-workbench .manager-source-row--entry .manager-source-thumb { display: none; }
+  .manager-workbench .manager-source-row--entry .manager-source-name,
+  .manager-workbench .manager-source-row--entry .manager-help { overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* What a file already does for this game, when it does something. Not a warning:
    using it again is legitimate, and the tag is there so nobody has to wonder. */
@@ -5287,7 +5394,7 @@ svg.manager-cell-noart {
    "opaque" was not opaque. .nicegui-aggrid lifts itself the same way for the same
    reason. Being above it is also what lets the open region *dim* the grid rather than
    sit behind it: what shows through there is now the work region's own alpha. */
-.manager-workbench { container-type: inline-size; position: relative; z-index: 1; }
+.manager-workbench { container: manager-bench / inline-size; position: relative; z-index: 1; }
 
 /* The splitter measures in pixels, so shrinking the window used to come entirely out
    of the list: the workbench held its width and the list was left with a Name column
@@ -5536,6 +5643,9 @@ svg.manager-cell-noart {
     padding-block: 4px 0; margin-bottom: -4px;
   }
   .manager-fact-aside, .manager-binding-aside { grid-column: 1; }
+  .manager-form--cols, .manager-form--cols > div, .manager-form--cols .manager-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* The same stacking for a panel narrowed by its splitter or a phone: the panel is a container
    but not the named one above, which is only Settings' box. The first two rules repeat it. */
@@ -5552,6 +5662,10 @@ svg.manager-cell-noart {
     padding-block: 4px 0; margin-bottom: -4px;
   }
   .manager-fact-aside, .manager-binding-aside { grid-column: 1; }
+  .manager-form--cols, .manager-form--cols > div, .manager-form--cols .manager-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .manager-mediacards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* A word and its chip or button each keep their own width instead of one being cut to "dev...". */
   .manager-fact-edit:has(> .manager-tier, > .q-btn--rectangle) { flex-wrap: wrap; }
 }
@@ -5924,3 +6038,7 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
 .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-foot > .manager-view-line:not(
   :has(> :not(.manager-view-purpose, .manager-filter-chips))):not(
   :has(.manager-view-purpose-text, .manager-filter-chip)) { display: none; }
+/* Said beside a field after it saves; Undo is the one action on it. */
+.manager-saved { display: inline-flex; gap: 8px; align-items: center; flex: 0 0 auto;
+  font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.manager-saved-undo { cursor: pointer; text-decoration: underline; color: var(--q-primary); }

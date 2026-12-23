@@ -1205,6 +1205,11 @@ def build(columns: list[dict[str, Any]], rows: list[dict[str, Any]], scope: str,
             "emitEvent('hub_row_focus', {id: c.focusId, col: c.focusCol, "
             f"scope: {json.dumps(scope)}}}); }} "
             f"emitEvent('hub_row_pick', {{scope: {json.dumps(scope)}}}); }}",
+        ":onCellDoubleClicked":
+            "params => { const hit = params.event && params.event.target; "
+            "if (!params.data || params.column.getColId() === 'ag-Grid-SelectionColumn' || "
+            "(hit && hit.closest && hit.closest('button, a, input, .q-btn, .q-dialog'))) return; "
+            f"emitEvent('hub_row_whole', {{scope: {json.dumps(scope)}}}); }}",
         ":onCellKeyDown":
             "params => { const key = params.event; "
             "if (key && key.key === 'Enter' && !(key.target.closest && "

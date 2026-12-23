@@ -41,6 +41,9 @@ NOT_A_REGION: dict[tuple[str, str], str] = {
     ("sections.py", "_prune"):
         "Writes the dismissals back without the ids nothing counts, once Overview is "
         "drawn. Fills no region.",
+    ("game_table.py", "_override.draw.say_saved"):
+        "Hides the Saved note beside a field a few seconds after it appears. Fills no "
+        "region.",
     ("clipboard.py", "_show_to_copy"):
         "Selects the text in a dialog once the dialog has focused itself. Draws nothing.",
     ("binding_table.py", "Table.__init__"):

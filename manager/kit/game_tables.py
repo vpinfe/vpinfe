@@ -36,7 +36,7 @@ ELSEWHERE = t("manager.game_tables.where")
 # somebody a file was deleted is the wrong word for a location being away.
 REACH_WORDS = (t("word.unreachable"), t("manager.game_tables.reachable"))
 LAUNCH = t("manager.game_tables.launch")
-PLAY = t("manager.game_tables.play")
+HISTORY = t("manager.game_tables.history")
 FRONTEND = t("manager.game_tables.frontend")
 
 # A collection's row held to one table, and what that costs, said on the word.

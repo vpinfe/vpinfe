@@ -2544,7 +2544,11 @@ class AssetTextSaved(ApiModel):
 
 
 class AssetRemoved(ApiModel):
+    """The path that went. `undo` is the token `POST /games/{id}/moves/undo` takes to put it
+    back, empty for a folder or where no copy was kept."""
+
     removed: list[str]
+    undo: str = ""
 
 
 class EntryChange(ApiModel):
@@ -3294,6 +3298,7 @@ class MediaWritten(ApiModel):
 
     written: str
     media: dict[str, MediaEntry]
+    kind_turned_on: str = ""
 
 
 class FileMoveTables(ApiModel):
@@ -3450,10 +3455,12 @@ class KindChange(KindCheck):
 
 class KindChecked(ApiModel):
     """What a change would run into: how many files can change, how many of them find the
-    kind filled, how many of those cannot swap, and each file that cannot change."""
+    kind filled, how many of those cannot swap, and each file that cannot change. `shown`
+    counts those whose game already shows a file in the kind, replaced or not."""
 
     movable: int
     filled: int
+    shown: int
     unswappable: int
     skipped: list[dict[str, str]]
     playing: bool
@@ -3494,9 +3501,12 @@ class MediaDisplaced(ApiModel):
 
 
 class MediaRemoved(ApiModel):
-    """Folder-relative paths that went. Empty means there was nothing at that tier."""
+    """Folder-relative paths that went. Empty means there was nothing at that tier. `undo`
+    is the token `POST /games/{id}/moves/undo` takes to put them back, empty where no copy
+    was kept."""
 
     removed: list[str]
+    undo: str = ""
 
 
 # --- Collections -----------------------------------------------------------

@@ -167,3 +167,28 @@ class WhatCannotChangeTests(KindCase):
 
         self.assertEqual(done["changed"], [])
         self.assertEqual(len(self.names()), 4)
+
+
+class SharedDefaultNameTests(KindCase):
+    def setUp(self) -> None:
+        super().setUp()
+        (self.folder / BACKGLASS).unlink()
+        self.put("medias/wheel.png", b"shared-wheel")
+
+    def test_a_file_at_the_shared_default_name_takes_the_games_own_name(self) -> None:
+        done = self.change(path="medias/wheel.png", kind="wheel", to="backglass")
+
+        self.assertEqual(done["changed"], [{"file": "wheel.png", "to": "(Backglass) Cactus.png"}])
+        self.assertEqual(self.names(), [BACKGLASS])
+        self.assertEqual((self.folder / BACKGLASS).read_bytes(), b"shared-wheel")
+
+        file_move.undo(GAME_ID, done["undo"])
+
+        self.assertEqual(self.names(), ["medias/wheel.png"])
+
+    def test_a_kind_that_shows_a_shared_default_counts_as_shown_not_filled(self) -> None:
+        self.put("medias/bg.png", b"shared-glass")
+
+        checked = file_move.kind_check(GAME_ID, [("wheel", "medias/wheel.png")], "backglass")
+
+        self.assertEqual((checked["movable"], checked["filled"], checked["shown"]), (1, 0, 1))

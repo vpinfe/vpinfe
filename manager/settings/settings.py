@@ -32,6 +32,7 @@ from common.config.labels import field_label, humanize
 from common.devices import install_identity, serving, startup, vpinos
 from common.extensions import host as extension_host
 from common.failures import why
+from common.games import library_policy
 from common.games.asset_registry import ALWAYS_KEPT, ASSET_SPECS
 from common.host import (
     addresses,
@@ -685,6 +686,8 @@ def _listed(value: Any) -> set[str]:
 
 KindSwitch = tuple[str, str, Callable[[], None]]
 
+MEDIA_KEY, SHOWN_KEY = "hidden_media_kinds", "shown_media_kinds"
+
 # What a column page draws beside a switch, given the policy as read and the write that
 # stores a change to it. The answer draws the cell for one kind, or is None for a kind that
 # has nothing to say.
@@ -726,24 +729,33 @@ async def _fill_kinds(library: Library, refill: Callable[[], None] | None, body:
             panel.facts(ui, said)
         return said
 
-    on = set(known) - _listed(policy.get(key))
+    media = key == MEDIA_KEY
+    on = (library_policy.media_kinds_on(policy) & set(known) if media
+          else set(known) - _listed(policy.get(key)))
     write = library.put_manager_policy if device else library.put_library_policy
 
     @on_page
     async def flip(name: str, wanted_on: bool) -> None:
-        before, was = set(on), policy.get(key)
+        before, was = set(on), dict(policy)
         # Taken before the write, so a second switch thrown while this one is in flight
         # is built from this one's result rather than over it.
         on.clear()
         on.update((before | {name}) if wanted_on else (before - {name}))
-        store = sorted((_listed(was) - set(known)) | (set(known) - on))
-        policy[key] = store
+        if media:
+            hidden, shown = _listed(was.get(key)), _listed(was.get(SHOWN_KEY))
+            changes = ({key: sorted(hidden - {name}), SHOWN_KEY: sorted(shown | {name})}
+                       if wanted_on else
+                       {key: sorted(hidden | {name}), SHOWN_KEY: sorted(shown - {name})})
+        else:
+            changes = {key: sorted((_listed(was.get(key)) - set(known)) | (set(known) - on))}
+        policy.update(changes)
         try:
-            await run.io_bound(write, {key: store})
+            await run.io_bound(write, changes)
         except Exception as exc:  # noqa: BLE001 - the reason belongs on the page
             on.clear()
             on.update(before)
-            policy[key] = was
+            policy.clear()
+            policy.update(was)
             ui.notify(t("manager.settings.save_failed"), caption=why(exc), type="negative")
             return
         if refill is not None:
@@ -2668,8 +2680,8 @@ async def _suggestions(library: Library, schema: list[dict],
         except Exception as exc:  # noqa: BLE001 - every kind is offered instead
             logger.warning("Could not read the media kinds the library keeps: %s", why(exc))
         else:
-            offered[config_schema.EDITOR_THUMBNAIL] = _listed(
-                policy.get("hidden_media_kinds"))
+            offered[config_schema.EDITOR_THUMBNAIL] = (
+                set(media_label_map()) - library_policy.media_kinds_on(policy))
 
     known: dict[str, Any] = {}
     if config_schema.EDITOR_FRONTEND_THEME in editors or config_schema.SUGGEST_THEMES in wanted:

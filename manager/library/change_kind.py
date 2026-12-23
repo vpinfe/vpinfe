@@ -1,14 +1,18 @@
 """Change Kind: file media under another kind, moved or copied, with Undo.
 
 Wherever media is listed the file menu offers it, and dragging a media tile to another slot
-of the same game does the same for that one file. Both come through `run`, which asks once
-what to do with the games whose target kind already holds a file.
+of the same game does the same for that one file. A drop on an empty kind moves at once; the
+menu, and a drop on a kind that already holds a file, open the dialog, which shows what is
+there and takes the answer to the games whose target kind is filled in the same place.
 """
 
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from nicegui import ui
@@ -17,8 +21,8 @@ from common.failures import why
 from common.games import file_move as core
 from common.i18n import t
 from common.media.media_specs import MEDIA_SPECS, media_family
+from manager.kit import art, candidates, dropdown, media_ownership, offload, panel, undo, verbs
 from manager.kit import dialog as frame
-from manager.kit import dropdown, media_ownership, offload, panel, undo, verbs
 from manager.kit.on_page import on_page
 
 if TYPE_CHECKING:
@@ -29,10 +33,28 @@ logger = logging.getLogger("vpinfe.manager.library.change_kind")
 After = Callable[[list[str]], Awaitable[Any]]
 # What to change, per game: each file's kind and its path inside the game's folder.
 Picked = dict[str, list[tuple[str, str]]]
+# Told the kind the files went to, after a move or a swap, so a panel showing one of them
+# can follow it.
+Follow = Callable[[str], None]
 
 _LABELS = {spec.kind: spec.label for spec in MEDIA_SPECS
            if spec.token and media_family(spec.kind) in ("image", "video")}
 KINDS = frozenset(_LABELS)
+
+
+@dataclass(frozen=True)
+class Subject:
+    """One file the dialog is about, and the game it is in."""
+
+    game_id: str
+    table: str
+    kind: str
+    path: str
+    game: str = ""
+
+    @property
+    def name(self) -> str:
+        return PurePosixPath(self.path.replace("\\", "/")).name
 
 
 def changeable(one: File) -> bool:
@@ -44,104 +66,273 @@ def changeable(one: File) -> bool:
     return bool(one.present and one.path and one.kind in _LABELS and own)
 
 
-def picked_from(files: list[File]) -> Picked:
+def subjects_of(files: list[File]) -> list[Subject]:
+    return [Subject(one.game_id, one.table, one.kind, one.path,
+                    str(one.game.get("name") or "")) for one in files]
+
+
+def picked_from(subjects: list[Subject]) -> Picked:
     found: Picked = {}
-    for one in files:
+    for one in subjects:
         found.setdefault(one.game_id, []).append((one.kind, one.path))
     return found
 
 
-def targets(files: list[File]) -> dict[str, str]:
+def targets(subjects: list[Subject], kept: set[str] | None = None) -> dict[str, str]:
     """The kinds these files could be filed under, as kind to what a person reads: the
-    kinds that hold the same sort of file, apart from the one they all already are."""
-    families = {media_family(one.kind) for one in files}
-    only = {one.kind for one in files}
+    kinds that hold the same sort of file, that the library keeps, apart from the one they
+    all already are."""
+    families = {media_family(one.kind) for one in subjects}
+    only = {one.kind for one in subjects}
     sort = next(iter(families)) if len(families) == 1 else ""
     return {kind: label for kind, label in sorted(_LABELS.items(), key=lambda pair: pair[1])
-            if sort and media_family(kind) == sort and kind not in (only if len(only) == 1
-                                                                     else ())}
+            if sort and media_family(kind) == sort and (kept is None or kind in kept)
+            and kind not in (only if len(only) == 1 else ())}
 
 
-def verb(library: Any, files: list[File], after: After) -> panel.Verb | None:
+def _kept(library: Any) -> set[str] | None:
+    return set(library.kept_kinds()["media"]) or None
+
+
+def verb(library: Any, files: list[File], after: After,
+         follow: Follow | None = None) -> panel.Verb | None:
     """Change Kind, for the files among these that can be."""
-    chosen = [one for one in files if changeable(one)]
+    chosen = subjects_of([one for one in files if changeable(one)])
     if not chosen:
         return None
-    options = targets(chosen)
+    options = targets(chosen, _kept(library))
     if not options:
         return panel.Verb(t("manager.change_kind.verb"),
                           hint=t("manager.change_kind.no_kind"))
 
     @on_page
     async def press() -> None:
-        await ask(library, chosen, options, after)
+        await ask(library, chosen, options, after, follow=follow)
 
     return panel.Verb(t("manager.change_kind.verb"), press)
 
 
-def card_button(library: Any, row: dict[str, Any], game: dict[str, Any], after: After) -> None:
+def card_button(library: Any, row: dict[str, Any], game: dict[str, Any], after: After,
+                follow: Follow | None = None) -> None:
     """Change Kind for the one file a panel card shows, beside Replace and Remove."""
     from manager.library.file_acts import File
 
-    offered = verb(library, [File(row, game)], after)
+    offered = verb(library, [File(row, game)], after, follow)
     if offered is not None:
         panel.action(offered.label, offered.run, icon=verbs.SHARE, hint=offered.hint,
                      enabled=offered.run is not None)()
 
 
 @on_page
-async def ask(library: Any, files: list[File], options: dict[str, str], after: After) -> None:
-    """Ask which kind and whether to move or copy, then change them."""
-    chosen = await _choose(files, options)
+async def ask(library: Any, subjects: list[Subject], options: dict[str, str], after: After,
+              *, preset: str = "", follow: Follow | None = None) -> None:
+    """Show what each file would meet in the kind, ask which kind and how, then change them."""
+    chosen = await _choose(library, subjects, options, preset)
     if chosen is None:
         return
-    to_kind, way = chosen
-    await run(library, picked_from(files), to_kind, way, after)
+    to_kind, way, on_clash = chosen
+    await run(library, picked_from(subjects), to_kind, way, on_clash, after, follow)
 
 
-async def _choose(files: list[File], options: dict[str, str]) -> tuple[str, str] | None:
-    held = {"kind": next(iter(options)), "way": core.KIND_MOVE}
-    ways = {core.KIND_MOVE: t("manager.change_kind.move"),
-            core.KIND_COPY: t("manager.change_kind.copy")}
+class _Choosing:
+    """The Change Kind dialog's state: the kind picked, what each file finds there and,
+    for several files, what to do with the ones that find a file."""
+
+    def __init__(self, library: Any, subjects: list[Subject], preset: str) -> None:
+        self.library = library
+        self.subjects = subjects
+        self.kind = preset
+        self.clash = ""
+        self.found: list[dict[str, Any]] = []
+        self.stamp = str(int(time.time()))
+
+    async def look(self) -> None:
+        self.clash = ""
+        self.found = []
+        if not self.kind:
+            return
+        self.found = [await offload.io(self.library.check_kind_change, one.game_id,
+                                       [(one.kind, one.path)], self.kind)
+                      for one in self.subjects]
+
+    @property
+    def filled(self) -> int:
+        return sum(1 for one in self.found if one["filled"])
+
+    @property
+    def swappable(self) -> bool:
+        return any(one["filled"] and not one["unswappable"] for one in self.found)
+
+    @property
+    def movable(self) -> int:
+        return sum(int(one["movable"]) for one in self.found)
+
+    @property
+    def count(self) -> int:
+        """How many files would change: those that can, less the filled ones a Skip leaves."""
+        return self.movable - (self.filled if self.clash == core.CLASH_SKIP else 0)
+
+
+def _frame_of(one: Subject, kind: str, stamp: str = "") -> None:
+    """The file there is for `kind`, drawn at the size of a card."""
+    family = media_family(kind)
+    src = art.media(one.game_id, kind, one.table, version=stamp or None, size=art.PANEL)
+    if family == "video":
+        ui.html(f'<video src="{src}#t=0.1" preload="metadata" muted playsinline></video>')
+    else:
+        ui.html(f'<img src="{src}">')
+
+
+async def _choose(library: Any, subjects: list[Subject], options: dict[str, str],
+                  preset: str) -> tuple[str, str, str] | None:
+    """The kind, how (move or copy) and what the filled kinds get, or None to leave it all."""
+    several = len(subjects) > 1
+    state = _Choosing(library, subjects, preset if preset in options else "")
+    if state.kind:
+        await state.look()
+    only = subjects[0]
+    title = (t("manager.change_kind.title_many", count=len(subjects)) if several else
+             t("manager.change_kind.title", name=only.game or _LABELS.get(only.kind, "")))
 
     @ui.refreshable
-    def explained() -> None:
-        ui.label(t("manager.change_kind.copy_help" if held["way"] == core.KIND_COPY
-                   else "manager.change_kind.move_help")).classes("manager-help")
+    def there() -> None:
+        """What the picked kind already has: a picture, or None. The room is kept either way."""
+        with ui.column().classes("manager-kindswap-there"):
+            with ui.element("div").classes("manager-kindswap-pic"):
+                if state.found:
+                    check = state.found[0]
+                    if check["shown"]:
+                        _frame_of(only, state.kind, state.stamp)
+                    elif not check["movable"]:
+                        reasons = [str(row["reason"]) for row in check["skipped"]]
+                        ui.label("; ".join(dict.fromkeys(reasons))).classes("manager-help")
+                    else:
+                        ui.label(t("manager.change_kind.none")).classes("manager-help")
+            ui.label(t("manager.change_kind.backups")
+                     if state.found and state.found[0]["filled"] else "") \
+                .classes("manager-help manager-kindswap-note")
 
-    with frame.opened(t("manager.change_kind.title", count=len(files)), size="form") as box:
-        with ui.grid(columns="max-content minmax(0, 1fr)") \
-                .classes("w-full items-center gap-x-4 gap-y-3"):
-            ui.label(t("manager.change_kind.kind")).classes("manager-label")
-            dropdown.Select(options, value=held["kind"],
-                            on_change=lambda event: held.update(kind=str(event.value)))
-            ui.label(t("manager.change_kind.way")).classes("manager-label")
-            dropdown.Select(ways, value=held["way"],
-                            on_change=lambda event: (held.update(way=str(event.value)),
-                                                     explained.refresh()))
-        explained()
+    @ui.refreshable
+    def rows() -> None:
+        with ui.column().classes("manager-kindswap-rows w-full gap-1"):
+            for position, one in enumerate(subjects):
+                found = state.found[position] if state.found else None
+                with ui.row().classes("items-center no-wrap w-full gap-3 manager-kindswap-row"):
+                    candidates.thumb(art.media(one.game_id, one.kind, one.table,
+                                               size=art.CELL), "image",
+                                     family=media_family(one.kind))
+                    ui.label(one.name).classes("grow min-w-0 ellipsis")
+                    ui.icon(verbs.GO).classes("shrink-0")
+                    if found is None:
+                        ui.element("div").classes("manager-kindswap-thumb")
+                    elif found["shown"]:
+                        candidates.thumb(art.media(one.game_id, state.kind, one.table,
+                                                   version=state.stamp, size=art.CELL),
+                                         "image", family=media_family(state.kind))
+                    else:
+                        ui.label(t("manager.change_kind.none")).classes("manager-help")
+
+    @ui.refreshable
+    def asking() -> None:
+        with ui.column().classes("manager-kindswap-ask w-full gap-1"):
+            if not state.filled:
+                return
+            ui.label(t("manager.change_kind.filled", kind=_LABELS[state.kind],
+                       count=state.filled)).classes("manager-label")
+            ways = {core.CLASH_REPLACE: t("manager.change_kind.replace"),
+                    **({core.CLASH_SWAP: t("manager.change_kind.swap")}
+                       if state.swappable else {}),
+                    core.CLASH_SKIP: t("word.skip")}
+            panel.segmented(ways, state.clash or None, answered)
+            ui.label(t("manager.change_kind.swap_limit")
+                     if state.clash == core.CLASH_SWAP else "").classes("manager-help")
+
+    def answered(event: Any) -> None:
+        state.clash = str(event.value or "")
+        settle()
+
+    async def picked(event: Any) -> None:
+        state.kind = str(event.value or "")
+        await state.look()
+        there.refresh()
+        rows.refresh()
+        asking.refresh()
+        settle()
+
+    with frame.opened(title, size="wide" if several else "form", classes="manager-kindswap-box") \
+            as box:
+        with ui.column().classes("w-full gap-3"):
+            if several:
+                ui.label(t("manager.change_kind.kind")).classes("manager-label")
+                dropdown.Select(options, value=state.kind or None, on_change=picked)
+                rows()
+                asking()
+            else:
+                with ui.row().classes("manager-kindswap no-wrap items-start w-full gap-3"):
+                    with ui.column().classes("manager-kindswap-here"):
+                        ui.label(_LABELS.get(only.kind, only.kind)).classes("manager-label")
+                        with ui.element("div").classes("manager-kindswap-pic"):
+                            _frame_of(only, only.kind)
+                    ui.icon(verbs.GO).classes("manager-kindswap-arrow")
+                    with ui.column().classes("grow min-w-0 gap-2"):
+                        ui.label(t("manager.change_kind.kind")).classes("manager-label")
+                        dropdown.Select(options, value=state.kind or None, on_change=picked)
+                        there()
         with frame.footer():
             frame.cancel(lambda: box.submit(None))
-            go = frame.answer(t("manager.change_kind.go"), lambda: box.submit(dict(held)),
-                              icon=verbs.REPLACE)
+            swap = frame.quiet(t("manager.change_kind.swap_one"), lambda: box.submit(
+                (state.kind, core.KIND_MOVE, core.CLASH_SWAP)), icon=verbs.REPLACE)
+            copy = frame.quiet(t("manager.change_kind.copy"), lambda: finish(core.KIND_COPY),
+                               icon=verbs.COPY)
+            go = frame.answer(t("manager.change_kind.move"), lambda: finish(core.KIND_MOVE),
+                              icon=verbs.MOVE)
         frame.enter_presses(go)
-    answered = await box
-    if not answered:
-        return None
-    return str(answered["kind"]), str(answered["way"])
+
+        def finish(way: str) -> None:
+            clash = state.clash or (core.CLASH_REPLACE if state.filled else core.CLASH_SKIP)
+            box.submit((state.kind, way, clash))
+
+        def settle() -> None:
+            ready = bool(state.kind and state.found and state.movable
+                         and (not several or not state.filled or state.clash)
+                         and (not several or state.count))
+            swap.set_visibility(not several and state.filled > 0 and state.swappable)
+            swap.set_enabled(ready)
+            blocked = several and state.clash == core.CLASH_SWAP
+            copy.set_enabled(ready and not blocked)
+            go.set_enabled(ready)
+            go.props("color=primary" if ready else "color=grey-6")
+            if several:
+                copy.set_text(t("manager.change_kind.copy_n", count=state.count))
+                go.set_text(t("manager.change_kind.move_n", count=state.count))
+
+        settle()
+    return await box
 
 
 @on_page
 async def dropped(library: Any, game_id: str, kind: str, path: str, to_kind: str,
-                  after: After) -> None:
-    """A media tile let go on another slot of its game: the same as Change Kind, moved."""
-    await run(library, {game_id: [(kind, path)]}, to_kind, core.KIND_MOVE, after)
+                  after: After, *, table: str = "", name: str = "") -> None:
+    """A media tile let go on another slot of its game. Moved at once where the slot is
+    empty, and through the dialog, with that kind picked, where it holds a file."""
+    one = Subject(game_id, table, kind, path, name)
+    try:
+        checked = await offload.io(library.check_kind_change, game_id, [(kind, path)], to_kind)
+    except Exception as exc:  # noqa: BLE001 - said, and nothing changed
+        _failed(exc)
+        return
+    if checked["filled"]:
+        options = targets([one], _kept(library))
+        if to_kind in options:
+            await ask(library, [one], options, after, preset=to_kind)
+            return
+    await run(library, picked_from([one]), to_kind, core.KIND_MOVE, core.CLASH_SKIP, after)
 
 
 @on_page
-async def run(library: Any, picked: Picked, to_kind: str, way: str, after: After) -> None:
-    """Check each game, ask once about the games whose kind is filled, change them all,
-    and offer Undo."""
+async def run(library: Any, picked: Picked, to_kind: str, way: str, on_clash: str,
+              after: After, follow: Follow | None = None) -> None:
+    """Check each game, change them all as the answer says, and offer Undo."""
     try:
         checks = {game_id: await offload.io(library.check_kind_change, game_id, files,
                                             to_kind)
@@ -152,21 +343,11 @@ async def run(library: Any, picked: Picked, to_kind: str, way: str, after: After
     if any(one["playing"] for one in checks.values()):
         ui.notify(t("manager.file_move.playing"), type="warning")
         return
-    movable = sum(int(one["movable"]) for one in checks.values())
-    if not movable:
+    if not sum(int(one["movable"]) for one in checks.values()):
         reasons = [str(row["reason"]) for one in checks.values() for row in one["skipped"]]
         ui.notify(t("manager.change_kind.nothing"), caption="; ".join(dict.fromkeys(reasons)),
                   type="info")
         return
-    filled = sum(1 for one in checks.values() if one["filled"])
-    on_clash = core.CLASH_SKIP
-    if filled:
-        swappable = way == core.KIND_MOVE and any(
-            one["filled"] > one["unswappable"] for one in checks.values())
-        answered = await _clash(_LABELS[to_kind], filled, swappable)
-        if answered is None:
-            return
-        on_clash = answered
     done: list[tuple[str, dict[str, Any]]] = []
     try:
         for game_id, files in picked.items():
@@ -178,6 +359,8 @@ async def run(library: Any, picked: Picked, to_kind: str, way: str, after: After
     changed = [(game_id, one) for game_id, one in done if one["undo"]]
     if not done:
         return
+    if follow is not None and changed and way == core.KIND_MOVE:
+        follow(to_kind)
     await after(list(picked))
     ran = {game_id for game_id, _one in done}
     skipped = [str(row["reason"]) for _game, one in done for row in one["skipped"]] \
@@ -188,27 +371,6 @@ async def run(library: Any, picked: Picked, to_kind: str, way: str, after: After
                   type="info")
         return
     _offer(library, changed, _LABELS[to_kind], skipped, after)
-
-
-async def _clash(label: str, games: int, swappable: bool) -> str | None:
-    """What the games whose kind already has a file are to get, or None to leave it all."""
-    lines = [t("manager.change_kind.replace_help")]
-    if swappable:
-        lines.append(t("manager.change_kind.swap_help"))
-    lines.append(t("manager.change_kind.skip_help"))
-    with frame.opened(t("manager.change_kind.filled", kind=label, count=games),
-                      size="question") as box:
-        for line in lines:
-            ui.label(line).classes("manager-help")
-        with frame.footer():
-            frame.cancel(lambda: box.submit(None))
-            frame.quiet(t("word.skip"), lambda: box.submit(core.CLASH_SKIP), icon=verbs.SKIP)
-            if swappable:
-                frame.quiet(t("manager.change_kind.swap"),
-                            lambda: box.submit(core.CLASH_SWAP), icon=verbs.REPLACE)
-            frame.answer(t("manager.change_kind.replace"),
-                         lambda: box.submit(core.CLASH_REPLACE), icon=verbs.REPLACE)
-    return await box
 
 
 def _offer(library: Any, done: list[tuple[str, dict[str, Any]]], label: str,

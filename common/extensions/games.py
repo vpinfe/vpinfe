@@ -105,15 +105,16 @@ class ExtensionGames(Offered):
     # -- reading --------------------------------------------------------------
 
     def kinds(self) -> tuple[str, ...]:
-        """The media kinds this library collects: every kind this build stores that is not
-        switched off. The vocabulary an importer maps onto, and the reason it does not have
-        to hard-code a list that would go stale."""
+        """The media kinds this library collects: every kind this build stores that a person
+        has not switched off. A kind nobody has chosen is here, and a file put for it
+        switches it on. The vocabulary an importer maps onto, and the reason it does not
+        have to hard-code a list that would go stale."""
         self._needs(GAMES_READ)
         from common.games import library_policy
         from common.media.media_specs import MEDIA_SPECS
 
-        kept = library_policy.kept_kinds()["media"]
-        return tuple(spec.kind for spec in MEDIA_SPECS if spec.kind in kept)
+        off = library_policy.media_kinds_switched_off()
+        return tuple(spec.kind for spec in MEDIA_SPECS if spec.kind not in off)
 
     def switched_off_kinds(self) -> tuple[str, ...]:
         """The media kinds this build stores that the library has switched off. `put_media`
@@ -490,7 +491,7 @@ class ExtensionGames(Offered):
         `replace=False` it still refuses a file of that name already there.
         """
         self._needs(GAMES_WRITE)
-        from common.games import asset_origin, library_folders, media_placement
+        from common.games import asset_origin, library_folders, library_policy, media_placement
         from common.media.media_specs import MEDIA_SPECS
 
         if kind not in {spec.kind for spec in MEDIA_SPECS}:
@@ -512,6 +513,7 @@ class ExtensionGames(Offered):
         # Never a catalog's id, so a later media refresh leaves it alone rather than
         # treating it as ours to replace.
         media_placement.record_origin(game_dir, written, placed_by, "")
+        library_policy.turn_media_kinds_on([kind])
         return written.name
 
     def put_other_media(self, game_id: str, label: str, path: str | Path,

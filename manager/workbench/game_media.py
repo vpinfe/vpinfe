@@ -23,7 +23,17 @@ from common.media.media_specs import (
     media_label_map,
 )
 from manager.devices import plays_on
-from manager.kit import art, confirm, deeplink, game_tables, media_ownership, offload, panel, verbs
+from manager.kit import (
+    art,
+    card_strip,
+    confirm,
+    deeplink,
+    game_tables,
+    media_ownership,
+    offload,
+    panel,
+    verbs,
+)
 from manager.kit.on_page import on_page
 from manager.library import (
     change_kind,
@@ -37,11 +47,13 @@ from manager.library import (
     mediapages,
     mediasource,
     mediaview,
+    removal_undo,
     rule_sheet,
     text_editor,
     uploads,
 )
 from manager.library import record as recorder
+from manager.workbench import game_media_row
 from manager.workbench.core import _outside_lines, _table_address, _table_line
 from manager.workbench.game_match import _match_button, _match_line
 from manager.workbench.game_table import _alert
@@ -104,6 +116,8 @@ async def _media_block(context: dict[str, Any]) -> None:
     holder = ui.column().classes("w-full gap-0")
 
     async def draw() -> None:
+        if holder.is_deleted:
+            return
         table_id = context["lens"]
         entries = await offload.io(library.media_for, game_id, table_id or None)
         # Only from the game's lens. Looking at one table, the badge on a slot already
@@ -116,6 +130,8 @@ async def _media_block(context: dict[str, Any]) -> None:
         context["devices"] = await offload.io(library.known_devices)
         wont_play = await _wont_play(context)
         context["launch"] = await _launch_lines(context, entries)
+        if holder.is_deleted:
+            return
         holder.clear()
         with holder:
             mark = mediamap.build(entries, game_id, table_id or "",
@@ -126,6 +142,7 @@ async def _media_block(context: dict[str, Any]) -> None:
                                   drafted=_drafted_kinds(entries, game_id,
                                                          set(text_editor.drafts_of(
                                                              context["state"]))))
+            game_media_row.other_media(context, kept, draw)
             # A slot arrived at by link can be anywhere in a map of twenty tiles,
             # including below the fold - and a selection you cannot see is not one.
             # `nearest` moves the least that makes it visible, so a tile already on
@@ -143,6 +160,13 @@ async def _media_block(context: dict[str, Any]) -> None:
                   const tile = document.querySelector('.manager-mediatile--on');
                   if (tile) tile.scrollIntoView({block: 'nearest', inline: 'nearest'});
                 });
+                """)
+            elif left := context["slot"].pop("left", None):
+                ui.run_javascript(f"""
+                requestAnimationFrame(() => {{
+                  const tile = document.querySelector('[data-media-kind="{left}"]');
+                  if (tile) tile.scrollIntoView({{block: 'center'}});
+                }});
                 """)
         context["state"]["mark_unsaved_media"] = lambda drafts: mark(
             _drafted_kinds(entries, game_id, drafts))
@@ -168,6 +192,10 @@ async def _media_block(context: dict[str, Any]) -> None:
                        if kind and kind in entries else [])
             with dock:
                 if kind and kind in entries:
+                    _fill_strip(context, kind, mediamap.order(entries, kept), draw,
+                                where=t("manager.page.media"),
+                                earlier_hint=t("manager.mediaview.picture_back"),
+                                later_hint=t("manager.mediaview.picture_on"))
                     _slot(context, kind, entries[kind], detail, written,
                           (overrides or {}).get(kind) or [], matched=matched,
                           waiting=waiting)
@@ -181,7 +209,10 @@ async def _media_block(context: dict[str, Any]) -> None:
                         ui.label(t("manager.workbench.no_media")).classes("manager-empty-title")
 
     async def written() -> None:
+        library.forget_media(game_id)
         await draw()
+        for relabel in context.get("relabels", []):
+            await relabel()
         saved = context.get("saved")
         if callable(saved):
             await saved()
@@ -197,7 +228,8 @@ async def _media_block(context: dict[str, Any]) -> None:
                 await redraw()
 
     context["redraws"].append(written)
-    context["state"]["media_drag"] = (game_id, placed_after)
+    context["state"]["media_drag"] = (game_id, placed_after,
+                                      str(context["game"].get("name") or ""))
     await draw()
     recording = _record_media(context, placed)
     if context["lens"] and recording is None:
@@ -306,6 +338,48 @@ def _pick_slot(context: dict[str, Any], kind: str, draw: Any) -> None:
     slot.pop("file", None)
     deeplink.sync(context["state"])
     asyncio.create_task(draw())
+
+
+def _follow(context: dict[str, Any], kind: str) -> None:
+    """The card shows the file under the kind it was moved to."""
+    context["slot"]["kind"] = kind
+    context["slot"].pop("file", None)
+    client = ui.context.client
+
+    async def settle() -> None:
+        # The dialog's own history entry is still being left; an address written before
+        # that finishes is put back to the one it left.
+        await asyncio.sleep(0.5)
+        with client:
+            deeplink.sync(context["state"])
+
+    asyncio.create_task(settle())
+
+
+def _leave_card(context: dict[str, Any], draw: Any) -> bool:
+    """Put the picked kind away, so the map shows again with its tile in view. False where
+    nothing is picked."""
+    slot = context["slot"]
+    if not slot["kind"]:
+        return False
+    slot["left"], slot["kind"] = slot["kind"], None
+    slot.pop("file", None)
+    deeplink.sync(context["state"])
+    asyncio.create_task(draw())
+    return True
+
+
+def _fill_strip(context: dict[str, Any], kind: str, order: Sequence[str], draw: Any, *,
+                where: str, earlier_hint: str, later_hint: str) -> None:
+    """The strip a card carries where it has the whole section: back to the list of what
+    it came from, and on to the pick before and after this one in that list's order."""
+    before, after = card_strip.neighbours(order, kind)
+    context["state"]["card_back"] = lambda: _leave_card(context, draw)
+    card_strip.draw(
+        where, lambda: _leave_card(context, draw),
+        partial(_pick_slot, context, before, draw) if before else None,
+        partial(_pick_slot, context, after, draw) if after else None,
+        earlier_hint=earlier_hint, later_hint=later_hint)
 
 
 # An empty slot still shows what shape of thing belongs in it. Not the map's glyph
@@ -499,9 +573,13 @@ def _slot(context: dict[str, Any], kind: str, entry: dict[str, Any],
             ui.notify(t("said.remove_failed"), caption=why(exc), type="negative")
             return
         gone = len(result.get("removed") or [])
-        ui.notify(t("manager.workbench.removed_files", count=gone) if gone
-                  else t("manager.workbench.nothing_removable"),
-                  type="positive" if gone else "info")
+        if gone:
+            async def drawn(_games: list[str]) -> None:
+                await draw()
+
+            removal_undo.said(library, [(game_id, result)], gone, drawn)
+        else:
+            ui.notify(t("manager.workbench.nothing_removable"), type="info")
         await draw()
 
     # A file the view does not own is not its to remove: it says where it comes from and
@@ -606,7 +684,8 @@ def _slot(context: dict[str, Any], kind: str, entry: dict[str, Any],
                           "path": entry.get("path")}
                 file_move.card_buttons(library, moving, context["game"], moved_files.MEDIA,
                                        redrawn)
-                change_kind.card_button(library, moving, context["game"], redrawn)
+                change_kind.card_button(library, moving, context["game"], redrawn,
+                                        partial(_follow, context))
             if present and in_place:
                 panel.link_action(t("manager.workbench.media_panel_link"),
                                   to=_panel_address(context, kind, "media"),

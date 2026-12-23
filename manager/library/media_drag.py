@@ -131,7 +131,9 @@ async def dropped(library: Any, state: dict[str, Any], args: Any) -> None:
         return
     opened = state.get("media_drag")
     after = opened[1] if opened and opened[0] == game_id else _nothing
-    await change_kind.dropped(library, game_id, kind, path, to_kind, after)
+    await change_kind.dropped(library, game_id, kind, path, to_kind, after,
+                              table=str(said.get("table") or ""),
+                              name=str(opened[2]) if opened and opened[0] == game_id else "")
 
 
 async def _nothing(_games: list[str]) -> None:

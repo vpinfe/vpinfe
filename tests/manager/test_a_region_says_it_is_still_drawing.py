@@ -154,7 +154,7 @@ class TheSidePane(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch_workbench("SECTIONS", (probe,)))
         self.enterContext(patch_workbench("sections_for", return_value=(probe,)))
         with _PAGE:
-            await rail._rail({"redraws": []}, "probe", {"section": "probe"})
+            await rail._rail({"redraws": [], "state": {}}, "probe", {"section": "probe"})
 
     async def test_busy_while_the_section_builds_and_idle_after(self) -> None:
         seen: list[ui.element] = []

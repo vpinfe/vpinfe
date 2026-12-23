@@ -20,6 +20,7 @@ from common.games import (
     asset_origin,
     game_lens,
     game_repository,
+    library_policy,
     media_lookup,
     media_placement,
     media_probe,
@@ -365,7 +366,9 @@ def _wrote(game_dir: Path, kind: str, written: Path, game_id: str,
            table_id: str, table_stem: str | None) -> dict:
     reread(game_dir)
     entries = media_service.media_map(game_dir, _prefix(game_id, table_id), table_stem)
-    return {"written": written.name, "media": {kind: entries[kind]}}
+    turned_on = library_policy.turn_media_kinds_on([kind], over_switched_off=True)
+    return {"written": written.name, "media": {kind: entries[kind]},
+            **({"kind_turned_on": kind} if turned_on else {})}
 
 
 def reread(game_dir: Path) -> None:
@@ -474,25 +477,42 @@ def move_page(game_id: str, kind: str, table_id: str, page: int, to: int) -> dic
     return _wrote(game_dir, kind, written, game_id, table_id, lens if table_id else None)
 
 
-def remove(game_id: str, kind: str, table_id: str = "", page: int | None = None) -> dict:
+def remove(game_id: str, kind: str, table_id: str = "", page: int | None = None, *,
+           keep_copy: bool = True) -> dict:
     """Take a file out of one tier. A build's own art and the default both survive the
     folder's file going. With no `page` the kind goes with all its pages; with one, only
     that page does and the pages after it move down a number. Always at the tier asked
     for: a page that lives at another tier is not this lens's to remove. The folder's tier
     holding nothing, the default it falls to is the file taken.
+
+    A copy goes to Backups first and the answer carries an `undo` token, unless
+    `keep_copy` is off.
     """
     game = game_lens.game_for_writing(game_id)
     game_dir = _folder(game)
     lens = stem_or_refuse(game, table_id) if table_id else game_dir.name
+    stem = _reached(game_dir, kind, lens)
     try:
-        removed = media_placement.remove(game_dir, kind, _reached(game_dir, kind, lens), page)
+        if keep_copy:
+            return _removed_with_a_copy(game_id, game_dir, kind, stem, page)
+        removed = media_placement.remove(game_dir, kind, stem, page)
     except media_placement.UnplaceableError as exc:
         raise service_errors.RefusedError(why(exc)) from exc
     except OSError as exc:
         raise service_errors.BlockedError(why(exc)) from exc
     if removed:
         reread(game_dir)
-    return {"removed": removed}
+    return {"removed": removed, "undo": ""}
+
+
+def _removed_with_a_copy(game_id: str, game_dir: Path, kind: str, stem: str,
+                         page: int | None) -> dict:
+    from common.games import file_move
+
+    files = media_placement.removable(game_dir, kind, stem, page)
+    renames = media_placement.page_renames(game_dir, kind, stem, page) \
+        if page is not None else []
+    return file_move.take_out(game_id, game_dir, file_move.MEDIA, kind, files, renames)
 
 
 def use_logos_for_wheels() -> dict:

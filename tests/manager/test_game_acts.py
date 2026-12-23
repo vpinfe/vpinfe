@@ -63,7 +63,7 @@ class ForAGame(unittest.TestCase):
         verbs = game_acts.game_acts(_library(), [_game()], {}, _refresh,
                                     collections=lambda _: None)
 
-        self.assertEqual(["Launch", "Mark Private", "Match to VPS…", "Auto-Match",
+        self.assertEqual(["Play", "Mark Private", "Match to VPS…", "Auto-Match",
                           "Download Missing Media…", "Send to Device…", "Back Up Now…",
                           "Collections", "Delete from Disk"], _labels(verbs))
 
@@ -102,7 +102,7 @@ class ForAGame(unittest.TestCase):
     def test_launching_is_for_one_game(self) -> None:
         verbs = game_acts.game_acts(_library(), [_game(), _game("medusa")], {}, _refresh)
 
-        self.assertTrue(next(one for one in verbs if one.label == "Launch").one)
+        self.assertTrue(next(one for one in verbs if one.label == "Play").one)
 
     def test_rating_is_offered_for_several_games_where_the_caller_can_write_one(self) -> None:
         async def rate(_ids: list[str], _value: int) -> bool:

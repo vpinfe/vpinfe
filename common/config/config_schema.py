@@ -261,6 +261,14 @@ EDITOR_CAPTURE_COMMAND = "capture_command"
 EDITOR_CAPTURE_KINDS = "capture_kinds"
 # What a screen's recording keeps: its image and its video, either, both or neither.
 CAPTURE_KINDS = ("both", "image", "video", "none")
+
+# The media kinds a new library starts without. A file written before the list existed
+# has every kind on, so the settings migration switches these on in it.
+NEW_LIBRARY_KINDS_OFF = frozenset({
+    "playfield_fss", "playfield_fss_video", "playfield_desktop", "playfield_desktop_video",
+    "real_dmd", "real_dmd_color", "real_dmd_video", "real_dmd_color_video",
+    "full_dmd", "full_dmd_video", "topper", "topper_video",
+    "loading", "loading_image", "audio_launch", "rule_sheet"})
 # VPinFE's own browser options, picked from the list rather than typed: the names a
 # person would have to match are the ones VPinFE starts a window with.
 EDITOR_CHROME_LEAVE_OUT = "chrome_leave_out"
@@ -415,6 +423,9 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="",
             legacy=(("general", "hidden_media_kinds"),),
         ),
+        # The media kinds a person or an added file switched on. The less common kinds
+        # start off, so this is what says one of them is wanted.
+        ConfigOption("shown_media_kinds", type="list", default=""),
         ConfigOption(
             "hidden_asset_kinds",
             type="list",
