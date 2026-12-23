@@ -27,6 +27,7 @@ Themes are installed in the user config directory: `~/.config/vpinfe/frontend_th
 ├── manifest.json
 ├── config.json          (optional - what the theme turns on or off in core, see below)
 ├── options.json         (optional - the settings a person can change; theme.json at contract 1)
+├── menus.css            (optional - the look of VPinFE's menus, named in config.json, see Menu Look)
 ├── preview.png          (optional - shown in the Manager, can be .png or .gif)
 ├── index_playfield.html  (one per declared window: index_<window>.html)
 ├── index_backglass.html  (optional at contract 2 - core draws the backglass when absent)
@@ -395,8 +396,8 @@ Your theme's own `style.css` and `theme.js` can be named whatever you want.
 
 ### Overlays
 
-An overlay is a page VPinFE hosts above your theme: the main menu, the collection menu and
-the tutorial. Core owns the hosting — it creates the iframe once, fades it in, hides rather
+An overlay is a page VPinFE hosts above your theme: the main menu, the collection menu, the
+tutorial and the card that asks about a sign-in or an approval. Core owns the hosting — it creates the iframe once, fades it in, hides rather
 than destroys it, and closes any other overlay first, so **at most one is ever open**.
 
 ```javascript
@@ -435,6 +436,37 @@ The main menu offers **Record Missing Media** or **Record Media** for the game o
 where the device can record, and a recording kept for a decision is shown in place over
 your windows, on the screen it belongs to, until the player keeps it or throws it away.
 Core draws both and owns the buttons while they are up.
+
+#### Menu Look
+
+Core draws the menus, so they look the same in every theme. A theme can give them its own look
+by naming one stylesheet in `config.json`, a path inside the theme's own folder:
+
+```json
+"menus": {
+  "stylesheet": "menus.css"
+}
+```
+
+Core links it after its own stylesheet into the main menu, the collection menu, the tutorial
+and the sign-in card, so a rule of the same weight wins. A name that is not a `.css` file in
+your folder, or that leaves it, is ignored. Files the stylesheet names (`url(art/frame.webp)`,
+including inside a custom property) are found from the stylesheet's own folder. Scripts are never loaded into these pages: a theme
+changes how the menus look, not what they do or say.
+
+Style these, and nothing else, to stay safe across updates:
+
+| Selector | What it is |
+|---|---|
+| `.vpinfe-menu` | The page's body. Custom properties set here reach everything below: `--menu-frame`, `--menu-background`, `--menu-button`, `--menu-button-selected`, `--menu-font`, `--menu-heading-font`, `--menu-text`, `--menu-value`, `--menu-note`, `--menu-selected`, `--menu-selected-text` and `--menu-list`. |
+| `#vm-panel` | The framed panel holding a page of the menu. |
+| `#vm-title`, `#vm-plate` | The heading, and the small plate above it. |
+| `#vm-lines .line` | A line you can pick. `.on` marks the lit one, `.open` one whose choices are showing, `.apart` a line set off from the rest. |
+| `.line b`, `#vm-note` | A line's current value on a list of rows, and the short note under the lines. |
+
+When the theme ships a menu stylesheet, **Menu Look** appears among its settings in the
+Manager: **The Theme's Look** (the default) or **VPinFE's Look**. Choosing VPinFE's leaves the
+stylesheet unlinked.
 
 #### Optional HTML Elements
 

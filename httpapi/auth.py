@@ -461,12 +461,13 @@ def assert_every_route_declares_a_scope(app: FastAPI) -> None:
     _remember_routes(app)
 
 
-_known_routes: list[tuple[re.Pattern[str], frozenset[str], str]] = []
+_known_routes: list[tuple[re.Pattern[str], frozenset[str], str, str]] = []
 
 
 def _remember_routes(app: FastAPI) -> None:
     _known_routes[:] = [
-        (compile_path(path)[0], frozenset(route.methods or ()), scope)
+        (compile_path(path)[0], frozenset(route.methods or ()), scope,
+         getattr(route, "summary", None) or "")
         for path, route in iter_api_routes(app)
         if (scope := route_scope(route)) is not None
     ]
@@ -476,7 +477,16 @@ def request_scope(method: str, path: str) -> str | None:
     """The scope this API demands for `method` on `path` (relative to the API prefix), or
     None for a route it does not know - which a caller holding less than everything must
     treat as refused."""
-    for pattern, methods, scope in _known_routes:
+    for pattern, methods, scope, _summary in _known_routes:
         if method.upper() in methods and pattern.match(path):
             return scope
     return None
+
+
+def request_summary(method: str, path: str) -> str:
+    """What the route for `method` on `path` (relative to the API prefix) does, in the plain
+    words its summary carries, or "" for a route it does not know."""
+    for pattern, methods, _scope, summary in _known_routes:
+        if method.upper() in methods and pattern.match(path):
+            return summary
+    return ""

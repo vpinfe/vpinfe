@@ -114,7 +114,7 @@ class _Smoke(unittest.TestCase):
 
     # Same-origin, so the menu's own document is readable from the host page.
     SELECTED = ("(document.getElementById('menu-frame')?.contentDocument"
-                "?.querySelector('.menu-item.selected')?.id) || ''")
+                "?.querySelector('#vm-lines .line.on')?.id) || ''")
 
     # What the page looked like when no item was selected. Splits "the menu never
     # opened" from "it opened empty" - a bare timeout names neither, and the answer
@@ -123,7 +123,7 @@ class _Smoke(unittest.TestCase):
       const frame = document.getElementById('menu-frame');
       const doc = frame && frame.contentDocument;
       const win = frame && frame.contentWindow;
-      const items = doc ? Array.from(doc.querySelectorAll('.menu-item')) : [];
+      const items = doc ? Array.from(doc.querySelectorAll('#vm-lines .line')) : [];
       // The menu's own variables. Same-origin, so its realm is readable, and its
       // state says which of the three ways this fails actually happened: no
       // navigable at all, one built while the frame was still hidden and so empty,
@@ -137,8 +137,6 @@ class _Smoke(unittest.TestCase):
               readyState: doc ? doc.readyState : null,
               items: items.length,
               visible: items.filter(el => win.getComputedStyle(el).display !== 'none').length,
-              menuLength: peek('typeof menu !== "undefined" && menu ? menu.length : null'),
-              cursor: peek('typeof menu !== "undefined" && menu ? menu.cursor : null'),
               configLoaded: peek(
                   'typeof menuConfigLoaded !== "undefined" ? menuConfigLoaded : null')};
     })())"""
@@ -394,12 +392,11 @@ class RenderSmokeTests(_Smoke):
 
     POPUP = ("(() => { const d = document.getElementById('collection-menu-frame')"
              "?.contentDocument; if (!d) return ''; "
-             "const p = d.getElementById('dropdown-popup'); "
-             "return (p && p.style.display === 'block') "
-             "? (p.querySelector('.popup-option.selected')?.textContent || 'open') : ''; })()")
+             "const p = d.querySelector('.list'); "
+             "return p ? (p.querySelector('.option.on')?.textContent || 'open') : ''; })()")
 
     COLLECTION_ROW = ("(document.getElementById('collection-menu-frame')?.contentDocument"
-                      "?.querySelector('li.menu-item.selected')?.id) || ''")
+                      "?.querySelector('li.line.on')?.id) || ''")
 
     async def _open_collection_menu(self, browser, instance):
         await self._open(browser, instance, "playfield")
@@ -533,26 +530,26 @@ class PlayerListSmokeTests(TempTree, _Smoke):
 
     PLAYER_ITEM_TEXT = (
         "(() => { const doc = document.getElementById('menu-frame')?.contentDocument;"
-        " const item = doc?.getElementById('player-item'); if (!item) return null;"
+        " const item = doc?.getElementById('player-item'); if (!item) return doc ? '' : null;"
         " return doc.defaultView.getComputedStyle(item).display === 'none'"
         " ? '' : item.textContent; })()")
 
     PLAYER_ROWS = (
         "[...(document.getElementById('menu-frame')?.contentDocument"
-        "?.querySelectorAll('.player-choice') || [])].map(el => ["
-        "el.dataset.playerId, el.classList.contains('selected'),"
-        " el.classList.contains('player-choice-up')])")
+        "?.querySelectorAll('#vm-lines .line[id^=\"player-row-\"]') || [])].map(el => ["
+        "el.id.slice('player-row-'.length), el.classList.contains('on'),"
+        " !!el.querySelector('.tick')])")
 
     # Each row's circle: [player id, has a picture, initials, round]. Null until every
     # picture drawn has loaded.
     PLAYER_AVATARS = (
         "(rows => rows.length && rows.every(r => { const i = r.querySelector('img');"
         " return !i || i.naturalWidth > 0; }) ? rows.map(r => {"
-        " const a = r.querySelector('.player-avatar');"
-        " return [r.dataset.playerId, !!a.querySelector('img'), a.dataset.initials || '',"
-        " getComputedStyle(a).borderRadius]; }) : null)"
+        " const a = r.querySelector('.avatar');"
+        " return [r.id.slice('player-row-'.length), !!a.querySelector('img'),"
+        " a.textContent, getComputedStyle(a).borderRadius]; }) : null)"
         "([...(document.getElementById('menu-frame')?.contentDocument"
-        "?.querySelectorAll('.player-choice') || [])])")
+        "?.querySelectorAll('#vm-lines .line[id^=\"player-row-\"]') || [])])")
 
     def test_the_player_list_draws_a_circle_before_each_name(self) -> None:
         async def run(instance):
@@ -578,9 +575,9 @@ class PlayerListSmokeTests(TempTree, _Smoke):
                 fell_back = await browser.evaluate(
                     "new Promise(resolve => { const doc = document.getElementById("
                     "'menu-frame').contentDocument; const img = doc.querySelector("
-                    "'.player-choice img'); const circle = img.closest('.player-avatar');"
+                    "'#vm-lines .avatar img'); const circle = img.closest('.avatar');"
                     " img.addEventListener('error', () => setTimeout(() => resolve("
-                    "[!circle.querySelector('img'), circle.dataset.initials]), 0));"
+                    "[!circle.querySelector('img'), circle.firstChild.textContent]), 0));"
                     " img.src = 'data:image/png;base64,AAAA'; })")
                 return circles, kept, fell_back
 
@@ -596,9 +593,9 @@ class PlayerListSmokeTests(TempTree, _Smoke):
         with_picture = [row[0] for row in circles if row[1]]
         self.assertEqual(with_picture, [kid])
         self.assertTrue(all(row[3] == "50%" for row in circles))
-        self.assertEqual({row[2] for row in circles if row[0] == kid}, {"KID"})
+        self.assertEqual({row[2] for row in circles if row[0] == kid}, {"K"})
         self.assertEqual([row[:2] for row in kept], [row[:2] for row in circles])
-        self.assertEqual(fell_back, [True, "KID"])
+        self.assertEqual(fell_back, [True, "K"])
 
     def test_the_player_item_is_hidden_with_one_player(self) -> None:
         """The roster holds only the owner until a test, or a person, adds someone."""

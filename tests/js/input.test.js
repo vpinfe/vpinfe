@@ -332,6 +332,7 @@ describe("one dispatch, wherever focus is", () => {
     const vpin = new VPinFECore();
     vpin.init();
     vpin.call = () => Promise.resolve(undefined);
+    vpin.callInternal = () => Promise.resolve(undefined);
 
     await vpin.toggleMenu();
 

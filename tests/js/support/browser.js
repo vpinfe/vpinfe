@@ -120,9 +120,10 @@ export function makeBrowser({ windowName = "table", search = null, pathname = "/
   // Just enough DOM for the overlays: an element that can hold a class and children,
   // and iframes that record what they were posted. Not a browser - a place for the
   // overlay logic to leave evidence.
-  function element(id = "") {
+  function element(id = "", tag = "") {
     const el = {
       id,
+      tag,
       src: "",
       style: {},
       children: [],
@@ -146,11 +147,14 @@ export function makeBrowser({ windowName = "table", search = null, pathname = "/
           ? documentStub.body : null;
         if (parent) parent.children.splice(parent.children.indexOf(el), 1);
       },
-      // An overlay is an iframe, and core fills its words when the frame loads. Nothing
-      // here fires a load event, so the listener is recorded and never called - which is
-      // the same path a frame served from cache takes.
+      // An overlay is an iframe, and core waits for its load event before it posts
+      // overlay_open. The stub's frames load at once unless `document.holdLoads` is set,
+      // and the listener is recorded so a test can fire it itself.
       listeners: {},
-      addEventListener(name, handler) { (el.listeners[name] ||= []).push(handler); },
+      addEventListener(name, handler) {
+        (el.listeners[name] ||= []).push(handler);
+        if (name === "load" && el.tag === "iframe" && !documentStub.holdLoads) queueMicrotask(() => handler({ type: "load" }));
+      },
       removeEventListener(name, handler) {
         el.listeners[name] = (el.listeners[name] || []).filter((one) => one !== handler);
       },
@@ -185,7 +189,7 @@ export function makeBrowser({ windowName = "table", search = null, pathname = "/
     readyState: "complete",
     _byId: { "overlay-root": element("overlay-root") },
     getElementById(id) { return documentStub._byId[id] || null; },
-    createElement() { return element(); },
+    createElement(tag) { return element("", String(tag).toLowerCase()); },
     createElementNS() { return element(); },
     // Real enough to see what core put on the page. Core's confirm dialog is not
     // reachable any other way - it is built and removed inside one call - so a stub

@@ -228,6 +228,13 @@ class AProgramAsking(_Prompt):
                           "body": '{"force":true}', "long": False})
         self.assertGreater(sent["expires_in"], 0)
 
+    def test_an_ask_for_a_route_nobody_knows_carries_no_description(self) -> None:
+        self.asks.ask("t1", "Home", "DELETE", "/no/such/route", None)
+
+        (sent,) = self.channel.requests()
+
+        self.assertEqual(sent["does"], "")
+
     def test_approving_from_the_screen_answers_and_clears_it(self) -> None:
         made = self.ask()
         self.api.approval_approve(made.id)

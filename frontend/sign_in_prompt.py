@@ -17,6 +17,7 @@ import threading
 from typing import TYPE_CHECKING, Any
 
 from common.security import approvals, sign_in
+from httpapi import auth
 
 if TYPE_CHECKING:
     from frontend.device_channel import DeviceChannel
@@ -69,6 +70,7 @@ def approval_view(ask: approvals.Ask | None) -> dict[str, Any] | None:
     if ask is None:
         return None
     return {"id": ask.id, "kind": "approval", "program": ask.token_name,
+            "does": auth.request_summary(ask.method, ask.path.partition("?")[0]),
             "method": ask.method, "path": ask.path[:READABLE_LINE],
             "body": ask.body[:READABLE_LINE], "long": _too_long(ask),
             "expires_in": approvals.instance().seconds_left(ask)}

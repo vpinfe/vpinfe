@@ -26,23 +26,6 @@
   background: transparent;
 }
 
-#menu-frame {
-  width: min(calc(88 * var(--vpinfe-overlay-vw)), calc(88 * var(--vpinfe-overlay-vh) * 1.5), 1800px);
-  height: auto;
-  aspect-ratio: 3 / 2;
-}
-
-#collection-menu-frame {
-  width: min(calc(82 * var(--vpinfe-overlay-vw)), calc(88 * var(--vpinfe-overlay-vh) * 1.5), 1400px);
-  height: auto;
-  aspect-ratio: 3 / 2;
-}
-
-#tutorial-frame {
-  width: calc(94 * var(--vpinfe-overlay-vw));
-  height: calc(94 * var(--vpinfe-overlay-vh));
-}
-
 #overlay-root {
   display: none;
   opacity: 0;
@@ -261,25 +244,59 @@ html[data-vpinfe-waiting-turn="270"]::after { transform: translate(-50%, -50%) r
 }
 
 .vpinfe-confirm-card {
-  padding: 2.5rem 3rem;
-  border-radius: 0.75rem;
-  background: #1b1b1f;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  --w: min(calc(64 * var(--vpinfe-overlay-vh)), calc(92 * var(--vpinfe-overlay-vw)));
+  --px: calc(var(--w) / 1536);
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: round(var(--w), 1px);
+  min-height: calc(659 * var(--px));
+  padding: calc(218 * var(--px)) 10% calc(230 * var(--px));
   text-align: center;
-  font-family: sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: calc(1.95 * var(--vpinfe-overlay-vh));
   color: #fff;
-  max-width: 80%;
+}
+
+.vpinfe-confirm-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 0 solid transparent;
+  border-image: url(/core/menus/mainmenu-frame.webp) 270 0 389 fill /
+                round(calc(270 * var(--px)), 1px) 0 round(calc(389 * var(--px)), 1px) stretch;
 }
 
 .vpinfe-confirm-question {
-  margin: 0;
-  font-size: clamp(1.25rem, calc(3 * var(--vpinfe-overlay-vw)), 2rem);
+  margin: 0 0 0.5em;
+  font-size: 1.15em;
+  line-height: 1.1;
+  font-weight: bold;
+  text-wrap: balance;
 }
 
-.vpinfe-confirm-hint {
-  margin: 1rem 0 0;
-  font-size: clamp(0.85rem, calc(1.6 * var(--vpinfe-overlay-vw)), 1.1rem);
-  opacity: 0.7;
+.vpinfe-confirm-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.13em;
+}
+
+.vpinfe-confirm-answers button {
+  padding: 0.27em 0.55em;
+  border: 0;
+  border-radius: 0.2em;
+  background: rgba(38, 42, 52, 0.92);
+  color: #cfe7ff;
+  font: normal 1em/1.12 Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+
+.vpinfe-confirm-answers button:hover,
+.vpinfe-confirm-answers .vpinfe-confirm-yes {
+  background: #ffd230;
+  color: #14100a;
+  font-weight: bold;
 }
 
 /* Turned like .vpinfe-upright, from an attribute core sets on the layer itself, so it

@@ -130,6 +130,23 @@ describe("an overlay is told when it opens and when it closes", () => {
     assert.equal(posted.at(-1).event, "menu_open", "what mainmenu.js has always matched on");
   });
 
+  test("a page that loads late is not told before it can listen", async () => {
+    const { vpin, browser } = newCore();
+    browser.document.holdLoads = true;
+    vpin.getCurrentTutorialUrl = () => "https://example.test/primer";
+
+    const opening = vpin.toggleOverlay("tutorial");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const frame = browser.document.getElementById("tutorial-frame");
+    assert.deepEqual(frame.posted, [], "nothing is posted to a page that has not loaded");
+
+    frame.listeners.load.forEach((handler) => handler({ type: "load" }));
+    await opening;
+
+    assert.equal(frame.posted[0].event, "overlay_open");
+    assert.equal(frame.posted.at(-1).event, "tutorial_open");
+  });
+
   test("close carries its own name, and reset state rides behind it", async () => {
     const { vpin, browser } = newCore();
     await vpin.toggleOverlay("menu");

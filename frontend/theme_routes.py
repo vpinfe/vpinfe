@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.staticfiles import StaticFiles
 
+from common import i18n
 from common.games.info_file import is_pinball_primer_url, pinball_primer_address
 from common.media import sized_media
 from common.media.media_specs import canonical_kind
@@ -252,7 +253,6 @@ def _core_words(theme: str, themes_root: str) -> Response:
     `theme.`. Core's namespaces are never `theme.`, so a theme adds words and cannot change
     one of core's.
     """
-    from common import i18n
     words = {f"{space}.{k}": v
              for space in CORE_WORDS for k, v in i18n.under(space).items()}
     words.update({key: i18n.t(key) for key in ("number.group", "number.decimal")})
@@ -276,53 +276,35 @@ def _inject_base_tag(html_text: object, base_href: str) -> str:
     return f"<head>{base_tag}</head>{html_text}"
 
 
-def _pinball_primer_error_html(message: str, requested_url: str = "") -> str:
-    safe_message = html.escape(message)
-    safe_url = html.escape(requested_url)
+def _pinball_primer_error_html(message: str) -> str:
+    """The page the tutorial window shows when Pinball Primer cannot be shown, in the
+    language the frontend is set to."""
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{html.escape(i18n.language())}">
   <head>
     <meta charset="utf-8">
-    <title>Pinball Primer Tutorial Error</title>
+    <title>{html.escape(i18n.t("frontend.tutorial.plate"))}</title>
     <style>
+      html, body {{ margin: 0; height: 100%; }}
       body {{
-        margin: 0;
-        min-height: 100vh;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        background: #111827;
-        color: #e5eefc;
-        font-family: sans-serif;
+        gap: 0.6em;
+        padding: 0 8%;
+        text-align: center;
+        background: #0b0f1a;
+        color: #cbd5e1;
+        font: 1.1em/1.4 Arial, Helvetica, sans-serif;
       }}
-      .card {{
-        max-width: 48rem;
-        padding: 2rem;
-        border-radius: 1rem;
-        background: rgba(15, 23, 42, 0.92);
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        box-shadow: 0 0 24px rgba(15, 23, 42, 0.35);
-      }}
-      h1 {{ margin: 0 0 1rem; font-size: 1.5rem; }}
-      p {{ margin: 0.5rem 0; line-height: 1.5; }}
-      code {{
-        display: block;
-        margin-top: 1rem;
-        padding: 0.75rem 1rem;
-        background: rgba(15, 23, 42, 0.9);
-        border-radius: 0.75rem;
-        overflow-wrap: anywhere;
-        color: #93c5fd;
-      }}
+      h1 {{ margin: 0; font-size: 1.6em; color: #ffd230; }}
+      p {{ margin: 0; }}
     </style>
   </head>
   <body>
-    <div class="card">
-      <h1>Pinball Primer Tutorial Unavailable</h1>
-      <p>{safe_message}</p>
-      <p>Press <strong>T</strong> or your Back button to close this overlay.</p>
-      <code>{safe_url}</code>
-    </div>
+    <h1>{html.escape(i18n.t("frontend.tutorial.unreachable"))}</h1>
+    <p>{html.escape(message)}</p>
   </body>
 </html>
 """
@@ -333,15 +315,13 @@ def _pinball_primer_page(requested_url: str) -> Response:
     assets resolve against the site it came from."""
     if not is_pinball_primer_url(requested_url):
         return HTMLResponse(_pinball_primer_error_html(
-            "Only Pinball Primer addresses are allowed.", requested_url),
-            status_code=403)
+            i18n.t("frontend.tutorial.only_primer")), status_code=403)
     address = pinball_primer_address(requested_url)
     try:
         page = get_text(address, headers={"User-Agent": "VPinFE PinballPrimer Proxy"})
     except requests.RequestException as exc:
         logger.warning("Pinball Primer proxy fetch failed for %s: %s", requested_url, exc)
         return HTMLResponse(_pinball_primer_error_html(
-            "The Pinball Primer page could not be downloaded right now.", requested_url),
-            status_code=502)
+            i18n.t("frontend.tutorial.try_again")), status_code=502)
     return HTMLResponse(_inject_base_tag(page, address))
 

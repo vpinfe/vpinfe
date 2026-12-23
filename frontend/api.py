@@ -169,6 +169,9 @@ API_PUBLISHED_METHODS = {
 # and this channel is the only way it can reach the library - so the names stay
 # dispatchable while `vpin.call` refuses them.
 API_INTERNAL_METHODS = {
+    # Core links the theme's menu stylesheet into the menus it draws; a theme has no use for
+    # the address and none of its scripts reach those pages.
+    'get_menu_stylesheet',
     'apply_filters',
     'library_waiting',
     'get_collection_picker_items',
@@ -1102,6 +1105,9 @@ class API:
 
     def get_theme_config(self) -> dict | None:
         return theme_api.get_theme_config(self._ini_config.config)
+
+    def get_menu_stylesheet(self) -> str:
+        return theme_api.get_menu_stylesheet(self._ini_config.config)
 
     ###################
     ### For splash page

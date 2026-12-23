@@ -178,9 +178,9 @@ describe("with the setting on, the user answers first", () => {
     const pending = vpin.requestLifecycle("system", "stop");
     await settle();
 
-    const text = dialog().children[0].children.map(el => el.textContent);
-    assert.equal(text[0], "Quit VPinFE?");
-    assert.match(text[1], /Select to confirm/);
+    const card = dialog().children[0];
+    assert.equal(card.children[0].textContent, "Quit VPinFE?");
+    assert.deepEqual(card.children[1].children.map(el => el.textContent), ["Yes", "No"]);
 
     await press("Escape");
     await pending;

@@ -1668,6 +1668,15 @@ one, so a 2.x install set to `fss` plays what it did.
 Covered by `tests/media/test_playfield_views.py`, `tests/media/test_media_resolution.py` and
 `tests/invariants/test_parity.py`.
 
+**PAR-118 - A theme can name a stylesheet for VPinFE's menus.** One WebSocket method,
+`get_menu_stylesheet`, answers with the address of the file a theme names under
+`menus.stylesheet` in `config.json`, or nothing. Refused to themes, like `report_window`: its
+caller is core, which links the sheet into the menus it draws. A theme that names none, and every
+existing theme, is unchanged.
+*Why:* the menus are core's, so a theme can only give them its look through core. Covered by
+`tests/api/test_menu_look.py`, `tests/theming/test_menu_look_drive.py` and
+`tests/invariants/test_parity.py`.
+
 ## Explicitly *not* exceptions
 
 The theme-facing payload (`tables_json` keys, media path fields, stable values) and

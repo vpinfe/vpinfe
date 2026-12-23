@@ -14,7 +14,7 @@ from common.config.config_access import cfg_get
 from common.config.config_store import ConfigStore
 from common.config.paths import THEMES_DIR, VPINFE_INI_PATH
 from common.i18n import t
-from common.media import theme_loading
+from common.media import theme_loading, theme_menus
 from common.online.theme_level import OLDEST_CONTRACT, declared_contract
 from common.online.themes import ThemeRegistry
 from common.settings import config_service, theme_options
@@ -195,22 +195,32 @@ def loading_of_the_theme(theme_key: str, registry: ThemeRegistry | None = None,
             "own": theme_loading.draws_its_own(config, on_by_default)}
 
 
+def _menu_look_option() -> dict[str, Any]:
+    return {
+        "key": theme_menus.LOOK_KEY,
+        "name": t("manager.themes.menu_look"),
+        "description": "",
+        "type": "select",
+        "default": theme_menus.THEME_LOOK,
+        "options": [
+            {"label": t("manager.themes.menu_look.theme"), "value": theme_menus.THEME_LOOK},
+            {"label": t("manager.themes.menu_look.vpinfe"), "value": theme_menus.VPINFE_LOOK},
+        ],
+    }
+
+
 def load_theme_option_schema(
         theme_key: str, registry: ThemeRegistry | None = None) -> dict[str, Any] | None:
     theme_dir = get_installed_theme_dir(theme_key, registry)
     if theme_dir is None:
         return None
 
-    schema = _read_json_object(theme_options.schema_path(theme_dir, declared_contract(theme_dir)))
-    if not schema:
-        return None
-
+    schema = _read_json_object(theme_options.schema_path(
+        theme_dir, declared_contract(theme_dir))) or {}
     raw_options = schema.get("options")
-    if not isinstance(raw_options, list):
-        return None
 
     normalized_options: list[dict[str, Any]] = []
-    for raw_option in raw_options:
+    for raw_option in raw_options if isinstance(raw_options, list) else []:
         if not isinstance(raw_option, dict):
             continue
         key = str(raw_option.get("key") or raw_option.get("id") or "").strip()
@@ -229,6 +239,10 @@ def load_theme_option_schema(
             option["options"] = (dynamic if dynamic is not None
                                  else _normalize_select_options(raw_option.get("options")))
         normalized_options.append(option)
+
+    if theme_menus.stylesheet(theme_dir, _read_json_object(theme_dir / "config.json")) \
+            and not any(one["key"] == theme_menus.LOOK_KEY for one in normalized_options):
+        normalized_options.append(_menu_look_option())
 
     if not normalized_options:
         return None
