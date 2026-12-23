@@ -7,14 +7,9 @@ import re
 from difflib import SequenceMatcher
 from typing import Any
 
-from common.config.config_access import MediaConfig
 from common.config.config_store import ConfigStore
 from common.config.paths import CACHE_DIR
-from common.games.game import Game
-from common.games.info_file import MetaConfig
-from common.online import vpsdb_media
-from common.online.vpsdb_cache import VPinMediaDatabase, VPSDatabaseCache
-from common.online.vpsdb_media import VPSMediaDownloader
+from common.online.vpsdb_cache import VPSDatabaseCache
 
 logger = logging.getLogger("vpinfe.common.online.vpsdb")
 
@@ -101,8 +96,7 @@ def guess(catalog: list[dict] | None, folder_name: str) -> dict | None:
 class VPSdb:
     """
     VPSdb class handles downloading, caching, and querying the Virtual Pinball
-    Spreadsheet (VPS) database
-    along with associated media assets via VPinMediaDB.
+    Spreadsheet (VPS) database.
     """
 
     # Declared, not defaulted: __init__ always sets both, and `= None` gave each of
@@ -112,7 +106,6 @@ class VPSdb:
 
     VPS_LAST_UPDATE_URL = "https://raw.githubusercontent.com/VirtualPinballSpreadsheet/vps-db/refs/heads/main/lastUpdated.json"
     VPS_DB_URL = "https://github.com/VirtualPinballSpreadsheet/vps-db/raw/refs/heads/main/db/vpsdb.json"
-    VPINMDB_URL = vpsdb_media.MANIFEST_URL
 
     def __init__(self, vpinfe_config_store: ConfigStore) -> None:
         logger.info("Initializing VPSdb")
@@ -128,23 +121,6 @@ class VPSdb:
         self.data = self._cache.ensure_current()
         logger.info("Total VPSdb entries: %s", len(self.data))
         self._write_manufacturer_reference()
-
-        # Setup preferences
-        media_config = MediaConfig.from_config(self._vpinfe_config_store)
-        self.playfieldresolution = media_config.playfield_resolution
-        self.playfieldvideoresolution = media_config.playfield_video_resolution
-        logger.info(
-            "Using %s tables (video: %s)",
-            self.playfieldresolution,
-            self.playfieldvideoresolution,
-        )
-
-        self.vpinmediadbjson = self.download_media_json()
-        self._media_downloader = VPSMediaDownloader(
-            self.vpinmediadbjson,
-            playfieldresolution=self.playfieldresolution,
-            playfieldvideoresolution=self.playfieldvideoresolution,
-        )
 
     def _write_manufacturer_reference(self) -> None:
         """Refresh the human-readable slug/alias/logo reference after a sync.
@@ -181,10 +157,6 @@ class VPSdb:
 
     # ----------------------------------------------------------------------
     # Remote content handling
-    def download_media_json(self) -> dict | None:
-        """Downloads the VPinMediaDB JSON index."""
-        return VPinMediaDatabase(self.VPINMDB_URL).load()
-
     def download_db(self) -> None:
         """Downloads the VPS database JSON."""
         self._cache.download_db()
@@ -192,21 +164,3 @@ class VPSdb:
     def download_last_update(self) -> str | None:
         """Fetches the last update version string from VPSdb."""
         return self._cache.fetch_last_update()
-
-    def download_media_file(self, game_id: str, url: str, filename: str) -> None:
-        """Downloads a single media file by URL."""
-        self._media_downloader.download_media_file(game_id, url, filename)
-
-    # ----------------------------------------------------------------------
-    # Local file helpers
-    def file_exists(self, path: str | None) -> bool:
-        return self._media_downloader.file_exists(path)
-
-    def download_media_for_game(self, game: Game, id: str,
-                               meta_config: MetaConfig | None = None) -> None:
-        """Fetch the art the game has no file for, of the kinds the library keeps."""
-        from common.games import media_fill
-
-        self._media_downloader.download_media_for_game(game, id, meta_config,
-                                                       kinds=media_fill.kept_kinds())
-

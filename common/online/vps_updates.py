@@ -75,4 +75,6 @@ def shelf(found: list[dict[str, Any]], marks: vps_marks.Marks | None = None, *,
     `cut` of them where `cut` is set."""
     held = games(found, marks, with_set_aside=with_set_aside)
     return {"count": len(held), "game_ids": [one["game_id"] for one in held],
+            "pictures": sum(1 for one in held for move in one["moves"] if move.get("md5")),
+            "unusual": picture_changes.unusual(),
             "games": held[:cut] if cut else held}

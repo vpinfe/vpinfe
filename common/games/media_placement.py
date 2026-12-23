@@ -1,8 +1,8 @@
 """Putting a media file where it will be found, at the tier that was asked for.
 
 The resolution chain has always read three tiers and only ever been able to write the
-bottom one - `replace_media_file` writes the fixed name, which is where vpinmediadb
-writes. So a user's own art landed in the slot a media refresh owns, and no amount of
+bottom one - `replace_media_file` writes the fixed name, which is where downloads
+are written. So a user's own art landed in the slot a media refresh owns, and no amount of
 resolution work could populate the tiers above it.
 
 The tier is not a setting here. It is which name the file gets: the game's folder name

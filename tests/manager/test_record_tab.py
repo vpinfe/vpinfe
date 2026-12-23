@@ -84,6 +84,9 @@ class Device:
     def discovery(self) -> dict[str, Any]:
         return {"capabilities": [CAPTURE]}
 
+    def offers_online(self, _kind: str) -> bool:
+        return False
+
     def capture_report(self) -> dict[str, Any]:
         return {"available": True}
 

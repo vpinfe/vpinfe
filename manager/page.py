@@ -85,7 +85,7 @@ from manager.library import record as recorder
 from manager.overview import needs
 from manager.remote import remote
 from manager.security import security, sign_in_notice
-from manager.settings import away, folders, sections, shelves, waiting
+from manager.settings import away, folders, media_sources, sections, shelves, waiting
 from manager.settings import settings as settings_page
 from manager.settings.library_folders import KIND_IMPORT, hold_library
 from manager.setup import setup as setup_page
@@ -965,6 +965,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             state, source_group, event))
     ui.on(folders.MOVED, lambda event: folders.moved(state, event))
     ui.on(shelves.MOVED, lambda event: shelves.moved(state, event))
+    ui.on(media_sources.MOVED, lambda event: media_sources.moved(state, event))
     ui.on("hub_dock_px", lambda event: core.dock_dragged(state, event.args))
     ui.on("hub_dock_w", lambda event: core.dock_widened(event.args))
     ui.on("hub_row_focus", grid.row_focused)

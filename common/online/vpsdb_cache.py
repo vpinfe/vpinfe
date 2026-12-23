@@ -1,4 +1,4 @@
-"""Keeping the VPS and media databases on disk so startup does not wait on the network."""
+"""Keeping the VPS database on disk so startup does not wait on the network."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import requests
 
 from common.online import cache_stamps
-from common.security.http_client import get_bytes, get_json, get_text
+from common.security.http_client import get_bytes, get_text
 
 logger = logging.getLogger("vpinfe.common.online.vpsdb_cache")
 
@@ -88,16 +88,3 @@ class VPSDatabaseCache:
             items = data.get("games") or data.get("items") or []
             return items if isinstance(items, list) else []
         return []
-
-
-class VPinMediaDatabase:
-    def __init__(self, url: str) -> None:
-        self.url = url
-
-    def load(self) -> dict | None:
-        try:
-            payload = get_json(self.url)
-            return payload if isinstance(payload, dict) else None
-        except (requests.RequestException, ValueError) as exc:
-            logger.warning("Failed to retrieve vpinmdb.json: %s", exc)
-            return None

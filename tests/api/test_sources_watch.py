@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import tempfile
 import threading
+import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -18,13 +19,14 @@ from common.online import (
     arrivals,
     sources,
     sources_watch,
-    vpinmediadb,
     vps_lens,
     vps_source,
     vpsdb_sync,
 )
 from common.online.sources import Listed, Source
+from extensions.vpinmediadb import catalog as vpinmediadb
 from tests.support.sources import only
+from tests.support.vpinmediadb import SOURCE as VPINMEDIADB
 
 
 def _spreadsheet(changed: bool = False, holds: tuple[Listed, ...] = ()) -> Source:
@@ -543,9 +545,9 @@ class WarmingTheMediaIndex(_Watch):
 
     def test_the_first_wake_loads_the_index(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+                patch.object(vpinmediadb, "load",
                       return_value=self.INDEX) as load, \
-                only(vpinmediadb.SOURCE):
+                only(VPINMEDIADB):
             sources_watch.watch_once(self.config)
 
             self.assertEqual(self.INDEX, vpinmediadb._MANIFEST)
@@ -553,26 +555,26 @@ class WarmingTheMediaIndex(_Watch):
 
     def test_offline_leaves_nothing_held_and_raises_nothing(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+                patch.object(vpinmediadb, "load",
                       return_value=None), \
-                only(vpinmediadb.SOURCE):
+                only(VPINMEDIADB):
             sources_watch.watch_once(self.config)
 
             self.assertIsNone(vpinmediadb._MANIFEST)
 
     def test_a_read_that_raises_is_silent_too(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+                patch.object(vpinmediadb, "load",
                       side_effect=OSError("down")), \
-                only(vpinmediadb.SOURCE):
+                only(VPINMEDIADB):
             self.assertFalse(vpinmediadb.warm(self.config))
             self.assertIsNone(vpinmediadb._MANIFEST)
 
     def test_the_next_wake_asks_again_after_a_failed_one(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+                patch.object(vpinmediadb, "load",
                       side_effect=[None, self.INDEX]) as load, \
-                only(vpinmediadb.SOURCE):
+                only(VPINMEDIADB):
             sources_watch.watch_once(self.config)
             sources_watch.watch_once(self.config)
 
@@ -581,7 +583,8 @@ class WarmingTheMediaIndex(_Watch):
 
     def test_an_index_already_held_is_not_fetched_again(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", self.INDEX), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load") as load:
+                patch.object(vpinmediadb, "_READ_AT", time.monotonic()), \
+                patch.object(vpinmediadb, "load") as load:
             self.assertFalse(vpinmediadb.warm(self.config))
         load.assert_not_called()
 

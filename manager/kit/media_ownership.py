@@ -35,7 +35,7 @@ def source_name(origin: str) -> str:
     """The word for who put a file here.
 
     A catalog is named by the registry that owns it rather than by the id it is stored
-    under, so the screen says VPinMediaDB where the ledger says vpinmediadb.
+    under, so the screen says its display name where the ledger says its id.
     """
     if not origin:
         return ""

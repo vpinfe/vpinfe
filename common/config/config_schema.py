@@ -804,6 +804,12 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             legacy=(),
         ),
         ConfigOption(
+            "download_spreadsheet",
+            type="choice",
+            default="daily",
+            choices=("never", "daily", "weekly", "monthly"),
+        ),
+        ConfigOption(
             "match_new_games",
             type="bool",
             default="true",
@@ -859,13 +865,6 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="",
             home="library.folders",
             legacy=(),
-        ),
-        ConfigOption(
-            "download_spreadsheet",
-            type="choice",
-            default="daily",
-            choices=("never", "daily", "weekly", "monthly"),
-            home="library.discovery",
         ),
         ConfigOption(
             "show_updates",
@@ -1262,17 +1261,6 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
         ConfigOption("keep_originals", type="choice", default="auto",
                      choices=("auto", "keep", "discard"),
                      group=setting_groups.PREFERRED_FORMATS, legacy=()),
-        # Art keyed by a game's manufacturer rather than owned by one game.
-        ConfigOption(
-            "manufacturer_logos_dir",
-            applies=APPLIES_RESTART,
-            group=setting_groups.LOGOS,
-            home="library.folders",
-            type="string",
-            path="dir",
-            default="",
-            legacy=(),
-        ),
         ConfigOption(
             "wheelset",
             applies=APPLIES_WINDOWS,
@@ -1280,6 +1268,16 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             type="string",
             default="",
             suggest=SUGGEST_WHEEL_SETS,
+        ),
+        # Art keyed by a game's manufacturer rather than owned by one game.
+        ConfigOption(
+            "manufacturer_logos_dir",
+            applies=APPLIES_RESTART,
+            group=setting_groups.LOGOS,
+            type="string",
+            path="dir",
+            default="",
+            legacy=(),
         ),
     ),
     *in_section(

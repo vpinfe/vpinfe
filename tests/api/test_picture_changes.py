@@ -12,6 +12,7 @@ from starlette.testclient import TestClient
 
 import httpapi
 from common.online import picture_changes, sources, vps_marks
+from tests.support import vpinmediadb
 from tests.support.library import TempTree
 
 
@@ -25,6 +26,7 @@ def _change(folder: Path, *, game_id: str = "g1", kind: str = "wheel", md5: str 
 class _Kept(TempTree):
     def setUp(self) -> None:
         super().setUp()
+        vpinmediadb.present(self)
         self.folder = self.root / "Alpha"
         (self.folder / "medias").mkdir(parents=True)
         self.file = self.folder / "medias" / "wheel.png"

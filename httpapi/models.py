@@ -3115,7 +3115,9 @@ class FolderListing(ApiModel):
 class MediaSource(ApiModel):
     """An online source. `kinds` is what it can serve, so a client can tell a source
     with nothing for this slot from one that is switched off. `always_on` says it has no
-    switch, and `versions` that it names the version of what it lists."""
+    switch, and `versions` that it names the version of what it lists. `catalog` says core
+    fetches its files, and so its place in the list is the order it is asked in; `status` is
+    `ready`, `needs_setup` or `unreachable`, with `notice` the sentence that says why."""
 
     id: str
     name: str
@@ -3126,6 +3128,9 @@ class MediaSource(ApiModel):
     key: str = ""
     always_on: bool = False
     versions: bool = False
+    catalog: bool = False
+    status: str = "ready"
+    notice: str = ""
 
 
 class MediaSourceList(ApiModel):
@@ -3146,8 +3151,9 @@ class WheelSetList(ApiModel):
 
 class MediaOffer(ApiModel):
     """One file a catalog will hand over. `size` is that source's own word for a
-    variant - "4k" against VPinMediaDB - and is empty for a source that publishes one
-    of a thing; only the source that produced it has to understand it again. `md5` is the
+    variant - "4k" against a catalog that files art by resolution - and is empty for a
+    source that publishes one of a thing; only the source that produced it has to understand
+    it again. `md5` is the
     hash of the file where the source publishes one, and empty where it does not."""
 
     source: str
@@ -3257,7 +3263,7 @@ class MediaFromFile(ApiModel):
 
 
 class CatalogOption(ApiModel):
-    """One file vpinmediadb publishes for a kind. `size` is "" for the kinds it
+    """One file a catalog publishes for a kind. `size` is "" for the kinds it
     carries at a single size, which is most of them."""
 
     size: str
@@ -3266,7 +3272,7 @@ class CatalogOption(ApiModel):
 
 
 class CatalogEntry(ApiModel):
-    """What vpinmediadb has for one VPS id, keyed by our media kinds. A kind it does
+    """What a catalog has for one VPS id, keyed by our media kinds. A kind it does
     not carry is absent rather than empty - there is no topper in the catalog at all,
     and offering an empty one would be a dead choice on a menu."""
 
@@ -5386,9 +5392,13 @@ class HomeUpdate(ApiModel):
 
 class HomeUpdates(ApiModel):
     """`count` games have an update, `games` the ones shown and `game_ids` every one of them
-    by the library's id (what See All opens)."""
+    by the library's id (what See All opens). `pictures` is how many replaced pictures there
+    are in all of them, which is what Update All takes. `unusual` is each source the last check
+    found a sudden share of the library's files from, as `{changed, of}`."""
 
     count: int = 0
+    pictures: int = 0
+    unusual: dict[str, dict[str, int]] = {}
     game_ids: list[str] = []
     games: list[HomeUpdate] = []
 

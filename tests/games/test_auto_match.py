@@ -7,7 +7,6 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from typing import cast
 from unittest.mock import MagicMock, patch
 
 from common.games import (
@@ -37,7 +36,6 @@ FOLDER = "Fathom (Bally 1981)"
 def _catalog(*entries: dict) -> VPSdb:
     vps = VPSdb.__new__(VPSdb)
     vps.data = list(entries)
-    vps.download_media_for_game = MagicMock()  # type: ignore[method-assign]
     return vps
 
 
@@ -243,15 +241,19 @@ class RebuildTests(TempTree):
         parser.single_file_extract.return_value = {"filename": f"{FOLDER}.vpx"}
         with patch("common.games.game_repository.all_games",
                    return_value=[fake_game(folder, FOLDER)]), \
+                patch("common.games.game_repository.refresh_game"), \
+                patch("common.games.media_fill.fill",
+                      return_value={"filled": 0, "games": 0, "failed": 0}) as self.fill, \
                 patch.object(metadata_service, "VPSdb", return_value=self.vps), \
                 patch.object(metadata_service, "VPXParser", return_value=parser):
             metadata_service.build_metadata(
                 update_all=True, iniconfig=config)  # type: ignore[arg-type]
+        self.folder = folder
         return saved_record(folder / f"{FOLDER}.info")
 
     def art_fetched_for(self) -> list[str]:
-        download = cast(MagicMock, self.vps.download_media_for_game)
-        return [call.args[1] for call in download.call_args_list]
+        """The folders handed to the media fill, by name."""
+        return [Path(one).name for call in self.fill.call_args_list for one in call.args[0]]
 
     def test_an_import_pick_survives_a_rebuild(self) -> None:
         saved = self.rebuild(game_info("Fathom Deluxe", vps_id="chosen",
@@ -259,7 +261,7 @@ class RebuildTests(TempTree):
 
         self.assertEqual(saved["Info"]["VPSId"], "chosen")
         self.assertEqual(saved["vpinfe"][VPS_MATCHED_BY_KEY], MATCHED_ON_IMPORT)
-        self.assertEqual(self.art_fetched_for(), ["chosen"])
+        self.assertEqual(self.art_fetched_for(), [FOLDER])
 
     def test_an_override_keeps_its_details_and_gets_its_own_art(self) -> None:
         saved = self.rebuild(game_info("Fathom Deluxe", vps_id="fathom",
@@ -267,7 +269,7 @@ class RebuildTests(TempTree):
 
         self.assertEqual(saved["vpinfe"]["alt_vpsid"], "chosen")
         self.assertEqual(saved["Info"], {"Title": "Fathom Deluxe", "VPSId": "fathom"})
-        self.assertEqual(self.art_fetched_for(), ["chosen"])
+        self.assertEqual(self.art_fetched_for(), [FOLDER])
 
     def test_a_declared_no_match_stays_and_fetches_nothing(self) -> None:
         saved = self.rebuild(game_info("Homebrew", vps_id="", vpinfe={"alt_vpsid": None}))
@@ -281,13 +283,13 @@ class RebuildTests(TempTree):
 
         self.assertEqual(saved["Info"]["VPSId"], "fathom")
         self.assertNotIn(VPS_MATCHED_BY_KEY, saved["vpinfe"])
-        self.assertEqual(self.art_fetched_for(), ["fathom"])
+        self.assertEqual(self.art_fetched_for(), [FOLDER])
 
     def test_a_game_with_no_record_is_guessed(self) -> None:
         saved = self.rebuild(None)
 
         self.assertEqual(saved["Info"]["VPSId"], "fathom")
-        self.assertEqual(self.art_fetched_for(), ["fathom"])
+        self.assertEqual(self.art_fetched_for(), [FOLDER])
 
 
 class AssociateTests(TempTree):
@@ -606,7 +608,7 @@ class ImportWithPickTests(TempTree):
                 patch("common.games.media_fill.request") as art:
             upload_ops._associate(report, _entry("fathom", "Fathom"))
 
-        self.assertFalse(associate.call_args.args[2])
+        associate.assert_called_once()
         art.assert_called_once_with([report["game_dir"]])
 
     def test_a_match_that_failed_for_a_worded_reason_says_it(self) -> None:
@@ -680,6 +682,9 @@ class StrandedReleaseTests(TempTree):
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": f"{FOLDER}.vpx"}
         with patch("common.games.game_repository.all_games", return_value=[self.game()]), \
+                patch("common.games.game_repository.refresh_game"), \
+                patch("common.games.media_fill.fill",
+                      return_value={"filled": 0, "games": 0, "failed": 0}) as fill, \
                 patch.object(metadata_service, "VPSdb", return_value=vps), \
                 patch.object(metadata_service, "VPXParser", return_value=parser):
             metadata_service.build_metadata(
@@ -687,9 +692,8 @@ class StrandedReleaseTests(TempTree):
                 route_match=game_service.route_stranded_release)
 
         saved = _read(self.folder)
-        download = cast(MagicMock, vps.download_media_for_game)
-        fetched = [call.args[1] for call in download.call_args_list]
-        self.assertEqual(fetched, ["fathom"])
+        fetched = [Path(one).name for call in fill.call_args_list for one in call.args[0]]
+        self.assertEqual(fetched, [FOLDER])
         self.assertEqual(saved["vpinfe"]["alt_vpsid"], "")
         self.assertEqual(saved["tables"]["tbl0000001"]["source"]["vps_file_id"], RELEASE)
 

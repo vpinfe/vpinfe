@@ -43,6 +43,7 @@ from manager.library import (
     discovery_pictures,
     discovery_releases,
     discovery_shelves,
+    discovery_update,
 )
 
 logger = logging.getLogger("vpinfe.manager.library.discovery_home")
@@ -241,7 +242,8 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
          open_marks: Callable[[str], Any],
          open_subject: Callable[[dict[str, str]], Any],
          marking: discovery_marks.Marking,
-         shelves: Sequence[str] = discovery_shelves.IDS) -> Callable[[], Awaitable[None]]:
+         shelves: Sequence[str] = discovery_shelves.IDS,
+         state: dict[str, Any] | None = None) -> Callable[[], Awaitable[None]]:
     """Draw Home into `body` from `home`, the answer for the remembered window.
 
     `catalog()` gives the people and the All Games rows once the catalog is in memory; `reread`
@@ -254,8 +256,8 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
     on a saved view of All Games, `open_releases_view(id)` on one of Releases, `open_marks(view)`
     the Marks grid on its Ignored or Wanted view, and `open_subject` an author's page. `marking`
     is the menu a tile opens on a right click or a long press, and what says a release is
-    Wanted. `shelves` are the ids of the shelves to draw, top to bottom; a shelf left out is
-    not drawn at all.
+    Wanted. `state` is the page's, which Update reads to watch the job it starts. `shelves` are
+    the ids of the shelves to draw, top to bottom; a shelf left out is not drawn at all.
     Returns the coroutine that reads the shelves again and draws them where they stand."""
     shown: dict[str, Any] = {"home": home, "chip": vps_home.ALL, "lack": "", "finding": "",
                              "rows": None, "people": [], "asked": home["days"]}
@@ -319,13 +321,25 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
             with ui.column().classes("gap-0 min-w-0"):
                 ui.label(item["game"]).classes("manager-shelf-name")
                 lines = tile_lines(item["moves"])
+                names = discovery_update.source_names(item["moves"])
                 for line in lines[:MOVES_SHOWN]:
-                    ui.label(line).classes("text-xs manager-help truncate")
+                    if names and line == pictures_line(
+                            [one for one in item["moves"] if is_picture(one)]):
+                        discovery_update.named_line(
+                            t("manager.discovery.update.pictures_from", line=line,
+                              source=discovery_update.NAME_MARK),
+                            discovery_update.listed(names), "text-xs manager-help truncate")
+                    else:
+                        ui.label(line).classes("text-xs manager-help truncate")
                 if len(lines) > MOVES_SHOWN:
                     ui.label(t("manager.discovery.update.more",
                                count=len(lines) - MOVES_SHOWN)) \
                         .classes("text-xs manager-help")
+            discovery_update.tile_button(library, shown_state(), item, refresh_updates)
             update_menu(card, item)
+
+    def shown_state() -> dict[str, Any]:
+        return state if state is not None else {}
 
     def draw_updates() -> None:
         box = boxes[discovery_shelves.UPDATES]
@@ -338,8 +352,18 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
                 ui.label(t("manager.discovery.updates")).classes("manager-fact-heading")
                 ui.space()
                 with _end():
+                    if updates.get("pictures"):
+                        discovery_update.all_button(library, shown_state(),
+                                                    int(updates["pictures"]), refresh_updates)
                     panel.link(t("manager.discovery.see_all"), to=ADDRESS,
                                on_click=lambda: see_updates(updates["game_ids"]))()
+            if updates.get("pictures"):
+                for sentence, name in discovery_update.unusual_lines(
+                        updates.get("unusual") or {}):
+                    with ui.row().classes("manager-attention w-full no-wrap"):
+                        ui.icon(verbs.HAD_ERRORS).classes("manager-attention-icon")
+                        discovery_update.named_line(sentence, name,
+                                                    "manager-attention-line grow")
             row = ui.row().classes("manager-shelf w-full px-3")
             for one in updates["games"]:
                 update_tile(row, one)
@@ -404,16 +428,21 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
             for one in everything[shown["chip"]]["releases"]:
                 tile(row, one)
 
-    async def refresh() -> None:
+    async def refresh(updates: bool = False) -> None:
         """Read the shelves again for the window on show and draw them where they stand, so a
-        tab or chip picked stays picked."""
+        tab or chip picked stays picked.  The Updates shelf is drawn again only where
+        `updates` is set, as the one that took its files has changed it."""
         try:
             shown["home"] = await reread(shown["home"]["days"])
         except Exception as exc:  # noqa: BLE001 - the shelves stay as they were
             with body:
                 ui.notify(t("manager.discovery.read_failed"), caption=why(exc), type="negative")
             return
-        draw_shelves(but=(discovery_shelves.UPDATES, discovery_shelves.VIEWS))
+        draw_shelves(but=(discovery_shelves.VIEWS,) if updates
+                     else (discovery_shelves.UPDATES, discovery_shelves.VIEWS))
+
+    async def refresh_updates() -> None:
+        await refresh(updates=True)
 
     async def pick_window(days: int) -> None:
         """Read the shelf for another window. The window is remembered once the read has

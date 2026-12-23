@@ -21,7 +21,7 @@ from common.i18n import t
 
 from . import accounts, reach
 from . import cards as cards_module
-from .contract import ContractError, Manifest, Unavailable, words
+from .contract import WEB_ADDRESS, ContractError, Manifest, Unavailable, words
 from .contract import why as worded
 from .fields import FieldError, settings_fields, ticked
 from .games import GAMES_READ, ExtensionGames
@@ -1286,8 +1286,10 @@ class ExtensionCatalogs:
 class ExtensionSources:
     """Online places a game's files can be had from, which core offers in Add and Replace."""
 
-    def __init__(self, name: str, scopes: Iterable[str], reaches: Iterable[str]) -> None:
+    def __init__(self, name: str, scopes: Iterable[str], reaches: Iterable[str],
+                 official: bool = False) -> None:
         self._name = name
+        self._official = official
         self._reads_games = GAMES_READ in frozenset(scopes)
         self._reaches = frozenset(reaches)
         self._keys: set[str] = set()
@@ -1305,7 +1307,8 @@ class ExtensionSources:
                    automatic: Iterable[Iterable[str]] = (),
                    roles: Iterable[str] = (), hosts: Iterable[str] = (), limits: int = 0,
                    state: Callable[[], str] | None = None, sends: str = "",
-                   offers_all: Callable[[dict], Any] | None = None) -> None:
+                   offers_all: Callable[[dict], Any] | None = None,
+                   url: str = "") -> None:
         """An Online source for the kinds of file in `kinds`, as core names them: a media
         kind, an asset kind, a whole-folder kind or `table`.
 
@@ -1347,11 +1350,16 @@ class ExtensionSources:
         from for it, and every redirect must stay on one.  `roles` are some of `search`,
         `fill` and `sync`; `limits` is the asks an hour its service allows, 0 for none;
         `state()` answers `ready`, `needs_setup` or `unreachable`; `sends` is one plain
-        sentence on what it sends and to whom.  `refresh(config)`, `listing()`,
-        `upgrades(who, kind)`, `upgrades_for` and `automatic` are as for core's own sources.
+        sentence on what it sends and to whom, and `url` the address of its home page.
+        `refresh(config)`, `listing()`, `upgrades(who, kind)`, `upgrades_for` and `automatic`
+        are as for core's own sources; a
+        catalog that gives no `upgrades` has the newer pictures core's own check finds of its
+        files.
         No source replaces a file by itself: a newer file is something the person takes.
 
-        Needs `games:read` in the manifest, and Library in its `tiers`.
+        Needs `games:read` in the manifest, and Library in its `tiers`.  A source named for
+        the extension itself takes core's kept id of that name only when the extension
+        comes with VPinFE; any other copy is refused.
         """
         from common.online import sources
 
@@ -1394,9 +1402,19 @@ class ExtensionSources:
         if not isinstance(limits, int) or isinstance(limits, bool) or limits < 0:
             raise ContractError(f"{self._name} gives its Online source {wanted!r} a limit that "
                                 "is not a count")
-        source_id = f"{self._name}.{wanted}"
+        home = str(url or "").strip()
+        if home and not WEB_ADDRESS.match(home):
+            raise ContractError(f"{self._name} gives its Online source {wanted!r} a url "
+                                "that is not a web address")
+        kept = wanted in sources.KEPT_IDS and wanted == self._name
+        if kept and not self._official:
+            raise ContractError(f"{self._name} names an Online source {wanted!r}, which is "
+                                "kept for the extension of that name that comes with VPinFE")
+        source_id = wanted if kept else f"{self._name}.{wanted}"
         if take is None:
             offers, offers_all = self._catalog(source_id, offers, offers_all)
+            if upgrades is None:
+                upgrades = self._own_upgrades(source_id)
         try:
             sources.contribute(
                 self._name, wanted, shown, frozenset(str(one).strip() for one in kinds),
@@ -1406,7 +1424,8 @@ class ExtensionSources:
                 automatic=[(str(a), str(b)) for a, b in (tuple(one) for one in automatic)],
                 roles=[str(one) for one in roles],
                 hosts=[str(one).strip().lower() for one in hosts], limits=limits,
-                state=state, sends=str(sends or "").strip(), offers_all=offers_all)
+                state=state, sends=str(sends or "").strip(), offers_all=offers_all,
+                kept=kept, url=home)
         except (ValueError, IndexError) as exc:
             raise ContractError(f"{self._name}: {exc}") from exc
         self._keys.add(wanted)
@@ -1442,6 +1461,17 @@ class ExtensionSources:
                 return {str(kind): offered(str(kind), rows)
                         for kind, rows in (answer.items() if isinstance(answer, dict) else ())}
         return wrapped, wrapped_all
+
+    @staticmethod
+    def _own_upgrades(source_id: str) -> Callable[[dict, str], Any]:
+        """What core knows of a catalog's files that have since changed there: the newer
+        picture its last check found for the game, where it is this source's."""
+        from common.online import picture_changes
+
+        def newer(who: dict, kind: str) -> Any:
+            found = picture_changes.upgrades(who, kind)
+            return found if found.get("source") == source_id else {}
+        return newer
 
     @staticmethod
     def _listing(listing: Callable[[], Iterable[Any]] | None) -> Callable[[], Iterable[Any]] | None:
@@ -1603,7 +1633,8 @@ class ExtensionContext:
     """What `register(ctx)` is given."""
 
     def __init__(self, manifest: Manifest, store: ExtensionStore,
-                 on_failure: Callable[..., None], directory: Path | None = None) -> None:
+                 on_failure: Callable[..., None], directory: Path | None = None,
+                 official: bool = False) -> None:
         self.name = manifest.name
         self.manifest = manifest
         self.reaches = manifest.reaches
@@ -1622,7 +1653,7 @@ class ExtensionContext:
         self.entries = ExtensionEntries(manifest.name)
         self.catalogs = ExtensionCatalogs(manifest.name)
         self.sources = ExtensionSources(manifest.name, manifest.scopes,
-                                        manifest.reaches)
+                                        manifest.reaches, official)
         self.tokens = ExtensionTokens(manifest.name)
         self.games = ExtensionGames(manifest.name, manifest.scopes, self.files)
         self.uploads = ExtensionUploads(manifest.name, manifest.scopes, self.files, self.games)

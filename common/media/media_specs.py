@@ -2,7 +2,7 @@
 
 The kind names follow Visual Pinball's window names - `playfield`, `backglass`,
 `scoreview` - because a window name *is* a media kind here, and VPX is where those names
-come from. The files never moved: `bg.png` and `dmd.png` are what VPinMediaDB ships and
+come from. The files never moved: `bg.png` and `dmd.png` are what the art catalogs ship and
 what everyone has on disk, and the contract 1 payload keys are frozen too. Kinds
 renamed, files frozen.
 
@@ -73,11 +73,9 @@ class MediaSpec:
     # off the row, so the two names are separate things that carry the same path.
     payload_key: str
     filename_template: str
-    # Which VPinMediaDB resolution bucket this kind is published under - "1k" for the
+    # Which resolution bucket a catalog publishes this kind under - "1k" for the
     # backglass and scoreview, the configured playfield resolution for the playfield.
-    #
-    # Read by the automatic art fill. `vpsdb_media.py`'s downloader hardcodes the same
-    # answers at its own call sites, so a change here has to be made there too.
+    # Read by the automatic art fill.
     asset_group: str | None = None
     # The token for tiers 1 and 2 - "(Wheel) Name.png". Video kinds share their
     # image counterpart's token; the extension family tells them apart.
@@ -626,7 +624,7 @@ class MediaHit(NamedTuple):
 TIER_TABLE = "table"        # "(Token) <table-stem>.ext" - this table's own
 TIER_SET = "set"            # from the kind's active set; reported as "set:<name>"
 TIER_GAME = "game"          # "(Token) <folder-name>.ext" - shared by the game's tables
-TIER_DEFAULT = "default"    # "wheel.png"-style fixed name; where vpinmediadb writes
+TIER_DEFAULT = "default"    # "wheel.png"-style fixed name; where downloads are written
 TIER_FALLBACK = "fallback"  # borrowed from fallback_kind; reported as "fallback:<kind>"
 
 
@@ -687,7 +685,7 @@ def resolve_media_entries(game_dir: str | Path, game_contents: set[str],
 
       1. "(Token) <table-stem>.<ext>"      - this table's own media
       2. "(Token) <folder-name>.<ext>"     - shared by every table in the folder
-      3. "wheel.png"-style fixed names     - what vpinmediadb writes
+      3. "wheel.png"-style fixed names     - what downloads are written as
 
     Within a tier the kind's extension family is tried in order, first hit wins -
     so a hand-placed wheel.jpg finally resolves instead of being invisible.

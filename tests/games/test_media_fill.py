@@ -25,15 +25,16 @@ from common.games.formats import directb2s_parser
 from common.games.game import Game
 from common.i18n import t
 from common.media import sized_media
-from common.online import picture_changes, sources, vpinmediadb, vps_marks, vpsdb_sync
+from common.online import picture_changes, sources, vps_marks, vpsdb_sync
 from common.online.vpsdb import VPSdb
-from common.online.vpsdb_media import VPSMediaDownloader
 from common.runtime import job_details, jobs
 from common.security.http_client import Downloaded
+from extensions.vpinmediadb import catalog as vpinmediadb
 from tests.api.test_backglass_picture import _directb2s
 from tests.support.library import TempTree, fake_game, game_info, write_game
 from tests.support.skips import needs_posix_permissions
 from tests.support.sources import only
+from tests.support.vpinmediadb import SOURCE as VPINMEDIADB
 
 FOLDER = "Fathom (Bally 1981)"
 OTHER = "Eight Ball (Bally 1977)"
@@ -75,6 +76,8 @@ class _Library(TempTree):
         policy = library_policy.reset_for_tests(ConfigStore(str(self.root / "vpinfe.ini")))
         self.addCleanup(library_policy.reset_for_tests)
         self.policy = policy
+        sources.register(VPINMEDIADB)
+        self.addCleanup(sources.unregister, VPINMEDIADB.id)
         for patcher in (
                 patch("common.games.game_repository.catalog", return_value=self.games),
                 patch("common.games.game_repository.refresh_game"),
@@ -160,7 +163,7 @@ class FillTests(_Library):
         return sources.Source(**fields)
 
     def test_a_slot_is_filled_from_the_first_source_in_order_that_has_a_file(self) -> None:
-        with only(self._above(), vpinmediadb.SOURCE):
+        with only(self._above(), VPINMEDIADB):
             media_fill.fill([self.folder])
 
         placed = self.placed()
@@ -169,7 +172,7 @@ class FillTests(_Library):
 
     def test_a_source_that_could_not_be_asked_keeps_its_slots_from_the_one_below(self) -> None:
         reporter = MagicMock()
-        with only(self._above(state=lambda: sources.UNREACHABLE), vpinmediadb.SOURCE):
+        with only(self._above(state=lambda: sources.UNREACHABLE), VPINMEDIADB):
             media_fill.fill([self.folder], reporter=reporter)
 
         self.assertNotIn(f"(Wheel) {FOLDER}.png", self.placed())
@@ -246,7 +249,7 @@ class FillTests(_Library):
     def test_a_source_that_cannot_be_reached_is_asked_once(self) -> None:
         other = self.game(OTHER, "eightball")
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+                patch.object(vpinmediadb, "load",
                       return_value=None) as load:
             result = media_fill.fill([self.folder, other])
 
@@ -417,13 +420,13 @@ class AskedTests(_Library):
 
     def test_no_source_reached_offers_nothing(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load", return_value=None):
+                patch.object(vpinmediadb, "load", return_value=None):
             self.assertEqual(media_fill.offered_listing(), {})
 
     def test_the_read_makes_no_request_while_the_index_is_not_held(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load") as load, \
-                patch("common.online.vpsdb_cache.get_json") as get:
+                patch.object(vpinmediadb, "load") as load, \
+                patch.object(vpinmediadb, "get_json") as get:
             self.assertEqual(media_fill.offered_listing(), {})
             self.assertEqual(media_fill.offered_games(), {})
             self.assertIsNone(vpinmediadb._MANIFEST)
@@ -432,14 +435,14 @@ class AskedTests(_Library):
         get.assert_not_called()
 
     def test_the_read_uses_the_index_already_held_without_a_request(self) -> None:
-        with patch("common.online.vpsdb_cache.VPinMediaDatabase.load") as load:
+        with patch.object(vpinmediadb, "load") as load:
             self.assertIn("wheel", media_fill.offered_listing())
 
         load.assert_not_called()
 
     def test_the_plan_still_loads_the_index_when_none_is_held(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+                patch.object(vpinmediadb, "load",
                       return_value=MANIFEST) as load:
             media_fill.plan()
 
@@ -471,7 +474,7 @@ class AskedTests(_Library):
 
     def test_a_source_that_cannot_be_reached_is_named_and_offers_nothing(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+                patch.object(vpinmediadb, "load",
                       return_value=None) as load:
             found = media_fill.plan()
 
@@ -481,7 +484,7 @@ class AskedTests(_Library):
 
     def test_a_fill_names_the_source_it_could_not_reach(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load", return_value=None):
+                patch.object(vpinmediadb, "load", return_value=None):
             result = self.ran(media_fill.start(kinds=["wheel"]))
 
         self.assertEqual((result["filled"], result["unreachable"]), (0, ["VPinMediaDB"]))
@@ -717,10 +720,13 @@ REPLACED = {"fathom": {
 class _Replaced(_Library):
     def setUp(self) -> None:
         super().setUp()
-        loaded = patch("common.online.vpsdb_cache.VPinMediaDatabase.load",
+        loaded = patch.object(vpinmediadb, "load",
                        return_value=REPLACED)
         self.load = loaded.start()
         self.addCleanup(loaded.stop)
+        stale = patch.object(vpinmediadb, "_READ_AT", -2 * vpinmediadb.STALE_AFTER)
+        stale.start()
+        self.addCleanup(stale.stop)
 
     def ours(self, name: str, data: bytes, recorded: bytes | None = None) -> Path:
         path = self.folder / "medias" / name
@@ -757,9 +763,6 @@ class BuildMetadataTests(_Replaced):
         vps = VPSdb.__new__(VPSdb)
         vps.data = [{"id": "fathom", "name": "Fathom", "manufacturer": "Bally",
                      "year": 1981}]
-        vps.vpinmediadbjson = REPLACED
-        vps._media_downloader = VPSMediaDownloader(
-            REPLACED, playfieldresolution="4k", playfieldvideoresolution="4k")
         parser = MagicMock()
         parser.single_file_extract.return_value = {"filename": f"{RENAMED}.vpx"}
         with patch("common.games.game_repository.all_games", return_value=[game]), \
@@ -790,6 +793,7 @@ class LookTests(_Replaced):
         self.game_id = next(iter(self.games))
 
     def look(self, proceed: Any = lambda: True) -> dict:
+        vpinmediadb._READ_AT = -2 * vpinmediadb.STALE_AFTER
         return media_fill.look_for_newer(None, proceed)
 
     def test_a_stale_picture_is_kept_as_a_change_and_the_file_is_left(self) -> None:

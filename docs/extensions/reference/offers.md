@@ -110,7 +110,7 @@ answers anything but an http or https address, is left out.
 
 ## An Online source
 
-Add and Replace have an Online tab, and VPinMediaDB fills it for a media slot.  An extension can
+Add and Replace have an Online tab, and the VPinMediaDB extension that comes with VPinFE fills it for a media slot.  An extension can
 fill it for any slot that takes a file: a media kind, an asset, a whole folder, or a table.
 
 ```python

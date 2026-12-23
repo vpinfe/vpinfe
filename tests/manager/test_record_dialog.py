@@ -13,6 +13,7 @@ from common.capture.run import FILL, REPLACE_ALL
 from manager.kit import panel
 from manager.library import record
 from manager.workbench import game_media
+from tests.support import vpinmediadb
 
 NOT_SHOWN = {"key": placing.NOT_SHOWN, "fix": "none", "remedy": None,
              "params": {"app": "Visual Pinball X", "window": "scoreview"}}
@@ -39,6 +40,9 @@ def _plan(*rows: dict[str, Any], replacing: dict[str, int] | None = None,
 
 
 class RowTests(unittest.TestCase):
+    def setUp(self) -> None:
+        vpinmediadb.present(self)
+
     def test_kinds_run_window_by_window_then_audio_and_only_those_kept(self) -> None:
         self.assertEqual(record.order(), [
             "playfield", "playfield_video", "playfield_fss", "playfield_fss_video", "backglass",
@@ -413,6 +417,9 @@ def _game(state: str = "recorded", **extra: Any) -> dict[str, Any]:
 
 
 class ManyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        vpinmediadb.present(self)
+
     def test_the_body_names_games_and_tables_each_in_its_list(self) -> None:
         self.assertEqual(record.targets([("g1", ""), ("g2", "t2"), ("g3", "")]),
                          {"games": ["g1", "g3"], "tables": [{"game": "g2", "table": "t2"}]})

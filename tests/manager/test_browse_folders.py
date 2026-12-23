@@ -1,5 +1,5 @@
 """Settings > Library > Folders: which settings the page is the home of, and what Settings
-hands it to draw under the library's folders."""
+hands it to draw under the library's folders. The logos folder is a Media setting."""
 
 from __future__ import annotations
 
@@ -16,20 +16,22 @@ from manager.settings.settings import settings_here
 
 
 class HomeTests(unittest.TestCase):
-    def test_the_logos_setting_names_the_folders_page_as_its_home(self) -> None:
+    def test_the_logos_setting_is_drawn_with_the_media_settings(self) -> None:
         described = {(option["section"], option["key"]): option
                      for block in config_service.schema()["sections"]
                      for option in block["options"]}
+        kept = {option["key"] for block in settings_here(config_service.schema()["sections"])
+                for option in block["options"]}
 
-        self.assertEqual(described[("media", "manufacturer_logos_dir")]["home"],
-                         "library.folders")
+        self.assertFalse(described[("media", "manufacturer_logos_dir")].get("home"))
+        self.assertIn("manufacturer_logos_dir", kept)
 
     def test_settings_leaves_out_what_another_page_is_the_home_of(self) -> None:
         schema = config_service.schema()["sections"]
         kept = {option["key"] for block in settings_here(schema)
                 for option in block["options"]}
 
-        self.assertNotIn("manufacturer_logos_dir", kept)
+        self.assertNotIn("pinmame_folder", kept)
         self.assertIn("playfield_variant", kept)
 
     def test_it_has_a_heading_of_its_own_on_the_page(self) -> None:
@@ -62,18 +64,18 @@ class PageTests(unittest.IsolatedAsyncioTestCase):
         self.redraw = MagicMock()
         self.library = MagicMock()
         self.library.config_schema.side_effect = lambda: config_service.schema()["sections"]
-        self.library.config_values.return_value = {"media": {"manufacturer_logos_dir": ""}}
+        self.library.config_values.return_value = {"library": {"pinmame_folder": ""}}
         self.library.config_path_checks.return_value = []
 
     async def _below(self) -> list[tuple[Any, ...]]:
-        await settings_page._folders_page(self.library, self.redraw, {})
+        await settings_page._folders_rows(self.library, self.redraw, self.redraw, {})
         return await self.page.await_args.args[3]()  # type: ignore[union-attr]
 
-    async def test_the_logos_setting_is_under_a_heading_of_its_own(self) -> None:
+    async def test_the_pinmame_setting_is_under_a_heading_of_its_own(self) -> None:
         found = await self._below()
 
         self.assertEqual([one[1] for one in found if one[0] is panel.HEADING],
-                         ["Logos", "PinMAME"])
+                         ["PinMAME"])
 
     async def test_a_settings_read_that_fails_says_so_in_place_of_them(self) -> None:
         self.library.config_values.side_effect = OSError("disk")

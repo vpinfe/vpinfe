@@ -748,7 +748,7 @@ class _OnlineTab(_Sources):
         """Decide whether there is an Online tab and give it its view. Needs `kind` and
         `source_kind` set."""
         self.listing = picker_online.listing_for(self.kind, media)
-        self.built_in = bool(self.listing.manifest)
+        self.built_in = bool(self.listing.catalog)
         self.online = first_page and (self.listing.offered()
                                       or self.library.offers_online(self.source_kind))
         self.view = picker_online.Online(self)

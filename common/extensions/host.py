@@ -796,7 +796,7 @@ class Registry:
             context = ExtensionContext(
                 manifest, self._store,
                 on_failure=lambda why, **values: self.disable(name, why, **values),
-                directory=record.directory)
+                directory=record.directory, official=record.official)
             register(context)
             context.open = False
             check_references(context.ui)

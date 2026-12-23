@@ -23,6 +23,7 @@ from common.games.info_file import INFO_SCHEMA
 from common.games.tables import MODIFIED_KEY, SIZE_KEY
 from common.online import sources
 from common.security.http_client import Downloaded
+from tests.support import vpinmediadb
 from tests.support.library import TempTree, fake_game, write_game
 from tests.support.saved import saved_record
 from tests.support.skips import needs_posix_permissions
@@ -47,6 +48,7 @@ def _png(marker: bytes = b"x") -> dict:
 class MediaWriteTests(TempTree):
     def setUp(self) -> None:
         super().setUp()
+        vpinmediadb.present(self)
         self.folder = write_game(self.root, FOLDER, info=INFO, vpx=False,
                                  files={DESKTOP: b"vpx", VR: b"vpx"},
                                  medias={"table.png": b"\x89PNGdefault"})

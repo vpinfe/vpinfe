@@ -5,7 +5,7 @@ from its name every run; origin can only be known because something wrote it dow
 hand-placed at the fixed name reads as tier `default` exactly like a download.
 
 The ledger is the only source cheap enough per request. Proving a file is the one
-vpinmediadb publishes means hashing it, which belongs in a pass that can take its time.
+a catalog publishes means hashing it, which belongs in a pass that can take its time.
 """
 
 from __future__ import annotations

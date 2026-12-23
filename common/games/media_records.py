@@ -161,9 +161,9 @@ def _adopt(assets: MutableMapping[str, Any], folder: Path, who: Mapping[str, Any
             found: list[sources.Offer] = []
             with sources.cached_only():
                 # An extension's own `offers` cannot be told to hold back, so only the
-                # sources that ship are asked.
+                # sources that come with VPinFE are asked.
                 for catalog in (one for one in sources.catalogs(sources.enabled_ids())
-                                if one.built_in):
+                                if one.ships):
                     found.extend(sources.answer_for(catalog, kind, who, automatic=True) or [])
             offered[kind] = found
         return offered[kind]

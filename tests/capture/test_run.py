@@ -19,9 +19,11 @@ from common.capture.run import Request
 from common.games import asset_origin
 from common.host import launch_state
 from common.i18n import t
+from common.online import sources
 from common.runtime import jobs
 from tests.capture.test_preflight import MONITORS, FakeAdapter, config, found, report
 from tests.support.library import TempTree, fake_game, write_game
+from tests.support.vpinmediadb import SOURCE as VPINMEDIADB
 
 GAME_ID = "Record001"
 FOLDER = "Cactus Canyon (Bally 1998)"
@@ -45,6 +47,8 @@ PICTURES_AND_VIDEOS = ("playfield", "playfield_video", "backglass", "backglass_v
 class _Library(TempTree):
     def setUp(self) -> None:
         super().setUp()
+        sources.register(VPINMEDIADB)
+        self.addCleanup(sources.unregister, VPINMEDIADB.id)
         folder = write_game(self.root, FOLDER, info=INFO, vpx=False,
                             files={f"{FOLDER}.vpx": b"vpx", "Mod.vpx": b"vpx"},
                             medias={"table.mp4": b"v", "bg.png": b"\x89PNG",

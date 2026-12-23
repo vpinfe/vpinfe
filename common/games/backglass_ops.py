@@ -176,7 +176,7 @@ def _drawn(game_id: str, table_id: str, kind: str = KIND,
            grill: bool | None = None) -> tuple[Path, str]:
     """The picture to place and its hash: On, authentic, cut as the renderer cuts it
     unless `grill` says."""
-    from common.online.vpsdb_media import file_md5
+    from common.file_md5 import file_md5
 
     cut = grill_cut(game_id, table_id) if grill is None else grill
     served = picture_file(game_id, table_id, grill=cut, kind=kind)
@@ -361,7 +361,7 @@ def redraw(game_id: str) -> int:
     picture whose file no longer matches the hash recorded for it was changed by hand and
     is left, and so is one with another file of the same family at its tier: placing the
     redraw would delete it."""
-    from common.online.vpsdb_media import file_md5
+    from common.file_md5 import file_md5
 
     game = game_lens.game_or_refuse(game_id)
     game_dir = Path(game.full_path_game or "")

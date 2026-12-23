@@ -968,7 +968,7 @@ def _associate(report: dict, vps_entry: dict) -> None:
     from common.games.game_service import associate_vps_to_folder
 
     try:
-        associate_vps_to_folder(Path(report["game_dir"]), vps_entry, False,
+        associate_vps_to_folder(Path(report["game_dir"]), vps_entry,
                                 matched_by=MATCHED_ON_IMPORT)
         report["vps_associated"] = True
         media_fill.request([report["game_dir"]])

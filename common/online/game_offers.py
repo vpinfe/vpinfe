@@ -105,10 +105,10 @@ def ask(who: Mapping[str, Any], slots: Iterable[str] = (), *, extensions: bool =
     for source in sources.all_sources():
         if source.offers is None or not sources.enabled(source):
             continue
-        if source.extension and (not extensions or (permits is not None
-                                                    and not permits(source))):
+        if not source.ships and (not extensions
+                                 or (permits is not None and not permits(source))):
             continue
-        if not source.extension and not vps_id:
+        if source.ships and not vps_id:
             continue
         names = (list(dict.fromkeys(name for slot in wanted if (name := kind_in(source, slot))))
                  if wanted else sorted(source.kinds))
@@ -159,8 +159,8 @@ def for_game(game_id: str, slots: Iterable[str] = (), *, vps_id: str = "", name:
 
 def _wire(found: list[SourceOffers]) -> list[dict[str, Any]]:
     return [{
-        "id": one.source.id, "name": one.source.name, "extension": one.source.extension,
-        "key": one.source.key,
+        "id": one.source.id, "name": one.source.name, "extension": one.source.offered_by[0],
+        "key": one.source.offered_by[1],
         "kinds": [{"kind": each.kind, "rows": each.rows, "note": each.note, "link": each.link,
                    "error": each.error,
                    "offers": [{"source": offer.source, "name": offer.name, "url": offer.url,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Callable
+from pathlib import Path
 
 from common import service_errors
 from common.config.config_store import ConfigStore
@@ -23,6 +24,24 @@ logger = logging.getLogger("vpinfe.common.games.metadata_service")
 
 def _config(config: ConfigStore | None = None) -> ConfigStore:
     return config or get_ini_config()
+
+
+def _fill_art(folders: list[str], reporter: JobReporter) -> None:
+    """Fetch the art these games have no file for, from the sources in the order the library
+    keeps them. Each game is read again first, as the match just saved decides what is asked
+    for."""
+    from common.games import media_fill
+
+    for folder in folders:
+        game_repository.refresh_game(Path(folder))
+    try:
+        counts = media_fill.fill(folders, reporter=reporter)
+    except Exception as exc:  # noqa: BLE001 - art is never the reason a build fails
+        reporter.log(f"  - Could not fetch media: {why(exc)}")
+        return
+    reporter.log(f"Downloaded {counts['filled']} media file(s) for {counts['games']} table(s)")
+    if counts["failed"]:
+        reporter.log(f"  - {counts['failed']} media file(s) could not be fetched")
 
 
 def build_metadata(
@@ -49,6 +68,7 @@ def build_metadata(
     not_found_games = 0
     could_not_save: list[tuple[str, str]] = []
     parservpx = VPXParser()
+    to_fill: list[str] = []
 
     games = game_repository.all_games()
 
@@ -132,20 +152,15 @@ def build_metadata(
 
             log(f"Created {game.game_dir_name}.info")
 
-            # user_media suppresses the fetch outright, for somebody supplying the whole
-            # library themselves. Media already on disk needs no such flag: the
-            # downloader compares hashes and leaves anything it cannot prove is ours
-            # alone (common/online/vpsdb_media.py).
             if download_media and not user_media and art_for:
-                try:
-                    vps.download_media_for_game(game, art_for, meta_config=meta)
-                    log("Downloaded media")
-                except KeyError:
-                    log("No media found")
+                to_fill.append(str(game.full_path_game))
         except (OSError, service_errors.BlockedError) as exc:
             said = why(exc)
             log(f"  - Could not save {game.game_dir_name}: {said}")
             could_not_save.append((game.game_dir_name, said))
+
+    if to_fill:
+        _fill_art(to_fill, reporter)
 
     if progress_cb:
         reporter.progress(total, total, t("word.done"))

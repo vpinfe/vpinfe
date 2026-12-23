@@ -11,10 +11,11 @@ from PIL import Image
 from starlette.testclient import TestClient
 
 import httpapi
+from common.file_md5 import file_md5
 from common.games import asset_origin, backglass_ops
 from common.games.formats import directb2s_parser
 from common.media import sized_media
-from common.online.vpsdb_media import file_md5
+from tests.support import vpinmediadb
 from tests.support.library import TempTree, fake_game, write_game
 
 GAME_ID = "Glass0001"
@@ -55,6 +56,7 @@ def _directb2s(*, size: tuple[int, int] = (40, 30), lamps: bool = True,
 class BackglassRoutes(TempTree):
     def setUp(self) -> None:
         super().setUp()
+        vpinmediadb.present(self)
         info = {"Info": {"Title": "Example"},
                 "vpinfe": {"schema": 2, "id": GAME_ID, "default_table": "t1"},
                 "tables": {"t1": {"id": "t1", "filename": "t1.vpx"},

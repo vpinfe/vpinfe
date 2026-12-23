@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from common.settings import config_service
 from manager.kit import panel
-from manager.settings import sections, settings, shelves
+from manager.settings import media_sources, sections, settings, shelves
 from tests.support.regions import Immediate
 
 MARKERS = {panel.HEADING: "heading", panel.LEDE: "lede", panel.ASIDE: "note",
@@ -147,16 +147,16 @@ class TheDiscoveryPage(_Offloaded):
         await self._page(library or _library({}, *known))
         return _outline(self.drawn)
 
-    async def test_the_spreadsheet_comes_first_then_the_time_it_was_checked_then_the_sources(
-            self) -> None:
+    async def test_the_updates_come_first_then_the_shelves_and_nothing_else(self) -> None:
         shown = await self._draw(EXTENSION, VPINMEDIADB)
 
-        self.assertEqual(["Updates", "Show Updates", "note", "Home Shelves", "full",
-                          "Sources"], shown[:6])
-        self.assertEqual("Virtual Pinball Spreadsheet", shown[6])
-        at = shown.index("sub Last Checked")
-        self.assertGreater(at, 6)
-        self.assertEqual("rule", shown[at + 1])
+        self.assertEqual(["Updates", "Show Updates", "note", "Home Shelves", "full"], shown)
+
+    async def test_the_spreadsheet_is_not_on_this_page(self) -> None:
+        shown = await self._draw(EXTENSION, VPINMEDIADB)
+
+        self.assertNotIn("Virtual Pinball Spreadsheet", shown)
+        self.assertNotIn("sub Last Checked", shown)
 
     async def test_the_shelves_are_drawn_from_the_values_the_page_read(self) -> None:
         library = _library()
@@ -170,48 +170,6 @@ class TheDiscoveryPage(_Offloaded):
         block = state[shelves.KEY]
         self.assertEqual(["new"], block.off)
         library.manager_policy.assert_not_called()
-
-    async def test_the_catalog_is_first_with_a_line_under_it_and_a_rule_between_sources(
-            self) -> None:
-        shown = await self._draw(EXTENSION, VPINMEDIADB)
-
-        sources = shown[shown.index("sub Last Checked") + 2:]
-        self.assertEqual(["VPinMediaDB", "note", "rule", "Example Files"], sources)
-
-    async def test_one_source_has_no_rule_after_it(self) -> None:
-        shown = await self._draw(VPINMEDIADB)
-
-        self.assertEqual(["VPinMediaDB", "note"], shown[shown.index("sub Last Checked") + 2:])
-
-    async def test_the_catalog_line_is_the_words_for_it(self) -> None:
-        await self._page(_library({}, VPINMEDIADB))
-        entries = self.drawn
-        [catalog] = [at for at, entry in enumerate(entries) if entry[0] == "VPinMediaDB"]
-
-        self.assertIs(panel.ASIDE, entries[catalog + 1][0])
-        with patch.object(panel, "line") as said:
-            entries[catalog + 1][1]()
-        self.assertEqual("Images and videos for matched games", said.call_args.args[0])
-
-    async def test_sources_that_cannot_be_read_are_said_and_the_spreadsheet_stays(self) -> None:
-        library = _library({}, VPINMEDIADB)
-        library.media_sources.side_effect = OSError("down")
-
-        shown = await self._draw(library=library)
-
-        self.assertIn("Virtual Pinball Spreadsheet", shown)
-        self.assertIn("sub Last Checked", shown)
-        self.assertEqual("full", shown[-1])
-
-    async def test_the_sources_switches_write_hidden_sources(self) -> None:
-        library = _library({}, VPINMEDIADB)
-        with patch.object(panel, "switch") as switch:
-            await self._page(library)
-        [*_, (_, on_change)] = [call.args for call in switch.call_args_list]
-
-        await on_change(MagicMock(value=False))
-
-        library.put_library_policy.assert_called_once_with({"hidden_sources": ["vpinmediadb"]})
 
     async def test_the_update_count_switch_is_on_and_counts_again_once_it_is_written(
             self) -> None:
@@ -244,33 +202,6 @@ class TheDiscoveryPage(_Offloaded):
 
         recount.assert_not_awaited()
 
-    async def test_the_sync_state_failing_is_said_in_place_of_the_time(self) -> None:
-        library = _library({}, VPINMEDIADB)
-        library.vps_sync_state.side_effect = OSError("down")
-
-        shown = await self._draw(library=library)
-
-        self.assertNotIn("sub Last Checked", shown)
-        self.assertIn("full", shown)
-        self.assertIn("VPinMediaDB", shown)
-
-    async def test_check_now_draws_the_page_again_in_place_and_not_the_whole_settings_page(
-            self) -> None:
-        library = _library({}, VPINMEDIADB)
-        library.sync_vps.return_value = {"changed": False}
-        redraw = MagicMock()
-        await self._page(library, redraw)
-        [(_, checked)] = [entry[1] for entry in self.drawn if entry[0] is panel.SUB]
-
-        with patch.object(panel, "action") as action:
-            checked()
-        [(_, now)] = [call.args[:2] for call in action.call_args_list]
-        await now()
-
-        library.sync_vps.assert_called_once_with()
-        self.refilled.assert_called_once_with()
-        redraw.assert_not_called()
-
     async def test_the_settings_page_draws_the_region_a_built_page_hands_back(self) -> None:
         library = _library({}, VPINMEDIADB)
         body = MagicMock()
@@ -281,7 +212,7 @@ class TheDiscoveryPage(_Offloaded):
             await settings._draw_system_page(library, MagicMock(), body, page, {}, [])
 
         head.assert_called_once_with(settings.DISCOVERY_PAGE)
-        self.assertIn("sub Last Checked", _outline(self.drawn))
+        self.assertIn("Show Updates", _outline(self.drawn))
 
     async def test_a_built_page_that_hands_back_a_plain_draw_is_drawn_as_it_was(self) -> None:
         drawn = MagicMock()
@@ -315,16 +246,25 @@ class TheMediaPage(_Offloaded):
         await self._draw()
         return [str(entry[1]) for entry in self.drawn if entry[0] is panel.HEADING]
 
-    async def test_the_groups_are_playfield_media_preferred_formats_kinds_then_wheels(
+    async def test_the_groups_are_sources_playfield_media_preferred_formats_wheels_logos_then_kinds(
             self) -> None:
-        self.assertEqual(["Playfield Media", "Preferred Formats", "Kinds", "Wheels"],
+        self.assertEqual(["Sources", "Playfield Media", "Preferred Formats", "Wheels", "Logos",
+                          "Kinds"],
                          await self._headings())
+
+    async def test_the_logos_folder_is_the_only_setting_under_logos(self) -> None:
+        await self._draw()
+        outline = _outline(self.drawn)
+
+        self.assertEqual(["Manufacturer Logos Folder"],
+                         [one for one in outline[outline.index("Logos") + 1:outline.index("Kinds")]
+                          if not one.startswith("note")])
 
     async def test_the_preferred_formats_are_in_the_order_the_ask_draws_them(self) -> None:
         await self._draw()
         outline = _outline(self.drawn)
         start = outline.index("Preferred Formats")
-        end = outline.index("Kinds")
+        end = outline.index("Wheels")
 
         self.assertEqual(["Images", "Sounds", "Videos", "Quality", "Keep Originals"],
                          [one for one in outline[start + 1:end]
@@ -337,30 +277,35 @@ class TheMediaPage(_Offloaded):
         self.assertIn("Videos", labels)
         self.assertNotIn("Video Format", labels)
 
-    async def test_the_online_sources_are_not_on_this_page(self) -> None:
-        self.assertEqual((("media_kinds", "manager.settings.heading_kinds", "Wheels"),),
+    async def test_the_sources_are_first_and_the_kinds_last(self) -> None:
+        self.assertEqual(((media_sources.KEY, "", settings.TOP),
+                          ("media_kinds", "manager.settings.heading_kinds", "")),
                          settings.PAGE_KINDS["library.media"])
 
 
-class TheAutomaticPage(unittest.TestCase):
+class TheAutomaticPage(_Offloaded):
     def test_the_options_are_drawn_in_the_order_the_schema_declares_them(self) -> None:
         schema = settings.settings_here(config_service.schema()["sections"])
         [updates] = [block for block in schema if block["name"] == "automatic"]
 
-        self.assertEqual(["refresh_minutes", "match_new_games", "update_game_details",
-                          "get_media_for_new_games",
+        self.assertEqual(["refresh_minutes", "download_spreadsheet", "match_new_games",
+                          "update_game_details", "get_media_for_new_games",
                           "delete_pictures_older_than", "pictures_kept_per_game",
                           "keep_jobs_for"],
                          [one["key"] for one in updates["options"]])
 
-    def test_the_page_carries_no_last_checked_foot(self) -> None:
-        self.assertNotIn("automatic", settings.FOOTERS)
-
-    def test_the_spreadsheet_schedule_is_left_to_the_discovery_page(self) -> None:
+    def test_the_spreadsheet_schedule_is_above_match_new_games(self) -> None:
         schema = settings.settings_here(config_service.schema()["sections"])
         [updates] = [block for block in schema if block["name"] == "automatic"]
+        keys = [one["key"] for one in updates["options"]]
 
-        self.assertNotIn("download_spreadsheet", [one["key"] for one in updates["options"]])
+        self.assertLess(keys.index("download_spreadsheet"), keys.index("match_new_games"))
+
+    async def test_when_it_was_last_downloaded_is_drawn_under_the_schedule(self) -> None:
+        library = _library()
+        under = await settings._spreadsheet_under({}, library=library, refill=lambda: None)
+
+        self.assertEqual(["sub Last Checked"], _outline(under["download_spreadsheet"]))
 
 
 class TheThumbnailCache(unittest.TestCase):
