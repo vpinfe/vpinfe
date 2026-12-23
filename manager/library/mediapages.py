@@ -17,7 +17,7 @@ from common.i18n import t
 from common.media.media_specs import PAGED_KINDS, media_label_map
 from manager.kit import art, confirm, media_ownership, offload, panel, verbs
 from manager.kit.on_page import on_page
-from manager.library import mediasource, mediaview
+from manager.library import mediasource, mediaview, removal_undo
 
 logger = logging.getLogger(__name__)
 
@@ -105,10 +105,15 @@ def strip(context: dict[str, Any], kind: str, entry: dict[str, Any], draw: Any, 
         if not await confirm_remove(kind, number, pages, owner):
             return
         try:
-            await offload.io(library.remove_media, game_id, owner, kind, number)
+            result = await offload.io(library.remove_media, game_id, owner, kind, number)
         except Exception as exc:
             ui.notify(t("said.remove_failed"), caption=why(exc), type="negative")
             return
+
+        async def drawn(_games: list[str]) -> None:
+            await draw()
+
+        removal_undo.said(library, [(game_id, result)], 1, drawn)
         await draw()
 
     @on_page

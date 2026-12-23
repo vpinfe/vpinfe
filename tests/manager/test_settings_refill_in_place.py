@@ -39,7 +39,7 @@ class KindSwitchTests(unittest.IsolatedAsyncioTestCase):
         await self._flip(None)
 
         self.library.put_library_policy.assert_called_once_with(
-            {"hidden_media_kinds": ["wheel"]})
+            {"hidden_media_kinds": ["wheel"], "shown_media_kinds": []})
 
     async def test_a_page_where_something_reads_the_list_draws_that_part_again(self) -> None:
         refill = Mock()
@@ -71,7 +71,8 @@ class KindSwitchTests(unittest.IsolatedAsyncioTestCase):
         release.set()
         await asyncio.gather(first, second)
 
-        self.assertEqual(written[-1], {"hidden_media_kinds": ["backglass", "wheel"]})
+        self.assertEqual(written[-1], {"hidden_media_kinds": ["backglass", "wheel"],
+                                      "shown_media_kinds": []})
 
     async def test_a_refused_write_draws_nothing_again(self) -> None:
         refill = Mock()

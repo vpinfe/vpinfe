@@ -11,6 +11,7 @@ from __future__ import annotations
 import unittest
 from unittest.mock import Mock
 
+from common.games import library_policy
 from common.media.media_specs import media_label_map
 from manager.kit.data import Library
 
@@ -82,10 +83,23 @@ class KeptKindsTests(unittest.TestCase):
         self.assertIn("wheel", kept["media"])
 
     def test_a_kind_nobody_hid_is_kept(self) -> None:
-        """Including every kind a config written by an older build never mentioned."""
+        """Including every kind a config written by an older build never mentioned, except
+        the ones that start off."""
         kept = self._library({}).load_kept_kinds()
 
-        self.assertEqual(kept["media"], set(media_label_map()))
+        self.assertEqual(kept["media"], set(media_label_map()) - library_policy.DEFAULT_OFF)
+
+    def test_a_less_common_kind_is_kept_once_it_is_switched_on(self) -> None:
+        kept = self._library({"shown_media_kinds": ["topper"]}).load_kept_kinds()
+
+        self.assertIn("topper", kept["media"])
+        self.assertNotIn("real_dmd", kept["media"])
+
+    def test_a_kind_switched_off_stays_off_even_if_it_is_also_listed_as_on(self) -> None:
+        kept = self._library({"shown_media_kinds": ["topper"],
+                              "hidden_media_kinds": ["topper"]}).load_kept_kinds()
+
+        self.assertNotIn("topper", kept["media"])
 
     def test_the_rom_can_be_hidden(self) -> None:
         """An EM table declares none, and required-ness belongs to the kind while
@@ -117,7 +131,7 @@ class KeptKindsTests(unittest.TestCase):
         does not contain it and leave the reader short."""
         kept = self._library({"hidden_media_kinds": ["nonesuch"]}).load_kept_kinds()
 
-        self.assertEqual(kept["media"], set(media_label_map()))
+        self.assertEqual(kept["media"], set(media_label_map()) - library_policy.DEFAULT_OFF)
 
 
 class HeldKeptKindsTests(unittest.TestCase):
@@ -125,7 +139,8 @@ class HeldKeptKindsTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.client = Mock()
-        self.client.library_policy.return_value = {"hidden_media_kinds": ["topper"]}
+        self.client.library_policy.return_value = {"shown_media_kinds": ["topper"],
+                                                   "hidden_media_kinds": ["topper"]}
         self.library = Library(self.client)
 
     def test_a_draw_asks_nothing(self) -> None:
@@ -151,7 +166,8 @@ class HeldKeptKindsTests(unittest.TestCase):
 
     def test_a_policy_write_holds_what_it_answered(self) -> None:
         self.library.load_kept_kinds()
-        self.client.put_library_policy.return_value = {"hidden_media_kinds": ["wheel"]}
+        self.client.put_library_policy.return_value = {"hidden_media_kinds": ["wheel"],
+                                                       "shown_media_kinds": ["topper"]}
 
         self.library.put_library_policy({"hidden_media_kinds": ["wheel"]})
 

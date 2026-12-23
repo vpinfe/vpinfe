@@ -84,8 +84,9 @@ class SwitchedOffKindTests(unittest.TestCase):
         game_dir.mkdir()
         zip_path = Path(tmp.name) / "art.zip"
         make_zip(zip_path, ["(Flyer) Foo.png", "(Topper) Foo.png", "(Wheel) Foo.png"])
-        with mock.patch("common.games.library_policy.kept_kinds",
-                        return_value={"media": kept, "asset": set()}):
+        off = {"flyer", "topper", "wheel"} - kept
+        with mock.patch("common.games.library_policy.media_kinds_switched_off",
+                        return_value=off):
             return build_import_plan(analyze_path(zip_path), game_dir=game_dir)
 
     def test_a_switched_off_kind_is_refused_with_its_own_name(self):

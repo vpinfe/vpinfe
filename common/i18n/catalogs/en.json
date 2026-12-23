@@ -475,6 +475,8 @@
   "config.library.new_roms_in.label": "New ROMs Go In",
   "config.library.pinmame_folder.description": "For tables without a pinmame folder of their own",
   "config.library.pinmame_folder.label": "PinMAME Folder",
+  "config.library.shown_media_kinds.description": "Media kinds this library has switched on, shown and counted",
+  "config.library.shown_media_kinds.label": "Media Kinds to Show",
   "config.logger.level.choice.debug": "Debug",
   "config.logger.level.choice.error": "Error",
   "config.logger.level.choice.info": "Info",
@@ -2585,7 +2587,7 @@
   "manager.game_tables.now_plays": "{game} now plays {table}.",
   "manager.game_tables.offered": "Offered",
   "manager.game_tables.result_offered": "Offered. {game} now plays {table}.",
-  "manager.game_tables.play": "Play",
+  "manager.game_tables.history": "History",
   "manager.game_tables.private": "Private",
   "manager.game_tables.private.help": "Kept on this device only",
   "manager.game_tables.reachable": "Reachable",
@@ -2683,7 +2685,7 @@
   },
   "manager.games.hide": "Hide",
   "manager.games.how_matched": "How Matched",
-  "manager.games.launch": "Launch",
+  "manager.games.play": "Play",
   "manager.games.launcher": "Launcher",
   "manager.games.launcher_falls_back": "The launcher chosen for this table is switched off",
   "manager.games.launching": "Launching {name}",
@@ -3348,7 +3350,12 @@
   "manager.media_ownership.you": "You",
   "manager.mediamap.in_spreadsheet": "{offered} in the spreadsheet",
   "manager.mediamap.pages": "{count:n} pages",
+  "manager.media_kinds.add_other": "Add Other Media",
+  "manager.media_kinds.choose": "Choose Media Kinds",
+  "manager.media_kinds.choose.help": "Turn each kind on or off in Settings",
+  "manager.media_kinds.turned_on": "{kind} is now on for every game",
   "manager.mediamap.no_kind": "No {kind}",
+  "manager.mediamap.card_file": "{kind}: {file}",
   "manager.mediamap.tooltip_launch": "No {kind}  ·  {launch}",
   "manager.mediamap.offered_one": "One in the spreadsheet",
   "manager.mediamap.differs": {
@@ -3540,6 +3547,9 @@
   "manager.mediaview.picture_of": "{page} of {count:n}",
   "manager.mediaview.picture_back": "Previous image",
   "manager.mediaview.picture_on": "Next image",
+  "manager.fill.back_to": "Back to {where}",
+  "manager.assets.file_back": "Previous file",
+  "manager.assets.file_on": "Next file",
   "manager.mediaview.open": "Open",
   "manager.mediaview.download": "Download",
   "manager.mediaview.keep": "Keep",
@@ -3602,7 +3612,8 @@
   "manager.page.import_problems": "Import finished - not imported: {count:n}",
   "manager.page.import_stopped": "Import stopped",
   "manager.page.game": "Game",
-  "manager.page.workbench_max": "Give the workbench the whole window",
+  "manager.page.whole_window": "Whole Window",
+  "manager.page.list_back": "Show the List",
   "manager.page.job_percent": "{percent}%",
   "manager.page.job_percent_more": "{percent}%, {count:n} more",
   "manager.page.launcher": "Launcher",
@@ -6059,6 +6070,7 @@
     "one": "Removed 1 file",
     "other": "Removed {count:n} files"
   },
+  "manager.removed.kept": "A copy is kept in Backups",
   "manager.workbench.replaced": "Replaced",
   "manager.workbench.reset_game_question": {
     "one": "Reset this game's play record?",
@@ -6071,6 +6083,8 @@
     "one": "Reset this table's play record?",
     "other": "Reset the play record of {count:n} tables?"
   },
+  "manager.workbench.field_saved": "Saved",
+  "manager.workbench.year_digits": "A year is four digits",
   "manager.workbench.revert": "Revert to {target} - from {source}",
   "manager.workbench.rom": "ROM",
   "manager.workbench.rom_missing": "ROM {rom} is not installed",
@@ -6269,7 +6283,6 @@
   "error.file_move.unknown_kind": "Not a kind of file that can be moved",
   "error.file_move.kind_gone": "The file is no longer there",
   "error.file_move.kind_same": "Already filed under that kind",
-  "error.file_move.kind_default": "A file at the shared default name cannot change to that kind",
   "error.file_move.kind_pages": "Change the pages after the first too, or they would be hidden",
   "error.file_move.kind_first": "That kind needs a first page before it can have a later one",
   "error.file_move.kind_twice": "Another chosen file goes to the same place",
@@ -7964,26 +7977,32 @@
   "manager.files.remove_detail": "Tables that used them go to the next file they can find, or without one.",
   "manager.change_kind.verb": "Change Kind…",
   "manager.change_kind.no_kind": "No other kind holds this sort of file",
-  "manager.change_kind.title": {
-    "one": "Change the Kind of This File",
-    "other": "Change the Kind of {count:n} Files"
+  "manager.change_kind.title": "Change Kind for “{name}”",
+  "manager.change_kind.title_many": {
+    "one": "Change Kind for 1 File",
+    "other": "Change Kind for {count:n} Files"
   },
   "manager.change_kind.kind": "New kind",
-  "manager.change_kind.way": "How",
   "manager.change_kind.move": "Move",
   "manager.change_kind.copy": "Copy",
-  "manager.change_kind.move_help": "The file is renamed for the new kind",
-  "manager.change_kind.copy_help": "Makes a second file for the new kind",
-  "manager.change_kind.go": "Change Kind",
+  "manager.change_kind.move_n": {
+    "one": "Move 1 File",
+    "other": "Move {count:n} Files"
+  },
+  "manager.change_kind.copy_n": {
+    "one": "Copy 1 File",
+    "other": "Copy {count:n} Files"
+  },
+  "manager.change_kind.swap_one": "Swap",
+  "manager.change_kind.none": "None",
+  "manager.change_kind.backups": "Copy or Move replaces this and keeps it in Backups",
+  "manager.change_kind.swap_limit": "Swap only works with Move",
   "manager.change_kind.filled": {
-    "one": "1 game already has a file for {kind}",
-    "other": "{count:n} games already have a file for {kind}"
+    "one": "{kind} is already filled for 1 game",
+    "other": "{kind} is already filled for {count:n} games"
   },
   "manager.change_kind.replace": "Replace It",
   "manager.change_kind.swap": "Swap Them",
-  "manager.change_kind.replace_help": "Replace it: the file there goes to Backups",
-  "manager.change_kind.swap_help": "Swap them: the file there takes the moved file's kind",
-  "manager.change_kind.skip_help": "Skip: leave those files where they are",
   "manager.change_kind.nothing": "Nothing was changed",
   "manager.change_kind.failed": "Could not change the kind",
   "manager.change_kind.said": {
@@ -8360,7 +8379,7 @@
   "manager.pane.trip": "Open {site}, download the file, then choose it here",
   "manager.pane.trip_back": "Download it from {site}, then choose the file",
   "manager.pane.open_site": "Open {site}",
-  "manager.pane.no_picture": "No picture yet",
+  "manager.pane.no_picture": "No image yet",
   "manager.pane.current": "Current",
   "manager.pane.nothing_yet": "Nothing yet",
   "manager.workbench.reset_to": "Reset to {value}",

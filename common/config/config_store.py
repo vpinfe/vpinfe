@@ -40,11 +40,13 @@ SETTINGS_KEY = "settings"
 #   3  Recording's defaults moved (RECORDING_MOVES), Picture At went, and Quality became
 #      Convert's alone, as media.preferred_quality.
 #   4  The input actions hold an Open Pinball Device's buttons, as a fresh install does.
+#   5  The media kinds a new library starts without are switched on in a file that
+#      predates them, so an existing library keeps every kind it showed.
 #
 # The JSON side counted 1, 2, 3 during 3.0 development, one bump per shape change while
 # the format was being designed. None of those shipped, so they collapse into the single
 # generation users will actually receive.
-CONFIG_SCHEMA = 4
+CONFIG_SCHEMA = 5
 
 # (key, what generation 2 defaulted to, what it defaults to now) for [capture]. A file
 # older than generation 3 holding the old default moves to the new one; a value the
@@ -465,6 +467,20 @@ class ConfigStore:
                 self.config.set(input_registry.SECTION, name, ','.join(bindings))
             if added:
                 logger.info("Open Pinball Device buttons added to %s", ", ".join(added))
+            self._schema = CONFIG_SCHEMA
+            changed = True
+
+        # A library that predates the list of kinds a new one starts without shows every
+        # kind but the ones it switched off, so those are switched on in it, once.
+        if self._converted_from_ini or self._loaded_schema < 5:
+            hidden = {one.strip() for one in
+                      self.config.get('library', 'hidden_media_kinds', fallback='').split(',')}
+            shown = {one.strip() for one in
+                     self.config.get('library', 'shown_media_kinds', fallback='').split(',')}
+            wanted = sorted((shown | config_schema.NEW_LIBRARY_KINDS_OFF) - hidden - {''})
+            if not self.config.has_section('library'):
+                self.config.add_section('library')
+            self.config.set('library', 'shown_media_kinds', ','.join(wanted))
             self._schema = CONFIG_SCHEMA
             changed = True
 

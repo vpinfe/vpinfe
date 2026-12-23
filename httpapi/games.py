@@ -62,6 +62,8 @@ PAGE = Query(1, ge=1, description="Which page of a paged kind; page 1 is the kin
 HELD_FILE = Query("", description="A file the slot holds, by the `file` name its `tiers` give, "
                                   "instead of the one it shows")
 REMOVE_PAGE = Query(None, ge=1, description="Remove this page alone; none removes the kind")
+KEEP_COPY = Query(True, description="A copy goes to Backups first, and the answer carries an "
+                                    "undo token; false removes with no copy")
 
 
 @router.get("", summary="List games", dependencies=[requires(scopes.GAMES_READ)])
@@ -281,8 +283,10 @@ def import_asset(game_id: str, kind: str, body: models.AssetImport) -> models.As
 
 @router.delete("/{game_id}/assets", summary="Remove one asset file",
                dependencies=[requires(scopes.GAMES_WRITE)])
-def delete_asset(game_id: str, path: str = Query(...)) -> models.AssetRemoved:
-    return models.AssetRemoved.model_validate(asset_ops.remove(game_id, path))
+def delete_asset(game_id: str, path: str = Query(...),
+                 keep_copy: bool = KEEP_COPY) -> models.AssetRemoved:
+    return models.AssetRemoved.model_validate(
+        asset_ops.remove(game_id, path, keep_copy=keep_copy))
 
 
 def _break_is_protected(request: Request, resolve: list[str]) -> None:
@@ -640,21 +644,23 @@ async def put_table_media(game_id: str, table_id: str, kind: str,
 
 @router.delete("/{game_id}/media/{kind}", summary="Remove the file every table shares",
                dependencies=[requires(scopes.GAMES_WRITE)])
-def delete_game_media(game_id: str, kind: str, page: int | None = REMOVE_PAGE
-                      ) -> models.MediaRemoved:
+def delete_game_media(game_id: str, kind: str, page: int | None = REMOVE_PAGE,
+                      keep_copy: bool = KEEP_COPY) -> models.MediaRemoved:
     """The folder-named file, or the default-named one the game shows when it has none. A
     table's own media survives. With a `page`, that page alone goes and the ones after it
     move down a number; with none, the kind goes with all its pages."""
-    return models.MediaRemoved.model_validate(media_ops.remove(game_id, kind, "", page))
+    return models.MediaRemoved.model_validate(
+        media_ops.remove(game_id, kind, "", page, keep_copy=keep_copy))
 
 
 @router.delete("/{game_id}/tables/{table_id}/media/{kind}",
                summary="Remove one table's file",
                dependencies=[requires(scopes.GAMES_WRITE)])
 def delete_table_media(game_id: str, table_id: str, kind: str,
-                       page: int | None = REMOVE_PAGE) -> models.MediaRemoved:
+                       page: int | None = REMOVE_PAGE,
+                       keep_copy: bool = KEEP_COPY) -> models.MediaRemoved:
     return models.MediaRemoved.model_validate(
-        media_ops.remove(game_id, kind, table_id, page))
+        media_ops.remove(game_id, kind, table_id, page, keep_copy=keep_copy))
 
 
 @router.put("/{game_id}/tables/{table_id}/hidden",

@@ -303,7 +303,9 @@ class OncePerPanel(unittest.IsolatedAsyncioTestCase):
         with patch("manager.kit.offload.run.io_bound", new=_now), \
                 patch_workbench("_findings",
                              new=AsyncMock(return_value=[("finding", "alert")])), \
-                patch_workbench("_game_entries", return_value=[("fact", "value")]), \
+                patch_workbench("_game_entries",
+                             return_value=game_table.GameRows([("fact", "value")], [])), \
+                patch_workbench("_media_row", return_value=[]), \
                 patch_workbench("_game_marks", return_value=[]), \
                 patch_workbench("_game_frontend", return_value=[]) as frontend, \
                 patch_workbench("_rows", new=rows), \

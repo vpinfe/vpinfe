@@ -21,14 +21,14 @@ from common.media.media_specs import media_family, media_label_map
 from manager.kit import art, media_ownership, verbs
 from manager.library import media_drag, mediapages, mediaview, uploads
 
-# Screens first, then everything else, with a rule between.
-SCREENS = ("topper", "topper_video", "backglass", "backglass_video",
-           "scoreview", "scoreview_video", "real_dmd", "real_dmd_video",
-           "real_dmd_color", "real_dmd_color_video", "full_dmd", "full_dmd_video",
-           "playfield", "playfield_video", "playfield_fss", "playfield_fss_video",
-           "playfield_desktop", "playfield_desktop_video")
-EXTRAS = ("wheel", "logo", "flyer", "cab", "instruction_card", "rule_sheet",
-          "loading", "loading_image", "audio", "audio_launch")
+# The order of the kinds on a page, starting with the row on a game: what the frontend shows
+# first, then the videos, sound, flyer and cab. A kind switched on later follows.
+ORDER = ("wheel", "logo", "playfield", "playfield_video", "backglass", "backglass_video",
+         "scoreview", "scoreview_video", "audio", "flyer", "cab", "instruction_card",
+         "topper", "topper_video", "playfield_fss", "playfield_fss_video",
+         "playfield_desktop", "playfield_desktop_video", "real_dmd", "real_dmd_video",
+         "real_dmd_color", "real_dmd_color_video", "full_dmd", "full_dmd_video",
+         "rule_sheet", "loading", "loading_image", "audio_launch")
 
 # A tile fits in this box, in its own shape: a strip stops at the width and a portrait tile
 # at the height, so no kind outweighs the others on a line. Keep the width in step with the
@@ -129,6 +129,24 @@ def _state(entry: dict[str, Any]) -> str:
     return "borrowed" if via.startswith("fallback:") else "present"
 
 
+def enlarge_button(game_id: str, table_id: str, kind: str, entry: dict[str, Any],
+                   label: str) -> None:
+    """The tile's closer look, drawn inside the tile. click.stop, or enlarging would also
+    pick the tile and redraw the panel out from under the dialog."""
+    if mediapages.count(kind, entry) >= mediapages.STRIP_FROM:
+        show = partial(mediaview.open_pages,
+                       mediapages.addresses(game_id, kind, table_id, entry), label)
+    else:
+        show = partial(mediaview.open_viewer,
+                       art.media(game_id, kind, table_id, version=entry.get("version")),
+                       kind, label)
+    ui.button(icon=verbs.ENLARGE) \
+        .props("flat dense round size=sm") \
+        .classes("manager-mediatile-zoom") \
+        .on("click.stop", lambda: show()) \
+        .tooltip(t("word.enlarge"))
+
+
 def _tile(game_id: str, table_id: str, kind: str, entry: dict[str, Any],
           on_pick: Callable[[str], None] | None, selected: str | None,
           differing: int = 0, offered: int = 0, wont_play: Sequence[str] = (),
@@ -143,6 +161,7 @@ def _tile(game_id: str, table_id: str, kind: str, entry: dict[str, Any],
         f"{' manager-mediatile--on' if kind == selected else ''}") \
         .style(f"width: min(100%, {round(min(TILE_MAX_WIDTH, TILE_MAX_HEIGHT * ratio))}px)")
     uploads.declare(tile, game=game_id, table=table_id, slot=kind)
+    tile._props["data-media-kind"] = kind
     # Only a file that is this lens's own: moving one a table borrows from the game would
     # change the game's file for every table.
     own = media_ownership.key_of(entry.get("via")) == (
@@ -156,6 +175,7 @@ def _tile(game_id: str, table_id: str, kind: str, entry: dict[str, Any],
         with ui.element("div").classes("manager-mediatile-art") \
                 .style(f"aspect-ratio:{ratio}"):
             if state == "missing":
+                ui.icon("add", size="20px").classes("manager-mediatile-add")
                 # The catalog has one and this slot does not, which is the only pairing
                 # worth a mark: on a filled slot it would say somebody could replace
                 # this, which is true of all of them. Counted as files, so a kind the
@@ -198,21 +218,7 @@ def _tile(game_id: str, table_id: str, kind: str, entry: dict[str, Any],
                 ui.label(t("manager.mediamap.pages", count=pages)) \
                     .classes("manager-mediatile-pages")
             if state != "missing" and media_family(kind) in ("image", "video"):
-                # click.stop, or enlarging would also pick the tile and redraw the
-                # panel out from under the dialog.
-                if pages >= mediapages.STRIP_FROM:
-                    enlarge = partial(mediaview.open_pages,
-                                      mediapages.addresses(game_id, kind, table_id, entry),
-                                      media_label_map().get(kind, kind))
-                else:
-                    enlarge = partial(mediaview.open_viewer,
-                                      art.media(game_id, kind, table_id, version=version),
-                                      kind, media_label_map().get(kind, kind))
-                ui.button(icon=verbs.ENLARGE) \
-                    .props("flat dense round size=sm") \
-                    .classes("manager-mediatile-zoom") \
-                    .on("click.stop", lambda: enlarge()) \
-                    .tooltip(t("word.enlarge"))
+                enlarge_button(game_id, table_id, kind, entry, media_label_map().get(kind, kind))
         ui.label(media_label_map().get(kind, kind)).classes("manager-mediatile-cap")
     tile.tooltip(_tooltip(kind, entry, wont_play, launch))
 
@@ -234,6 +240,13 @@ def _tooltip(kind: str, entry: dict[str, Any], wont_play: Sequence[str] = (),
 def rows(kinds: Sequence[str]) -> list[list[str]]:
     """`kinds` two to a row, in order. A last one on its own is a row of one."""
     return [list(kinds[i:i + 2]) for i in range(0, len(kinds), 2)]
+
+
+def order(entries: dict[str, dict[str, Any]], kept: set[str] | None = None) -> list[str]:
+    """The kinds with a file, in the order the map draws them."""
+    shown = {kind for kind, entry in entries.items()
+             if entry.get("present") and (kept is None or kind in kept)}
+    return [kind for kind in ORDER if kind in shown]
 
 
 def build(entries: dict[str, dict[str, Any]], game_id: str, table_id: str = "",
@@ -284,13 +297,7 @@ def build(entries: dict[str, dict[str, Any]], game_id: str, table_id: str = "",
     with ui.column().classes("w-full gap-1 pb-2").style(
             "max-width: 760px; padding-left: var(--panel-gutter);"
             " padding-right: var(--panel-gutter)"):
-        draw([kind for kind in SCREENS if kind in entries])
-        extras = [kind for kind in EXTRAS if kind in entries]
-        if extras:
-            # A rule, not a heading: the screens and everything else are different
-            # shapes already, and naming them said nothing the tiles did not.
-            ui.element("div").classes("manager-mediatile-rule")
-            draw(extras)
+        draw([kind for kind in ORDER if kind in entries])
     ui.run_javascript(_HOVER)
 
     def mark(kinds: set[str]) -> None:

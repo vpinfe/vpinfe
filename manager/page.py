@@ -969,6 +969,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     ui.on("hub_dock_w", lambda event: core.dock_widened(event.args))
     ui.on("hub_row_focus", grid.row_focused)
     ui.on("hub_row_pick", lambda: state["pick_row"]())
+    ui.on("hub_row_whole", lambda: state["whole_window"](True))
     ui.on("hub_stacked", lambda event: state["stacked_changed"](event.args))
     ui.on("hub_arrive", lambda event: state["arrive"](event.args))
     ui.on("hub_media_zoom", lambda event: games.media_zoomed(state, event))
@@ -1806,15 +1807,20 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                         .classes("items-center shrink-0 no-wrap")
                     # Stepping the list from in here, so a sweep does not need the grid
                     # on screen - which is the point of Full.
-                    ui.button(icon=verbs.COLLAPSE, on_click=lambda: _step(-1)) \
-                        .props("flat dense round size=sm").tooltip(t("manager.page.previous_game"))
-                    ui.button(icon=verbs.EXPAND, on_click=lambda: _step(1)) \
-                        .props("flat dense round size=sm").classes("manager-pane-next") \
-                        .tooltip(t("manager.page.next_game"))
+                    steppers = [
+                        ui.button(icon=verbs.COLLAPSE, on_click=lambda: _step(-1))
+                        .props("flat dense round size=sm")
+                        .tooltip(t("manager.page.previous_game")),
+                        ui.button(icon=verbs.EXPAND, on_click=lambda: _step(1))
+                        .props("flat dense round size=sm").classes("manager-pane-next")
+                        .tooltip(t("manager.page.next_game"))]
+                    state["show_steppers"] = lambda on: [
+                        one.set_visibility(on) for one in steppers]
                     full_icon = ui.button(icon=verbs.ENLARGE,
-                                          on_click=lambda: toggle_full()) \
-                        .props("flat dense round size=sm").classes("manager-pane-full") \
-                        .tooltip(t("manager.page.workbench_max"))
+                                          on_click=lambda: whole_window(None)) \
+                        .props("flat dense round size=sm").classes("manager-pane-full")
+                    with full_icon:
+                        full_tip = ui.tooltip(t("manager.page.whole_window"))
                 # Outside that row: it is the only way back once the rest have gone.
                 workbench_icon = ui.icon("menu_open", size="24px") \
                     .classes("opacity-70 shrink-0 cursor-pointer manager-panel-toggle") \
@@ -1880,6 +1886,9 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         splitter.classes(add="manager-full") if state["full"] \
             else splitter.classes(remove="manager-full")
         full_icon.props(f'icon={"close_fullscreen" if state["full"] else "open_in_full"}')
+        full_tip.text = t("manager.page.list_back" if state["full"]
+                            else "manager.page.whole_window")
+        full_tip.update()
         if state["full"]:
             if not state["mini"]:
                 state["nav_collapsed_by_full"] = True
@@ -1889,6 +1898,20 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         elif state.pop("nav_collapsed_by_full", None):
             set_mini(False)
 
+    def whole_window(wanted: bool | None) -> None:
+        """The person's own change: a double-click asks for the whole window, the button
+        flips it, and either is what a reload comes back to."""
+        if wanted is True:
+            if not state.get("opened"):
+                pick_row()
+            if state.get("full"):
+                return
+        elif wanted is False and not state.get("full"):
+            return
+        toggle_full()
+        remembered.put("full", bool(state["full"]))
+
+    state["whole_window"] = whole_window
     state["leave_full"] = lambda: toggle_full() if state.get("full") else None
 
     def open_pane() -> None:
@@ -1901,6 +1924,10 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         state["opened"] = True
         splitter.classes(add="manager-opened")
         sync_pane()
+        if not state.get("full_restored"):
+            state["full_restored"] = True
+            if remembered.get("full") and not state.get("full"):
+                toggle_full()
 
     def sync_pane() -> None:
         """Which of the two the page shows; the panel goes entirely, rail included. A page
@@ -1940,7 +1967,10 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     def back_from_pane() -> None:
         """The arrow in the panel's header. An entry the opening added is walked back out
         of, so the stack is what it was before and Forward reopens the panel; a panel the
-        page started on has no entry before it to go to."""
+        page started on has no entry before it to go to. A file's card that fills the panel
+        is a place of its own, so the arrow leaves it first."""
+        if (leave := state.get("card_back")) and leave():
+            return
         if state.get("pane_pushed"):
             ui.run_javascript("history.back()")
             return
@@ -2297,6 +2327,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         # open are how the workspace is arranged, and rearranging it on every move
         # between sections is the shell taking a decision back.
         state["ticked"] = 0
+        if callable(show := state.get("show_steppers")):
+            show(True)
         sync_pane()
         light_nav()
         if state.get("mobile"):

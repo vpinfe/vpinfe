@@ -88,6 +88,13 @@ _ASSET_LABELS = {
 }
 
 
+def show_steppers(state: dict[str, Any], on: bool) -> None:
+    """The panel's previous and next arrows step through single games. Over a ticked
+    selection there is no game to step from, so they go."""
+    if callable(show := state.get("show_steppers")):
+        show(on)
+
+
 def _asset_label(key: str) -> str:
     """The registry's word for a kind, then this surface's override, then humanize."""
     if key in _ASSET_LABELS:
@@ -432,6 +439,7 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
           on_selection: Callable[[list[str]], Any] | None = None) -> None:
     state = state if state is not None else {}
     state["ticked"] = 0
+    show_steppers(state, True)
     state["searching"] = False
     if not rows:
         _nothing_yet("manager.games.empty", library, state, rescan, "games")
@@ -531,6 +539,7 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
         else:
             count._props.pop("title", None)
         count.update()
+        show_steppers(state, not viewing["on"])
 
     async def follow_selection() -> None:
         ids = {str(one["id"]) for one in selected}
@@ -726,6 +735,7 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
         viewing["ids"] -= wanted - left
         viewing["on"] = viewing["on"] and bool(viewing["ids"])
         selected[:] = [one for one in selected if str(one["id"]) in by_id]
+        linked()
         if viewing["on"] and on_selection is not None and viewing["ids"]:
             selected[:] = [by_id[str(one["id"])] for one in selected if str(one["id"]) in by_id]
             await read_collections()
@@ -1375,6 +1385,7 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
     """
     state = state if state is not None else {}
     state["ticked"] = 0
+    show_steppers(state, True)
     state["searching"] = False
     if not rows:
         _nothing_yet("manager.games.empty_tables", library, state, rescan, "tables")
@@ -1521,6 +1532,7 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
         else:
             count._props.pop("title", None)
         count.update()
+        show_steppers(state, not viewing["on"])
 
     async def follow_selection() -> None:
         ids = {str(one["id"]) for one in selected}

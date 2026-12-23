@@ -51,6 +51,10 @@ PANEL_TEXT = ("document.querySelector('.manager-pane-box > .q-splitter__after')"
               ".innerText.trim()")
 DOCK_TRACKS = ("(() => { const el = document.querySelector('.manager-has-dock');"
                " return el ? getComputedStyle(el).gridTemplateRows.split(' ').length : 0; })()")
+STEPPERS_SHOWN = ("(() => { const next = document.querySelector('.manager-pane-next');"
+                  " const shown = el => !!el && el.getBoundingClientRect().width > 0"
+                  " && getComputedStyle(el).display !== 'none';"
+                  " return shown(next) && shown(next.previousElementSibling); })()")
 DOCK_IS_EMPTY = "!!document.querySelector('.manager-dock-empty')"
 
 
@@ -95,6 +99,13 @@ class PaneReopenDrive(unittest.TestCase):
             await browser.click(TICK % 1)
             await browser.wait_for(PANE_HIDDEN)
             seen["wide back to one hidden"] = True
+
+            await browser.click(TICK % 1)
+            await browser.wait_for(f"!({PANE_HIDDEN}) && {PANEL_WIDTH} > {PANEL_MIN}")
+            seen["steppers over two ticked"] = await browser.evaluate(STEPPERS_SHOWN)
+            await browser.click(ROW % 2)
+            await browser.wait_for(STEPPERS_SHOWN)
+            seen["steppers over one game of them"] = True
 
             await walk.visit("/manager?view=tables")
             await browser.wait_for(ROWS)
@@ -164,6 +175,10 @@ class PaneReopenDrive(unittest.TestCase):
         self.assertTrue(self.seen["wide one ticked hidden"])
         self.assertTrue(self.seen["wide two ticked"])
         self.assertTrue(self.seen["wide back to one hidden"])
+
+    def test_the_arrows_go_while_the_panel_is_about_the_ticked_games(self) -> None:
+        self.assertFalse(self.seen["steppers over two ticked"])
+        self.assertTrue(self.seen["steppers over one game of them"])
 
     def test_a_wide_window_shows_the_panel_once_two_tables_are_ticked(self) -> None:
         self.assertTrue(self.seen["wide tables two ticked"])

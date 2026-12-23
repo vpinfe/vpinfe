@@ -13,7 +13,7 @@ from unittest.mock import Mock
 
 from common.i18n import t
 from manager.kit.data import Library
-from manager.library import discovery, games
+from manager.library import change_kind, discovery, games
 from manager.settings import sections
 from manager.workbench import core, game_assets
 
@@ -70,6 +70,11 @@ def _media_kinds_on_the_library_card(library: Library) -> set[str]:
     return {kind for kind, _held in sections.kind_holdings(library)}
 
 
+def _kinds_change_kind_offers(library: Library) -> set[str]:
+    one = change_kind.Subject("g-1", "", "backglass", "medias/(Backglass) x.png")
+    return set(change_kind.targets([one], change_kind._kept(library)))
+
+
 def _asset_kinds_in_the_games_grid(library: Library) -> set[str]:
     return {column["field"].removeprefix("asset_")
             for column in games.asset_columns(games.folder_asset_keys(library))}
@@ -112,6 +117,7 @@ SURFACES: dict[str, tuple[Callable[[Library], set[str]], set[str]]] = {
     "the Assets grid": (_asset_kinds_on_the_assets_grid, set(HIDDEN_ASSETS)),
     "the Media grid": (_media_kinds_on_the_media_grid, set(HIDDEN_MEDIA)),
     "the Library card's bars": (_media_kinds_on_the_library_card, set(HIDDEN_MEDIA)),
+    "Change Kind's new kinds": (_kinds_change_kind_offers, set(HIDDEN_MEDIA)),
     "the Games grid's asset columns": (_asset_kinds_in_the_games_grid, set(HIDDEN_ASSETS)),
     "the Tables grid's asset columns": (_asset_kinds_in_the_tables_grid,
                                         set(HIDDEN_ASSETS)),
@@ -137,6 +143,7 @@ class EverySurfaceHonorsTheKinds(unittest.TestCase):
         library = _library()
         kept = {"the Assets grid": set(KEPT_ASSETS), "the Media grid": set(KEPT_MEDIA),
                 "the Library card's bars": set(KEPT_MEDIA),
+                "Change Kind's new kinds": set(KEPT_MEDIA),
                 "the Games grid's asset columns": set(KEPT_ASSETS) - set(games.TABLE_ASSET_KEYS),
                 "the Tables grid's asset columns": set(KEPT_ASSETS) & set(games.TABLE_ASSET_KEYS),
                 "the table panel's Assets block": set(KEPT_ASSETS),

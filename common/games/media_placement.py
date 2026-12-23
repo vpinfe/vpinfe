@@ -336,18 +336,32 @@ def place(game_dir: str | Path, kind: str, stem: str, source: str | Path,
     return target
 
 
-def _renumber(game_dir: Path, kind: str, stem: str, numbers: list[int]) -> None:
-    """Close the gaps: the page at each position takes that position as its number."""
+def renumber_moves(game_dir: Path, kind: str, stem: str,
+                   numbers: list[int]) -> list[tuple[Path, Path]]:
+    """The renames that close the gaps, as (from, to): the page at each position takes that
+    position as its number, in an order no name is taken before it is free."""
     spec = _SPEC_BY_KIND[kind]
+    moves = []
     for position, number in enumerate(numbers, 1):
         if number == position:
             continue
         for path, token, extension in list(_members(game_dir, kind, stem, number)):
-            moved = path.with_name(_name(spec, token, stem, position, extension))
-            try:
-                path.rename(moved)
-            except OSError:
-                logger.warning("Could not renumber %s to %s", path, moved)
+            moves.append((path, path.with_name(_name(spec, token, stem, position, extension))))
+    return moves
+
+
+def page_renames(game_dir: Path, kind: str, stem: str, page: int) -> list[tuple[Path, Path]]:
+    """The renames that follow taking `page` out: each later page moves down a number."""
+    pages = _pages(Path(game_dir), kind, stem)
+    return renumber_moves(Path(game_dir), kind, stem, pages[:page - 1] + pages[page:])
+
+
+def _renumber(game_dir: Path, kind: str, stem: str, numbers: list[int]) -> None:
+    for path, moved in renumber_moves(game_dir, kind, stem, numbers):
+        try:
+            path.rename(moved)
+        except OSError:
+            logger.warning("Could not renumber %s to %s", path, moved)
 
 
 def move_page(game_dir: str | Path, kind: str, stem: str, page: int, to: int) -> Path:

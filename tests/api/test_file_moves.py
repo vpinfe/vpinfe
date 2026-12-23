@@ -199,3 +199,39 @@ class FileMoveRouteTests(TempTree):
                                     json=self.kind_body() | {"way": "teleport"})
 
         self.assertEqual(response.status_code, 400)
+
+    def test_a_removed_page_is_kept_in_backups_and_its_undo_restores_the_numbering(self) -> None:
+        medias = self.folder / "medias"
+        medias.mkdir()
+        (medias / "(Flyer) Cactus.png").write_bytes(b"one")
+        (medias / "(Flyer 2) Cactus.png").write_bytes(b"two")
+        (medias / "(Flyer 3) Cactus.png").write_bytes(b"three")
+
+        gone = self.client.delete(f"/games/{GAME_ID}/media/flyer", params={"page": 2})
+
+        self.assertEqual(gone.status_code, 200, gone.text)
+        self.assertEqual(sorted(path.name for path in medias.iterdir()),
+                         ["(Flyer 2) Cactus.png", "(Flyer) Cactus.png"])
+        self.assertEqual((medias / "(Flyer 2) Cactus.png").read_bytes(), b"three")
+        kept = [path for path in (self.root / "backups").rglob("*") if path.is_file()]
+        self.assertEqual([path.read_bytes() for path in kept], [b"two"])
+
+        back = self.client.post(f"/games/{GAME_ID}/moves/undo", json={"undo": gone.json()["undo"]})
+
+        self.assertEqual(back.status_code, 200, back.text)
+        self.assertEqual([(path.name, path.read_bytes()) for path in sorted(medias.iterdir())],
+                         [("(Flyer 2) Cactus.png", b"two"), ("(Flyer 3) Cactus.png", b"three"),
+                          ("(Flyer) Cactus.png", b"one")])
+
+    def test_an_asset_is_kept_and_a_removal_without_a_copy_leaves_no_token(self) -> None:
+        kept = self.client.delete(f"/games/{GAME_ID}/assets", params={"path": "Cactus.directb2s"})
+        self.assertEqual(kept.status_code, 200, kept.text)
+        self.assertTrue(kept.json()["undo"])
+        self.assertEqual(self.directb2s(), [])
+
+        self.client.post(f"/games/{GAME_ID}/moves/undo", json={"undo": kept.json()["undo"]})
+        self.assertEqual(self.directb2s(), ["Cactus.directb2s"])
+
+        bare = self.client.delete(f"/games/{GAME_ID}/assets",
+                                  params={"path": "Cactus.directb2s", "keep_copy": "false"})
+        self.assertEqual(bare.json(), {"removed": ["Cactus.directb2s"], "undo": ""})

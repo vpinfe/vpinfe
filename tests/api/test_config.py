@@ -112,6 +112,14 @@ class ConfigServiceTests(unittest.TestCase):
         self.assertEqual(self.store.written, {})
         self.assertEqual(self.store.saves, 0)
 
+    def test_the_media_kinds_a_library_switched_on_are_written(self):
+        """Protects: (c) the settings API writes shown_media_kinds, so a kind added by hand
+        stays on after a reload."""
+        config_service.set_values({"library": {"shown_media_kinds": ["topper"]}})
+
+        self.assertEqual(self.store.written[("library", "shown_media_kinds")], ["topper"])
+        self.assertEqual(self.store.saves, 1)
+
     def test_setup_state_is_not_among_the_values_served(self):
         served = config_service.values().get("device", {})
 

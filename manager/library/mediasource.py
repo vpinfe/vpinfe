@@ -932,6 +932,21 @@ class _Slot(_OnlineTab, _OneFile):
 
     async def finish(self, message: str) -> None:
         await super().finish(self.said_where(message))
+        await self.said_kind_on()
+
+    @on_page
+    async def said_kind_on(self) -> None:
+        """A file added for a kind the library had not switched on turns it on, which shows
+        in every game's Media: say so once the file is saved."""
+        if self.target.file or self.kind in self.library.kept_kinds()["media"]:
+            return
+        try:
+            kept = await offload.io(self.library.reload_kept_kinds)
+        except Exception:  # noqa: BLE001 - the file is saved either way
+            logger.debug("Could not read the kinds again", exc_info=True)
+            return
+        if self.kind in kept["media"]:
+            ui.notify(t("manager.media_kinds.turned_on", kind=self.label))
 
     def said_where(self, message: str) -> str:
         """Say where, including when "where" is not what the panel behind is showing.

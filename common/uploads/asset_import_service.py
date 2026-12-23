@@ -387,7 +387,7 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
         return PlannedItem(asset, str(base / _patched_vpx_name(asset, base, vpx_stem)),
                            "apply_patch")
     if kind == "media":
-        if asset.media_kind not in library_policy.kept_kinds()["media"]:
+        if asset.media_kind in library_policy.media_kinds_switched_off():
             return BlockedItem(asset, t("error.uploads.kind_switched_off"))
         return _plan_media(asset, base, media_stem, asset.page or 1)
     return BlockedItem(asset, t("error.uploads.cannot_import_kind"))
@@ -1482,6 +1482,7 @@ def _import_media(source: AssetSource, item: PlannedItem, game_dir: Path,
                                         item.stem or game_dir.name, scratch, item.page,
                                         unsupported=bool(convert and convert.as_is))
         media_placement.record_origin(game_dir, written)
+        library_policy.turn_media_kinds_on([item.asset.media_kind])
 
 
 def _record_patched_table(game_dir: Path, vpx: Path, base_file: str, base_hash: str) -> str:

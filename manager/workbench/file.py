@@ -40,6 +40,7 @@ from manager.library import (
     file_move,
     mediasource,
     mediaview,
+    removal_undo,
     rom_acts,
     rule_sheet,
     text_editor,
@@ -879,10 +880,19 @@ async def _remove_rom(context: dict[str, Any], row: dict[str, Any]) -> None:
                              icon=verbs.REMOVE):
         return
     try:
-        await run.io_bound(context["library"].remove_asset, context["game_id"], path)
+        result = await run.io_bound(context["library"].remove_asset, context["game_id"], path)
     except Exception as exc:  # noqa: BLE001
         ui.notify(t("said.remove_failed"), caption=why(exc), type="negative")
         return
+    await _removed(context, [result or {}], 1)
+
+
+async def _removed(context: dict[str, Any], results: list[dict[str, Any]], count: int) -> None:
+    async def rebuilt(_games: list[str]) -> None:
+        await context["rebuild"]()
+
+    removal_undo.said(context["library"], [(context["game_id"], one) for one in results],
+                      count, rebuilt)
     await context["rebuild"]()
 
 
@@ -925,11 +935,11 @@ async def _remove_asset(context: dict[str, Any], kind: str, path: str, tier: str
                              detail=detail, confirm=t("word.remove"), icon=verbs.REMOVE):
         return
     try:
-        await run.io_bound(context["library"].remove_asset, context["game_id"], path)
+        result = await run.io_bound(context["library"].remove_asset, context["game_id"], path)
     except Exception as exc:  # noqa: BLE001
         ui.notify(t("said.remove_failed"), caption=why(exc), type="negative")
         return
-    await context["rebuild"]()
+    await _removed(context, [result or {}], 1)
 
 
 def _asset_icon(kind: str) -> str:

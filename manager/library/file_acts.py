@@ -37,6 +37,7 @@ from manager.library import (
     media_fill,
     media_rotate,
     mediasource,
+    removal_undo,
     rom_acts,
 )
 from manager.library import record as recorder
@@ -365,6 +366,7 @@ def media_acts(library: Any, files: list[File], state: dict[str, Any],
                 confirm=t("word.remove"), icon=verbs.REMOVE):
             return
         gone = 0
+        results: list[tuple[str, dict[str, Any]]] = []
         try:
             # Later pages first: taking one out renumbers the ones after it.
             for one in sorted(removable, key=lambda one: -one.page):
@@ -372,12 +374,14 @@ def media_acts(library: Any, files: list[File], state: dict[str, Any],
                                           one.kind,
                                           one.page if one.kind in PAGED_KINDS else None)
                 gone += len(result.get("removed") or [])
+                results.append((one.game_id, result))
         except Exception as exc:  # noqa: BLE001
             ui.notify(t("said.remove_failed"), caption=why(exc), type="negative")
         else:
-            ui.notify(t("manager.workbench.removed_files", count=gone) if gone
-                      else t("manager.workbench.nothing_removable"),
-                      type="positive" if gone else "info")
+            if gone:
+                removal_undo.said(library, results, gone, after)
+            else:
+                ui.notify(t("manager.workbench.nothing_removable"), type="info")
         await after(_games_of(removable))
 
     offered = [panel.Verb(_slot_label(everyone), add_or_replace)]
@@ -474,14 +478,15 @@ def asset_acts(library: Any, files: list[File], state: dict[str, Any],
                 detail=t("manager.files.remove_detail"), lines=_named(removable),
                 confirm=t("word.remove"), icon=verbs.REMOVE):
             return
+        results = []
         try:
             for one in removable:
-                await run.io_bound(library.remove_asset, one.game_id, one.path)
+                results.append((one.game_id, await run.io_bound(
+                    library.remove_asset, one.game_id, one.path) or {}))
         except Exception as exc:  # noqa: BLE001
             ui.notify(t("said.remove_failed"), caption=why(exc), type="negative")
         else:
-            ui.notify(t("manager.workbench.removed_files", count=len(removable)),
-                      type="positive")
+            removal_undo.said(library, results, len(removable), after)
         await after(_games_of(removable))
 
     @on_page

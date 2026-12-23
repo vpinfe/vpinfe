@@ -342,11 +342,12 @@ class KeptTests(unittest.TestCase):
             return rollup.kept_listings()
 
     def test_a_fresh_install_keeps_every_kind_with_the_table_first(self) -> None:
-        """Through the real policy, with nothing hidden."""
+        """Through the real policy, with nothing hidden: the less common kinds start off."""
         kept = rollup.kept_listings()
 
         self.assertEqual(kept[0], "tableFiles")
-        self.assertEqual(set(kept[1:]), {kind.listed_as for kind in vps_kinds.KINDS})
+        self.assertEqual(set(kept[1:]), {kind.listed_as for kind in vps_kinds.KINDS}
+                         - {"topperFiles", "ruleFiles"})
 
     def test_the_table_is_always_kept_and_comes_first(self) -> None:
         self.assertEqual(self._kept(assets=(), media=()), ["tableFiles"])
@@ -402,7 +403,7 @@ class RouteTests(unittest.TestCase):
         body = self._get().json()
 
         self.assertEqual(list(body["missing"]), ["b2sFiles", "romFiles", "povFiles",
-                                                 "wheelArtFiles", "topperFiles"])
+                                                 "wheelArtFiles"])
         self.assertEqual(body["missing"]["romFiles"]["count"], 1)
         self.assertEqual(body["missing"]["b2sFiles"]["count"], 0)
 

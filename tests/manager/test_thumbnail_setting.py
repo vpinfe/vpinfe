@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 from common.config import config_schema
+from common.games import library_policy
 from common.i18n import t
 from common.settings import config_service
 from manager.kit import panel
@@ -172,7 +173,7 @@ class ReadForThePageTests(unittest.IsolatedAsyncioTestCase):
 
                 offered = await settings._suggestions(library, _blocks(), MANAGER)
 
-                self.assertEqual({"playfield", "logo"},
+                self.assertEqual({"playfield", "logo"} | set(library_policy.DEFAULT_OFF),
                                  offered[config_schema.EDITOR_THUMBNAIL])
 
     async def test_the_select_on_the_page_leaves_out_a_kind_switched_off(self) -> None:

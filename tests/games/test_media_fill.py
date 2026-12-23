@@ -172,6 +172,7 @@ class FillTests(_Library):
     def test_a_device_that_plays_the_fss_view_still_gets_the_standard_playfield_and_video(
             self) -> None:
         self.config.read_dict({"media": {"playfield_variant": "fss"}})
+        self.policy.set("shown_media_kinds", ["playfield_fss"])
 
         media_fill.fill([self.folder])
 

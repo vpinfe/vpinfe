@@ -155,10 +155,12 @@ def _game_verbs(context: dict[str, Any]) -> list[panel.Verb]:
     async def match(_games: list[dict[str, Any]]) -> None:
         await pick_a_match(context)
 
-    return game_acts.game_acts(
+    entries = game_acts.game_acts(
         library, [context["game"]], state, refresh,
         rate=rate if callable(state.get("rate_games")) else None, match=match,
         collections=game_acts.collections_of(offer, context["collections"]))
+    play = t("manager.games.play")
+    return [replace(one, lead=True) if one.label == play else one for one in entries]
 
 
 def _table_verbs(context: dict[str, Any]) -> list[panel.Verb]:

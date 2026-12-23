@@ -999,6 +999,17 @@ def icon_only(icon: str, on_click: Callable[[], Any], *, hint: str = "") -> Any:
     return control
 
 
+def fills_on_double_click(header: Any, toggle: Callable[[], Any]) -> None:
+    """Double-clicking a panel or window header fills the window, and again puts it back.
+
+    A press on a button, an icon, a link or a menu in the header is that control's own and
+    does not count: the browser reports the target, so the check is in the script.
+    """
+    header.on("dblclick", lambda: toggle(),
+              js_handler="(e) => { if (!e.target.closest("
+                         "'button, .q-btn, .q-icon, a, input, .q-menu')) emit(); }")
+
+
 def chip(label: str, on: bool, on_click: Callable[..., Any], hint: str) -> ui.button:
     """One choice in a row of them, words alone as a segmented option has them: the lit
     one is the choice in force. Returned, so a caller can light another."""
@@ -2031,6 +2042,13 @@ def action(label: str,
         _hint_on(control, hint)
 
     return draw
+
+
+def menu_action(label: str, *, icon: str = "") -> ui.menu:
+    """An `action` that opens a menu, answered for the caller to fill."""
+    with ui.button(label, icon=icon or None).props("flat dense no-caps size=sm") \
+            .classes("manager-action"):
+        return ui.menu().props("auto-close")
 
 
 def link_action(label: str, *, to: str, icon: str = "", hint: str = "") -> Callable[[], None]:

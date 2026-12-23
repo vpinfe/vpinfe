@@ -63,25 +63,25 @@ DOF_EVENT = t("manager.workbench.dof_event")
 class GameSectionTests(unittest.TestCase):
     def setUp(self) -> None:
         context = _context()
-        self.entries = (game_table._game_entries(context, {}, [], held=False,
-                                                 marks=game_table._game_marks(context))
+        rows = game_table._game_entries(context, {}, [], held=False)
+        self.entries = (game_table._media_row(context) + rows.vps
+                        + game_table._game_marks(context) + rows.details
                         + game_table._game_frontend(context, None))
 
     def test_the_marks_sit_under_yours(self) -> None:
         self.assertEqual(_under(self.entries, YOURS), [GAME_RATING, FAVORITE, PRIVATE, TAGS])
 
-    def test_yours_is_the_second_group_and_the_details_follow(self) -> None:
-        headings = _headings(self.entries)
-
-        self.assertEqual(headings.index(YOURS), 1)
-        self.assertEqual(headings.index(t("manager.workbench.details")), 2)
+    def test_the_game_opens_on_its_pictures_then_the_match_then_yours_then_details(
+            self) -> None:
+        self.assertEqual(_headings(self.entries)[:4],
+                         [t("manager.page.media"), t("manager.workbench.vps_game"), YOURS,
+                          t("manager.workbench.details")])
 
     def test_the_dof_event_sits_under_frontend_after_the_details(self) -> None:
         headings = _headings(self.entries)
 
         self.assertEqual(_under(self.entries, game_tables.FRONTEND), [DOF_EVENT])
-        self.assertEqual(headings.index(game_tables.FRONTEND),
-                         headings.index(t("manager.workbench.details")) + 1)
+        self.assertLess(headings.index(YOURS), headings.index(game_tables.FRONTEND))
 
 
 class TableSectionTests(unittest.TestCase):

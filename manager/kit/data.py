@@ -2413,7 +2413,7 @@ class Library:
         """What `load_kept_kinds` or a policy write last held, and every kind before
         either. Asks nothing, so a draw on the event loop may call it."""
         if self._kept is None:
-            return _kept_of({})
+            return _kept_of({"shown_media_kinds": sorted(library_policy.DEFAULT_OFF)})
         return self._kept
 
     def load_kept_kinds(self) -> dict[str, set[str]]:
@@ -2437,8 +2437,17 @@ class Library:
 
     def hide_media_kinds(self, kinds: Iterable[str]) -> None:
         """Stop collecting these kinds, keeping the ones already switched off. Off the loop."""
-        held = _listed(self.library_policy(), "hidden_media_kinds")
-        self.put_library_policy({"hidden_media_kinds": sorted(held | set(kinds))})
+        policy = self.library_policy()
+        held = _listed(policy, "hidden_media_kinds")
+        shown = _listed(policy, "shown_media_kinds")
+        self.put_library_policy({"hidden_media_kinds": sorted(held | set(kinds)),
+                                 "shown_media_kinds": sorted(shown - set(kinds))})
+
+    def reload_kept_kinds(self) -> dict[str, set[str]]:
+        """Read the kept kinds again, after something else may have turned one on. Off the
+        loop."""
+        self._kept = None
+        return self.load_kept_kinds()
 
     def manager_policy(self) -> dict:
         """What this install's Manager shows, read when asked for."""

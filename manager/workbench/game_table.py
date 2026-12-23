@@ -54,7 +54,7 @@ from manager.library.match_group import (
     unmatched,
 )
 from manager.settings import dof
-from manager.workbench import game_default
+from manager.workbench import game_default, game_media_row
 from manager.workbench.core import (
     _KEEP_SCROLL,
     FULL,
@@ -78,8 +78,11 @@ logger = logging.getLogger("vpinfe.manager.workbench.game_table")
 
 
 def _media_label(context: dict[str, Any]) -> str:
+    kept = set(context["library"].kept_kinds()["media"]) or None
     present, borrowed, total = mediamap.summary(
-        context["library"].media.get(context["game_id"], {}))
+        {kind: entry for kind, entry
+         in context["library"].media.get(context["game_id"], {}).items()
+         if kept is None or kind in kept})
     label = (t("manager.workbench.media_borrowed", present=(present), total=(total),
                borrowed=(borrowed)) if borrowed
              else t("manager.workbench.media", present=(present), total=(total)))
@@ -116,13 +119,16 @@ async def _game_block(context: dict[str, Any]) -> None:
     dof_state = await dof.event_state(library) if lights else None
     # A region: hiding a table changes which one plays, and the list says so.
     context["tables_list"] = panel.region(partial(_tables_block, context))
-    # One list, so every section shares the label column and each heading after the first
-    # keeps its rule: a grid of its own reads its first heading as the top of the panel.
-    with ui.column().classes("gap-0 manager-form"):
-        _rows(ui, findings + _game_entries(context, found, differs, held, links, copies,
-                                           _game_marks(context))
-              + [(FULL, context["tables_list"])] + _game_frontend(context, dof_state))
-        ext_groups.fill(context, "details", "game")
+    # Two lists side by side when the panel has the window to itself, one above the other
+    # otherwise; each opens on a heading, which a grid of its own reads as the top of it.
+    with ui.element("div").classes("manager-form manager-form--cols"):
+        rows = _game_entries(context, found, differs, held, links, copies)
+        with ui.column().classes("gap-0 min-w-0"):
+            _rows(ui, findings + _media_row(context) + rows.vps + _game_marks(context))
+        with ui.column().classes("gap-0 min-w-0"):
+            _rows(ui, rows.details + [(FULL, context["tables_list"])]
+                  + _game_frontend(context, dof_state))
+            ext_groups.fill(context, "details", "game")
 
 
 async def _table_block(context: dict[str, Any]) -> None:
@@ -231,11 +237,19 @@ async def _release_match(context: dict[str, Any],
     return rows + under(panel.state(t(said), level, hint=t(under_it)), matched=True)
 
 
+SAVED_STANDS_S = 6.0
+
+
+def _year_check(value: str) -> str:
+    return "" if len(value) == 4 and value.isdigit() else t("manager.workbench.year_digits")
+
+
 def _override(effective: str, found: str | None, source: str,
               save: Callable[[str], Any], *, shown: str | None = None,
               hint: str = "", beside: Callable[[str], str] | None = None,
               placeholder: str = "",
-              after: Callable[[ui.input], Any] | None = None) -> Callable[[], None]:
+              after: Callable[[ui.input], Any] | None = None,
+              check: Callable[[str], str] | None = None) -> Callable[[], None]:
     """One field the user may override, drawn into a fact row.
 
     A field the whole time. The read state and the edit state are one element, so there
@@ -249,7 +263,11 @@ def _override(effective: str, found: str | None, source: str,
     `save` answers False where the write was refused. `beside` maps the value to the
     address of a link drawn after the field, or "" for none; it follows the value as it
     is saved. `placeholder` is what an empty field stands for. `after` is handed the
-    field once it is drawn and draws what sits inline after it.
+    field once it is drawn and draws what sits inline after it. `check` answers what is
+    wrong with a typed value, or "" where it is fine; a value it refuses is not saved.
+
+    A save says Saved beside the field for a few seconds, with Undo putting the earlier
+    value back.
     """
     current = effective if shown is None else shown
 
@@ -279,11 +297,32 @@ def _override(effective: str, found: str | None, source: str,
                 icon.tooltip(t("manager.workbench.revert", target=(target),
                         source=(source)))
 
+            with ui.element("span").classes("manager-saved") as noted:
+                ui.label(t("manager.workbench.field_saved"))
+                take_back = ui.label(t("word.undo")).classes("manager-saved-undo")
+            noted.visible = False
+            standing: dict[str, Any] = {}
+
+            def say_saved(earlier: str) -> None:
+                """Show Saved for a few seconds; Undo sends `earlier`, what the override
+                was before."""
+                if standing.get("timer") is not None:
+                    standing["timer"].cancel()
+                standing["earlier"] = earlier
+                noted.visible = True
+                mark()
+                with noted:
+                    standing["timer"] = ui.timer(SAVED_STANDS_S, hide_saved, once=True)
+
+            def hide_saved() -> None:
+                noted.visible = False
+                mark()
+
             def mark() -> None:
                 """The amber revert, present exactly when the value differs from the
-                default."""
+                default, and not beside Undo, which is the way back while it stands."""
                 differs = found is not None and held["value"] != found
-                icon.visible = differs
+                icon.visible = differs and not noted.visible
                 if differs:
                     field.classes("manager-edit-field--differs")
                 else:
@@ -300,27 +339,53 @@ def _override(effective: str, found: str | None, source: str,
 
             mark()
 
+            def sent_for(value: str) -> str:
+                return "" if found is not None and value == found else value
+
             async def commit() -> None:
                 value = str(field.value or "").strip()
                 if value == held["value"]:
                     return
+                wrong = check(value) if check is not None and value else ""
+                if wrong:
+                    field._props["error-message"] = wrong
+                    field.props("error")
+                    return
                 saved, held["value"] = held["value"], value
                 # Sending the discovered value is how an override is cleared, so the
                 # two cases are one request rather than a delete and a write.
-                sent = "" if found is not None and value == found else value
+                sent = sent_for(value)
                 if await save(sent) is False:
                     held["value"] = saved
                     return
                 settle(sent)
+                say_saved(sent_for(saved))
 
             def cancel() -> None:
+                field.props(remove="error")
                 field.value = held["value"]
                 field.run_method("blur")
 
             async def revert() -> None:
+                earlier = sent_for(held["value"])
                 if await save("") is not False:
                     settle("")
+                    say_saved(earlier)
 
+            async def undo() -> None:
+                hide_saved()
+                earlier = str(standing["earlier"])
+                if await save(earlier) is not False:
+                    settle(earlier)
+
+            def edited() -> None:
+                """A new edit supersedes what Undo would put back."""
+                field.props(remove="error")
+                if noted.visible:
+                    hide_saved()
+
+            field.on_value_change(edited)
+            take_back.on("click", undo)
             field.on("blur", commit)
             field.on("keydown.enter", lambda: field.run_method("blur"))
             field.on("keydown.escape", cancel)
@@ -348,12 +413,25 @@ def release_match_gap(entry: str, bound: str, held: bool,
 
 
 
+class GameRows(NamedTuple):
+    """The game's rows in the two places the panel puts them: the VPS match, and Details."""
+    vps: list[tuple[Any, ...]]
+    details: list[tuple[Any, ...]]
+
+
+def _media_row(context: dict[str, Any]) -> list[tuple[Any, ...]]:
+    """The game's pictures, one line of them, with the heading over them. Under a table's
+    lens the table's own Media section shows its pictures, so the row is left out."""
+    if context["lens"]:
+        return []
+    return [(HEADING, t("manager.page.media")),
+            (FULL, partial(game_media_row.draw, context))]
+
+
 def _game_entries(context: dict[str, Any], entry: dict[str, Any],
                   differs: list[dict[str, Any]], held: bool,
                   links: Sequence[dict[str, Any]] = (),
-                  copies: list[dict[str, Any]] | None = None,
-                  marks: Sequence[tuple[Any, Any]] = ()) -> list[tuple[Any, Any]]:
-    """The Game section's rows. `marks` sit between the match and the details."""
+                  copies: list[dict[str, Any]] | None = None) -> GameRows:
     game = context["game"]
     folder = str(game.get("folder") or "")
     found = game.get("discovered") or {}
@@ -386,28 +464,28 @@ def _game_entries(context: dict[str, Any], entry: dict[str, Any],
             return True
         return write
 
-    def field(label: str, key: str, alt: str) -> tuple[Any, Any]:
+    def field(label: str, key: str, alt: str,
+              check: Callable[[str], str] | None = None) -> tuple[Any, Any]:
         return (label, _override(str(game.get(key) or ""), str(found.get(key) or ""),
-                                 "VPS", save(alt)))
+                                 "VPS", save(alt), check=check))
 
     vps_id = str(game.get("vps_id") or "")
     declared = (game.get("overrides") or {}).get("alt_vps_id", "") is None
-    entries: list[tuple[Any, ...]] = [(HEADING, t("manager.workbench.vps_game"))]
-    entries += match_rows(entry, vps_id, declared, held)
-    entries.append((FULL, change_match(
+    vps: list[tuple[Any, ...]] = [(HEADING, t("manager.workbench.vps_game"))]
+    vps += match_rows(entry, vps_id, declared, held)
+    vps.append((FULL, change_match(
         lambda: pick_a_match(context), matched=bool(vps_id) or declared,
         chip=how_matched(game_tables.how_matched(game)) if entry.get("name") else None)))
-    entries.append((FULL, differing))
-    entries += marks
+    vps.append((FULL, differing))
 
     ipdb = str(game.get("ipdb_id") or "")
-    entries += [
+    entries: list[tuple[Any, ...]] = [
         (HEADING, t("manager.workbench.details")),
         (t("word.name"), _override(game.get("name") or "",
                 found.get("name") or "",
                            "VPS", save("alt_title"))),
         field(t("word.manufacturer"), "manufacturer", "alt_manufacturer"),
-        field(t("word.year"), "year", "alt_year"),
+        field(t("word.year"), "year", "alt_year", check=_year_check),
         field(t("manager.workbench.type"), "type", "alt_type"),
         (t("manager.workbench.themes"), ", ".join(game.get("themes") or []) or "-"),
         (t("manager.workbench.ipdb"),
@@ -420,7 +498,7 @@ def _game_entries(context: dict[str, Any], entry: dict[str, Any],
         entries.append(backup_rows.entry(
             context["library"], "game", context["game_id"], str(game.get("name") or folder),
             copies, context["rebuild"]))
-    return entries
+    return GameRows(vps, entries)
 
 
 def _game_frontend(context: dict[str, Any],

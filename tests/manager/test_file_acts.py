@@ -17,6 +17,7 @@ def _library() -> Mock:
     library.games = [{"id": "g1", "name": "One", "vps_id": "v1"}, {"id": "g2", "name": "Two"}]
     library.tables = {}
     library.discovery.return_value = {"capabilities": []}
+    library.kept_kinds.return_value = {"media": [], "asset": []}
     return library
 
 

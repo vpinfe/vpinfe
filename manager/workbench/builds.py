@@ -103,8 +103,12 @@ async def _draw(container: ui.column, title: ui.column, library: Library,
         chosen = next((t for t in tables if t.get("id") == table_id), None)
 
         def retitle() -> None:
-            """The header again, from the game as it is now: a name override changes it."""
+            """The header again, from the game as it is now: a name override changes it.
+            Clearing the title empties the menu beside it, so the menu is drawn again."""
             title.clear()
+            menu = state.get("subject_menu")
+            if menu is not None and "rebuild" in context:
+                panel.subject_menu(menu, SUBJECT_VERBS["table" if table_id else "game"](context))
             current = context["game"]
             _title(title, current.get("name") or "", game_tables.made(current))
             if chosen is not None:

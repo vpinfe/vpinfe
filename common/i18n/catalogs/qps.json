@@ -475,6 +475,8 @@
   "config.library.new_roms_in.label": "Ñèŵ ŘÖḾš Ĝö Îñ",
   "config.library.pinmame_folder.description": "Ƒöř ţàƀŀèš ŵîţĥöûţ à þîñɱàɱè ƒöŀđèř öƒ ţĥèîř öŵñ",
   "config.library.pinmame_folder.label": "ÞîñḾÀḾÈ Ƒöŀđèř",
+  "config.library.shown_media_kinds.description": "Ḿèđîà ķîñđš ţĥîš ŀîƀřàřý ĥàš šŵîţçĥèđ öñ, šĥöŵñ àñđ çöûñţèđ",
+  "config.library.shown_media_kinds.label": "Ḿèđîà Ķîñđš ţö Šĥöŵ",
   "config.logger.level.choice.debug": "Đèƀûĝ",
   "config.logger.level.choice.error": "Èřřöř",
   "config.logger.level.choice.info": "Îñƒö",
@@ -2585,7 +2587,7 @@
   "manager.game_tables.now_plays": "{game} ñöŵ þŀàýš {table}.",
   "manager.game_tables.offered": "Öƒƒèřèđ",
   "manager.game_tables.result_offered": "Öƒƒèřèđ. {game} ñöŵ þŀàýš {table}.",
-  "manager.game_tables.play": "Þŀàý",
+  "manager.game_tables.history": "Ĥîšţöřý",
   "manager.game_tables.private": "Þřîṽàţè",
   "manager.game_tables.private.help": "Ķèþţ öñ ţĥîš đèṽîçè öñŀý",
   "manager.game_tables.reachable": "Řèàçĥàƀŀè",
@@ -2683,7 +2685,7 @@
   },
   "manager.games.hide": "Ĥîđè",
   "manager.games.how_matched": "Ĥöŵ Ḿàţçĥèđ",
-  "manager.games.launch": "Ŀàûñçĥ",
+  "manager.games.play": "Þŀàý",
   "manager.games.launcher": "Ŀàûñçĥèř",
   "manager.games.launcher_falls_back": "Ţĥè ŀàûñçĥèř çĥöšèñ ƒöř ţĥîš ţàƀŀè îš šŵîţçĥèđ öƒƒ",
   "manager.games.launching": "Ŀàûñçĥîñĝ {name}",
@@ -3348,7 +3350,12 @@
   "manager.media_ownership.you": "Ýöû",
   "manager.mediamap.in_spreadsheet": "{offered} îñ ţĥè šþřèàđšĥèèţ",
   "manager.mediamap.pages": "{count:n} þàĝèš",
+  "manager.media_kinds.add_other": "Àđđ Öţĥèř Ḿèđîà",
+  "manager.media_kinds.choose": "Çĥööšè Ḿèđîà Ķîñđš",
+  "manager.media_kinds.choose.help": "Ţûřñ èàçĥ ķîñđ öñ öř öƒƒ îñ Šèţţîñĝš",
+  "manager.media_kinds.turned_on": "{kind} îš ñöŵ öñ ƒöř èṽèřý ĝàɱè",
   "manager.mediamap.no_kind": "Ñö {kind}",
+  "manager.mediamap.card_file": "{kind}: {file}",
   "manager.mediamap.tooltip_launch": "Ñö {kind}  ·  {launch}",
   "manager.mediamap.offered_one": "Öñè îñ ţĥè šþřèàđšĥèèţ",
   "manager.mediamap.differs": {
@@ -3540,6 +3547,9 @@
   "manager.mediaview.picture_of": "{page} öƒ {count:n}",
   "manager.mediaview.picture_back": "Þřèṽîöûš îɱàĝè",
   "manager.mediaview.picture_on": "Ñèẋţ îɱàĝè",
+  "manager.fill.back_to": "Ɓàçķ ţö {where}",
+  "manager.assets.file_back": "Þřèṽîöûš ƒîŀè",
+  "manager.assets.file_on": "Ñèẋţ ƒîŀè",
   "manager.mediaview.open": "Öþèñ",
   "manager.mediaview.download": "Đöŵñŀöàđ",
   "manager.mediaview.keep": "Ķèèþ",
@@ -3602,7 +3612,8 @@
   "manager.page.import_problems": "Îɱþöřţ ƒîñîšĥèđ - ñöţ îɱþöřţèđ: {count:n}",
   "manager.page.import_stopped": "Îɱþöřţ šţöþþèđ",
   "manager.page.game": "Ĝàɱè",
-  "manager.page.workbench_max": "Ĝîṽè ţĥè ŵöřķƀèñçĥ ţĥè ŵĥöŀè ŵîñđöŵ",
+  "manager.page.whole_window": "Ŵĥöŀè Ŵîñđöŵ",
+  "manager.page.list_back": "Šĥöŵ ţĥè Ŀîšţ",
   "manager.page.job_percent": "{percent}%",
   "manager.page.job_percent_more": "{percent}%, {count:n} ɱöřè",
   "manager.page.launcher": "Ŀàûñçĥèř",
@@ -6059,6 +6070,7 @@
     "one": "Řèɱöṽèđ 1 ƒîŀè",
     "other": "Řèɱöṽèđ {count:n} ƒîŀèš"
   },
+  "manager.removed.kept": "À çöþý îš ķèþţ îñ Ɓàçķûþš",
   "manager.workbench.replaced": "Řèþŀàçèđ",
   "manager.workbench.reset_game_question": {
     "one": "Řèšèţ ţĥîš ĝàɱè'š þŀàý řèçöřđ?",
@@ -6071,6 +6083,8 @@
     "one": "Řèšèţ ţĥîš ţàƀŀè'š þŀàý řèçöřđ?",
     "other": "Řèšèţ ţĥè þŀàý řèçöřđ öƒ {count:n} ţàƀŀèš?"
   },
+  "manager.workbench.field_saved": "Šàṽèđ",
+  "manager.workbench.year_digits": "À ýèàř îš ƒöûř đîĝîţš",
   "manager.workbench.revert": "Řèṽèřţ ţö {target} - ƒřöɱ {source}",
   "manager.workbench.rom": "ŘÖḾ",
   "manager.workbench.rom_missing": "ŘÖḾ {rom} îš ñöţ îñšţàŀŀèđ",
@@ -6269,7 +6283,6 @@
   "error.file_move.unknown_kind": "Ñöţ à ķîñđ öƒ ƒîŀè ţĥàţ çàñ ƀè ɱöṽèđ",
   "error.file_move.kind_gone": "Ţĥè ƒîŀè îš ñö ŀöñĝèř ţĥèřè",
   "error.file_move.kind_same": "Àŀřèàđý ƒîŀèđ ûñđèř ţĥàţ ķîñđ",
-  "error.file_move.kind_default": "À ƒîŀè àţ ţĥè šĥàřèđ đèƒàûŀţ ñàɱè çàññöţ çĥàñĝè ţö ţĥàţ ķîñđ",
   "error.file_move.kind_pages": "Çĥàñĝè ţĥè þàĝèš àƒţèř ţĥè ƒîřšţ ţöö, öř ţĥèý ŵöûŀđ ƀè ĥîđđèñ",
   "error.file_move.kind_first": "Ţĥàţ ķîñđ ñèèđš à ƒîřšţ þàĝè ƀèƒöřè îţ çàñ ĥàṽè à ŀàţèř öñè",
   "error.file_move.kind_twice": "Àñöţĥèř çĥöšèñ ƒîŀè ĝöèš ţö ţĥè šàɱè þŀàçè",
@@ -7964,26 +7977,32 @@
   "manager.files.remove_detail": "Ţàƀŀèš ţĥàţ ûšèđ ţĥèɱ ĝö ţö ţĥè ñèẋţ ƒîŀè ţĥèý çàñ ƒîñđ, öř ŵîţĥöûţ öñè.",
   "manager.change_kind.verb": "Çĥàñĝè Ķîñđ…",
   "manager.change_kind.no_kind": "Ñö öţĥèř ķîñđ ĥöŀđš ţĥîš šöřţ öƒ ƒîŀè",
-  "manager.change_kind.title": {
-    "one": "Çĥàñĝè ţĥè Ķîñđ öƒ Ţĥîš Ƒîŀè",
-    "other": "Çĥàñĝè ţĥè Ķîñđ öƒ {count:n} Ƒîŀèš"
+  "manager.change_kind.title": "Çĥàñĝè Ķîñđ ƒöř “{name}”",
+  "manager.change_kind.title_many": {
+    "one": "Çĥàñĝè Ķîñđ ƒöř 1 Ƒîŀè",
+    "other": "Çĥàñĝè Ķîñđ ƒöř {count:n} Ƒîŀèš"
   },
   "manager.change_kind.kind": "Ñèŵ ķîñđ",
-  "manager.change_kind.way": "Ĥöŵ",
   "manager.change_kind.move": "Ḿöṽè",
   "manager.change_kind.copy": "Çöþý",
-  "manager.change_kind.move_help": "Ţĥè ƒîŀè îš řèñàɱèđ ƒöř ţĥè ñèŵ ķîñđ",
-  "manager.change_kind.copy_help": "Ḿàķèš à šèçöñđ ƒîŀè ƒöř ţĥè ñèŵ ķîñđ",
-  "manager.change_kind.go": "Çĥàñĝè Ķîñđ",
+  "manager.change_kind.move_n": {
+    "one": "Ḿöṽè 1 Ƒîŀè",
+    "other": "Ḿöṽè {count:n} Ƒîŀèš"
+  },
+  "manager.change_kind.copy_n": {
+    "one": "Çöþý 1 Ƒîŀè",
+    "other": "Çöþý {count:n} Ƒîŀèš"
+  },
+  "manager.change_kind.swap_one": "Šŵàþ",
+  "manager.change_kind.none": "Ñöñè",
+  "manager.change_kind.backups": "Çöþý öř Ḿöṽè řèþŀàçèš ţĥîš àñđ ķèèþš îţ îñ Ɓàçķûþš",
+  "manager.change_kind.swap_limit": "Šŵàþ öñŀý ŵöřķš ŵîţĥ Ḿöṽè",
   "manager.change_kind.filled": {
-    "one": "1 ĝàɱè àŀřèàđý ĥàš à ƒîŀè ƒöř {kind}",
-    "other": "{count:n} ĝàɱèš àŀřèàđý ĥàṽè à ƒîŀè ƒöř {kind}"
+    "one": "{kind} îš àŀřèàđý ƒîŀŀèđ ƒöř 1 ĝàɱè",
+    "other": "{kind} îš àŀřèàđý ƒîŀŀèđ ƒöř {count:n} ĝàɱèš"
   },
   "manager.change_kind.replace": "Řèþŀàçè Îţ",
   "manager.change_kind.swap": "Šŵàþ Ţĥèɱ",
-  "manager.change_kind.replace_help": "Řèþŀàçè îţ: ţĥè ƒîŀè ţĥèřè ĝöèš ţö Ɓàçķûþš",
-  "manager.change_kind.swap_help": "Šŵàþ ţĥèɱ: ţĥè ƒîŀè ţĥèřè ţàķèš ţĥè ɱöṽèđ ƒîŀè'š ķîñđ",
-  "manager.change_kind.skip_help": "Šķîþ: ŀèàṽè ţĥöšè ƒîŀèš ŵĥèřè ţĥèý àřè",
   "manager.change_kind.nothing": "Ñöţĥîñĝ ŵàš çĥàñĝèđ",
   "manager.change_kind.failed": "Çöûŀđ ñöţ çĥàñĝè ţĥè ķîñđ",
   "manager.change_kind.said": {
@@ -8360,7 +8379,7 @@
   "manager.pane.trip": "Öþèñ {site}, đöŵñŀöàđ ţĥè ƒîŀè, ţĥèñ çĥööšè îţ ĥèřè",
   "manager.pane.trip_back": "Đöŵñŀöàđ îţ ƒřöɱ {site}, ţĥèñ çĥööšè ţĥè ƒîŀè",
   "manager.pane.open_site": "Öþèñ {site}",
-  "manager.pane.no_picture": "Ñö þîçţûřè ýèţ",
+  "manager.pane.no_picture": "Ñö îɱàĝè ýèţ",
   "manager.pane.current": "Çûřřèñţ",
   "manager.pane.nothing_yet": "Ñöţĥîñĝ ýèţ",
   "manager.workbench.reset_to": "Řèšèţ ţö {value}",

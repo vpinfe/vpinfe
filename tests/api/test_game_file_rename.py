@@ -241,7 +241,7 @@ class RemovingAFile(GameFileChanges):
         response = self._remove("files", "extras/notes.txt")
 
         self.assertEqual(200, response.status_code, response.text)
-        self.assertEqual({"removed": ["extras/notes.txt"]}, response.json())
+        self.assertEqual({"removed": ["extras/notes.txt"], "undo": ""}, response.json())
         self.assertFalse((self.folder / "extras" / "notes.txt").exists())
         self.assertEqual([b"notes"], [one.read_bytes() for one in self._kept()])
         self.assertEqual([], sorted(asset_origin.sources(self.folder)))

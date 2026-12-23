@@ -72,7 +72,7 @@ from manager.workbench.tag import _tag_details, _tag_games
 PICTURE_OWNERS = {"collection": "name", "player": "id"}
 
 # The panels whose main verb sits at the end of the name, not on a row of its own.
-LEAD_IN_HEADER = {"backup"}
+LEAD_IN_HEADER = {"backup", "game"}
 
 # The panels whose subject is the file itself: narrow, they open on the file as it looks
 # and the details come after. The game's panel keeps the map first.
@@ -217,6 +217,7 @@ async def _one_section(context: dict[str, Any], key: str,
                        rows: tuple[Section, ...] = ()) -> None:
     """The chosen section's content, under its own name where it draws no heading."""
     item = next(item for item in rows or SECTIONS if item.key == key)
+    context["state"].pop("card_back", None)
     if item.titled:
         with ui.column().classes("w-full gap-0 manager-form"):
             panel.facts(ui, [(panel.HEADING, item.label(context))])
@@ -237,7 +238,7 @@ SECTIONS: tuple[Section, ...] = (
             _game_selection_marks, subjects=frozenset({"game_selection"})),
     Section("selection_settings", lambda _: t("manager.workbench.table_settings"),
             _selection_settings, subjects=frozenset({"selection"})),
-    Section("play", lambda _: game_tables.PLAY, _play_block),
+    Section("play", lambda _: game_tables.HISTORY, _play_block),
     Section("collections", _collections_label, _collections_block, titled=True),
     Section("media", _media_label, _media_block, dock=True, titled=True),
     # Beside Media, not under Details: both answer "what does this game hold", one

@@ -160,9 +160,12 @@ def place_file(game_id: str, kind: str, table_id: str, source: Path,
     return {"written": target.name, "displaced": going}
 
 
-def remove(game_id: str, path: str) -> dict:
+def remove(game_id: str, path: str, *, keep_copy: bool = True) -> dict:
     """Delete one asset file, one kind's folder, a file directly in the ROM folder, or a
-    readme directly in the game's folder, named by its path in the game's folder."""
+    readme directly in the game's folder, named by its path in the game's folder.
+
+    A file goes to Backups first and the answer carries an `undo` token, unless
+    `keep_copy` is off. A folder is taken whole, with no copy and no way back."""
     game = game_lens.game_for_writing(game_id)
     root = _folder(game).resolve()
     found = asset_lens.inside(root, path)
@@ -170,17 +173,23 @@ def remove(game_id: str, path: str) -> dict:
         | asset_lens.pup_pack_folders(root)
     if found.is_dir() and found.relative_to(root).as_posix().lower() in folders:
         shutil.rmtree(found)
-    elif found.suffix.lower() in _EXTENSIONS and found.is_file():
-        found.unlink()
-        refresh_if_backglass(game_id, found)
-    elif found.is_file() and found.parent.relative_to(root).as_posix().lower() == ROMS_FOLDER:
-        found.unlink()
-    elif found.is_file() and found.parent == root and is_readme(found.name):
-        found.unlink()
-    else:
+        return {"removed": [path], "undo": ""}
+    one_file = (
+        (found.suffix.lower() in _EXTENSIONS and found.is_file())
+        or (found.is_file() and found.parent.relative_to(root).as_posix().lower() == ROMS_FOLDER)
+        or (found.is_file() and found.parent == root and is_readme(found.name)))
+    if not one_file:
         raise service_errors.RefusedError(t("error.assets.not_removable"),
                                           details={"path": path})
-    return {"removed": [path]}
+    glass = backglass_file_kind(found)
+    if keep_copy:
+        from common.games import file_move
+
+        taken = file_move.take_out(game_id, root, file_move.ASSET, glass, [found])
+        return {"removed": [path], "undo": str(taken["undo"])}
+    found.unlink()
+    refresh_if_backglass(game_id, found)
+    return {"removed": [path], "undo": ""}
 
 
 __all__ = ["displaced", "kind_or_refuse", "place_file", "placements",

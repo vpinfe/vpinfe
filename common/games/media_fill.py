@@ -45,9 +45,12 @@ def enabled() -> bool:
 
 
 def _hidden_kinds() -> set[str]:
-    from common.games.library_policy import get_library_policy
+    """The kinds not in use, whether switched off or never chosen: a bulk download never
+    switches a kind on."""
+    from common.games import library_policy
+    from common.media.media_specs import media_label_map
 
-    return set(get_library_policy().get("hidden_media_kinds"))
+    return set(media_label_map()) - library_policy.kept_kinds()["media"]
 
 
 def kept_kinds() -> set[str]:

@@ -25,7 +25,7 @@ from manager.workbench.file import (
     _same_file,
     _served,
 )
-from manager.workbench.game_media import _kept_kinds, _pick_slot
+from manager.workbench.game_media import _fill_strip, _kept_kinds, _pick_slot
 from manager.workbench.game_table import _add_opener, _extract_script, _rom_state, _state
 
 _CHOSEN = "manager-source-row--chosen"
@@ -97,7 +97,9 @@ async def _assets_block(context: dict[str, Any]) -> None:
                         row.classes(add=_CHOSEN)
                     else:
                         row.classes(remove=_CHOSEN)
-            await _asset_dock(context, found, files)
+            if found is None and (left := context["slot"].pop("left", None)):
+                _bring_into_view(rows, _picked(files, str(left), context["lens"]))
+            await _asset_dock(context, found, files, pick)
 
     async def pick() -> None:
         await scroll.held(lambda: draw(whole=False))
@@ -105,8 +107,29 @@ async def _assets_block(context: dict[str, Any]) -> None:
     await draw()
 
 
+def _bring_into_view(rows: dict[str, ui.element], left: dict[str, Any] | None) -> None:
+    """Scroll the row of the file the card was just closed on to the middle."""
+    if left is not None and (row := rows.get(left["id"])) is not None:
+        row.client.run_javascript(
+            f"requestAnimationFrame(() => getElement({row.id}).$el"
+            ".scrollIntoView({block: 'center'}))")
+
+
+def _key_of(row: dict[str, Any]) -> str:
+    return f"{row.get('kind')}:{str(row.get('file') or '').lower()}"
+
+
+def _file_order(context: dict[str, Any], files: list[dict[str, Any]]) -> list[str]:
+    """The keys of the files the list shows, in the order it shows them."""
+    kept = _kept_kinds(context, "asset")
+    shown = [one for one in files if one.get("present") and one.get("file")
+             and _collects(str(one.get("kind")), kept)]
+    shown.sort(key=lambda one: collation.sort_key(_asset_name(str(one["kind"]))))
+    return [_key_of(one) for one in shown]
+
+
 async def _asset_dock(context: dict[str, Any], found: dict[str, Any] | None,
-                      files: list[dict[str, Any]]) -> None:
+                      files: list[dict[str, Any]], pick: Callable[[], Any]) -> None:
     """The picked asset's card, the file panel's own, without the file's settings."""
     dock = context.get("dock")
     if dock is None:
@@ -118,6 +141,11 @@ async def _asset_dock(context: dict[str, Any], found: dict[str, Any] | None,
             with ui.column().classes("manager-dock-empty items-center gap-1"):
                 ui.label(t("manager.workbench.file_panel_empty")).classes("manager-empty-title")
             return
+        if found.get("file"):
+            _fill_strip(context, _key_of(found), _file_order(context, files), pick,
+                        where=t("manager.page.assets"),
+                        earlier_hint=t("manager.assets.file_back"),
+                        later_hint=t("manager.assets.file_on"))
         detail = await _asset_detail_of(library, game_id, found)
         await _asset_file_block({**context, "row": found, "kind": found["kind"], "detail": detail,
                                  "lens": str(found.get("table") or context["lens"]),
