@@ -406,6 +406,15 @@ class BackupTests(TempTree):
 
         self.assertEqual(len(self._backups()), 1)
 
+    def test_a_copy_read_before_another_converted_the_file_takes_no_second_restore_point(self):
+        first = MetaConfig(str(self.info))
+        second = MetaConfig(str(self.info))
+
+        first.write_config()
+        second.write_config()
+
+        self.assertEqual(len(self._backups()), 1)
+
     def test_a_second_copy_in_the_same_second_gets_a_name_of_its_own(self):
         stamp = datetime(2026, 7, 29, 14, 30, 22, tzinfo=UTC)
         first = write_backup(str(self.info), json.dumps(LEGACY), stamp)

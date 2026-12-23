@@ -326,6 +326,9 @@ def tab_of(state: dict[str, Any]) -> str:
     if state.get("subject"):
         return BROWSE
     chosen = state.get("discovery_tab")
+    # The tab's label is All Games, which is the word an address is written with.
+    if chosen == "games":
+        return BROWSE
     if chosen in (HOME, BROWSE, RELEASES, MARKS):
         return str(chosen)
     return BROWSE if state.get("entry") else HOME

@@ -1375,6 +1375,16 @@ class Library:
         self.forget_media(game_id)
         return result
 
+    def forget_all_media(self) -> None:
+        """For a fill that wrote into many games: every game's media read again, from one
+        listing. Off the loop."""
+        for game_id in list(self.media) + [key[0] for key in self.table_media]:
+            self.forget_media(game_id)
+        # One whole read of the tables, not a request per game forgotten.
+        self._table_rows = None
+        self._art_stale.clear()
+        self._read_missing_media()
+
     def forget_media(self, game_id: str) -> None:
         """Every tier, not just the one written: a shared file changes what each build
         resolves, so leaving the per-build reads cached would show the old answer."""

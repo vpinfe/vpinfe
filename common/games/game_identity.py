@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -30,6 +31,10 @@ logger = logging.getLogger("vpinfe.common.games.game_identity")
 # Also written by MetaConfig.write_config_meta, which mints during a metadata rebuild.
 ID_SECTION = VPINFE_SECTION
 ID_KEY = GAME_ID_KEY
+
+# Every request that reaches the catalog mints for what has no id, so two callers at
+# once mint for the same folder: each writes the .info and each leaves its own backup.
+_minting = threading.RLock()
 
 __all__ = ["ID_ALPHABET", "ID_LENGTH", "ID_KEY", "ID_SECTION", "new_id",
            "game_id", "ensure_id", "minted_id", "ensure_unique_ids", "resolve_ids", "Resolution",
@@ -90,7 +95,8 @@ def ensure_id(game: Game, *, force_new: bool = False) -> str:
     Re-reads from disk first so a stale in-memory copy isn't written back. Raises if
     the write fails: an id that isn't on disk isn't an identity.
     """
-    return _ensure(game, force_new, persist_game_meta)
+    with _minting:
+        return _ensure(game, force_new, persist_game_meta)
 
 
 def _ensure(game: Game, force_new: bool,
@@ -187,6 +193,11 @@ def resolve_ids(games: Iterable[Any],
     waits for a person. Ids are still minted for folders that have none - that is not a
     clash, and a game with no id cannot be addressed at all.
     """
+    with _minting:
+        return _resolve_ids(games, order)
+
+
+def _resolve_ids(games: Iterable[Any], order: Sequence[str] | None) -> Resolution:
     from common.games.library_folders import configured
 
     by_id: dict[str, Any] = {}

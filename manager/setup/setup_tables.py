@@ -25,7 +25,7 @@ from common.games import tables
 from common.i18n import t
 from manager.extensions import ext_action
 from manager.kit import offload, panel, wizard
-from manager.kit.api import ApiClient
+from manager.kit.api import ApiClient, ApiError
 from manager.settings.library_folders import IMPORTER
 
 logger = logging.getLogger("vpinfe.manager.setup.setup_tables")
@@ -281,6 +281,12 @@ async def answer(found: Tables, values: dict[str, Any], *, again: bool) -> None:
         raise RuntimeError(f"Finish was reached on the Tables answer {where!r}")
     await offload.io(ApiClient().put_location, model.mint_location_id(),
                      {"path": path, "kind": model.KIND_ROOT})
+    # Startup ran before this folder was a library, so nothing has read it yet. A read
+    # already running is reading it, so a refusal here is not a failed answer.
+    try:
+        await offload.io(ApiClient().refresh_library)
+    except ApiError:
+        logger.info("A library read was already running", exc_info=True)
 
 
 # ---- the importer's steps, in Setup's frame ------------------------------------------

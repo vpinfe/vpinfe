@@ -684,7 +684,8 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
         """These games' rows, read as a full draw reads them."""
         await run.io_bound(library.load_games_grid, True)
         renderers.install_collection_looks(library.smart_collections(), table.client)
-        return [row for row in await offload.io(library.game_rows) if row.get("id") in ids]
+        return [{**row, **_marks_of(by_id.get(str(row["id"])))}
+                for row in await offload.io(library.game_rows) if row.get("id") in ids]
 
     async def refresh_game(game_id: str) -> None:
         """Put one game's row back on screen after something changed it.
@@ -1208,6 +1209,15 @@ def updates_label() -> str:
 def updates_column() -> dict[str, Any]:
     return grid.list_column(UPDATES_COLUMN, t("manager.games.updates_column"), 120,
                             help=t("manager.games.updates_column.help"))
+
+
+_MARKED = (NEW_COLUMN, UNFILLED_COLUMN, LACKING_COLUMN, UPDATES_COLUMN)
+
+
+def _marks_of(shown: dict[str, Any] | None) -> dict[str, Any]:
+    """The marks a row on screen carries. A row read again comes without them, and the
+    list it was opened from filters on them."""
+    return {column: shown[column] for column in _MARKED if shown and column in shown}
 
 
 def _stamped(built: list[dict[str, Any]], ids: Collection[str] | None, column: str,

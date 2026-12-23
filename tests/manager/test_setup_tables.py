@@ -13,6 +13,7 @@ from unittest import mock
 
 from common.config.path_state import OK as PATH_OK
 from common.games import library_folders as model
+from manager.kit.api import ApiError
 from manager.setup import setup, setup_tables
 from manager.setup.setup_tables import Tables
 
@@ -170,6 +171,19 @@ class AnswerTests(unittest.TestCase):
 
         self.assertEqual({"path": "/lib", "kind": model.KIND_ROOT},
                          client.put_location.call_args.args[1])
+
+    def test_the_new_library_is_read_once_it_is_made(self) -> None:
+        client = self._answered(_in_folder(FOLDERS))
+
+        client.refresh_library.assert_called_once_with()
+
+    def test_a_read_already_running_does_not_fail_the_answer(self) -> None:
+        client = mock.Mock()
+        client.refresh_library.side_effect = ApiError("A library read is already running")
+        with mock.patch.object(setup_tables, "ApiClient", return_value=client):
+            _ran(setup_tables.answer(Tables(), _in_folder(FOLDERS), again=False))
+
+        self.assertTrue(client.put_location.called)
 
     def test_none_yet_makes_the_folder_picked(self) -> None:
         client = self._answered({setup_tables.WHERE: setup_tables.NONE_YET,

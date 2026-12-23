@@ -11,6 +11,7 @@ import copy
 import json
 import logging
 import os
+import threading
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -278,6 +279,11 @@ def migration_backup_reason(stored: dict[str, Any]) -> str:
     return AGAIN if (schema_of(stored) or 0) >= INFO_SCHEMA else BETA
 
 
+# Two copies of one file read before either wrote each hold the original, and the second to
+# write finds it already converted: the check and the write are one step, or both back up.
+_converting = threading.RLock()
+
+
 class MetaConfig:
     """One game's `.info`, upgraded to the current schema as it is read."""
 
@@ -458,9 +464,22 @@ class MetaConfig:
         entries[minted] = entry
         return entry
 
+    def _already_converted(self) -> bool:
+        """Whether another copy of this file wrote it in the current shape since this one
+        read it, so its restore point was taken and this one would be a second."""
+        if not os.path.exists(self.config_file_path):
+            return False
+        return not needs_migration(read_record(self.config_file_path)[1])
+
     def write_config(self) -> None:
+        with _converting:
+            self._write_config()
+
+    def _write_config(self) -> None:
         self._normalize_detection_flags()
         os.makedirs(os.path.dirname(self.config_file_path), exist_ok=True)
+        if self._pre_migration and self._already_converted():
+            self._pre_migration = ""
         if self._pre_migration:
             # Before the first write of the new shape, and only then: one restore point
             # per schema bump, not one per rebuild. A failure here stops the write - the

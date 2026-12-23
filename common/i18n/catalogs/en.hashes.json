@@ -1165,6 +1165,7 @@
   "error.games.vpx_failed": "a319cc6610e2",
   "error.games.vpx_no_script": "0082bef2fcc0",
   "error.games.wrong_extension": "afa025f88917",
+  "error.games.year": "be879999ea2b",
   "error.get_ffmpeg.damaged": "a13f257f7e6b",
   "error.get_ffmpeg.does_not_run": "515d665e052d",
   "error.get_ffmpeg.not_here": "4eef71bfa339",

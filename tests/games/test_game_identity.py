@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 import unittest
 from pathlib import Path
 from typing import cast
@@ -320,6 +322,31 @@ class UniquenessTests(TempTree):
 
         self.assertEqual(len(by_id), 3)
         self.assertTrue(all(game_identity.game_id(t) for t in games))
+
+    def test_callers_at_once_write_a_folders_id_once(self) -> None:
+        """Protects: (a) a second write of the same .info is a second backup of it."""
+        name = "Racing"
+        write_game(self.root, name, info={"Info": {}}, vpx=False)
+        real = game_identity.keep_game_meta
+        writes: list[str] = []
+
+        def slow(game, config) -> None:
+            writes.append(game.game_dir_name)
+            time.sleep(0.05)
+            real(game, config)
+
+        def one_caller() -> None:
+            game = fake_game(self.root / name, name, meta={"Info": {}})
+            game_identity.resolve_ids([game], order=[])
+
+        with mock.patch.object(game_identity, "keep_game_meta", slow):
+            callers = [threading.Thread(target=one_caller) for _ in range(4)]
+            for caller in callers:
+                caller.start()
+            for caller in callers:
+                caller.join()
+
+        self.assertEqual(writes, [name])
 
     def test_a_copied_game_folder_is_left_alone_and_reported(self) -> None:
         """It used to be given a fresh id, which settles the clash by writing to
