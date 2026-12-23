@@ -24,10 +24,11 @@ from common.host.dof_service import (
     stop_dof_service,
 )
 from common.host.libdmdutil_service import (
+    hand_over_panel,
     restart_libdmdutil_service_if_enabled,
     show_image,
     show_video,
-    stop_libdmdutil_service,
+    take_back_panel,
 )
 
 logger = logging.getLogger("vpinfe.common.host.peripherals")
@@ -46,7 +47,7 @@ def release_for_launch(**_payload: Any) -> None:
     """Hand the peripherals over before the table starts. A playing video stops with the
     panel's service, before the panel is released."""
     stop_dof_service()
-    stop_libdmdutil_service(clear=False)
+    hand_over_panel()
     opd_reader.release()
 
 
@@ -54,6 +55,7 @@ def reacquire_after_exit(*, ini_config: ConfigStore | None = None,
                          **_payload: Any) -> None:
     """Take the peripherals back once the table has exited, and put the table's art on the
     panel again."""
+    take_back_panel()
     opd_reader.reacquire()
     start_dof_service_if_enabled(ini_config)
     if _realdmd_updater is not None:

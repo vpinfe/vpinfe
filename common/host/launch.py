@@ -63,6 +63,7 @@ from common.host import (
     key_simulator,
     launch_state,
     line_follower,
+    peripherals,
     table_commands,
 )
 from common.host.vpx_log import delete_vpinball_log_on_start_if_configured
@@ -701,11 +702,18 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
             raise LaunchUnavailableError(why(exc)) from exc
 
         # Hooks run next and can still stop this - releasing the peripherals is one.
-        # Nothing below has happened yet, so a refusal here leaves nothing to undo.
         # The table id says which build of the game this is: a subscriber recording what
         # played cannot work it out from the game, which offers several.
-        events.emit(events.TABLE_LAUNCHING, game=game, ini_config=ini_config,
-                    table_id=table_id, source=source)
+        try:
+            events.emit(events.TABLE_LAUNCHING, game=game, ini_config=ini_config,
+                        table_id=table_id, source=source)
+        except BaseException:
+            # No table.exited follows a refusal, so the peripherals are given back here.
+            try:
+                peripherals.reacquire_after_exit(ini_config=ini_config)
+            except Exception:
+                logger.exception("Could not take the peripherals back after a refused launch")
+            raise
 
         # Everything from here is inside the try, so table.exited is guaranteed to
         # anyone who heard table.launching - which is what stops a failure below from

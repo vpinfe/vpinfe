@@ -157,8 +157,8 @@ class PeripheralLaunchTests(unittest.TestCase):
 
         with mock.patch.object(peripherals, "stop_dof_service",
                                side_effect=lambda: order.append("dof released")), \
-                mock.patch.object(peripherals, "stop_libdmdutil_service",
-                                  side_effect=lambda clear=False: order.append("dmd released")):
+                mock.patch.object(peripherals, "hand_over_panel",
+                                  side_effect=lambda: order.append("dmd released")):
             peripherals.register()
             events.emit(events.TABLE_LAUNCHING, game=None, ini_config=None)
 

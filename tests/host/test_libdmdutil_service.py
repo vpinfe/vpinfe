@@ -25,6 +25,7 @@ class LibDmdUtilServiceTests(unittest.TestCase):
         with libdmdutil_service._LOCK:
             libdmdutil_service._CONTROLLER = None
             libdmdutil_service._CURRENT_IMAGE = None
+            libdmdutil_service._HANDED_OVER = False
         libdmdutil_service._stop_player()
         libdmdutil_service._REPORTED.clear()
 
@@ -64,6 +65,143 @@ class LibDmdUtilServiceTests(unittest.TestCase):
         controller.clear.assert_called_once_with()
         controller.hold_image.assert_not_called()
         self.assertIsNone(libdmdutil_service._CURRENT_IMAGE)
+
+
+class HandOverTests(unittest.TestCase):
+    """Protects: (c) a table launched right after another exited found the panel busy."""
+
+    def setUp(self) -> None:
+        self.config = configparser.ConfigParser()
+        self.config["real_dmd"] = {"enabled": "true"}
+        self.iniconfig = mock.Mock(config=self.config)
+        self.events: list[str] = []
+        self.gate: threading.Event | None = None
+        self.entered = threading.Event()
+        test = self
+
+        class Panel:
+            def __init__(self, **_kwargs: Any) -> None:
+                pass
+
+            def load(self) -> None:
+                test.events.append("open")
+
+            def hold_image(self, _path: str) -> None:
+                test.entered.set()
+                if test.gate is not None:
+                    test.gate.wait(5)
+                test.events.append("image")
+
+            def stop(self, *, clear: bool = False) -> None:
+                pass
+
+            def unload(self) -> None:
+                test.events.append("close")
+
+        loader = mock.patch.object(libdmdutil_service, "_load_controller_class",
+                                   return_value=(Panel, Path(".")))
+        loader.start()
+        self.addCleanup(loader.stop)
+        self.addCleanup(self._reset)
+        self._reset()
+
+    def _reset(self) -> None:
+        libdmdutil_service.stop_libdmdutil_service()
+        libdmdutil_service.take_back_panel()
+
+    def test_an_update_queued_before_the_launch_does_not_open_the_panel_again(self) -> None:
+        libdmdutil_service.show_image(self.iniconfig, "/art/one.png")
+        libdmdutil_service.hand_over_panel()
+
+        self.assertFalse(libdmdutil_service.show_image(self.iniconfig, "/art/two.png"))
+
+        self.assertEqual(self.events, ["open", "image", "close"])
+        self.assertFalse(libdmdutil_service.is_running())
+
+    def test_a_worker_holding_the_panel_cannot_send_once_it_is_handed_over(self) -> None:
+        libdmdutil_service.show_image(self.iniconfig, "/art/one.png")
+        held = libdmdutil_service._CONTROLLER
+        libdmdutil_service.hand_over_panel()
+
+        with mock.patch.object(libdmdutil_service, "_controller_for", return_value=held):
+            self.assertFalse(libdmdutil_service.show_image(self.iniconfig, "/art/two.png"))
+
+        self.assertEqual(self.events, ["open", "image", "close"])
+
+    def test_a_worker_holding_the_old_panel_cannot_send_after_it_is_taken_back(self) -> None:
+        libdmdutil_service.show_image(self.iniconfig, "/art/one.png")
+        held = libdmdutil_service._CONTROLLER
+        libdmdutil_service.hand_over_panel()
+        libdmdutil_service.take_back_panel()
+
+        with mock.patch.object(libdmdutil_service, "_controller_for", return_value=held):
+            self.assertFalse(libdmdutil_service.show_image(self.iniconfig, "/art/two.png"))
+
+        self.assertEqual(self.events, ["open", "image", "close"])
+
+    def test_a_video_does_not_ask_the_panel_its_size_once_it_is_handed_over(self) -> None:
+        libdmdutil_service.show_image(self.iniconfig, "/art/one.png")
+        held = libdmdutil_service._CONTROLLER
+        libdmdutil_service.hand_over_panel()
+
+        with mock.patch.object(libdmdutil_service, "ffmpeg_path",
+                               return_value=Path("ffmpeg")):
+            result = libdmdutil_service._start_player(held, "/art/one.mp4")
+
+        self.assertEqual(result, (None, None))
+        self.assertEqual(self.events, ["open", "image", "close"])
+
+    def test_the_queued_update_of_a_real_worker_is_dropped_too(self) -> None:
+        from common.host import real_dmd
+        shown = threading.Event()
+
+        def show(iniconfig: Any, image: Path | None) -> bool:
+            try:
+                return libdmdutil_service.show_image(iniconfig, image)
+            finally:
+                shown.set()
+
+        updater = real_dmd.RealDmdUpdater(self.iniconfig, "t", show)
+        libdmdutil_service.hand_over_panel()
+        updater.queue_update("table", real_dmd.RealDmdArt(image=Path("/art/two.png")))
+
+        self.assertTrue(shown.wait(5))
+        self.assertEqual(self.events, [])
+
+    def test_a_send_under_way_ends_before_the_panel_is_let_go(self) -> None:
+        libdmdutil_service.start_libdmdutil_service_if_enabled(self.iniconfig)
+        self.gate = threading.Event()
+        sending = threading.Thread(target=libdmdutil_service.show_image,
+                                   args=(self.iniconfig, "/art/one.png"))
+        sending.start()
+        self.assertTrue(self.entered.wait(5))
+        handing = threading.Thread(target=libdmdutil_service.hand_over_panel)
+        handing.start()
+        handing.join(0.2)
+        self.assertTrue(handing.is_alive(), "waits for the send")
+
+        self.gate.set()
+        sending.join(5)
+        handing.join(5)
+
+        self.assertEqual(self.events, ["open", "image", "close"])
+
+    def test_taking_the_panel_back_lets_it_open_again(self) -> None:
+        libdmdutil_service.hand_over_panel()
+        libdmdutil_service.take_back_panel()
+
+        self.assertTrue(libdmdutil_service.show_image(self.iniconfig, "/art/one.png"))
+
+        self.assertEqual(self.events, ["open", "image"])
+
+    def test_the_exit_takes_the_panel_back(self) -> None:
+        with mock.patch.object(peripherals, "stop_dof_service"):
+            peripherals.release_for_launch()
+            self.assertFalse(libdmdutil_service.show_image(self.iniconfig, "/art/one.png"))
+            with mock.patch.object(peripherals, "start_dof_service_if_enabled"):
+                peripherals.reacquire_after_exit()
+
+        self.assertTrue(libdmdutil_service.show_image(self.iniconfig, "/art/one.png"))
 
 
 FRAME = 24
@@ -169,6 +307,7 @@ class VideoTests(unittest.TestCase):
         with libdmdutil_service._LOCK:
             libdmdutil_service._CONTROLLER = None
             libdmdutil_service._CURRENT_IMAGE = None
+            libdmdutil_service._HANDED_OVER = False
         libdmdutil_service._REPORTED.clear()
 
     def _serve(self, controller: _Controller, *processes: _Process) -> None:
