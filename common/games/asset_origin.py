@@ -39,7 +39,7 @@ def extension_origin(name: str) -> str:
     from common.online import sources
 
     reserved = {one.lower() for one in ("user", UNKNOWN, RECORDED, BACKGLASS_FILE, B2SPRO_FILE,
-                                        *(source.id for source in sources.catalogs()))}
+                                        *sources.reserved_ids())}
     if said.lower() in reserved:
         raise ValueError(t("error.games.origin_reserved", origin=said))
     return said

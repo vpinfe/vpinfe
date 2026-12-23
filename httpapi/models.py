@@ -3855,6 +3855,8 @@ class JobLinks(ApiModel):
     events: str
     # Where a job that can be stopped is stopped.
     stop: str | None = None
+    # Where a finished job that placed media is undone, with its id in the body.
+    undo: str | None = None
 
 
 class JobThing(ApiModel):
@@ -4112,6 +4114,26 @@ class MediaFillRequest(ApiModel):
     game_ids: list[str] | None = None
     kinds: list[str] | None = None
     slots: list[GameKind] = []
+
+
+class MediaUpdateRequest(ApiModel):
+    """`game_id` updates that game's changed files and never asks. Without it every changed
+    file in the library is updated as one job; while the last check flagged a batch as
+    unusual that is refused with `409` until `confirmed` is true."""
+
+    game_id: str | None = None
+    confirmed: bool = False
+
+
+class MediaUndoRequest(ApiModel):
+    job_id: str
+
+
+class MediaUndoResult(ApiModel):
+    """How many files went back, and how many changed since and were left as they are."""
+
+    put_back: int
+    left: int
 
 
 class MediaRotateRequest(ApiModel):

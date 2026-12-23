@@ -29,16 +29,18 @@ from common.online import picture_changes, sources, vpinmediadb, vps_marks, vpsd
 from common.online.vpsdb import VPSdb
 from common.online.vpsdb_media import VPSMediaDownloader
 from common.runtime import job_details, jobs
+from common.security.http_client import Downloaded
 from tests.api.test_backglass_picture import _directb2s
 from tests.support.library import TempTree, fake_game, game_info, write_game
 from tests.support.skips import needs_posix_permissions
+from tests.support.sources import only
 
 FOLDER = "Fathom (Bally 1981)"
 OTHER = "Eight Ball (Bally 1977)"
 
 
 def _url(name: str) -> str:
-    return f"https://media.invalid/{name}"
+    return f"https://github.com/media/{name}"
 
 
 # Largest first, the way the catalog lists them, so taking the first offer is visibly
@@ -77,6 +79,7 @@ class _Library(TempTree):
                 patch("common.games.game_repository.catalog", return_value=self.games),
                 patch("common.games.game_repository.refresh_game"),
                 patch("common.security.http_client.download_file", self.downloads),
+                patch("common.security.http_client.download_checked", self._checked),
                 patch.object(vpinmediadb, "_MANIFEST", MANIFEST),
                 patch.object(media_fill, "get_ini_config", return_value=self.config),
                 patch.object(picture_changes, "ANSWER_PATH", self.root / "picture-changes.json"),
@@ -86,6 +89,13 @@ class _Library(TempTree):
                 patch("socket.socket.connect", side_effect=OSError("offline"))):
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def _checked(self, url: str, dest: Path, *, digest: str = "", **_: Any) -> Downloaded:
+        """`download_checked` with the network replaced: the bytes are the url, and the hash
+        is the one the offer asked for."""
+        self.downloads(url, dest)
+        data = Path(dest).read_bytes()
+        return Downloaded(size=len(data), md5=digest or hashlib.md5(data).hexdigest())
 
     def game(self, name: str, vps_id: str, **medias: bytes) -> Path:
         game_id = f"id{len(self.games):09d}"
@@ -137,6 +147,34 @@ class FillTests(_Library):
                  asset_origin.sources(self.folder).values()}
         self.assertEqual(hosts, {"vpinmediadb"})
 
+    def _above(self, **given: Any) -> sources.Source:
+        """A source with a wheel for every game, set above VPinMediaDB in the order."""
+        fields: dict[str, Any] = {
+            "id": "above", "name": "Above", "kinds": frozenset({"wheel"}),
+            "offers": lambda who, kind: [sources.Offer(
+                source="above", name="above.png", url="https://example.invalid/above.png",
+                kind=kind)],
+            "hosts": frozenset({"example.invalid"})}
+        fields.update(given)
+        self.policy.set("source_order", ["above", vpinmediadb.ID])
+        return sources.Source(**fields)
+
+    def test_a_slot_is_filled_from_the_first_source_in_order_that_has_a_file(self) -> None:
+        with only(self._above(), vpinmediadb.SOURCE):
+            media_fill.fill([self.folder])
+
+        placed = self.placed()
+        self.assertEqual(placed[f"(Wheel) {FOLDER}.png"], "https://example.invalid/above.png")
+        self.assertEqual(placed[f"(Backglass) {FOLDER}.png"], _url("bg-1k.png"))
+
+    def test_a_source_that_could_not_be_asked_keeps_its_slots_from_the_one_below(self) -> None:
+        reporter = MagicMock()
+        with only(self._above(state=lambda: sources.UNREACHABLE), vpinmediadb.SOURCE):
+            media_fill.fill([self.folder], reporter=reporter)
+
+        self.assertNotIn(f"(Wheel) {FOLDER}.png", self.placed())
+        self.assertIn(f"(Backglass) {FOLDER}.png", self.placed())
+
     def test_a_slot_with_a_file_is_left_alone(self) -> None:
         self.folder = self.game(OTHER, "fathom", **{"wheel.png": b"mine"})
 
@@ -145,6 +183,22 @@ class FillTests(_Library):
         placed = self.placed()
         self.assertEqual(placed["wheel.png"], "mine")
         self.assertNotIn(f"(Wheel) {OTHER}.png", placed)
+
+    def test_a_slot_filled_while_its_file_downloads_is_not_overwritten(self) -> None:
+        """Protects: (a) a file a person or another tool put there after the fill began."""
+        def meanwhile(url: str, path: Path) -> None:
+            _downloaded(url, path)
+            if url == _url("wheel.png"):
+                (self.folder / "medias").mkdir(exist_ok=True)
+                (self.folder / "medias" / "wheel.png").write_bytes(b"theirs")
+
+        self.downloads.side_effect = meanwhile
+
+        media_fill.fill([self.folder])
+
+        placed = self.placed()
+        self.assertEqual(placed["wheel.png"], "theirs")
+        self.assertNotIn(f"(Wheel) {FOLDER}.png", placed)
 
     def test_a_slot_an_active_set_answers_is_left_alone(self) -> None:
         self.sets = {"wheel": "Classic"}
@@ -667,9 +721,6 @@ class _Replaced(_Library):
                        return_value=REPLACED)
         self.load = loaded.start()
         self.addCleanup(loaded.stop)
-        replaced = patch("common.online.vpsdb_media.download_file", self.downloads)
-        replaced.start()
-        self.addCleanup(replaced.stop)
 
     def ours(self, name: str, data: bytes, recorded: bytes | None = None) -> Path:
         path = self.folder / "medias" / name
@@ -898,7 +949,7 @@ class LookTests(_Replaced):
                                              "wheel_md5": _md5(OLD_WHEEL)}}
         self.ours(WHEEL, OLD_WHEEL)
 
-        with patch("common.online.vpsdb_media.file_md5") as hashed:
+        with patch("common.file_md5.file_md5") as hashed:
             self.look()
 
         hashed.assert_not_called()
@@ -980,6 +1031,139 @@ class LookTests(_Replaced):
             self.look()
 
         told.assert_called_once_with("fathom")
+
+
+class LedgerAndFlagTests(_Replaced):
+    """Protects: (a) a file is flagged only on its own source's complete answer, and only
+    while it is still the bytes that were placed, so no one's own edit is offered for
+    replacement and a failed check never flags or clears."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.game_id = next(iter(self.games))
+
+    def look(self) -> dict:
+        return media_fill.look_for_newer(None, lambda: True)
+
+    def ledger(self, name: str) -> dict[str, Any]:
+        return dict(asset_origin.sources(self.folder)[f"medias/{name}"])
+
+    def test_core_hashes_a_file_nothing_gave_it_a_hash_for(self) -> None:
+        path = self.folder / "medias" / WHEEL
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(OLD_WHEEL)
+
+        media_placement.record_origin(self.folder, path, "user")
+
+        self.assertEqual(self.ledger(WHEEL)["hash"], _md5(OLD_WHEEL))
+
+    def test_a_version_is_kept_only_where_it_is_not_the_hash(self) -> None:
+        path = self.folder / "medias" / WHEEL
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(OLD_WHEEL)
+
+        media_placement.record_origin(self.folder, path, "vpxmedia", version="v7")
+        self.assertEqual(self.ledger(WHEEL)["version"], "v7")
+
+        media_placement.record_origin(self.folder, path, "vpxmedia",
+                                      version=_md5(OLD_WHEEL).upper())
+        self.assertNotIn("version", self.ledger(WHEEL))
+
+    def test_an_offer_matches_a_held_file_by_version_then_hash(self) -> None:
+        offer = sources.Offer(source="s", name="n", url="u", kind="wheel", version="v2",
+                              md5="abc")
+
+        self.assertTrue(offer.matches("v2"))
+        self.assertTrue(offer.matches("", "ABC"))
+        self.assertFalse(offer.matches("v1", "def"))
+
+    def test_a_source_that_cannot_answer_neither_flags_nor_clears(self) -> None:
+        self.ours(WHEEL, OLD_WHEEL)
+        self.look()
+        self.assertEqual(len(picture_changes.pending()), 1)
+        other = self.game("Other (Williams 1990)", "other")
+        self.ours_in(other)
+
+        with patch.object(sources, "answer_for", return_value=None):
+            self.look()
+
+        self.assertEqual([one["game_id"] for one in picture_changes.pending()],
+                         [self.game_id])
+
+    def test_an_offer_too_bare_to_compare_neither_flags_nor_clears(self) -> None:
+        self.ours(WHEEL, OLD_WHEEL)
+        self.look()
+        self.assertEqual(len(picture_changes.pending()), 1)
+        bare = sources.Offer(source="vpinmediadb", name="wheel.png", url=_url("wheel.png"),
+                             kind="wheel")
+        versioned = sources.Offer(source="vpinmediadb", name="wheel.png", kind="wheel",
+                                  url=_url("wheel.png"), version="r9")
+
+        for offers in ([bare], [versioned]):
+            with patch.object(sources, "answer_for", return_value=offers):
+                self.look()
+
+            self.assertEqual(len(picture_changes.pending()), 1, offers)
+
+    def test_a_game_the_source_does_not_list_is_not_flagged(self) -> None:
+        self.ours(WHEEL, OLD_WHEEL)
+        self.load.return_value = {"other": {"wheel": _url("other.png")}}
+
+        self.look()
+
+        self.assertEqual(picture_changes.pending(), [])
+
+    def test_an_edited_file_is_not_flagged(self) -> None:
+        self.ours(WHEEL, b"edited by hand", recorded=OLD_WHEEL)
+
+        self.look()
+
+        self.assertEqual(picture_changes.pending(), [])
+
+    def test_a_pick_the_source_withdrew_is_flagged_as_withdrawn(self) -> None:
+        path = self.ours(WHEEL, OLD_WHEEL)
+        media_placement.record_origin(self.folder, path, "vpinmediadb", _md5(OLD_WHEEL),
+                                      alternate=True)
+
+        self.look()
+
+        (change,) = picture_changes.held()
+        self.assertEqual(change["reason"], media_fill.WITHDRAWN)
+
+    def test_an_alternate_is_weighed_against_its_own_sources_choice(self) -> None:
+        mine = sources.Offer(source="a", name="n", url="u", kind="wheel")
+        theirs = sources.Offer(source="b", name="n", url="u", kind="wheel", main=True)
+
+        self.assertFalse(sources.is_alternate(mine, [mine, theirs]))
+        self.assertTrue(sources.is_alternate(
+            mine, [mine, sources.Offer(source="a", name="m", url="u", kind="wheel",
+                                       main=True)]))
+
+    def test_a_sudden_share_of_a_sources_files_is_marked_unusual(self) -> None:
+        self.assertEqual(media_fill._unusual({"s": 20}, {"s": 79}),
+                         {"s": {"changed": 20, "of": 79}})
+        self.assertEqual(media_fill._unusual({"s": 20}, {"s": 80}), {})
+        self.assertEqual(media_fill._unusual({"s": 19}, {"s": 20}), {})
+
+    def test_the_unusual_mark_is_kept_with_the_answer(self) -> None:
+        picture_changes.record([], unusual={"vpxmedia": {"changed": 240, "of": 300}})
+
+        self.assertEqual(picture_changes.unusual(),
+                         {"vpxmedia": {"changed": 240, "of": 300}})
+
+    def test_a_much_smaller_index_keeps_the_copy_held(self) -> None:
+        held = {f"game{n}": {"wheel": _url(f"{n}.png")} for n in range(10)}
+        with patch.object(vpinmediadb, "_MANIFEST", held):
+            vpinmediadb.refresh_manifest({"game0": {"wheel": _url("0.png")}})
+            self.assertEqual(len(vpinmediadb._MANIFEST or {}), 10)
+            vpinmediadb.refresh_manifest({f"game{n}": {} for n in range(6)})
+            self.assertEqual(len(vpinmediadb._MANIFEST or {}), 6)
+
+    def ours_in(self, folder: Path) -> None:
+        path = folder / "medias" / f"(Wheel) {folder.name}.png"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(OLD_WHEEL)
+        media_placement.record_origin(folder, path, "vpinmediadb", _md5(OLD_WHEEL))
 
 
 class ArtDueTests(TempTree):

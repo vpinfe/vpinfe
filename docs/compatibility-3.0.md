@@ -1764,7 +1764,8 @@ priority the same way. `presentation` is a new section for what the frontend sho
 every member of which is already served to themes over the bridge.
 
 A new `library` section, not the 2.x one that became `updates`, holds four lists of what an install does not collect:
-`hidden_media_kinds`, `hidden_asset_kinds`, `hidden_sources` and `hidden_checks`. The
+`hidden_media_kinds`, `hidden_asset_kinds`, `hidden_sources` and `hidden_checks`, and
+`source_order`, the order online sources are asked in. The
 first two moved there from `general`. Every former spelling still
 resolves, the 2.x `[Settings]` names included, through the same `legacy` machinery that
 carried the fourteen per-window keys, and each one is frozen in

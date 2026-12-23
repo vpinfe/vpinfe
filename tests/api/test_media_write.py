@@ -10,6 +10,7 @@ caller names a tier or learns what one is.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import unittest
 from pathlib import Path
@@ -19,7 +20,9 @@ from starlette.testclient import TestClient
 
 import httpapi
 from common.games.info_file import INFO_SCHEMA
+from common.games.tables import MODIFIED_KEY, SIZE_KEY
 from common.online import sources
+from common.security.http_client import Downloaded
 from tests.support.library import TempTree, fake_game, write_game
 from tests.support.saved import saved_record
 from tests.support.skips import needs_posix_permissions
@@ -227,11 +230,12 @@ class MediaWriteTests(TempTree):
                                     url="https://example.invalid/wheel.png",
                                     kind="wheel", size="", md5=md5)
 
-        def staged(url: str, path) -> None:
+        def staged(url: str, path, **_: object) -> Downloaded:
             Path(path).write_bytes(b"\x89PNGfetched")
+            return Downloaded(size=len(b"\x89PNGfetched"), md5=md5)
 
         with patch("common.online.sources.url_for", return_value=offer), \
-                patch("common.security.http_client.download_file", staged):
+                patch("common.security.http_client.download_checked", staged):
             response = self.client.post(
                 f"/games/{GAME_ID}/media/wheel/fetch",
                 json={"source": "vpinmediadb", "vps_id": "abc", "size": ""})
@@ -239,7 +243,8 @@ class MediaWriteTests(TempTree):
 
     def _recorded(self) -> dict:
         info = saved_record(self.folder / f"{FOLDER}.info")
-        return info["assets"][f"medias/(Wheel) {FOLDER}.png"]["source"]
+        source = info["assets"][f"medias/(Wheel) {FOLDER}.png"]["source"]
+        return {key: value for key, value in source.items() if key not in (SIZE_KEY, MODIFIED_KEY)}
 
     def test_the_catalog_s_hash_is_recorded_beside_the_source(self) -> None:
         # Without it nothing can prove this art is still the published art, so a later
@@ -251,10 +256,13 @@ class MediaWriteTests(TempTree):
                          {"host": "vpinmediadb", "added": "",
                           "hash": "d41d8cd98f00b204e9800998ecf8427e"})
 
-    def test_a_source_that_publishes_no_hash_still_records_itself(self) -> None:
+    def test_a_source_that_publishes_no_hash_is_recorded_with_the_hash_of_what_was_written(
+            self) -> None:
         self._fetch("")
 
-        self.assertEqual(self._recorded() | {"added": ""}, {"host": "vpinmediadb", "added": ""})
+        self.assertEqual(self._recorded() | {"added": ""},
+                         {"host": "vpinmediadb", "added": "",
+                          "hash": hashlib.md5(b"\x89PNGfetched").hexdigest()})
 
     def test_a_slot_is_revalidated_rather_than_assumed_fresh(self) -> None:
         """The URL names a slot, so a replacement changes the bytes without changing

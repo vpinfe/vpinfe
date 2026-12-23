@@ -62,6 +62,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `shown_media_kinds` | list |  | Media kinds this library has switched on, shown and counted |
 | `hidden_asset_kinds` | list |  | Kinds of supporting file this library does not collect - an all-EM library has no ROMs. A table that will not launch still says so. |
 | `hidden_sources` | list |  | Online sources VPinFE does not search for files |
+| `source_order` | list |  | The order online sources are asked for files, first to last |
 | `hidden_checks` | list |  | Library checks that stay quiet. A check left on reports every table it finds a gap in. |
 | `pinmame_folder` | string |  | For tables without a pinmame folder of their own |
 | `new_roms_in` | choice (game, shared) | `game` | Games with a PinMAME folder of their own keep their ROMs there |

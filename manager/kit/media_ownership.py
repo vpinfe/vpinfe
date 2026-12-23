@@ -50,7 +50,7 @@ def source_name(origin: str) -> str:
     if origin == UNKNOWN.lower():
         return UNKNOWN
     from common.online import sources
-    return {source.id: source.name for source in sources.catalogs()}.get(origin, origin)
+    return sources.name_of(origin)
 
 
 # The words of `game_tables.HOW_MATCHED`, for the basis a file's match was recorded on.

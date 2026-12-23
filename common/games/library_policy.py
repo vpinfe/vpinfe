@@ -1,4 +1,5 @@
-"""What this install collects: media kinds, asset kinds, artwork catalogs, quiet checks.
+"""What this install collects: media kinds, asset kinds, artwork catalogs, quiet checks, and
+the order the catalogs are asked in.
 
 A view over the `library` section of the settings file. The Manager writes through
 `PUT /config`; `set` here writes the file directly and announces nothing, which is for
@@ -8,7 +9,8 @@ switched on. Media kinds have a second list, the ones switched on, because the l
 kinds start off in a new library: a kind nobody has chosen follows `DEFAULT_OFF`, and a
 person's choice either way overrides it. A library that existed before the list is
 given those kinds in the second list when its settings file is first read, so nothing it
-showed is switched off.
+showed is switched off. `source_order` is the exception to the switched-off lists: it lists
+the source ids in the order they are asked, and one it does not name is asked after those it does.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from common.config.paths import get_ini_config
 SECTION = "library"
 
 KEYS = ("hidden_media_kinds", "shown_media_kinds", "hidden_asset_kinds", "hidden_sources",
-        "hidden_checks")
+        "hidden_checks", "source_order")
 
 # Media kinds that start off in a new library. A kind not named here, including one a
 # later version adds, starts on.
@@ -42,7 +44,7 @@ def _as_list(raw: Any) -> list[str]:
 
 
 class LibraryPolicy:
-    """The four lists, read from and written to the settings store."""
+    """The lists, read from and written to the settings store."""
 
     def __init__(self, store: ConfigStore | None = None) -> None:
         self._store = store

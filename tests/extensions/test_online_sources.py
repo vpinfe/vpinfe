@@ -240,7 +240,7 @@ class TheContract(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "not a function"):
             self.contribute(self.ctx(), offers="no")
         with self.assertRaisesRegex(ContractError, "not a function"):
-            self.contribute(self.ctx(), take=None)
+            self.contribute(self.ctx(), take="no")
 
     def test_a_refusal_from_the_registry_is_the_contracts_own_error(self) -> None:
         for key, kinds in (("Files", ["wheel"]), ("files", []), ("files", ["bogus"])):

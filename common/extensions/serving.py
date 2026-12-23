@@ -980,7 +980,7 @@ def source_offers(record: Record, key: str, kind: str, who: Mapping[str, Any] | 
     """What the extension's source `key` has of `kind` for the entry `who` names: the rows
     checked and the pictures addressed, with the note and link it draws under them."""
     found = _source(record, key, kind)
-    if found.offers is None:
+    if found.offers is None or found.take is None:
         raise _no_verb(record, key, "offers")
     at = f"source {key} offers"
     answer = plain(record, at, called(record, at, found.offers, _asked_who(who), kind))

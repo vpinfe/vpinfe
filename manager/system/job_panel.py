@@ -314,3 +314,8 @@ async def details(context: dict[str, Any]) -> None:
             job_report.draw(body, job)
             with ui.row().classes("pt-2"):
                 job_report.in_its_own_tab(str(job["id"]))
+    if (job.get("links") or {}).get("undo"):
+        with ui.row().classes("justify-end w-full pt-2"):
+            panel.action(t("manager.job.undo"),
+                         lambda: context["state"]["undo_job"](str(job["id"]), context["rebuild"]),
+                         icon=verbs.RESTORE, inline=True, hint=panel.NO_HINT)()

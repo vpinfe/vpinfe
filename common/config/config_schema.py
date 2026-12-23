@@ -437,6 +437,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             legacy=(("general", "hidden_asset_kinds"),),
         ),
         ConfigOption("hidden_sources", type="list", default=""),
+        ConfigOption("source_order", type="list", default=""),
         ConfigOption("hidden_checks", type="list", default=""),
         # This install's path to the folder PinMAME reads for a game that carries no
         # `pinmame/roms` of its own. Empty means game folders only.

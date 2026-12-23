@@ -82,6 +82,12 @@ KIND_MEDIA_FILL = "library.media_fill"
 # looks, apart from drawing again the backglass pictures made from a file that has changed.
 # Its own kind so that a clean look is never taken for the outcome of a fill.
 KIND_MEDIA_LOOK = "library.media_look"
+# Replacing each picture a source has a newer file for, in one run that Undo takes back whole.
+# One at a time and beside nothing else that writes media files.
+KIND_MEDIA_UPDATE = "library.media_update"
+# Bringing the records of what a source placed in line with the files on disk. One at a time
+# and beside nothing else that writes media files: it reads a folder another job is changing.
+KIND_MEDIA_SYNC = "library.media_sync"
 # Recording the cabinet's screens into media slots.
 KIND_MEDIA_CAPTURE = "media.capture"
 # Turning pictures and videos in place. One at a time: two turns of one file would each
@@ -133,6 +139,8 @@ _BUSY = {KIND_LIBRARY_SCAN: "error.jobs.library_busy",
          KIND_DEVICE_SEND: "error.jobs.sending_busy",
          KIND_MEDIA_FILL: "error.media_fill.busy",
          KIND_MEDIA_LOOK: "error.media_look.busy",
+         KIND_MEDIA_UPDATE: "error.media_update.busy",
+         KIND_MEDIA_SYNC: "error.media_sync.busy",
          KIND_MEDIA_CAPTURE: "error.capture.busy",
          KIND_MEDIA_ROTATE: "error.media_rotate.busy",
          KIND_MEDIA_CONVERT: "error.media_convert.busy",
@@ -146,6 +154,11 @@ _BUSY = {KIND_LIBRARY_SCAN: "error.jobs.library_busy",
          KIND_BACKGLASS_ORDER: "error.jobs.order_busy",
          KIND_PICTURES_CLEAN: "error.jobs.pictures_clean_busy"}
 
+# The kinds that write a game's media files, which an update or a sync waits out and which
+# wait out an update or a sync.
+_MEDIA_WRITERS = (KIND_MEDIA_FILL, KIND_MEDIA_UPDATE, KIND_MEDIA_SYNC, KIND_MEDIA_CAPTURE,
+                  KIND_MEDIA_CONVERT, KIND_MEDIA_ROTATE)
+
 # Kinds refused while another kind runs, and what the refusal says.
 _BLOCKED_BY = {(KIND_MEDIA_CAPTURE, KIND_MEDIA_FILL): "error.capture.fill_running",
                (KIND_MEDIA_FILL, KIND_MEDIA_CAPTURE): "error.media_fill.recording",
@@ -154,7 +167,16 @@ _BLOCKED_BY = {(KIND_MEDIA_CAPTURE, KIND_MEDIA_FILL): "error.capture.fill_runnin
                (KIND_MEDIA_CONVERT, KIND_MEDIA_ROTATE): "error.media_convert.blocked",
                (KIND_MEDIA_FILL, KIND_MEDIA_CONVERT): "error.media_convert.running",
                (KIND_MEDIA_CAPTURE, KIND_MEDIA_CONVERT): "error.media_convert.running",
-               (KIND_MEDIA_ROTATE, KIND_MEDIA_CONVERT): "error.media_convert.running"}
+               (KIND_MEDIA_ROTATE, KIND_MEDIA_CONVERT): "error.media_convert.running",
+               **{(wanted, running): reason
+                  for wanted, reason, others in (
+                      (KIND_MEDIA_UPDATE, "error.media_update.blocked", _MEDIA_WRITERS),
+                      (KIND_MEDIA_SYNC, "error.media_sync.blocked", _MEDIA_WRITERS))
+                  for running in others if running != wanted},
+               **{(wanted, running): reason
+                  for running, reason in ((KIND_MEDIA_UPDATE, "error.media_update.running"),
+                                          (KIND_MEDIA_SYNC, "error.media_sync.running"))
+                  for wanted in _MEDIA_WRITERS if wanted != running}}
 
 
 class JobBusyError(service_errors.BlockedError):
@@ -554,6 +576,26 @@ def _prune() -> None:
             _kept_path(job_id).unlink(missing_ok=True)
         except OSError:
             logger.debug("Could not remove the kept job %s", job_id, exc_info=True)
+        _tell_forgotten(job_id)
+
+
+def _tell_forgotten(job_id: str) -> None:
+    for hear in _forgotten:
+        try:
+            hear(job_id)
+        except Exception:  # noqa: BLE001 - a listener never stops the others
+            logger.warning("Could not clear what was kept for job %s", job_id,
+                           exc_info=True)
+
+
+_forgotten: list[Callable[[str], None]] = []
+
+
+def on_forgotten(hear: Callable[[str], None]) -> None:
+    """Call `hear` with the id of each job that Keep Jobs For removes, so whatever else was
+    kept for it goes with it."""
+    if hear not in _forgotten:
+        _forgotten.append(hear)
 
 
 def _read_kept(job_id: str) -> dict | None:
@@ -588,6 +630,7 @@ def _load_kept() -> None:
             finished = float(said["finished_at"])
             if finished < cutoff:
                 path.unlink(missing_ok=True)
+                _tell_forgotten(str(said["id"]))
                 continue
             job = Job(
                 id=str(said["id"]), kind=str(said["kind"]),

@@ -12,6 +12,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Query, Request
 
 from common.extensions import reach
+from common.games import media_journal, media_undo
 from common.i18n import t
 from common.runtime import jobs as job_registry
 
@@ -54,6 +55,9 @@ def resource(job: job_registry.Job, with_result: bool = False,
     stop = job.stop_link or _STOPS.get(job.kind, "")
     if job.stoppable and job.state == job_registry.RUNNING and stop:
         links["stop"] = stop
+    if job.kind in media_journal.JOURNALLED and job.state != job_registry.RUNNING \
+            and media_undo.can_undo(job.id):
+        links["undo"] = "/api/v1/library/media/undo"
     return {**job.snapshot(with_result, with_items), "links": links}
 
 

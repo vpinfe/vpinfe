@@ -45,6 +45,7 @@ def _made_up() -> Source:
 
     return Source(
         id=ID, name="Made Up", url="https://example.invalid/", kinds=frozenset({"wheel"}),
+        hosts=frozenset({"example.invalid"}),
         versions=True, refresh=lambda config: True, listing=lambda: iter(HOLDS),
         offers=offers, upgrades=lambda who, kind: {"later": "2.0", "who": who["vps_id"]})
 

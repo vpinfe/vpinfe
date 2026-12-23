@@ -466,8 +466,6 @@ def replace_media_file(game_dir: Path, game_dir_name: str, kind: str,
     info_file = os.path.join(game_dir, info_files.info_name(game_dir_name))
     if os.path.exists(info_file):
         mc = MetaConfig(info_file)
-        # No hash: one is only meaningful as a comparison against a remote, and there
-        # is no remote here - the user handed us the bytes.
         mc.add_asset(target_path, "user")
 
     return target_path

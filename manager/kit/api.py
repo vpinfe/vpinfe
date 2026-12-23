@@ -1988,6 +1988,15 @@ class ApiClient:
             "game_ids": game_ids, "kinds": kinds,
             "slots": [{"game_id": game_id, "kind": kind} for game_id, kind in slots]})
 
+    def update_media(self, game_id: str | None = None, confirmed: bool = False) -> dict:
+        """Update the changed files of one game, or of the library. Returns the job."""
+        return self._post("/library/media/update",
+                          {"game_id": game_id, "confirmed": confirmed})
+
+    def undo_media_job(self, job_id: str) -> dict:
+        """Put back what a finished media job placed. `put_back` and `left`."""
+        return self._post("/library/media/undo", {"job_id": job_id})
+
     def rotate_media(self, files: list[tuple[str, str]], turn: str, keep: bool) -> dict:
         """Turn these files in place. Returns the job to watch."""
         return self._post("/library/media/rotate", {
