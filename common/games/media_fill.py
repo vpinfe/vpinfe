@@ -106,28 +106,28 @@ def _from_file(kind: str, game_id: str, name: str) -> bool:
     return True
 
 
-def _reachable() -> tuple[str, ...]:
-    """The enabled sources that answer now, asking each once and naming each that does
-    not. Never empty for "all": an empty answer means nothing can be asked."""
+def _answers(*, quiet: bool = False) -> tuple[tuple[str, ...], list[str]]:
+    """The ids of the filling sources that answer now and the names of the enabled ones that
+    cannot be reached, asking each source once."""
     from common.online import sources
 
-    live = []
-    for source in sources.catalogs(sources.filling_ids()):
+    filling = set(sources.filling_ids())
+    live: list[str] = []
+    down: list[str] = []
+    for source in sources.catalogs(sources.enabled_ids()):
         state = source.status()
-        if state == sources.READY:
+        if state == sources.READY and source.id in filling:
             live.append(source.id)
         elif state == sources.UNREACHABLE:
-            logger.warning("%s could not be reached, so nothing is fetched from it "
-                           "this time", source.name)
-    return tuple(live)
+            down.append(source.name)
+            if not quiet:
+                logger.warning("%s could not be reached, so nothing is fetched from it "
+                               "this time", source.name)
+    return tuple(live), down
 
 
-def _unanswered(live: tuple[str, ...]) -> list[str]:
-    from common.online import sources
-
-    return [source.name for source in sources.catalogs(sources.enabled_ids())
-            if source.id not in live
-            and (source.state is None or source.state() == sources.UNREACHABLE)]
+def _reachable() -> tuple[str, ...]:
+    return _answers()[0]
 
 
 def _size(kind: str, media: MediaConfig) -> str:
@@ -424,7 +424,7 @@ def plan(game_ids: Iterable[str] | None = None) -> dict[str, Any]:
     kept = fillable_kinds()
     kinds = [kind for kind in _SPECS if kind in kept]
     enabled = sources.catalogs(sources.filling_ids())
-    live = tuple(source.id for source in enabled if source.reachable())
+    live, unreachable = _answers(quiet=True)
     only = next(iter(scope)) if len(scope) == 1 else ""
     gaps: dict[str, list[str]] = {}
     for row in media_lens.listing(game=only)["media"] if scope else []:
@@ -450,7 +450,7 @@ def plan(game_ids: Iterable[str] | None = None) -> dict[str, Any]:
                 available[kind] += 1
     return {"games": len(scope), "unmatched": unmatched,
             "sources": [source.name for source in enabled],
-            "unreachable": _unanswered(live),
+            "unreachable": unreachable,
             "kinds": [{"kind": kind, "missing": missing[kind],
                        "available": available[kind], "local": local[kind]}
                       for kind in kinds]}
@@ -483,8 +483,7 @@ def _offered() -> dict[str, dict[str, _Gap]]:
     media = MediaConfig.from_config(get_ini_config())
     out: dict[str, dict[str, _Gap]] = {}
     with sources.cached_only():
-        live = tuple(source.id for source in sources.catalogs(sources.filling_ids())
-                     if source.reachable())
+        live = _answers(quiet=True)[0]
         if not live or not scope:
             return {}
         matched: dict[str, str] = {}
@@ -607,10 +606,10 @@ def start(game_ids: Iterable[str] | None = None, kinds: Iterable[str] | None = N
 
     def work(job: jobs.Job) -> dict[str, Any]:
         from_sources(job)
-        live = _reachable()
+        live, unreachable = _answers()
         return {**_fill_games(targets, live, job.reporter(), lambda: not shutdown.requested(),
                               job, pace=time_left(targets, live)),
-                "unreachable": _unanswered(live)}
+                "unreachable": unreachable}
 
     return jobs.submit(jobs.KIND_MEDIA_FILL, work)
 
@@ -807,18 +806,20 @@ def _change(game_id: str, game: Any, vps_id: str, stale: Stale) -> dict[str, Any
             "stamp": picture_changes.signature(Path(str(game.full_path_game)) / stale.path)}
 
 
-def _art_scope(config: ConfigStore, catalog: dict | None = None,
-               ) -> tuple[tuple[str, ...], set[str], MediaConfig] | None:
-    """The sources that answer, the kinds to keep current and the display settings, with the
-    catalog read again, or `catalog` where the caller holds a copy it has just read. None when
-    nothing can be asked."""
-    from common.online import sources, vpinmediadb
+def _art_scope(config: ConfigStore) -> tuple[tuple[str, ...], set[str], MediaConfig] | None:
+    """The sources that answer, the kinds to keep current and the display settings, with each
+    source's own list brought up to date first. None when nothing can be asked."""
+    from common.online import sources
 
     checked = sources.filling_ids()
     if not checked:
         return None
-    if vpinmediadb.ID in checked:
-        vpinmediadb.refresh_manifest(catalog)
+    for one in sources.all_sources():
+        if one.id in checked and one.refresh is not None:
+            try:
+                one.refresh(config)
+            except Exception:  # noqa: BLE001 - a list that cannot be read stays as held
+                logger.warning("Could not bring %s up to date", one.name, exc_info=True)
     live = tuple(one for one in _reachable() if one in checked)
     wanted = kept_kinds()
     if not live or not wanted:

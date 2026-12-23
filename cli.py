@@ -24,8 +24,14 @@ config_store = ConfigStore(str(VPINFE_INI_PATH))
 def build_metadata(download_media: bool = True, update_all: bool = True,
                    game_name: str | None = None, user_media: bool = False,
                    progress_cb=None, log_cb=None):
+    from common import extensions
     from common.games import game_service
+    from httpapi import extension_ops
 
+    if download_media and not user_media:
+        # The sources media is fetched from are the ones installed extensions offer.
+        extension_ops.offer_all()
+        extensions.load_installed()
     return metadata_service.build_metadata(
         download_media=download_media,
         update_all=update_all,
@@ -224,7 +230,7 @@ def parse_args():
     parser.add_argument("--update-all", action="store_true",
                         help="Read every game again when building the .info files")
     parser.add_argument("--user-media", action="store_true",
-                        help="With --buildmeta: download nothing from VPinMediaDB and "
+                        help="With --buildmeta: download nothing from any source and "
                              "use only the media you supply")
     parser.add_argument("--upgrade-info", action="store_true",
                         help="Upgrade every game's .info file to the current format, "
@@ -306,11 +312,11 @@ def parse_args():
         sys.exit()
 
     # Kept as a stub because it shipped in 2.x and somebody has it in a script. It
-    # marked media as yours so vpinmediadb would not overwrite it; the downloader now
-    # proves ownership by hash before touching anything, so there is nothing to mark.
+    # marked media as yours so a download would not overwrite it; a fill now never
+    # replaces a file, so there is nothing to mark.
     if args.claim_user_media:
         logger.info("--claim-user-media is deprecated and does nothing. Media that is "
-                    "not vpinmediadb's is left alone automatically; no need to claim it.")
+                    "downloaded is left alone automatically; no need to claim it.")
         sys.exit()
 
     if args.upgrade_info:

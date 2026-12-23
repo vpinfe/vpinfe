@@ -16,3 +16,4 @@
 - **Frontend** - On a portrait playfield, the table's Playfield picture on the loading screen is no longer sideways, and a theme's turned loading file is centred.
 - **Frontend** - Like DOF, the board is handed to Visual Pinball while a table plays, so its buttons do nothing in VPinFE until the table exits.
 - **Manager** - VPinFE no longer replaces downloaded media on its own. When VPinMediaDB has a newer version of a file, it is listed under Updates for Your Games on Discovery, and you choose whether to take it. The Update Downloaded Media setting is gone.
+- **Manager** - VPinMediaDB is now an extension that comes with VPinFE and is on from the first run. It sits in the media source order like any other source, and building metadata fills media from every source in that order.

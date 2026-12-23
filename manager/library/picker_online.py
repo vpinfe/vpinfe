@@ -1,5 +1,5 @@
-"""The Online tab of a file picker: what VPS and VPinMediaDB hold of one kind of file for a
-game, and the VPS file picked there that the next file taken is matched to.
+"""The Online tab of a file picker: what VPS and the catalogs that come with VPinFE hold of one
+kind of file for a game, and the VPS file picked there that the next file taken is matched to.
 
 The tab is drawn in the picker's own words, for the kind being filled. It never says
 "release": a file the game holds and a file VPS lists are both files of the kind.
@@ -23,7 +23,6 @@ from common.i18n import t
 from common.media.media_specs import canonical_kind
 from common.online import sources as source_registry
 from common.online import vps_formats, vps_kinds
-from common.online.vpsdb_media import MANIFEST_KINDS
 from manager.extensions import ext_lists, ext_page
 from manager.kit import (
     candidates,
@@ -56,19 +55,19 @@ _VIDEOS = frozenset({"playfield_video", "scoreview_video"})
 
 @dataclass(frozen=True)
 class Listing:
-    """What VPS and VPinMediaDB call one kind of file.
+    """What VPS and the catalogs that come with VPinFE call one kind of file.
 
     `ours` is the kind the words are under. `listed_as` is VPS's own list for it and
-    `manifest` VPinMediaDB's, each empty where that source does not carry the kind.
+    `catalog` is `ours` where one of those catalogs carries the kind, else empty.
     """
 
     ours: str
     media: bool
     listed_as: str = ""
-    manifest: str = ""
+    catalog: str = ""
 
     def offered(self) -> bool:
-        return bool(self.listed_as or self.manifest)
+        return bool(self.listed_as or self.catalog)
 
 
 def listing_for(kind: str, media: bool) -> Listing:
@@ -77,7 +76,9 @@ def listing_for(kind: str, media: bool) -> Listing:
         ours = canonical_kind(kind)
         found = vps_kinds.BY_OURS.get(ours)
         listed = found.listed_as if found and found.held_in == vps_kinds.MEDIA else ""
-        return Listing(ours, True, listed, ours if ours in MANIFEST_KINDS else "")
+        carried = any(ours in one.kinds for one in source_registry.all_sources()
+                      if one.ships and one.offers is not None)
+        return Listing(ours, True, listed, ours if carried else "")
     if kind == "table":
         return Listing(kind, False, "tableFiles")
     if kind == "alt_color":
@@ -395,16 +396,12 @@ class Online:
         return kind_words.plural(self.host.listing.ours, self.host.listing.media)
 
     def _said(self, which: str) -> str:
-        """The key of a line about the catalogs the kind is in. What is waited for names the
-        catalog the kind is first in; what is missing names one only where it is the only
-        one, and is general where several sources were asked."""
+        """The key of a line about the catalogs the kind is in. What is waited for names VPS
+        where it lists the kind; what is missing names it only where it is the only one, and
+        is general where several sources were asked."""
         listing = self.host.listing
-        if which == "waits":
-            where = "vps" if listing.listed_as else "media" if listing.manifest else "other"
-        else:
-            where = "vps" if listing.listed_as and not listing.manifest \
-                else "media" if listing.manifest and not listing.listed_as else "other"
-        return f"manager.picker.{which}_{where}"
+        only_vps = listing.listed_as and (which == "waits" or not listing.catalog)
+        return f"manager.picker.{which}_{'vps' if only_vps else 'other'}"
 
     def _paint_well(self) -> None:
         self.well.clear()
@@ -476,7 +473,7 @@ class Online:
                                str(record.get("vps_file_id") or ""),
                                vps_records.site_of(record)[1])
 
-    # VPinMediaDB's own files, first within the others.
+    # The files of the catalogs that come with VPinFE, first within the others.
 
     def _database_offers(self) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         named = {str(item["id"]): item for item in self.known or []}
@@ -494,15 +491,15 @@ class Online:
                    if not one.get("extension") for each in one.get("kinds") or ())
 
     def _is_current(self, offer: dict[str, Any]) -> bool:
-        """Whether the game already holds this offer: the slot came from VPinMediaDB, no
-        picture of it has changed since, and the size is the one the settings ask for."""
+        """Whether the game already holds this offer: the slot came from the source that made
+        it, no picture of it has changed since, and the size is the one the settings ask
+        for."""
         slot = self.found.slot
-        if not slot.get("present") or slot.get("origin") != "vpinmediadb" or self.found.changed:
+        if (not slot.get("present") or slot.get("origin") != str(offer.get("source") or "")
+                or self.found.changed):
             return False
         size = str(offer.get("size") or "")
-        buckets = self.host.listing.manifest in MANIFEST_KINDS \
-            and MANIFEST_KINDS[self.host.listing.manifest][1]
-        return not buckets or not size or size == self.found.size
+        return not size or size == self.found.size
 
     def _database_row(self, offer: dict[str, Any], source: dict[str, Any]) -> None:
         name = str(source.get("name") or offer["source"])
@@ -553,6 +550,10 @@ class Online:
             self._failed_line(t("manager.mediasource.sources_failed"),
                               RuntimeError(self.found.offers_error))
         for source in self._from_extensions():
+            if source.get("status") == "needs_setup":
+                self._setup_line(source)
+                drew = True
+                continue
             one = said.get(str(source["id"]))
             if one is None:
                 self._failed_line(
@@ -569,6 +570,13 @@ class Online:
             else:
                 drew = self._source_section(source, each, who) or drew
         return drew
+
+    @staticmethod
+    def _setup_line(source: dict[str, Any]) -> None:
+        with ui.row().classes("items-center gap-2 no-wrap"):
+            ui.label(t("manager.mediasource.needs_setup", source_name=source["name"]))
+            panel.link(t("manager.settings.sources_set_up"),
+                       to=ext_page.address(source["extension"]))()
 
     @staticmethod
     def _failed_line(said: str, exc: Exception) -> None:

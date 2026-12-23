@@ -13,6 +13,7 @@ from common.i18n import t
 from manager.kit import kind_words
 from manager.kit.kind_words import in_a_sentence
 from manager.library import import_dialog, picker_online
+from tests.support import vpinmediadb
 from tests.support.game_offers import answer_from
 
 _PAGE = ui.element()
@@ -148,18 +149,21 @@ class WhatEachKindOffers(unittest.TestCase):
                       "backglass_video", "real_dmd_video", "real_dmd_color_video",
                       "full_dmd", "full_dmd_video")
 
+    def setUp(self) -> None:
+        vpinmediadb.present(self)
+
     def test_each_file_kind_is_listed_where_the_catalogs_list_it(self) -> None:
         for kind, (listed, manifest) in self.FILES.items():
             with self.subTest(kind=kind):
                 found = picker_online.listing_for(kind, False)
-                self.assertEqual((listed, manifest), (found.listed_as, found.manifest))
+                self.assertEqual((listed, manifest), (found.listed_as, found.catalog))
                 self.assertEqual(bool(listed), found.offered())
 
     def test_each_media_kind_is_listed_where_the_catalogs_list_it(self) -> None:
         for kind, (listed, manifest) in self.MEDIA.items():
             with self.subTest(kind=kind):
                 found = picker_online.listing_for(kind, True)
-                self.assertEqual((listed, manifest), (found.listed_as, found.manifest))
+                self.assertEqual((listed, manifest), (found.listed_as, found.catalog))
                 self.assertTrue(found.offered())
 
     def test_a_media_kind_neither_catalog_carries_has_no_online_tab(self) -> None:

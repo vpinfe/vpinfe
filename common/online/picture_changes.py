@@ -18,8 +18,8 @@ from typing import Any
 from common import timestamps
 from common.atomic_write import write_atomic
 from common.config.paths import CACHE_DIR
+from common.file_md5 import file_md5
 from common.online import sources, vps_marks
-from common.online.vpsdb_media import file_md5
 
 logger = logging.getLogger("vpinfe.common.online.picture_changes")
 

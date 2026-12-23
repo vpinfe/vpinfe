@@ -33,7 +33,7 @@ from common.games import (
 )
 from common.games.collection_store import CollectionStore
 from common.games.formats.vpx_parser import VPXParser, find_sidecar_script
-from common.games.game import Game, GameRecord
+from common.games.game import GameRecord
 from common.games.game_metadata import (
     CONFIRMED_BY_USER,
     GAME_OVERRIDES,
@@ -531,7 +531,6 @@ def replace_table(game_dir: Path, filename: str, content: bytes, file_kind: str,
 def associate_vps_to_folder(
     game_dir: Path,
     vps_entry: dict,
-    download_media: bool = False,
     matched_by: str = MATCHED_BY_USER,
 ) -> None:
     from common.games.info_file import MetaConfig
@@ -547,20 +546,6 @@ def associate_vps_to_folder(
     meta = MetaConfig(str(meta_path))
     record_vps_match(meta.data, matched_by)
     meta.write_config_meta({"vpsdata": vps_entry, "vpxdata": vpxdata})
-
-    if download_media:
-        from common.online.vpsdb import VPSdb
-
-        config = _fresh_config()
-        vps = VPSdb(config)
-
-        # A Game with nothing resolved yet: the downloader reads the media paths to
-        # see what is already on disk, and for a folder being associated the answer is
-        # nothing. Every one of those fields already defaults to None.
-        fresh = Game(game_dir_name=game_dir.name, full_path_game=str(game_dir),
-                     full_path_vpx_file=str(vpx_file))
-        vps.download_media_for_game(fresh, str(vps_entry.get("id") or ""),
-                                    meta_config=meta)
 
     from common.games.media_service import invalidate_media_cache
     invalidate_media_cache()

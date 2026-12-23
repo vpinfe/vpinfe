@@ -67,7 +67,7 @@ VPinFE matches each game to its [VPS](https://virtualpinballspreadsheet.github.i
 
 VPinFE downloads media for your games from [VPinMediaDB](https://github.com/superhac/vpinmediadb), and never replaces media you chose.
 
-- **New games** have their missing media downloaded as soon as they are matched.  The switch is **Download Media for New Games**, under **Settings > Library > Automatic**.
+- **New games** have their missing media downloaded as soon as they are matched.  The switch is **Get Media for New Games**, under **Settings > Library > Automatic**.
 - **Newer versions** are listed, never applied on their own.  When VPinMediaDB replaces a file, the copy VPinFE downloaded for you is listed under **Updates for Your Games** on **Discovery**, and you choose whether to take it.  Media you added or changed is never touched.
 - **Download Missing Media...** fills the gaps whenever you ask, in the kinds you pick.  It is in a game's **Media** section and in the **Games** and **Media** bulk menus.  On the **Overview**, **Download Media** is beside a missing playfield or backglass.
 - **Record Media...** plays the table and records its own screens into its media: the playfield, backglass and DMD as videos and images, and its sound if you select Table Audio.  It is in a game's or a table's **Media** section, and **Record** beside a slot's **Add** or **Replace** records just that one, for you to review before it is used.  It fills empty slots unless you choose to replace files, asks before replacing any, keeps each file it replaces in **Backups**, and can keep each recording for you to review before it is used.  Its settings are under **Settings > Hardware > Recording**.
@@ -139,7 +139,7 @@ Options that work on the library without starting VPinFE:
 | `--game NAME` | Only the one game folder `NAME`, with `--buildmeta`, `--upgrade-info` or `--restore-info` (`--table` still works) |
 | `--update-all` | With `--buildmeta`: read every game again |
 | `--no-media` | With `--buildmeta`: do not download images |
-| `--user-media` | With `--buildmeta`: download nothing from VPinMediaDB, and use only the media you supply |
+| `--user-media` | With `--buildmeta`: download nothing from any source, and use only the media you supply |
 | `--upgrade-info` | Upgrade every `.info` file to the current format, saving each one first.  This happens at startup; use it to finish an upgrade that was interrupted |
 | `--restore-info` | Restore the `.info` files saved before they were upgraded.  Your current ones are kept first |
 | `--listmissing` | List the games from VPS |

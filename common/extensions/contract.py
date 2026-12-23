@@ -140,6 +140,15 @@ def why(exc: BaseException, /, at: str | os.PathLike[str] = "") -> str:
     return worded(exc, at)
 
 
+def may_fetch() -> bool:
+    """False while core asks a source only for what it already holds, as when a page that
+    is read on every visit is drawn. A source that loads its index on demand checks this
+    first and answers with nothing held yet rather than make the request."""
+    from common.online import sources
+
+    return sources.may_fetch()
+
+
 def get_json(url: str, *, timeout: int = 15) -> Any:
     """The JSON at `url`, asked as core asks: a timeout, no second ask of a host that said
     to wait, and nothing outside this machine when VPINFE_OFFLINE is set. Needs

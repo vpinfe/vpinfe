@@ -29,7 +29,7 @@ BUILD_LIST = "fingerprints.json"
 
 # The extensions a build carries, by name. The fetch step and the spec both read this: a
 # folder that sits under `extensions/` in a checkout and is not named here is not shipped.
-INCLUDED = ("library_importer",)
+INCLUDED = ("library_importer", "vpinmediadb")
 
 # What Python and the operating system write into a folder on their own. Hashing them
 # would make an extension "changed" by being run or browsed.

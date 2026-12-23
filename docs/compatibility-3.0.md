@@ -187,7 +187,7 @@ media" toggle is removed, and `--user-media` now only means "download nothing". 
 *Why:* protection that depends on the user having run a command only protects the people
 who already knew about it. One loss worth naming: a file byte-identical to VPinMediaDB's
 could previously be pinned by claiming it, and can no longer be pinned at all. Covered by
-`tests/media/test_vpsdb_media.py`.
+`tests/games/test_media_fill.py`.
 
 **PAR-19 — The `.info` is reshaped, and themes declare which shape they read.**
 `VPXFile` becomes `game_files` (one entry per `.vpx`, since a folder can hold several),
@@ -1799,4 +1799,4 @@ named `(ScoreView)`; files named `(DMD)` are still read as Score View and are re
 when the person presses Rename on the Overview row that counts them.
 *Why:* the score view window is the whole score area, so a Score View file is what it plays
 by default, and what the person wants it to play instead is theirs to pick per device.
-Covered by `tests/games/test_score_view_shows.py` and `tests/media/test_vpsdb_media.py`.
+Covered by `tests/games/test_score_view_shows.py`.

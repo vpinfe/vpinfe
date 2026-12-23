@@ -14,10 +14,12 @@ from unittest.mock import patch
 
 from common.config.config_store import ConfigStore
 from common.games import library_policy
-from common.online import sources, vpinmediadb
+from common.online import sources
 from common.online.sources import Offer, Source
+from extensions.vpinmediadb import catalog as vpinmediadb
 from tests.support.library import TempTree
 from tests.support.sources import built_ins_afresh, only
+from tests.support.vpinmediadb import SOURCE as VPINMEDIADB
 
 
 def _fake(source_id: str = "fake", kinds: frozenset[str] = frozenset({"wheel"})) -> Source:
@@ -74,6 +76,15 @@ class RegistryTests(unittest.TestCase):
 
     def test_the_built_in_sources_register_the_way_a_contributed_one_does(self) -> None:
         with built_ins_afresh():
+            found = [one.id for one in sources.all_sources()]
+        self.assertEqual(found, ["vps"])
+
+    def test_the_spreadsheet_comes_first_even_when_an_extension_registers_before_it(self) -> None:
+        from tests.support import vpinmediadb
+
+        with built_ins_afresh():
+            sources.register(vpinmediadb.SOURCE)
+            self.addCleanup(sources.unregister, vpinmediadb.ID)
             found = [one.id for one in sources.all_sources()]
         self.assertEqual(found, ["vps", "vpinmediadb"])
 
@@ -163,7 +174,7 @@ class LoadingTheShippedSources(unittest.TestCase):
 
         def refuse(name: str, globals_: Any = None, locals_: Any = None,
                    fromlist: Any = (), level: int = 0) -> Any:
-            if name == "common.online" and "vpinmediadb" in (fromlist or ()):
+            if name == "common.online" and "vps_source" in (fromlist or ()):
                 raise ImportError("not this time")
             return real(name, globals_, locals_, fromlist, level)
 
@@ -175,7 +186,7 @@ class LoadingTheShippedSources(unittest.TestCase):
 
             found = [one.id for one in sources.all_sources()]
 
-        self.assertIn("vpinmediadb", found)
+        self.assertIn("vps", found)
         self.assertIn("vps", found)
 
 
@@ -190,12 +201,12 @@ class VPinMediaDBTests(unittest.TestCase):
 
     def test_every_size_is_offered_largest_first(self) -> None:
         with patch.object(vpinmediadb, "_manifest", return_value=self.ENTRY):
-            found = vpinmediadb.SOURCE.offers({"vps_id": "vps-1"}, "playfield")  # type: ignore[misc]
+            found = VPINMEDIADB.offers({"vps_id": "vps-1"}, "playfield")  # type: ignore[misc]
         self.assertEqual([offer.size for offer in found], ["4k", "1k"])
 
     def test_a_size_can_be_asked_for_by_name(self) -> None:
         with patch.object(vpinmediadb, "_manifest", return_value=self.ENTRY), \
-                only(vpinmediadb.SOURCE):
+                only(VPINMEDIADB):
             offer = sources.url_for("vpinmediadb", "playfield", "vps-1", "1k")
         assert offer is not None
         self.assertEqual(offer.url, "https://github.com/1k/table.png")

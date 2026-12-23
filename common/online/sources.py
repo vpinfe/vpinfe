@@ -62,8 +62,9 @@ NO_DIALOG = frozenset({"game_info", "patch", "media"})
 class Offer:
     """One file a source will hand over for a slot.
 
-    `size` is that source's own word for a variant - "4k" against vpinmediadb, empty
-    for a source that publishes one of a thing - and only it has to understand it.
+    `size` is that source's own word for a variant - "4k" against a catalog that files art
+    by resolution, empty for a source that publishes one of a thing - and only it has to
+    understand it.
     `length` is the file's size in bytes where the source says it. A file core fetches is
     at `url` on a declared host; a folder source's file has an `index_key` that only that
     source can turn into a file, never a path. `version` is the source's own id for the
@@ -132,8 +133,9 @@ FILL = "fill"
 SYNC = "sync"
 ROLES = frozenset({SEARCH, FILL, SYNC})
 
-# Ids a ledger may hold from a catalog that has since gone, so no extension can ever take one
-# and be mistaken for it.
+# Ids a ledger may hold from a catalog that has since gone. An extension of the same name that
+# comes with VPinFE may register one as its source's whole id; no other extension can take it
+# and be mistaken for that source.
 KEPT_IDS = frozenset({"vpinmediadb"})
 
 READY = "ready"
@@ -213,6 +215,18 @@ class Source:
     @property
     def built_in(self) -> bool:
         return not self.extension
+
+    @property
+    def ships(self) -> bool:
+        """Whether it comes with VPinFE: core's own, or the kept id of the extension that
+        comes with it. Such a source is asked as core is, without an extension's gates."""
+        return not self.extension or self.id in KEPT_IDS
+
+    @property
+    def offered_by(self) -> tuple[str, str]:
+        """The extension and key a person is told it comes from: empty for a source that comes
+        with VPinFE, which is shown as VPinFE's own."""
+        return ("", "") if self.ships else (self.extension, self.key)
 
     @property
     def hands_files(self) -> bool:
@@ -417,7 +431,7 @@ def register(source: Source) -> None:
     that is not one, a host that is not a plain name, and a kept id that is not its own."""
     if not source.id or not source.name:
         raise ValueError("a source has an id and a name")
-    if source.id in KEPT_IDS and source.extension:
+    if source.id in KEPT_IDS and source.extension and source.extension != source.id:
         raise ValueError(f"{source.id!r} is reserved")
     if source.offers is None and source.offers_all is not None:
         source = dataclasses.replace(source, offers=_asking(source))
@@ -459,25 +473,29 @@ def contribute(extension: str, key: str, name: str, kinds: frozenset[str],
                automatic: Iterable[tuple[str, str]] = (),
                roles: Iterable[str] = (), hosts: Iterable[str] = (), limits: int = 0,
                state: Callable[[], str] | None = None, sends: str = "",
-               offers_all: Callable[[dict], Mapping[str, list[Offer]]] | None = None) -> None:
+               offers_all: Callable[[dict], Mapping[str, list[Offer]]] | None = None,
+               kept: bool = False, url: str = "") -> None:
     """Add the source an extension offers. Its id is namespaced by the extension, so two
-    may name a source the same and a built-in id never collides with either.
+    may name a source the same and a built-in id never collides with either. With `kept`,
+    which only the extension named for a kept id may be given, the id is that name alone.
 
     A source with no `take` is a catalog: its `offers` answer `Offer`s and core fetches
     each from a host the source declares."""
     if not KEY_PATTERN.fullmatch(key):
         raise ValueError(f"{key!r} is not a key: it is lower-case words joined by underscores")
+    if kept and not (extension == key and key in KEPT_IDS):
+        raise ValueError(f"{extension}.{key} is not a kept id")
     if not kinds:
         raise ValueError(f"{key!r} offers no kind of file")
     if offers is None and offers_all is None:
         raise ValueError(f"{key!r} has neither offers nor offers_all")
-    register(Source(id=f"{extension}.{key}", name=name, kinds=frozenset(kinds),
+    register(Source(id=key if kept else f"{extension}.{key}", name=name, kinds=frozenset(kinds),
                     extension=extension, key=key, offers=offers, take=take,
                     take_many=take_many, act=act, look=look, refresh=refresh,
                     listing=listing, upgrades=upgrades, upgrades_for=frozenset(upgrades_for),
                     automatic=tuple(automatic), roles=frozenset(roles),
                     hosts=frozenset(hosts), limits=int(limits), state=state, sends=sends,
-                    offers_all=offers_all))
+                    offers_all=offers_all, url=url))
 
 
 def unregister(source_id: str) -> None:
@@ -504,20 +522,21 @@ def _load_built_in() -> None:
     with _lock:
         if _built_in_loaded:
             return
-        from common.online import vpinmediadb, vps_source
+        from common.online import vps_source
 
-        for module in (vps_source, vpinmediadb):
-            register(module.SOURCE)
+        register(vps_source.SOURCE)
         _built_in_loaded = True
 
 
 def all_sources() -> list[Source]:
-    """Every source: the ones that ship in the order they were declared, then the ones
-    extensions contributed in the order they came."""
+    """Every source: the ones built into core, then the other ones that ship, then the ones
+    extensions contributed, each in the order they came."""
     _load_built_in()
     with _lock:
         held = list(_sources.values())
-    return [*(one for one in held if one.built_in), *(one for one in held if not one.built_in)]
+    return [*(one for one in held if one.built_in),
+            *(one for one in held if one.ships and not one.built_in),
+            *(one for one in held if not one.ships and not one.built_in)]
 
 
 def contributed() -> list[Source]:
@@ -531,7 +550,9 @@ def get(source_id: str) -> Source | None:
 
 
 def named(extension: str, key: str) -> Source | None:
-    return get(f"{extension}.{key}")
+    """The source `extension` contributed under `key`, whatever id it was given."""
+    return next((one for one in all_sources()
+                 if one.extension == extension and one.key == key), None)
 
 
 def _switched_off() -> set[str]:

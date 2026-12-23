@@ -449,7 +449,7 @@ class PageIndexTests(unittest.TestCase):
         draw = AsyncMock(return_value=lambda: None)
 
         with patch.object(folders, "page", new=draw):
-            asyncio.run(settings_page.PAGES[folders.KEY](Mock(), MagicMock(), {}))
+            asyncio.run(settings_page._folders_rows(Mock(), MagicMock(), MagicMock(), {}))
 
         draw.assert_awaited_once()
         self.assertTrue(callable(draw.await_args_list[0].args[3]))

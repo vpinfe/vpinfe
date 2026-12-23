@@ -14,7 +14,7 @@ from nicegui import background_tasks, core, events, run, ui
 
 from common.i18n import number
 from common.online import vps_home, vps_marks
-from manager.kit import dropdown, views
+from manager.kit import dropdown, media_ownership, views
 from manager.kit.data import Library
 from manager.library import (
     discovery,
@@ -183,6 +183,11 @@ KEPT = ["tableFiles", "b2sFiles", "romFiles", "ruleFiles"]
 def _words(body: ui.element) -> list[str]:
     return [str(one.text) for one in body.descendants()
             if isinstance(one, ui.label) and not one.is_deleted]
+
+
+def _html(body: ui.element) -> list[str]:
+    return [str(one.content) for one in body.descendants()
+            if isinstance(one, ui.html) and not one.is_deleted]
 
 
 def _options(choice: dropdown.Select) -> list[str]:
@@ -446,7 +451,9 @@ class DrivenHome(unittest.IsolatedAsyncioTestCase):
             self) -> None:
         self.updates = [PICTURE_UPDATE]
         body = await self._draw()
-        self.assertIn("Wheel and Backglass images", _words(body))
+        self.assertEqual(
+            [f"Wheel and Backglass images, from "
+             f"<strong>{media_ownership.source_name('vpinmediadb')}</strong>"], _html(body))
 
         self.state["section"] = "discovery_game"
         await self._press(self._picture_tile(body))

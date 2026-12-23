@@ -24,6 +24,7 @@ from common.games import (
 from common.online import picture_changes
 from common.runtime import jobs
 from tests.api.test_media_replace_copy import GAME, OLD, ReplaceCopyCase
+from tests.support import vpinmediadb
 
 _RECORD_ORIGIN = media_placement.record_origin
 WHEEL = "medias/(Wheel) Taxi.png"
@@ -36,6 +37,7 @@ def _md5(data: bytes) -> str:
 class UndoCase(ReplaceCopyCase):
     def setUp(self) -> None:
         super().setUp()
+        vpinmediadb.present(self)
         for patcher in (patch.object(media_placement, "record_origin", _RECORD_ORIGIN),
                         patch.object(media_journal, "_folder",
                                      return_value=self.state / "journals"),

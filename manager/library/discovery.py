@@ -520,7 +520,7 @@ async def _fill_home(library: Library, body: Any, state: dict[str, Any],
         see_picture=see_picture,
         open_view=to_view, open_releases_view=to_releases_view, open_marks=to_marks,
         open_subject=go_to, marking=discovery_marks.Marking(library, redraw_home),
-        shelves=shelves)
+        shelves=shelves, state=state)
     if not home["counted"]:
         with body:
             comparing_line(library, rerender)

@@ -103,7 +103,6 @@ class RebuildKeepsGoingTests(TempTree):
         self.vps.data = [
             {"id": "fathom", "name": "Fathom", "manufacturer": "Bally", "year": 1981},
             {"id": "taxi", "name": "Taxi", "manufacturer": "Williams", "year": 1988}]
-        self.vps.download_media_for_game = MagicMock()  # type: ignore[method-assign]
         self.folders = {name: write_game(self.root, name, info=game_info(name))
                         for name in (REFUSED, FINE)}
         self.log: list[str] = []

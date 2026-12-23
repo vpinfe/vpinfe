@@ -19,3 +19,9 @@ runs:
       with:
         repository: vpinfe/extension-library-importer
         path: extensions/library_importer
+
+    - name: Clone the VPinMediaDB extension
+      uses: actions/checkout@v5
+      with:
+        repository: vpinfe/extension-vpinmediadb
+        path: extensions/vpinmediadb

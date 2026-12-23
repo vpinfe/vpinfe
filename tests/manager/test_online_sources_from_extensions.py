@@ -11,6 +11,7 @@ from nicegui import ui
 from common.i18n import t
 from manager.kit.data import Library
 from manager.library import mediasource, picker_online
+from tests.support import vpinmediadb
 from tests.support.game_offers import answer_from
 
 _PAGE = ui.element()
@@ -104,6 +105,7 @@ def _click(row: ui.element, event: str = "click") -> Any:
 
 class _Drawn(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
+        vpinmediadb.present(self)
         patched = patch("manager.kit.offload.run.io_bound", new=_now)
         patched.start()
         self.addCleanup(patched.stop)
@@ -193,6 +195,17 @@ class Rows(_Drawn):
                       _seen(shown))
         self.assertIn("wheel.png", _seen(shown))
 
+    async def test_a_source_that_needs_setup_is_one_line_with_a_link_to_set_it_up(self) -> None:
+        library = _library(BUILT_IN, dict(FILES, status="needs_setup"))
+
+        shown = await self.drawn(_slot(library))
+
+        self.assertIn(t("manager.mediasource.needs_setup", source_name="Example Files"),
+                      _seen(shown))
+        self.assertNotIn("Wheel A", _seen(shown))
+        self.assertNotIn(t("manager.mediasource.source_failed", source_name="Example Files"),
+                         _seen(shown))
+
     async def test_nothing_that_offers_the_kind_makes_no_call_at_all(self) -> None:
         library = _library(FILES)
 
@@ -276,7 +289,7 @@ class Words(_Drawn):
 
         shown = await self.drawn(_slot(library, kind="flyer"))
 
-        self.assertIn(t("manager.picker.none_media", kinds="flyers"), _seen(shown))
+        self.assertIn(t("manager.picker.none_other", kinds="flyers"), _seen(shown))
 
     async def test_a_slot_no_catalog_has_says_none_online(self) -> None:
         library = _library(dict(FILES, kinds=["logo"]), answer={"rows": []})

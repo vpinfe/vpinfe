@@ -463,6 +463,10 @@ class Library:
     def media_sources(self) -> list[dict]:
         return self._client.media_sources()
 
+    def update_media(self, game_id: str | None = None, confirmed: bool = False) -> dict:
+        """Update one game's changed files, or the library's. Returns the job to watch."""
+        return self._client.update_media(game_id, confirmed)
+
     def wheel_sets(self) -> list[str]:
         """Not cached: a set appears when somebody puts a folder there."""
         return self._client.wheel_sets()

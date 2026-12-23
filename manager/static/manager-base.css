@@ -1009,6 +1009,12 @@ body::before {
   border-radius: 6px;
   line-height: 1.25;
 }
+/* A source row keeps its Set Up, menu and switch in the same place whether or not it has
+   each one, so the controls line up down the list. */
+.manager-source-slot { display: flex; justify-content: flex-end; flex-shrink: 0; }
+.manager-source-slot--set-up { width: 7rem; }
+.manager-source-slot--menu { width: 2.25rem; }
+.manager-source-slot--switch { width: 3.25rem; }
 /* A row that has just been added, lit in the drop colour and let go. */
 @keyframes manager-member-arrived { from { background-color: var(--drop-lit); } }
 .manager-member-row--new { animation: manager-member-arrived 2.4s ease-out; }

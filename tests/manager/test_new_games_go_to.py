@@ -19,21 +19,13 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(described[("automatic", "ask_where_new_games_go")]["home"],
                          "library.folders")
 
-    def test_the_spreadsheet_schedule_names_the_discovery_page_as_its_home(self) -> None:
-        described = {(option["section"], option["key"]): option
-                     for block in config_service.schema()["sections"]
-                     for option in block["options"]}
-
-        self.assertEqual(described[("automatic", "download_spreadsheet")]["home"],
-                         "library.discovery")
-
     def test_settings_leaves_out_what_another_page_is_the_home_of(self) -> None:
         schema = config_service.schema()["sections"]
         kept = {option["key"] for block in settings_here(schema)
                 for option in block["options"]}
 
         self.assertNotIn("ask_where_new_games_go", kept)
-        self.assertNotIn("download_spreadsheet", kept)
+        self.assertIn("download_spreadsheet", kept)
         self.assertIn("refresh_minutes", kept)
 
 

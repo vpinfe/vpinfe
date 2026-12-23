@@ -809,7 +809,6 @@ tests/media/test_upload_from_path.py
 tests/media/test_upload_picture.py
 tests/media/test_upload_session.py
 tests/media/test_upload_single_image.py
-tests/media/test_vpsdb_media.py
 tests/supportpackage/test_api.py
 tests/supportpackage/test_browser_section.py
 tests/supportpackage/test_cli.py

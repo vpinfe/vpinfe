@@ -2254,7 +2254,8 @@ class TestEachExtensionKeepsItsOwnWords(unittest.TestCase):
         self.extensions = _extensions()
 
     def test_the_extensions_were_found(self) -> None:
-        self.assertEqual([one.name for one in _extensions()], ["library_importer", "vpinplay"])
+        self.assertEqual([one.name for one in _extensions()],
+                         ["library_importer", "vpinmediadb", "vpinplay"])
 
     def test_no_sentence_is_written_in_its_code(self) -> None:
         offenders = [f"{path.relative_to(ROOT).as_posix()}:{line} {said[:50]!r}"

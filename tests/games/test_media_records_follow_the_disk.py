@@ -14,9 +14,11 @@ from unittest.mock import patch
 from common.games import asset_origin, media_placement, media_records
 from common.games.library_discovery import discover
 from common.games.tables import MODIFIED_KEY, SIZE_KEY
-from common.online import sources, vpinmediadb
+from common.online import sources
+from extensions.vpinmediadb import catalog as vpinmediadb
 from tests.support.library import TempTree, fake_game, game_info, write_game
 from tests.support.saved import saved_record
+from tests.support.vpinmediadb import SOURCE as VPINMEDIADB
 
 NAME = "Fathom (Bally 1981)"
 WHEEL = f"medias/(Wheel) {NAME}.png"
@@ -37,6 +39,8 @@ def _manifest(data: bytes) -> dict:
 class _Folder(TempTree):
     def setUp(self) -> None:
         super().setUp()
+        sources.register(VPINMEDIADB)
+        self.addCleanup(sources.unregister, VPINMEDIADB.id)
         self.folder = write_game(self.root, NAME, vpx=False,
                                  info=game_info(NAME, vps_id="fathom", game_id=WHO["game_id"]),
                                  medias={f"(Wheel) {NAME}.png": PLACED})
@@ -197,8 +201,8 @@ class AdoptTests(_Folder):
 
     def test_a_source_whose_index_is_not_held_is_not_asked_for_it(self) -> None:
         with patch.object(vpinmediadb, "_MANIFEST", None), \
-                patch("common.online.vpsdb_cache.VPinMediaDatabase.load") as load, \
-                patch("common.online.vpsdb_cache.get_json") as get:
+                patch.object(vpinmediadb, "load") as load, \
+                patch.object(vpinmediadb, "get_json") as get:
             news = self.follow()
 
         load.assert_not_called()
@@ -212,7 +216,7 @@ class AdoptTests(_Folder):
             asked.append(kind)
             return []
 
-        extension = replace(vpinmediadb.SOURCE, id="made-up", extension="made-up", offers=offers)
+        extension = replace(VPINMEDIADB, id="made-up", extension="made-up", offers=offers)
         with patch.object(sources, "catalogs", return_value=[extension]):
             self.follow()
 
