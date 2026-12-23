@@ -197,7 +197,8 @@ class SettingsPages(unittest.IsolatedAsyncioTestCase):
             settings.build_system(Mock(), {}, Mock(), {"features": []})
         scheduled = timer.call_args.args[1]
         body = [one for one in _PAGE.descendants()
-                if "manager-settings-body" in one.classes][-1]
+                if "manager-settings-body" in one.classes
+                and "manager-find-results" not in one.classes][-1]
         self.assertTrue(_busy(body))
 
         await scheduled()

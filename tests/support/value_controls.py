@@ -18,6 +18,8 @@ from tests.support.browser_session import BrowserSession
 
 # A control that does something other than hold a value. A Launchers area search is left out
 # of the list by `handsOver` in `_LIST`: typing in it opens All Settings, which is navigation.
+# The Settings search box is left out: it swaps the page for its results, under a spinner
+# while the pages are read.
 # A password box is left out too: a save empties a secret, so no typed text carries across.
 NOT_A_VALUE = re.compile(
     r"delete|remove|reset|erase|wipe|restart|shut ?down|reboot|launch|clear|uninstall|forget",
@@ -102,6 +104,7 @@ _LIST = f"""(() => {{
       && out.push({{kind: 'select', i, label: label(el), pane: pane(el)}}));
   document.querySelectorAll({json.dumps(_FIELD)}).forEach((el, i) =>
     shown(el) && !el.readOnly && !el.disabled && !el.closest('.q-select') && !handsOver(el)
+      && !el.closest('.manager-find')
       && el.type !== 'password'
       && out.push({{kind: 'input', i, label: label(el), pane: pane(el)}}));
   return out;

@@ -5339,6 +5339,33 @@ svg.manager-cell-noart {
   .manager-section-corner { position: static; transform: none; padding-right: 4px; }
   .manager-corner-word { display: inline; }
 }
+/* Search in Settings: the box leads the rail and stays in view while the list scrolls. While
+   results show, the stacked list gives its place to them and the page is out of the way. */
+.manager-find {
+  order: -1; flex: none; position: sticky; top: 0; z-index: 1;
+  padding: 8px 10px; background: var(--surface-1);
+}
+.manager-find-results { width: 100%; }
+.manager-find-page { width: 100%; padding-bottom: 20px; }
+.manager-find-page .manager-find-hidden { display: none !important; }
+.manager-find-page :is(.manager-binding-how, .manager-binding-tester, .manager-binding-where,
+                       .manager-binding-line, .manager-binding-send,
+                       .manager-binding-send-words) { display: none; }
+.manager-find-list { list-style: none; margin: 0; padding: 0; }
+.manager-find-out {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 8px var(--panel-gutter); border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.manager-find-out:hover, .manager-find-out:focus-visible { background: var(--surface-1); }
+.manager-find-sub { display: block; font-size: var(--fs-caption); color: var(--ink-3); }
+.manager-find-none { padding: 16px var(--panel-gutter); color: var(--ink-3); }
+@container manager-sections (max-width: 599px) {
+  .manager-sections { scroll-padding-top: 56px; }
+  .manager-sections-searching .manager-section-row,
+  .manager-sections-searching .manager-rail-group { display: none; }
+  .manager-sections-searching .manager-section-work { border-bottom: none; }
+}
 /* Under 660px the work beside the 230px rail, or the whole width once it is an accordion,
    is too narrow for a label and a value side by side: a value that cannot shrink below its
    own width ran off the edge. The label goes over its value instead. */

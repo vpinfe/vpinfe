@@ -165,6 +165,7 @@ BASELINE: dict[str, int] = {
     "common/games/remote_library.py": 4,
     "httpapi/locations.py": 4,
     "manager/kit/api.py": 3,
+    "manager/settings/finder.py": 1,
 }
 
 

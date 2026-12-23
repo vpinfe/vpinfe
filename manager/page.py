@@ -816,6 +816,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                              "devices": devices, "extensions": installed_extensions,
                              "ranked_orders": community_page.ranked_orders(
                                  installed_extensions)}
+    state["nav_views"] = {key: (label, icon) for key, label, icon, _feature in nav_items}
     # Before anything is built, so the first render is the place asked for rather than
     # the front door followed by a jump.
     deeplink.apply(state, {"view": view, "game": game, "table": table,
@@ -2248,6 +2249,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     client = ui.context.client
 
     def go(view: str) -> None:
+        state.pop("settings_search", None)
         leave_for(state, view)
         # redraw, not render: a destination whose data is read on demand has to read it
         # before it draws, and arriving is exactly when that is first true.

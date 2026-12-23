@@ -20,6 +20,7 @@ VERB = re.compile(
     re.IGNORECASE | re.DOTALL)
 
 ALLOWED = {
+    "manager.settings.outside_words.extensions": "a word typed in Settings search, not shown",
     "tools.ffmpeg.hint.darwin": "a shell command, brew install ffmpeg",
     "tools.rar.hint.darwin": "a shell command, brew install unar",
     "manager.trust.trust_install": "the verb, closing a button that also installs the theme",
