@@ -172,6 +172,8 @@ API_INTERNAL_METHODS = {
     # Core links the theme's menu stylesheet into the menus it draws; a theme has no use for
     # the address and none of its scripts reach those pages.
     'get_menu_stylesheet',
+    # Core asks what each screen shows while the collections wheel is up.
+    'get_collection_screens',
     'apply_filters',
     'library_waiting',
     'get_collection_picker_items',
@@ -898,6 +900,9 @@ class API:
 
     def get_attract_config(self) -> dict[str, Any]:
         return config_api.get_attract_config(self._ini_config.config)
+
+    def get_collection_screens(self) -> dict[str, Any]:
+        return config_api.get_collection_screens(self._ini_config.config)
 
     def get_mainmenu_config(self) -> dict[str, bool]:
         try:

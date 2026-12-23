@@ -1677,6 +1677,15 @@ existing theme, is unchanged.
 `tests/api/test_menu_look.py`, `tests/theming/test_menu_look_drive.py` and
 `tests/invariants/test_parity.py`.
 
+**PAR-119 - A theme can give the other screens a background while collections are open.** One
+WebSocket method, `get_collection_screens`, answers with what the topper, backglass and score view
+show and the theme's own playfield background. Refused to themes, like `report_window`: its caller
+is core. The `collection_screens` block of `config.json` gains `topper`, `backglass`, `scoreview`
+and `playfield`; a theme that names none, and every existing theme, keeps the dim.
+*Why:* those screens are core's, so a theme can only give them a look through core. Covered by
+`tests/api/test_collection_screens.py`, `tests/theming/test_collection_screens_drive.py` and
+`tests/invariants/test_parity.py`.
+
 ## Explicitly *not* exceptions
 
 The theme-facing payload (`tables_json` keys, media path fields, stable values) and

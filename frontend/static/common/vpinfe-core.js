@@ -193,8 +193,9 @@ const CAPABILITIES = {
     // dims them itself, or not at all.
     default: true,
     config: ["collection_screens.enabled"],
-    describe: "While the collections wheel is up, core dims every window that is not "
-            + "showing it: the backglass, the score view and the topper.",
+    describe: "While the collections wheel is up, core gives every window that is not "
+            + "showing it what the person chose: the theme's own backgrounds for them, "
+            + "the selected game dimmed or as it is, or black.",
   },
   core_hold_ring: {
     // On by default: a hold that shows nothing is a key that appears to do nothing for
@@ -565,6 +566,7 @@ const INTERNAL_METHODS = new Set([
   "decide_preview",
   "end_preview",
   "get_menu_stylesheet",
+  "get_collection_screens",
   "signin_pending",
   "signin_show",
   "signin_ignore",
@@ -1040,6 +1042,10 @@ class VPinFECore {
       settings: null, suspended: new Set(), timer: null, active: false,
       origin: null, originList: null, bag: [], bagFor: null,
     };
+
+    // The collections wheel: whether it is the list on screen, and what each screen shows
+    // while it is. `settings` is null until the bridge answers.
+    this._collection = { open: false, settings: null };
 
     // The overlay that is open, or null. One-of by construction - #toggleOverlay closes
     // any other before opening one - so three booleans could only ever disagree.
@@ -1989,6 +1995,11 @@ class VPinFECore {
       this.#readAttractSettings();
       return;
     }
+    if (message.type === "CollectionScreensChanged") {
+      this._collection.settings = null;
+      if (this._collection.open) this.#readCollectionScreens();
+      return;
+    }
     // A press produced outside the browser - a phone, a button board. It is broadcast to
     // every window because Python does not know which one is the controller and should
     // not learn; that is knowledge this side already has, so the decision is made here.
@@ -2535,19 +2546,88 @@ class VPinFECore {
   }
 
   /**
-   * Step every window that is not showing the collections wheel aside while it is up.
+   * Give every window that is not showing the collections wheel what the person chose for
+   * it while the wheel is up.
    *
-   * The index messages say which list moved, so the dim is on for one that names the
-   * collections and off for the next that names the games. The controller is the window
-   * showing the wheel and is never dimmed.
+   * The index messages say which list moved, so the screens change for one that names the
+   * collections and change back for the next that names the games. `data-vpinfe-collections`
+   * is on `<html>` whatever the theme says about `core_collection_screens`, so a theme that
+   * draws its own screens can still key off it. The controller is the window showing the
+   * wheel and is never changed here, apart from the playfield background a theme names.
    */
   #applyCollectionScreens(message) {
     if (message.type !== "TableIndexUpdate" || !message.kind) return;
-    if (!this.enabled("core_collection_screens") || this.isController()) return;
+    const open = message.kind === "collection";
+    if (open === this._collection.open) return;
+    this._collection.open = open;
+    if (open && !this._collection.settings) {
+      this.#readCollectionScreens();
+      return;
+    }
+    this.#paintCollectionScreen();
+    if (this.isController()) this.#renderWindowMedia();
+  }
+
+  async #readCollectionScreens() {
+    try {
+      this._collection.settings = await this.callInternal("get_collection_screens");
+    } catch (_e) {
+      /* no answer: the screens are painted with the dim */
+    }
+    this.#paintCollectionScreen();
+    if (this.isController()) this.#renderWindowMedia();
+  }
+
+  #paintCollectionScreen() {
+    if (this.isController()) return;
     const root = document.documentElement;
     if (!root) return;
-    if (message.kind === "collection") root.dataset.vpinfeCollections = "true";
+    const open = this._collection.open;
+    if (open) root.dataset.vpinfeCollections = "true";
     else delete root.dataset.vpinfeCollections;
+
+    const settings = this._collection.settings;
+    const mine = settings?.screens?.[this.windowMediaKind];
+    let show = "";
+    if (open && this.enabled("core_collection_screens") && (!settings || settings.enabled)) {
+      show = mine ? mine.show : "dim";
+    }
+    if (show) root.dataset.vpinfeCollectionScreen = show;
+    else delete root.dataset.vpinfeCollectionScreen;
+    this.#showCollectionBackground(show === "theme" ? mine : null);
+  }
+
+  #showCollectionBackground(background) {
+    let layer = document.querySelector(".vpinfe-collection-back");
+    if (!background) {
+      if (layer && layer.dataset.url) {
+        layer.dataset.url = "";
+        setTimeout(() => { if (!layer.dataset.url) layer.replaceChildren(); }, 600);
+      }
+      return;
+    }
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.className = "vpinfe-collection-back";
+      document.body.appendChild(layer);
+    }
+    if (layer.dataset.url === background.url) return;
+    layer.dataset.url = background.url;
+    const node = document.createElement(background.video ? "video" : "img");
+    node.src = background.url;
+    if (background.video) {
+      Object.assign(node, { autoplay: true, loop: true, muted: true, playsInline: true });
+    }
+    layer.replaceChildren(node);
+  }
+
+  // The theme's own playfield background, while the collections wheel is up. The person's
+  // choice for the other screens does not change it.
+  #collectionPlayfield() {
+    const settings = this._collection.settings;
+    if (!this._collection.open || !this.isController() || !settings?.enabled) return null;
+    if (!this.enabled("core_collection_screens")) return null;
+    return settings.playfield || null;
   }
 
   /**
@@ -2853,7 +2933,8 @@ class VPinFECore {
   #renderMediaInto(target, kind) {
     const index = this._currentTableIndex;
     const prefer = target.getAttribute("data-vpin-media-prefer")?.trim();
-    const media = this.#windowMedia(index, kind, prefer);
+    const backdrop = kind === "playfield" ? this.#collectionPlayfield() : null;
+    const media = backdrop || this.#windowMedia(index, kind, prefer);
     if (!media) return target.replaceChildren();
 
     const row = this.tableData[index];

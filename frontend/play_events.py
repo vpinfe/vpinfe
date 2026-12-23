@@ -162,8 +162,8 @@ def on_settings_changed(*, keys: Sequence[str] = (), ini_config: ConfigStore | N
     """Tell the windows about the settings they act on while they are open.
 
     The mute switch carries its value, because the window has nothing to ask. Attract mode
-    sends only that something changed: the window asks for the whole set, so a change to
-    one of its keys and a change to all of them are one case.
+    and the collection screens send only that something changed: the window asks for the
+    whole set, so a change to one of its keys and a change to all of them are one case.
     """
     store = ini_config or _ini_config
     if "behavior.mute_audio" in keys and store is not None:
@@ -171,6 +171,8 @@ def on_settings_changed(*, keys: Sequence[str] = (), ini_config: ConfigStore | N
                     "muted": cfg_bool(store, "behavior", "mute_audio", False)})
     if any(key.startswith("behavior.attract_") for key in keys):
         _broadcast({"type": "AttractSettingsChanged"})
+    if any(key.startswith("presentation.collection_screens") for key in keys):
+        _broadcast({"type": "CollectionScreensChanged"})
 
 
 def _flush_game_changes() -> None:

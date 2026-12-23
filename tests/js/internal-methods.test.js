@@ -33,6 +33,7 @@ describe("vpin.call refuses core's own methods", () => {
       "end_preview",
       "get_attract_config",
       "get_collection_picker_items",
+      "get_collection_screens",
       "get_current_filter_state",
       "get_current_order_state",
       "get_current_sort_state",

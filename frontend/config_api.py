@@ -6,7 +6,7 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from common.config import loading_choices
+from common.config import collection_screen_choices, loading_choices
 from common.config.config_access import (
     ConfigSource,
     DisplayConfig,
@@ -21,7 +21,7 @@ from common.devices import serving
 from common.extensions.store import get_extension_store
 from common.games.media_lookup import Shows
 from common.host import addresses
-from common.media import launch_media, theme_loading
+from common.media import launch_media, theme_collection_screens, theme_loading
 from common.security import access_keys
 from common.values import is_truthy
 from frontend import theme_api
@@ -121,6 +121,50 @@ def get_loading_screen_config(config: ConfigSource) -> dict[str, Any]:
     audio = _sound_rungs(config)
     ends = cfg_get(config, "behavior", loading_choices.ENDS_KEY, "stop").strip().lower()
     return {"mode": mode, "repeat": ends == "repeat", "rungs": rungs, "audio": audio}
+
+
+def _theme_collection_screens(config: ConfigSource) -> tuple[str, dict[str, str], bool]:
+    """The running theme's name, the background it names for each screen, and whether it
+    turned core's behavior off."""
+    theme_dir = theme_api.resolve_theme_dir(theme_api.get_theme_name(config))
+    if theme_dir is None:
+        return "", dict.fromkeys(theme_collection_screens.SCREENS, ""), False
+    named = theme_api.get_theme_config(config)
+    return (theme_dir.name, theme_collection_screens.files(theme_dir, named),
+            theme_collection_screens.draws_its_own(named))
+
+
+def _background(theme: str, relative: str) -> dict[str, Any]:
+    return {"url": _theme_url(theme, relative),
+            "video": theme_collection_screens.is_video(relative)}
+
+
+def get_collection_screens(config: ConfigSource) -> dict[str, Any]:
+    """What each screen shows while the collections wheel is up, as core reads it: for the
+    topper, backglass and score view the choice that applies to it and the theme's
+    background when that is the choice, and the theme's own playfield background.
+
+    A theme that draws its own screens gets nothing here. The score view is left alone
+    when it shows nothing.
+    """
+    theme, named, own = _theme_collection_screens(config)
+    if own:
+        return {"enabled": False, "screens": {}, "playfield": None}
+    main = collection_screen_choices.show_or_default(
+        cfg_get(config, collection_screen_choices.SECTION, collection_screen_choices.SHOW_KEY))
+    rest = collection_screen_choices.rest_or_default(
+        cfg_get(config, collection_screen_choices.SECTION, collection_screen_choices.REST_KEY))
+    screens: dict[str, Any] = {}
+    for screen in collection_screen_choices.SCREENS:
+        if screen == "scoreview" and MediaConfig.from_config(config).scoreview_shows == "nothing":
+            screens[screen] = {"show": collection_screen_choices.KEEP}
+        elif main == collection_screen_choices.THEME and named[screen]:
+            screens[screen] = {"show": main, **_background(theme, named[screen])}
+        else:
+            screens[screen] = {"show": rest if main == collection_screen_choices.THEME else main}
+    playfield = named[collection_screen_choices.PLAYFIELD]
+    return {"enabled": True, "screens": screens,
+            "playfield": _background(theme, playfield) if playfield else None}
 
 
 def _remote_urls(config: ConfigSource) -> list[str]:

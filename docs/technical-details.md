@@ -187,6 +187,8 @@ Runtime state written by VPinFE, not shown as a setting.
 | `scoreview_media_priority` | choice (video, image) | `video` | Score View Media Priority |
 | `scoreview_shows` | choice (scoreview, full_dmd, real_dmd, nothing) | `scoreview` | Full DMD falls back to Score View |
 | `real_dmd_media_priority` | choice (color, standard) | `color` | Real DMD Media Priority |
+| `collection_screens` | choice (theme, dim, keep, black) | `theme` | Other Screens While Choosing Collections |
+| `collection_screens_fallback` | choice (dim, keep, black) | `dim` | When the Theme Has No Background |
 | `play_numbers` | choice (game, table, launcher) | `game` | Used for sorting and by themes |
 
 ### `behavior`

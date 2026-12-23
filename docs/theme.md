@@ -175,7 +175,7 @@ it itself.
 | `core_loading_screen` | `loading_screen.enabled` | off | on | Shows the loading media the person chose over the controller window while a game launches, and plays the launch audio they chose. | Dim and spinner stay as they were, and you draw your own, see [Loading Screen](#loading-screen). |
 | `core_attract` | `attract.enabled` | off | on | Moves the selection on its own once nobody has pressed anything. | You run your own idle timer, see [Attract Mode](#attract-mode). |
 | `core_collection_wheel` | `collection_wheel.enabled` | off | on | A tap of Back on the game wheel opens the collections wheel, and Back on it returns. Select on it applies the collection. | A tap of Back reaches your `handleInput`, and `vpin.openCollectionPicker()` is yours to call. |
-| `core_collection_screens` | `collection_screens.enabled` | on | on | Dims every screen that is not showing the collections wheel while it is open, the backglass, score view and topper included. Today this option only controls the dimming. | The other screens keep the last game's art at full brightness. Core sets `data-vpinfe-collections` on `<html>` while the wheel is open, so you can dim your own pages. |
+| `core_collection_screens` | `collection_screens.enabled` | on | on | While the collections wheel is open, gives the backglass, score view and topper what the person chose: your own backgrounds for them (see [Collection Screens](#collection-screens)), the selected game dimmed or as it is, or black. | Core does nothing to those screens. It still sets `data-vpinfe-collections` on `<html>` while the wheel is open, so you can draw your own pages for it. |
 | `core_launch_dim` | `launch_dim.enabled` | on | on | Dims each window while a game launches. | Your windows stay as they are. |
 | `core_launch_quiet` | `launch_quiet.enabled` | on | on | Pauses each window's playing video, sound and CSS animations while a game runs. | They keep running behind the game, see [Quiet While a Game Runs](#quiet-while-a-game-runs). |
 | `core_media_window` | `media_window.enabled` | on | on | Shows each display window the media named for it. | A window with no element for it shows nothing of its own. |
@@ -1166,6 +1166,32 @@ its own sets `loading_screen.enabled` to `false`, beside those keys: the person'
 ignored, and the dim and the spinner are as `launch_dim.enabled` and `launch_indicator.enabled`
 say. The windows stay where they are during a launch, so the screen is seen on every system. A
 image or video that cannot be loaded gives way to the next step, so the screen is never left empty.
+
+### Collection Screens
+
+While the collections wheel is up, the playfield shows it and the other screens step aside. The
+person chooses what they show: your backgrounds, the selected game dimmed or as it is, or black.
+Your backgrounds are the ones you name in `config.json`, each an image or a silent looping video
+inside the theme's own folder:
+
+```json
+"collection_screens": {
+  "topper": "media/collections-topper.mp4",
+  "backglass": "media/collections-backglass.png",
+  "scoreview": "media/collections-scoreview.png",
+  "playfield": "media/collections-playfield.png"
+}
+```
+
+Each key is optional, and a name that is not a file of the right type in your folder, or that
+leaves it, is ignored. A screen you name nothing for shows the person's second choice, which
+starts on the selected game dimmed, so a theme that names none keeps the dim. The backgrounds
+are shown as made, the same for every collection, and cover the screen.
+
+`playfield` draws in your own `data-vpin-media="playfield"` element while the wheel is up. The
+playfield is your page, so the person's choice does not apply to it. A theme that draws its own
+screens sets `collection_screens.enabled` to `false`, beside those keys: core then leaves the
+other screens alone and the person's choice is ignored.
 
 ### Quiet While a Game Runs
 

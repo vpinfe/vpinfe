@@ -14,7 +14,7 @@ from common.config.config_access import cfg_get
 from common.config.config_store import ConfigStore
 from common.config.paths import THEMES_DIR, VPINFE_INI_PATH
 from common.i18n import t
-from common.media import theme_loading, theme_menus
+from common.media import theme_collection_screens, theme_loading, theme_menus
 from common.online.theme_level import OLDEST_CONTRACT, declared_contract
 from common.online.themes import ThemeRegistry
 from common.settings import config_service, theme_options
@@ -193,6 +193,26 @@ def loading_of_the_theme(theme_key: str, registry: ThemeRegistry | None = None,
     on_by_default = declared_contract(theme_dir) > OLDEST_CONTRACT
     return {**theme_loading.files(theme_dir, config),
             "own": theme_loading.draws_its_own(config, on_by_default)}
+
+
+NO_COLLECTION_SCREENS: dict[str, Any] = {
+    "screens": dict.fromkeys(theme_collection_screens.SCREENS, ""),
+    "own": False, "two_x": False}
+
+
+def collection_screens_of_the_theme(theme_key: str, registry: ThemeRegistry | None = None,
+                                    ) -> dict[str, Any]:
+    """What the theme says about the screens shown while the collections wheel is up: the
+    background it names for each (paths inside its folder, "" for none), whether it turned
+    core's behavior off, and whether it was made for a contract with no collections wheel."""
+    theme_dir = get_installed_theme_dir(theme_key, registry)
+    if theme_dir is None:
+        return {**NO_COLLECTION_SCREENS, "screens": dict(NO_COLLECTION_SCREENS["screens"])}
+    config = _with_option_values(_read_json_object(theme_dir / "config.json"),
+                                 get_theme_option_values(theme_key, registry))
+    return {"screens": theme_collection_screens.files(theme_dir, config),
+            "own": theme_collection_screens.draws_its_own(config),
+            "two_x": declared_contract(theme_dir) <= OLDEST_CONTRACT}
 
 
 def _menu_look_option() -> dict[str, Any]:

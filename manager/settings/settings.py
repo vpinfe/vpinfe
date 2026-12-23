@@ -73,6 +73,7 @@ from manager.settings import (
     attract,
     binding_table,
     chrome_options,
+    collection_screens,
     displays,
     dof,
     folders,
@@ -1972,6 +1973,18 @@ def _starts_without_frontend(values: dict) -> bool:
         or install_identity.FRONTEND not in _listed(features)
 
 
+def _linked_for(section: str, linked: Sequence[Linked]) -> list[Linked]:
+    """The linked helpers that draw into `section`."""
+    if section == collection_screens.SECTION:
+        return [one for one in linked if isinstance(one, collection_screens.CollectionScreens)]
+    if section == recording.SECTION:
+        return [one for one in linked if isinstance(one, recording.Recorder)]
+    if section == attract.SECTION:
+        return [one for one in linked
+                if not isinstance(one, (recording.Recorder, collection_screens.CollectionScreens))]
+    return []
+
+
 def section_rows(source: Any, section: str, options: list[dict], values: dict,
                  writable: bool, refill: Callable[[], None],
                  checks: dict[tuple[str, str], dict] | None = None,
@@ -2190,10 +2203,7 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
                             browse=browse, waiting=waiting,
                             from_elsewhere=from_elsewhere, previewed=preview,
                             stands_in=stands_in,
-                            linked=[one for one in linked
-                                    if isinstance(one, recording.Recorder)
-                                    == (name == recording.SECTION)]
-                            if name in (attract.SECTION, recording.SECTION) else (),
+                            linked=_linked_for(name, linked),
                             saved=saved)
         # A section that opens with a heading keeps its head under it: nothing sits
         # above the first heading.
@@ -2531,6 +2541,10 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
             theme=launch_lines.theme_in_use(listing))
         stands_in = {**(stands_in or {}), **attracting.stands_in(), **loading.stands_in()}
         linked = [attracting, loading]
+    if collection_screens.SECTION in sections:
+        linked = [*linked, collection_screens.CollectionScreens(
+            values, await _themes_listing(library),
+            writable=_writable(schema, collection_screens.SECTION))]
     if recording.SECTION in sections and recording.report_of(offered):
         linked = [*linked, recording.Recorder(
             recording.report_of(offered),

@@ -104,6 +104,9 @@ LEDGER_ALLOWS: dict[str, Any] = {
     # PAR-118: core asks for the stylesheet a theme names for VPinFE's menus. Core's own
     # call, refused to themes.
     "PAR-118": {"get_menu_stylesheet"},
+    # PAR-119: core asks what each screen shows while the collections wheel is up. Core's own
+    # call, refused to themes.
+    "PAR-119": {"get_collection_screens"},
     # New media kinds add theme-payload keys. Additive only: every key master
     # had must still be present and equal.
     "PAR-11": {"InstructionCardImagePath", "TopperPath", "TopperVideoPath",
@@ -220,6 +223,7 @@ class ParityTests(unittest.TestCase):
                 | LEDGER_ALLOWS["PAR-30"] | LEDGER_ALLOWS["PAR-32"]
                 | LEDGER_ALLOWS["PAR-92"]
                 | LEDGER_ALLOWS["PAR-33"] | LEDGER_ALLOWS["PAR-118"]
+                | LEDGER_ALLOWS["PAR-119"]
             | LEDGER_ALLOWS["PAR-40"] | LEDGER_ALLOWS["PAR-45"]
             | LEDGER_ALLOWS["PAR-48"] | LEDGER_ALLOWS["PAR-63"]
             | LEDGER_ALLOWS["PAR-88"] | LEDGER_ALLOWS["PAR-95"]
