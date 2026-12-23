@@ -120,8 +120,18 @@ class WordsTests(unittest.TestCase):
         keeping = import_swap.Swapping.of({**CHOICE, "replace": False})
 
         self.assertEqual(import_swap.confirm_label(replacing), t("word.replace"))
-        self.assertEqual(import_swap.confirm_label(keeping), t("manager.import_swap.keep_both"))
+        self.assertEqual(import_swap.confirm_label(keeping), t("manager.import_dialog.import"))
         self.assertEqual(import_swap.confirm_label(None), t("manager.import_dialog.import"))
+
+    def test_a_drop_that_names_no_table_starts_on_keep_both(self) -> None:
+        kept = import_swap.Swapping.of(CHOICE, keep_first=True)
+        replaced = import_swap.Swapping.of(CHOICE)
+        already = import_swap.Swapping.of({**CHOICE, "replace": False}, keep_first=True)
+        assert kept is not None and replaced is not None and already is not None
+
+        self.assertFalse(kept.replace)
+        self.assertTrue(replaced.replace)
+        self.assertFalse(already.replace)
 
 
 class TableRowTests(unittest.TestCase):
@@ -165,6 +175,13 @@ class SaidTests(unittest.TestCase):
 
         self.assertEqual(offer.call_args.args[0],
                          t("manager.import_swap.replaced_partly", old="1.1.0", new="1.2.0"))
+
+    def test_a_line_given_stands_in_for_the_swaps_own_words(self) -> None:
+        with mock.patch.object(import_swap.undo, "offer") as offer:
+            import_swap.said(mock.Mock(), self.swapped([{"id": "c1"}]), old="1.1.0",
+                             new="1.2.0", line="Added 1 game and replaced 1 table")
+
+        self.assertEqual(offer.call_args.args[0], "Added 1 game and replaced 1 table")
 
     def test_a_swap_with_nothing_kept_only_says_so(self) -> None:
         with mock.patch.object(import_swap.undo, "offer") as offer, \

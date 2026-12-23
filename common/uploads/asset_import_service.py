@@ -13,6 +13,7 @@ import zipfile
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from common import apps, tokens
 from common.atomic_write import staged_for, write_atomic
@@ -60,7 +61,7 @@ from common.i18n import t
 from common.ids import new_id
 from common.kept_copies import IMPORT, copy_aside
 from common.media.media_specs import PAGED_KINDS
-from common.uploads import working_folder
+from common.uploads import game_titles, working_folder
 from common.uploads.asset_analyzer_service import (
     AnalysisResult,
     AssetSource,
@@ -101,12 +102,24 @@ class PlannedItem:
     # the stem is where `page` is resolved, which for a later page is where page 1 is.
     stem: str = ""
     page: int = 1
+    # Which game of the plan the item belongs to: 0 is the plan's own, n is `also[n - 1]`.
+    game: int = 0
 
 
 @dataclass(frozen=True)
 class BlockedItem:
     asset: DetectedAsset
     reason: str
+
+
+@dataclass(frozen=True)
+class GameTarget:
+    game_dir: str
+    new_game_dir_name: str
+    rom_name: str
+    # What names the game among the games of its drop: it stays when the game is renamed or
+    # another game is left out, and "" where the drop is one game.
+    key: str = ""
 
 
 @dataclass(frozen=True)
@@ -121,6 +134,28 @@ class ImportPlan:
     # Where a per-table file fell back to the default table although the game has several:
     # the tables it could have been named for, as id, label and default. Empty otherwise.
     tables: tuple[dict, ...] = ()
+    # The games after the first, where a drop holds tables of more than one title. The
+    # plan's own `game_dir`, `new_game_dir_name` and `rom_name` are the first game's.
+    also: tuple[GameTarget, ...] = ()
+    game_key: str = ""
+
+
+def targets_of(plan: ImportPlan) -> list[GameTarget]:
+    """Every game the plan makes, first game first."""
+    return [GameTarget(plan.game_dir, plan.new_game_dir_name, plan.rom_name, plan.game_key),
+            *plan.also]
+
+
+def games_of(plan: ImportPlan) -> list[ImportPlan]:
+    """One plan for each game the plan makes, each holding only its own items."""
+    if not plan.also:
+        return [plan]
+    return [replace(plan, game_dir=target.game_dir, new_game_dir_name=target.new_game_dir_name,
+                    rom_name=target.rom_name, also=(), game_key=target.key,
+                    tables=plan.tables if number == 0 else (),
+                    items=tuple(item for item in plan.items if item.game == number),
+                    blocked=plan.blocked if number == 0 else ())
+            for number, target in enumerate(targets_of(plan))]
 
 
 def _basename(arcname: str) -> str:
@@ -610,18 +645,50 @@ def _new_games_under(location_id: str = "") -> str:
     return found.path
 
 
+def _folder_for(table: DetectedAsset) -> str:
+    """The folder a new game is created as for this table file."""
+    arc = PurePosixPath(table.entries[0].arcname)
+    return _safe_upload_name(game_titles.folder_name(arc.stem, arc.parent.name))
+
+
 def existing_game_for(analysis: AnalysisResult) -> tuple[str, Path] | None:
     """The game, in any library folder, whose folder is named as a new game for the table
-    in this drop would be, as its id and folder. None where there is no such game or where
-    two folders carry the name, since neither is the one meant."""
-    table = next((one for one in analysis.assets if one.kind == "table"), None)
-    if table is None or not analysis.has_game:
+    in this drop would be, else the one game whose title the table's is a version of, as its
+    id and folder. None where there is no such game or where two fit, since neither is the
+    one meant. A drop whose tables are of
+    several games names none of them: each game is planned for itself."""
+    tables = [one for one in analysis.assets if one.kind == "table"]
+    if not tables or not analysis.has_game:
         return None
-    name = _safe_upload_name(Path(_basename(table.entries[0].arcname)).stem).casefold()
-    named = [(game_id, Path(str(game.full_path_game)))
-             for game_id, game in game_repository.catalog().items()
-             if Path(str(game.full_path_game)).name.casefold() == name]
-    return named[0] if len(named) == 1 else None
+    stems = [Path(_basename(one.entries[0].arcname)).stem for one in tables]
+    if len(game_titles.game_groups(stems)) > 1:
+        return None
+    table = tables[0]
+    name = _folder_for(table).casefold()
+    held = [(game_id, Path(str(game.full_path_game)))
+            for game_id, game in game_repository.catalog().items()]
+    named = [one for one in held if one[1].name.casefold() == name]
+    if named:
+        return named[0] if len(named) == 1 else None
+    stem = Path(_basename(table.entries[0].arcname)).stem
+    like = [one for one in held if game_titles.same_game(one[1].name, stem)]
+    return like[0] if len(like) == 1 else None
+
+
+def new_game_name(analysis: AnalysisResult) -> str:
+    """The folder a new game for the first table of this drop is given, or "" where the
+    drop has no table."""
+    table = next((one for one in analysis.assets if one.kind == "table"), None)
+    if table is None:
+        return ""
+    return _folder_for(table)
+
+
+def names_game_by_guess(analysis: AnalysisResult) -> bool:
+    """Whether the game `existing_game_for` finds is one the table's title points at
+    rather than one whose folder has the name a new game would."""
+    held = existing_game_for(analysis)
+    return held is not None and held[1].name.casefold() != new_game_name(analysis).casefold()
 
 
 class SwapKeptError(ValueError):
@@ -656,6 +723,15 @@ def _swap_target(base: Path, replace_table: str) -> _Swap | None:
     return _Swap(found["id"], found["filename"]) if found else None
 
 
+def _held_by_name(base: Path, analysis: AnalysisResult) -> str:
+    """The id of the game's table that has the file name of a table in the drop, else "".
+    A file cannot be added beside one of its own name, so it can only take its place."""
+    names = {_safe_upload_name(_basename(one.entries[0].arcname)).casefold()
+             for one in analysis.assets if one.kind == "table"}
+    return next((one["id"] for one in held_tables(base)
+                 if str(one["filename"]).casefold() in names), "")
+
+
 def _swapping(items: list[PlannedItem], blocked: list[BlockedItem], analysis: AnalysisResult,
               base: Path, swap: _Swap, carry: Iterable[str] | None,
               instead: bool) -> tuple[list[PlannedItem], list[BlockedItem]]:
@@ -676,7 +752,7 @@ def _swapping(items: list[PlannedItem], blocked: list[BlockedItem], analysis: An
             refused.append(BlockedItem(item.asset, t("error.games.file_exists")))
             continue
         chosen = (table_swap.default_carry(brings, instead) if carry is None else set(carry))
-        chosen = (chosen & held) - table_swap.shared_by_name(base, target.name)
+        chosen = (chosen & held) - table_swap.shared_by_name(base, target.name, swap.filename)
         kept.append(replace(item, table_id=swap.table_id, replaces=swap.filename,
                             carry=tuple(sorted(chosen)), brings=tuple(sorted(brings)),
                             instead=instead))
@@ -700,6 +776,66 @@ def tables_to_choose(base: Path) -> tuple[dict, ...]:
                  for one in held)
 
 
+def _by_title(analysis: AnalysisResult) -> list[tuple[str, AnalysisResult]]:
+    """The drop as one analysis for each game its tables are of, with the game's key. Each
+    file named for a table goes with that table's game, and one the sender put with a game
+    goes there; the rest, which no name ties to one game, goes with the first."""
+    tables = [one for one in analysis.assets if one.kind == "table"]
+    stems = [Path(_basename(one.entries[0].arcname)).stem for one in tables]
+    groups = game_titles.game_groups(stems)
+    if len(groups) < 2:
+        return [("", analysis)]
+    keys = game_titles.game_keys(stems)
+    game_of_table = {number: game for game, members in enumerate(groups) for number in members}
+    held: list[list[DetectedAsset]] = [[] for _ in groups]
+    for asset in analysis.assets:
+        if asset.kind == "table":
+            held[game_of_table[next(number for number, one in enumerate(tables)
+                                    if one is asset)]].append(asset)
+            continue
+        if asset.game in keys:
+            held[keys.index(asset.game)].append(asset)
+            continue
+        named = None
+        if not asset.root and not asset.entries[0].is_dir and asset.kind != "readme" \
+                and (asset.own_table or asset.kind != "game_info"):
+            named = game_titles.belongs_to(
+                Path(_basename(asset.entries[0].arcname)).stem, stems)
+        held[0 if named is None else game_of_table[named]].append(asset)
+    return [(keys[number], replace(analysis, assets=tuple(assets),
+                                   bundle_info=analysis.bundle_info if number == 0 else None,
+                                   unrecognized=analysis.unrecognized if number == 0 else ()))
+            for number, assets in enumerate(held)]
+
+
+def _swapped(given: dict, swaps: Mapping[str, Mapping[str, Any]] | None, key: str) -> dict:
+    """The options the game with this key is planned with: its own table to replace where
+    `swaps` names one."""
+    mine = (swaps or {}).get(key) or {}
+    if not mine.get("replace_table"):
+        return {**given, "replace_table": "", "carry": None} if swaps else given
+    return {**given, "add_table": False, "replace_table": str(mine["replace_table"]),
+            "carry": mine.get("carry"), "instead": bool(mine.get("instead"))}
+
+
+def _plan_each_game(parts: list[tuple[str, AnalysisResult]], given: dict,
+                    swaps: Mapping[str, Mapping[str, Any]] | None = None) -> ImportPlan:
+    """One plan for the drop, holding a game for each title. A title the library already
+    holds is planned as a drop on that game, as it would be alone, and takes the place of
+    a table of it where `swaps` says so for its key."""
+    plans = [build_import_plan(one, **_swapped(given, swaps, key)) for key, one in parts]
+    items = list(plans[0].items)
+    blocked = list(plans[0].blocked)
+    also: list[GameTarget] = []
+    for number, one in enumerate(plans[1:], 1):
+        also.append(GameTarget(one.game_dir, one.new_game_dir_name, one.rom_name,
+                               parts[number][0]))
+        items.extend(replace(item, game=number) for item in one.items)
+        blocked.extend(one.blocked)
+    return replace(plans[0], items=tuple(items), blocked=tuple(blocked), also=tuple(also),
+                   game_key=parts[0][0])
+
+
 def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
                       game_row: dict | None = None, rom_name: str = "",
                       allow_new_game: bool = False,
@@ -708,7 +844,8 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
                       replace_table: str = "", carry: Iterable[str] | None = None,
                       instead: bool = False, table_id: str = "",
                       scope: str = "", picked_folder: str = "",
-                      join_named: bool = True) -> ImportPlan:
+                      join_named: bool = True,
+                      game_swaps: Mapping[str, Mapping[str, Any]] | None = None) -> ImportPlan:
     """Route detected assets to destinations for an existing game or a new game bundle.
 
     For an existing game, a table in the drop takes the place of `replace_table`, or of the
@@ -723,12 +860,22 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
     table follows it, except that a table the drop itself brings names its own. `scope`
     ("game" or "table") says what media is named for; empty lets the game's table count
     decide. `picked_folder` is the name of the folder the drop was read from, when the
-    sender chose one, since the names of the files in it do not carry it.
+    sender chose one, since the names of the files in it do not carry it. `game_swaps` is the
+    same for each game of a drop of several, by its key: the table of that game it takes
+    the place of (`replace_table`), with its `carry` and `instead`.
     """
     rom_name = require_plain_rom(rom_name)
     items: list[PlannedItem] = []
     blocked: list[BlockedItem] = []
     new_bundle = analysis.has_game and allow_new_game
+
+    if new_bundle and len(per_game := _by_title(analysis)) > 1:
+        return _plan_each_game(per_game, dict(
+            game_dir=game_dir, game_row=game_row, rom_name=rom_name,
+            allow_new_game=allow_new_game, games_path=games_path, location_id=location_id,
+            add_table=add_table, replace_table=replace_table, carry=carry, instead=instead,
+            table_id=table_id, scope=scope, picked_folder=picked_folder,
+            join_named=join_named), game_swaps)
 
     if new_bundle and join_named and (held := existing_game_for(analysis)) is not None:
         return build_import_plan(
@@ -740,7 +887,7 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
     if new_bundle:
         game_asset = next(a for a in analysis.assets if a.kind == "table")
         vpx_stem = Path(_basename(game_asset.entries[0].arcname)).stem
-        new_dir_name = _safe_upload_name(vpx_stem)
+        new_dir_name = _folder_for(game_asset)
         base = Path(games_path or _new_games_under(location_id)).expanduser() \
             / new_dir_name
         sidecar_stem = _sidecar_stem(analysis.assets, base, vpx_stem)
@@ -779,6 +926,8 @@ def build_import_plan(analysis: AnalysisResult, *, game_dir: Path | None = None,
             Path(one["filename"]).stem.lower(): Path(one["filename"]).stem
             for one in held_tables(base)}
         defaulted = False
+        if (same := _held_by_name(base, analysis)):
+            add_table, replace_table = False, same
         swap = None if add_table else _swap_target(base, replace_table or table_id)
         for asset in _one_file_each(analysis.assets):
             own = Path(_basename(asset.entries[0].arcname)).stem.lower()
@@ -851,13 +1000,27 @@ def find_vps_entry(vps_id: str) -> dict | None:
 
 
 def select_plan_items(plan: ImportPlan, indices: list[int] | None = None,
-                      new_game_dir_name: str | None = None) -> ImportPlan:
+                      new_game_dir_name: str | None = None,
+                      game_names: Mapping[str, str] | None = None) -> ImportPlan:
     """Narrow a plan to the chosen item indices and optionally rename a new-game target.
+    `game_names` names each game of a drop by its key; "" leaves a game as planned, and
+    it replaces `new_game_dir_name`. A new game whose folder is taken, on disk or by another
+    game of the drop, is refused here, before anything is written.
 
     indices=None keeps every item. For new-game bundles, passing a new name rebases all
     item destinations under the renamed folder. Shared by the confirm dialog and the HTTP
     import endpoint so both honor selection and rename identically.
     """
+    selected = _selected(plan, indices, new_game_dir_name, game_names)
+    _no_two_games_one_folder(selected)
+    return selected
+
+
+def _selected(plan: ImportPlan, indices: list[int] | None, new_game_dir_name: str | None,
+              game_names: Mapping[str, str] | None) -> ImportPlan:
+    if game_names:
+        plan = _named_each(plan, game_names)
+        new_game_dir_name = None
     if indices is None:
         chosen = plan.items
     else:
@@ -865,20 +1028,78 @@ def select_plan_items(plan: ImportPlan, indices: list[int] | None = None,
         chosen = _closed_pages(plan, tuple(item for index, item in enumerate(plan.items)
                                            if index in wanted))
 
+    plan = _without_empty_games(plan, chosen)
+    chosen = plan.items
     if not plan.new_game_dir_name:
-        return replace(plan, items=chosen)
+        return plan
 
     new_name = (sanitize_dir_name(new_game_dir_name) if new_game_dir_name is not None
                 else plan.new_game_dir_name)
     if not new_name:
         raise ValueError(t("error.uploads.folder_unnamed"))
     if new_name == plan.new_game_dir_name:
-        return replace(plan, items=chosen)
+        return plan
+    if any(new_name.casefold() == Path(one.game_dir).name.casefold() for one in plan.also):
+        raise ValueError(t("error.uploads.folder_exists", name=new_name))
 
     old_base = plan.game_dir
     new_base = Path(old_base).parent / new_name
-    rebased = tuple(_moved(item, old_base, new_base) for item in chosen)
+    rebased = tuple(_moved(item, old_base, new_base) if item.game == 0 else item
+                    for item in chosen)
     return replace(plan, game_dir=str(new_base), new_game_dir_name=new_name, items=rebased)
+
+
+def _no_two_games_one_folder(plan: ImportPlan) -> None:
+    taken: set[str] = set()
+    for target in targets_of(plan):
+        name = Path(target.game_dir).name
+        if target.new_game_dir_name and (name.casefold() in taken
+                                         or Path(target.game_dir).exists()):
+            raise ValueError(t("error.uploads.folder_exists", name=name))
+        taken.add(name.casefold())
+
+
+def _named_each(plan: ImportPlan, names: Mapping[str, str]) -> ImportPlan:
+    """The plan with each new game's folder named as asked, by the game's key. A game that
+    is a drop on a game the library holds has no folder of its own to name."""
+    targets = targets_of(plan)
+    items = plan.items
+    for number, target in enumerate(targets):
+        asked = names.get(target.key, "")
+        if not asked or not target.new_game_dir_name:
+            continue
+        new_name = sanitize_dir_name(asked)
+        if not new_name:
+            raise ValueError(t("error.uploads.folder_unnamed"))
+        if new_name == target.new_game_dir_name:
+            continue
+        if any(new_name.casefold() == Path(one.game_dir).name.casefold()
+               for other, one in enumerate(targets) if other != number):
+            raise ValueError(t("error.uploads.folder_exists", name=new_name))
+        new_base = Path(target.game_dir).parent / new_name
+        items = tuple(_moved(item, target.game_dir, new_base) if item.game == number else item
+                      for item in items)
+        targets[number] = replace(target, game_dir=str(new_base), new_game_dir_name=new_name)
+    first = targets[0]
+    return replace(plan, game_dir=first.game_dir, new_game_dir_name=first.new_game_dir_name,
+                   items=items, also=tuple(targets[1:]))
+
+
+def _without_empty_games(plan: ImportPlan, chosen: tuple[PlannedItem, ...]) -> ImportPlan:
+    """The plan holding `chosen`, without a game none of whose items were chosen. The first
+    game left becomes the plan's own, and the games after it are numbered again."""
+    if not plan.also:
+        return replace(plan, items=chosen)
+    targets = targets_of(plan)
+    kept = [number for number in range(len(targets))
+            if any(item.game == number for item in chosen)] or [0]
+    number_of = {old: new for new, old in enumerate(kept)}
+    first = targets[kept[0]]
+    return replace(plan, game_dir=first.game_dir, new_game_dir_name=first.new_game_dir_name,
+                   rom_name=first.rom_name, game_key=first.key,
+                   tables=plan.tables if kept[0] == 0 else (),
+                   items=tuple(replace(item, game=number_of[item.game]) for item in chosen),
+                   also=tuple(targets[old] for old in kept[1:]))
 
 
 def _closed_pages(plan: ImportPlan, chosen: tuple[PlannedItem, ...]) -> tuple[PlannedItem, ...]:
@@ -886,7 +1107,7 @@ def _closed_pages(plan: ImportPlan, chosen: tuple[PlannedItem, ...]) -> tuple[Pl
     them: a page left out does not leave a gap the write would refuse."""
     def place(item: PlannedItem) -> tuple | None:
         if item.action == "replace_media" and item.asset.media_kind in PAGED_KINDS:
-            return (item.asset.media_kind, item.stem)
+            return (item.game, item.asset.media_kind, item.stem)
         return None
 
     first: dict[tuple, int] = {}
@@ -903,7 +1124,8 @@ def _closed_pages(plan: ImportPlan, chosen: tuple[PlannedItem, ...]) -> tuple[Pl
         number = first[key] + counted.get(key, 0)
         counted[key] = counted.get(key, 0) + 1
         if number != item.page:
-            moved = _plan_media(item.asset, Path(plan.game_dir), item.stem, number)
+            moved = _plan_media(item.asset, Path(games_of(plan)[item.game].game_dir),
+                                item.stem, number)
             item = replace(item, destination=moved.destination, stem=moved.stem, page=number)
         out.append(item)
     return tuple(out)
@@ -1344,6 +1566,11 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+class GamesPartlyAddedError(ValueError):
+    """A drop of several games stopped partway. The text names what went in and what did
+    not; the failure that stopped it is `__cause__`."""
+
+
 def execute_import_plan(plan: ImportPlan, source_path: Path,
                         *, progress_cb: Callable[[str], None] | None = None,
                         declared: dict | None = None,
@@ -1361,6 +1588,32 @@ def execute_import_plan(plan: ImportPlan, source_path: Path,
     `declared` is what the sender said each uploaded file is, keyed by the name it arrived
     under. Recorded after the files are on disk, so a failed import writes no claim.
     """
+    if plan.also:
+        # Every folder is checked before the first game is written, so a taken name cannot
+        # leave the drop half imported.
+        taken: set[str] = set()
+        for one in games_of(plan):
+            name = Path(one.game_dir).name
+            if one.new_game_dir_name and (Path(one.game_dir).exists()
+                                          or name.casefold() in taken):
+                raise ValueError(t("error.uploads.folder_exists", name=name))
+            taken.add(name.casefold())
+        every = games_of(plan)
+        reports: list[dict] = []
+        for number, one in enumerate(every):
+            try:
+                reports.append({**execute_import_plan(
+                    one, source_path, progress_cb=progress_cb, declared=declared,
+                    converted=converted, info_modes=info_modes), "game_key": one.game_key})
+            except Exception as exc:
+                if not reports:
+                    raise
+                # What went in stays in; the person is told which games did not.
+                raise GamesPartlyAddedError(t(
+                    "error.uploads.games_partly_added",
+                    added=", ".join(Path(r["game_dir"]).name for r in reports),
+                    missed=", ".join(Path(g.game_dir).name for g in every[number:]))) from exc
+        return {**reports[0], "also": reports[1:]}
     base = Path(plan.game_dir)
     if plan.new_game_dir_name:
         if base.exists():
@@ -1374,6 +1627,7 @@ def execute_import_plan(plan: ImportPlan, source_path: Path,
     imported: list[str] = []
     media_kinds: list[str] = []
     added: list[str] = []
+    landed: list[Path] = []
     patched: list[str] = []
     replaced: list[dict] = []
     renamed: list[dict[str, str]] = []
@@ -1390,6 +1644,8 @@ def execute_import_plan(plan: ImportPlan, source_path: Path,
                 _extract_replace(source, item.asset.entries[0], dest)
             elif item.action == "copy":
                 _extract_replace(source, item.asset.entries[0], dest)
+                if item.asset.kind == "table":
+                    landed.append(dest)
                 was = _basename(item.asset.entries[0].arcname)
                 if item.asset.kind in _COLOR_KINDS and was != dest.name:
                     renamed.append({"was": was, "now": dest.name})
@@ -1426,9 +1682,18 @@ def execute_import_plan(plan: ImportPlan, source_path: Path,
     finally:
         source.close()
 
+    # A new game's table arrives as a plain copy. It is recorded here, after the game's
+    # own .info is written, so the game has its table and its id before the first refresh.
+    # A table with a file of its own may already be listed, and `keep` is what stops its
+    # file being removed as a duplicate.
+    for path in landed:
+        listed = info_files.open_record(base).listed_table_id(path.name)
+        record_arrived_table(base, path, listed or new_id(), keep=True, listed=bool(listed))
+
     declared_written = record_declared_identities(plan, base, declared)
     refresh_game(base)
-    if first_table and any(item.action in ("replace_vpx", "add_table") for item in plan.items):
+    if first_table and (landed or any(item.action in ("replace_vpx", "add_table")
+                                      for item in plan.items)):
         _hand_pov_to_table(base)
 
     return {
@@ -1496,7 +1761,7 @@ def record_declared_identities(
             # The .info is named for its folder, and MetaConfig wants the file.
             meta = info_files.open_record(base)
         meta.add_asset(named.destination, identity.host or "declared", identity=identity)
-        if named.action in _TABLE_ACTIONS:
-            meta.tie_table_to_declared(_basename(named.destination), identity)
+        if named.action in _TABLE_ACTIONS or named.asset.kind == "table":
+            meta.tie_table_to_declared(Path(named.destination).name, identity)
         written.append(named.destination)
     return written

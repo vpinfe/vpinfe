@@ -238,7 +238,8 @@ def draw_browser(first: Start, list_entries: Callable[..., dict], *, kind: str =
                  empty: str = "", limit: int = 0, embedded: bool = False,
                  notes: Callable[[str], str] | None = None,
                  saving: str | None = None,
-                 lead: Sequence[dict[str, Any]] | None = None) -> Browser:
+                 lead: Sequence[dict[str, Any]] | None = None,
+                 arrived: Callable[[dict[str, Any]], None] | None = None) -> Browser:
     """Draw the browser where the caller is standing and answer how to drive it.
 
     `take(path)` is called with the path chosen. `on_ready(enabled)` says whether Choose
@@ -252,6 +253,7 @@ def draw_browser(first: Start, list_entries: Callable[..., dict], *, kind: str =
     on a double-click.
 
     `lead` is places to put before the ones the listing names, Home and Downloads among them.
+    `arrived(listing)` is called with each folder the browser comes to after it opened.
     `notes(path)` says a word to show at the end of a file's row, or "". `saving` turns the
     browser into one that names a file: a Name box under the list, starting with that name
     and ending in .ini whatever is typed, whose refusals switch Choose off. Clicking a file
@@ -634,6 +636,8 @@ def draw_browser(first: Start, list_entries: Callable[..., dict], *, kind: str =
         if not cleared:
             draw_listing()
         ready(_ok(False))
+        if arrived is not None:
+            arrived(fresh)
 
     @on_page
     async def _go(path: str, *, keep_filter: bool = False) -> None:

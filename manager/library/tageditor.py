@@ -9,6 +9,7 @@ source.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import Any
@@ -170,8 +171,13 @@ def build(rows: list[dict[str, Any]], library: Any,
         except Exception as exc:
             ui.notify(t("said.action_failed"), caption=why(exc), type="negative")
             return
-        if rerender is not None:
+        opens = opening.get("new")
+        if callable(opens):
+            await opens(name.strip())
+        elif rerender is not None:
             rerender()
+
+    opening: dict[str, Any] = {}
 
     from manager.library.games import view_control
 
@@ -263,6 +269,19 @@ def build(rows: list[dict[str, Any]], library: Any,
         grid.redraw(table)
 
     state["refresh_tags"] = refresh_rows
+
+    @on_page
+    async def open_new(name: str) -> None:
+        """The tag just made, in the list and open in its panel."""
+        await refresh_rows()
+        if not await grid.focus_row(table, name, "tag"):
+            opened = on_select(by_id.get(name))
+            if inspect.isawaitable(opened):
+                await opened
+        if callable(open_pane := state.get("open_pane")):
+            open_pane()
+
+    opening["new"] = open_new
 
 
 async def _new_tag(library: Library) -> tuple[str, dict[str, str]] | None:

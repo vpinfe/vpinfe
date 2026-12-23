@@ -119,9 +119,9 @@ async def _game_block(context: dict[str, Any]) -> None:
     # One list, so every section shares the label column and each heading after the first
     # keeps its rule: a grid of its own reads its first heading as the top of the panel.
     with ui.column().classes("gap-0 manager-form"):
-        _rows(ui, findings + _game_entries(context, found, differs, held, links, copies)
-              + [(FULL, context["tables_list"])]
-              + _game_marks(context) + _game_frontend(context, dof_state))
+        _rows(ui, findings + _game_entries(context, found, differs, held, links, copies,
+                                           _game_marks(context))
+              + [(FULL, context["tables_list"])] + _game_frontend(context, dof_state))
         ext_groups.fill(context, "details", "game")
 
 
@@ -351,7 +351,9 @@ def release_match_gap(entry: str, bound: str, held: bool,
 def _game_entries(context: dict[str, Any], entry: dict[str, Any],
                   differs: list[dict[str, Any]], held: bool,
                   links: Sequence[dict[str, Any]] = (),
-                  copies: list[dict[str, Any]] | None = None) -> list[tuple[Any, Any]]:
+                  copies: list[dict[str, Any]] | None = None,
+                  marks: Sequence[tuple[Any, Any]] = ()) -> list[tuple[Any, Any]]:
+    """The Game section's rows. `marks` sit between the match and the details."""
     game = context["game"]
     folder = str(game.get("folder") or "")
     found = game.get("discovered") or {}
@@ -396,6 +398,7 @@ def _game_entries(context: dict[str, Any], entry: dict[str, Any],
         lambda: pick_a_match(context), matched=bool(vps_id) or declared,
         chip=how_matched(game_tables.how_matched(game)) if entry.get("name") else None)))
     entries.append((FULL, differing))
+    entries += marks
 
     ipdb = str(game.get("ipdb_id") or "")
     entries += [

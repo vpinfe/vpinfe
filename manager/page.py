@@ -8,15 +8,17 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from functools import partial
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl
 
 import requests
 from nicegui import background_tasks, run, ui
 
-from common import events, icons
+from common import apps, events, icons
 from common.devices import device_client, install_identity, install_setup
 from common.failures import why
+from common.games.asset_registry import ARCHIVE_EXTENSIONS
 from common.games.collection_store import BUILTIN_ALL
 from common.i18n import t
 from common.release import whats_new
@@ -555,7 +557,7 @@ def _not_loaded(loading: ui.element, exc: Exception) -> None:
 @on_page
 async def _took_a_drop(
         library: Library, state: dict, redraw: Callable[[], None], drop: Any, *,
-        added: bool = False) -> None:
+        added: bool = False, back: Callable[[], Any] | None = None) -> None:
     """What a drop meant, and the conversation that follows it.
 
     Where somebody let go is the whole of the targeting: `drop_target.resolve` reads the
@@ -585,22 +587,65 @@ async def _took_a_drop(
     if target.covered:
         ui.notify(t("manager.drop.covered"), type="info")
     game_id, game_dir, media_kind = target.game, target.folder, target.slot
+    asset_kind, table_id = target.asset, target.table
 
     # A slot drop is not analyzed at all, and that is the whole point of one: the cell
     # said which game and which slot, so any image belongs on an image slot and is
     # written under that slot's own name. Asking the analyzer first rejected exactly
-    # the file this is for - one whose name says nothing.
+    # the file this is for - one whose name says nothing. The one exception is a drop
+    # on a row of the Media or Assets list that might hold a table: a row there is a
+    # game, not a slot, so a table in it is read as dropped on that game.
     analysis: dict[str, Any] = {}
-    if not media_kind:
+    on_a_row = _on_a_row(state, drop, target, added)
+    if on_a_row and (media_kind or asset_kind):
+        held = await _table_among(library, drop)
+        if held is not None:
+            analysis, media_kind, asset_kind, table_id = held, "", "", ""
+    if not media_kind and not analysis:
         read = await uploads.analyzed(library, drop.upload_id,
-                                      game_named=bool(game_dir) and not target.asset)
+                                      game_named=bool(game_dir) and not asset_kind)
         if read is None:
             return
         analysis = read
+    other = str(analysis.get("names_game") or "")
+    if on_a_row and game_dir and not media_kind and not asset_kind \
+            and analysis.get("has_game") and other and other != game_id:
+        # The table names another game than the row it landed on, which only the person
+        # who dropped it can settle. None is the cancel.
+        chose = await _row_or_named_game(library, drop, game_id, other, analysis)
+        if chose is None:
+            return
+        if chose != game_id:
+            switched = await offload.io(drop_target.resolve, library, "games",
+                                        drop_target.Where(row_id=chose))
+            if isinstance(switched, drop_target.Refusal):
+                await _turned_away(library, drop, switched.text())
+                return
+            game_id, game_dir, table_id = switched.game, switched.folder, ""
+    elif on_a_row and game_dir and not media_kind and not asset_kind \
+            and analysis.get("has_game") and not other:
+        # A table that names a game already in the library goes into that game and asks
+        # nothing. None is the cancel; True lets go of the row's game, as a drop on nothing
+        # does.
+        made_new = await _add_or_new_game(library, drop, game_id, analysis)
+        if made_new is None:
+            return
+        if made_new:
+            game_id, game_dir, table_id = "", "", ""
 
     # A drop with no game named is a new game if it brought a table. Without one it is for
     # a game that is already there, which only the person who dropped it can say.
     new_game = not game_dir and not media_kind
+    new_folder = ""
+    if new_game and analysis.get("names_game_guess"):
+        # The title points at a game but the folder is not named for the table, so the
+        # guess can be wrong: None is the cancel, True makes a new game.
+        made_new = await _add_or_new_game(library, drop, str(analysis["names_game"]), analysis)
+        if made_new is None:
+            return
+        if made_new:
+            new_folder = str(analysis.get("new_game_name") or "")
+            analysis = {**analysis, "names_game": ""}
     if new_game and analysis.get("names_game"):
         named = await offload.io(drop_target.resolve, library, "games",
                                  drop_target.Where(row_id=str(analysis["names_game"])))
@@ -625,17 +670,146 @@ async def _took_a_drop(
             return
         where = chosen
 
-    on_a_game = bool(game_dir) and not media_kind and not target.asset
-    done = await game_table.after_a_row_drop(library, state, game_id, redraw) if on_a_game \
-        else _put_right(state, redraw, game_id)
+    on_a_game = bool(game_dir) and not media_kind and not asset_kind
+    put_right = await game_table.after_a_row_drop(library, state, game_id, redraw) \
+        if on_a_game else _put_right(state, redraw, game_id)
+    made: dict[str, Any] = {}
+
+    def note(report: dict, _plan: dict) -> None:
+        made.update(report)
+
+    async def done() -> None:
+        # One new game opens; several leave the list showing only those.
+        opens = state.get("open_game")
+        if new_game and made.get("new_game") and not made.get("also") and callable(opens) \
+                and await opens(str(made.get("game_dir") or "")):
+            state.pop(games.JUST_KEY, None)
+            return
+        if await _show_just_added(library, state, made):
+            return
+        await put_right()
+
     await uploads.arrived(
         library, drop.upload_id, analysis=analysis, source=drop.name, file_count=drop.count,
-        on_done=done,
-        game_id=game_id, game_dir=game_dir, allow_new_game=new_game,
-        media_kind=media_kind, location_id=where, asset_kind=target.asset,
-        add_table=on_a_game and not target.table,
-        replace_table=target.table if on_a_game else "",
-        table_id=target.table, page=target.page)
+        on_done=done, on_imported=note,
+        game_id=game_id, game_dir=game_dir, allow_new_game=new_game, new_folder=new_folder,
+        media_kind=media_kind, location_id=where, asset_kind=asset_kind,
+        add_table=on_a_game and not table_id,
+        replace_table=table_id if on_a_game else "",
+        table_id=table_id, page=target.page, back=back)
+
+
+async def _show_just_added(library: Library, state: dict, made: dict) -> bool:
+    """Put Games on its Just Added view when one drop reached several games. False, with
+    nothing changed, for a drop that reached one."""
+    from common.games import table_swap
+
+    reports = [made, *(made.get("also") or ())]
+    folders = [str(one.get("game_dir") or "") for one in reports
+               if one.get("new_game") or one.get("added_tables") or one.get("replaced_tables")]
+    if len(set(folders)) < 2:
+        return False
+    found = [await offload.io(table_swap.game_id_of, Path(folder)) for folder in folders if folder]
+    ids = {one for one in found if one}
+    if len(ids) < 2:
+        return False
+    if state["view"] != "games":
+        leave_for(state, "games")
+    state["game"] = ""
+    state[games.JUST_KEY] = ids
+    state[games.JUST_OPEN_KEY] = True
+    state["go"]("games")
+    return True
+
+
+_LISTS = ("games", "tables", "media", "assets")
+
+
+def _on_a_row(state: dict, drop: Any, target: drop_target.Target, added: bool) -> bool:
+    """Whether the drop landed on a game's row in one of the four library lists, and on
+    nothing more particular: a declared place, or a slot cell of the Games and Tables lists,
+    names its own target."""
+    view = str(state.get("view") or "")
+    if added or view not in _LISTS or not drop.where.row_id or drop.where.declared:
+        return False
+    if not target.game or target.picture:
+        return False
+    return view in ("media", "assets") or not (target.slot or target.asset)
+
+
+@on_page
+async def _table_among(library: Library, drop: Any) -> dict[str, Any] | None:
+    """What a drop on a row of the Media or Assets list holds, where it holds a table.
+    None for anything else, read or not, so it goes on as a slot drop."""
+    suffix = Path(drop.name).suffix.lower()
+    if drop.count <= 1 and suffix and suffix not in ARCHIVE_EXTENSIONS \
+            and suffix not in apps.table_suffixes():
+        return None
+    try:
+        read = await offload.io(library.upload_analysis, drop.upload_id)
+    except Exception:  # noqa: BLE001
+        logger.debug("manager: a drop on a row could not be read ahead", exc_info=True)
+        return None
+    return read if read.get("has_game") and not read.get("error") else None
+
+
+def _row_table_question(drop: Any, game: str, analysis: dict[str, Any]) -> str:
+    """The question for a table dropped on a game's row, naming the table where there is one."""
+    suffixes = apps.table_suffixes()
+    tables = [Path(str(one)).name for one in analysis.get("files") or ()
+              if Path(str(one)).suffix.lower() in suffixes]
+    name = str(drop.name or "") or (tables[0] if len(tables) == 1 else "")
+    if name:
+        return t("manager.drop.row_table", name=name, game=game)
+    return t("manager.drop.row_tables", game=game)
+
+
+@on_page
+async def _row_or_named_game(library: Library, drop: Any, row_id: str, named_id: str,
+                             analysis: dict[str, Any]) -> str | None:
+    """The id of the game a table that names one game, dropped on another's row, goes into;
+    None is the cancel, with the upload let go of. The game its name points at is the one
+    Enter takes."""
+    def called(game_id: str) -> str:
+        game = next((one for one in library.games if str(one.get("id")) == game_id), {})
+        return str(game.get("name") or Path(str(game.get("folder") or "")).name)
+
+    row, other = called(row_id), called(named_id)
+    suffixes = apps.table_suffixes()
+    tables = [Path(str(one)).name for one in analysis.get("files") or ()
+              if Path(str(one)).suffix.lower() in suffixes]
+    name = str(drop.name or "") or (tables[0] if len(tables) == 1 else "")
+    answered = await confirm.ask(
+        t("manager.drop.row_or_named", name=name, game=row, other=other),
+        confirm=t("manager.drop_sheet.add_to", game=other), icon=verbs.ADD, danger=False,
+        second=(t("manager.drop_sheet.add_to", game=row), verbs.ADD))
+    if answered == confirm.Answer.CANCEL:
+        await run.io_bound(library.abort_upload, drop.upload_id)
+        return None
+    return named_id if answered == confirm.Answer.CONFIRM else row_id
+
+
+@on_page
+async def _add_or_new_game(library: Library, drop: Any, game_id: str,
+                           analysis: dict[str, Any]) -> bool | None:
+    """Whether a table dropped on a game's row is a new game rather than a table for that
+    game, as the question answers it; None is the cancel, with the upload let go of. The
+    one the file's name points at is the one Enter takes."""
+    from manager.library import which_game
+
+    game = next((one for one in library.games if str(one.get("id")) == game_id), {})
+    name = str(game.get("name") or Path(str(game.get("folder") or "")).name)
+    named = which_game.named([game], analysis.get("files") or []) == game_id if game else False
+    add = (t("manager.drop_sheet.add_to", game=name), verbs.ADD)
+    new = (t("manager.drop.new_game"), verbs.ADD)
+    first, other = (add, new) if named else (new, add)
+    answered = await confirm.ask(
+        _row_table_question(drop, name, analysis),
+        confirm=first[0], icon=first[1], danger=False, second=other)
+    if answered == confirm.Answer.CANCEL:
+        await run.io_bound(library.abort_upload, drop.upload_id)
+        return None
+    return (answered == confirm.Answer.CONFIRM) == (first is new)
 
 
 @on_page
@@ -1195,6 +1369,14 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         watch_jobs()
 
     @on_page
+    async def _show_filled_media() -> None:
+        """The pictures a fill placed, on the rows of the games they went to."""
+        changed = await run.io_bound(library.media_after_fill)
+        refresh = state.get("refresh_games")
+        if changed and state.get("view") == "games" and callable(refresh):
+            await refresh(changed)
+
+    @on_page
     async def _watch_jobs() -> None:
         """Say what is running, or what failed since the page opened, wherever it was
         started from."""
@@ -1217,7 +1399,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                 _tell_import(job)
         if filled := fills_ended_since(found, opened, told):
             told.update(filled)
-            await run.io_bound(library.forget_all_media)
+            await _show_filled_media()
             shown = state.get("panel_rebuild")
             # A rebuild closes a picture open full screen.
             if state.get("game") and callable(shown) and not await ui.run_javascript(
@@ -2322,7 +2504,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
 
     events.subscribe(events.TABLE_PICTURE_TAKEN, _picture_taken)
     here.on_delete(lambda: events.unsubscribe(events.TABLE_PICTURE_TAKEN, _picture_taken))
-    state["took_a_drop"] = lambda drop: _took_a_drop(library, state, redraw, drop, added=True)
+    state["took_a_drop"] = lambda drop, back=None: _took_a_drop(
+        library, state, redraw, drop, added=True, back=back)
 
     uploads.install()
     row_drag.install()
@@ -2524,6 +2707,30 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                 settle()
 
     state["arrive"] = arrive
+
+    @on_page
+    async def open_game(folder: str) -> bool:
+        """Put the page on the game kept in `folder` and open its panel on Game, the list
+        scrolled to its row; under Tables, on its table. False, with nothing changed,
+        where the view has no list of games or the library holds no game there."""
+        from common.games import table_swap
+
+        if state["view"] not in ("games", "tables"):
+            return False
+        game_id = await offload.io(table_swap.game_id_of, Path(folder))
+        if not game_id:
+            return False
+        tables = await offload.io(library.tables_for, game_id)
+        first = next((one for one in tables if one.get("default")), (tables or [{}])[0])
+        state["game"] = game_id
+        state["table"] = str(first.get("id") or "") if state["view"] == "tables" else ""
+        state["section"] = "game_details"
+        _land(state)
+        read_then_render(state, library, content, render, mark_findings, light_nav,
+                         refresh_rail, after=land_on_page)
+        return True
+
+    state["open_game"] = open_game
     ui.run_javascript(
         "window.addEventListener('popstate', () => {"
         " window.vpinArrivals = (window.vpinArrivals || 0) + 1;"

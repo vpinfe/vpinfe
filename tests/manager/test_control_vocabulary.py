@@ -86,6 +86,9 @@ BUDGET = {
     "vps_match.py": (1, "the query the catalog is searched with, which starts as the "
                         "game's name and is meant to be edited. Not a fact row: it holds "
                         "what is being asked, never what the game is"),
+    "mediasource.py": (1, "the tick on each file in the Add dialog's device list, so several "
+                          "files go on together: a choice over a list as the import "
+                          "confirmation's ticks are, not a fact row"),
     "media_fill.py": (1, "a tick per kind in Get missing media, a choice over a list like the "
                        "import confirmation's per-item tick, not a fact row"),
     "record.py": (1, "a tick per kind in Record Media, a choice over a list as Get missing "

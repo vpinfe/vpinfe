@@ -74,7 +74,8 @@ class PinmamePartsTests(unittest.TestCase):
         for name, data in PARTS.items():
             self.assertEqual((game / name).read_bytes(), data, name)
         self.assertTrue((game / "pinmame" / "roms" / "afm_113b.zip").is_file())
-        self.assertEqual(sorted(path.name for path in game.iterdir()), ["Foo.vpx", "pinmame"])
+        self.assertEqual(sorted(path.name for path in game.iterdir()),
+                         ["Foo.info", "Foo.vpx", "pinmame"])
 
     def test_a_name_windows_reads_as_a_drive_or_a_stream_is_not_a_part(self) -> None:
         for name in ("pinmame/nvram/C:/evil.nv", "pinmame/nvram/C:evil.nv",

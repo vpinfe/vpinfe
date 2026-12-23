@@ -145,3 +145,57 @@ class FromThisDeviceRouteTests(_Here):
                                     json={"path": str(self.elsewhere / "not-here")})
 
         self.assertEqual(404, response.status_code)
+
+
+class SeveralFilesRouteTests(_Here):
+    """`POST /folders/uploads/files`: files ticked in one list read as one drop."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.client = TestClient(httpapi.create_api_app(), raise_server_exceptions=False)
+        self.elsewhere = self.root.parent / f"{self.root.name}-several"
+        self.elsewhere.mkdir()
+        self.addCleanup(shutil.rmtree, self.elsewhere, True)
+        self.one = self.elsewhere / "One (Maker 1990).vpx"
+        self.two = self.elsewhere / "Two (Maker 1991).vpx"
+        self.one.write_bytes(b"x" * 8)
+        self.two.write_bytes(b"y" * 8)
+
+    def test_the_files_arrive_as_one_session_and_stay_where_they_are(self) -> None:
+        response = self.client.post("/folders/uploads/files",
+                                    json={"paths": [str(self.one), str(self.two)]})
+
+        self.assertEqual(200, response.status_code, response.text)
+        upload = response.json()["id"]
+        self.assertEqual(2, self.client.get(f"/uploads/{upload}").json()["file_count"])
+        upload_ops.abort(upload)
+        self.assertTrue(self.one.is_file())
+        self.assertTrue(self.two.is_file())
+
+    def test_two_files_of_one_name_are_refused(self) -> None:
+        other = self.elsewhere / "sub"
+        other.mkdir()
+        (other / self.one.name).write_bytes(b"z")
+
+        response = self.client.post("/folders/uploads/files",
+                                    json={"paths": [str(self.one), str(other / self.one.name)]})
+
+        self.assertEqual(400, response.status_code)
+
+    def test_a_folder_is_not_a_file(self) -> None:
+        response = self.client.post("/folders/uploads/files",
+                                    json={"paths": [str(self.one), str(self.elsewhere)]})
+
+        self.assertEqual(400, response.status_code)
+
+    def test_nothing_ticked_is_refused(self) -> None:
+        response = self.client.post("/folders/uploads/files", json={"paths": []})
+
+        self.assertEqual(400, response.status_code)
+
+    def test_a_network_caller_is_refused(self) -> None:
+        with mock.patch("httpapi.folders.caller_is_local", return_value=False):
+            response = self.client.post("/folders/uploads/files",
+                                        json={"paths": [str(self.one)]})
+
+        self.assertEqual(403, response.status_code)

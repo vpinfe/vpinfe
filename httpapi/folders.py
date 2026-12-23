@@ -68,6 +68,18 @@ def begin_upload_here(request: Request, body: models.UploadFromPath) -> models.U
     return models.UploadBegun(**upload_ops.begin_over(folder_browse.source_here(body.path)))
 
 
+@router.post("/uploads/files", summary="Begin an upload session over several files on this device",
+             dependencies=[requires(scopes.CONFIG_WRITE), requires(scopes.UPLOADS_WRITE)])
+def begin_upload_over_files(request: Request, body: models.UploadFromFiles
+                            ) -> models.UploadBegun:
+    """One session over the files `/folders/uploads` would read one at a time, side by side
+    under their own names, for files the person ticked in a list of this device."""
+    if not caller_is_local(request):
+        raise ForbiddenError(t("error.folders.this_device_only"))
+    return models.UploadBegun(**upload_ops.begin_over_files(
+        [folder_browse.source_here(one) for one in body.paths]))
+
+
 @router.post("/games/{game_id}/tables", summary="Copy a game file on this device into a game",
              status_code=201,
              dependencies=[requires(scopes.CONFIG_WRITE), requires(scopes.GAMES_WRITE)])

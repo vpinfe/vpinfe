@@ -124,19 +124,6 @@ class ReadsEndedSinceTests(unittest.TestCase):
                          [])
 
 
-class FillsEndedSinceTests(unittest.TestCase):
-    """The panel of an open game counts its media again once a fill has written into it."""
-
-    def test_a_fill_that_ended_after_the_page_opened_is_told_once(self) -> None:
-        fill = {**_job("f1", "done", 1010.0), "kind": KIND_MEDIA_FILL}
-
-        self.assertEqual(fills_ended_since([fill], OPENED, set()), ["f1"])
-        self.assertEqual(fills_ended_since([fill], OPENED, {"f1"}), [])
-
-    def test_a_read_is_not_a_fill(self) -> None:
-        self.assertEqual(fills_ended_since([_read("j1")], OPENED, set()), [])
-
-
 def _comparison(job_id: str, state: str = "done", finished_at: float | None = 1010.0,
                 kind: str = KIND_VPS_ROLLUP) -> dict:
     return {**_job(job_id, state, finished_at), "kind": kind}
@@ -199,6 +186,46 @@ class ImportsEndedSinceTests(unittest.TestCase):
         job = {**_import("j1"), "kind": KIND_MEDIA_FILL}
 
         self.assertEqual(imports_ended_since([job], OPENED, set()), [])
+
+
+class FillsEndedSinceTests(unittest.TestCase):
+    """The media fills the page tells of once they end, so a new game's pictures show."""
+
+    def _fill(self, job_id: str, state: str = "done", finished_at: float = 1010.0) -> dict:
+        return {**_job(job_id, state, finished_at), "kind": KIND_MEDIA_FILL}
+
+    def test_one_that_ended_after_the_page_opened_is_told_once(self) -> None:
+        self.assertEqual(fills_ended_since([self._fill("j1")], OPENED, set()), ["j1"])
+        self.assertEqual(fills_ended_since([self._fill("j1")], OPENED, {"j1"}), [])
+
+    def test_a_running_failed_or_older_one_is_not_news(self) -> None:
+        for one in (self._fill("j1", "running"), self._fill("j2", "failed"),
+                    self._fill("j3", finished_at=990.0), {**self._fill("j4"), "kind": KIND_IMPORT}):
+            with self.subTest(job=one["id"]):
+                self.assertEqual(fills_ended_since([one], OPENED, set()), [])
+
+
+class MediaAfterFillTests(unittest.TestCase):
+    """Games whose pictures arrived from a fill are named, and only those."""
+
+    def test_only_the_games_whose_media_changed_are_named(self) -> None:
+        from unittest.mock import Mock
+
+        from manager.kit.data import Library
+
+        library = Library.__new__(Library)
+        library.games = [{"id": "g1"}, {"id": "g2"}]
+        library.media = {"g1": {"wheel": {"present": False}}, "g2": {"wheel": {"present": True}}}
+        library.table_media = {}
+        library._overrides = {}
+        library._art_stale = set()
+        library._client = Mock()
+        library._shared_media = Mock(return_value={  # type: ignore[method-assign]
+            "g1": {"wheel": {"present": True}}, "g2": {"wheel": {"present": True}}})
+
+        self.assertEqual(library.media_after_fill(), ["g1"])
+        self.assertEqual(library._art_stale, {"g1"})
+        self.assertEqual(library.media["g1"], {"wheel": {"present": True}})
 
 
 class ListIsIdleTests(unittest.TestCase):

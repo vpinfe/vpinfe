@@ -307,6 +307,16 @@ class CarryTests(SwapCase):
         self.assertEqual((self.folder / "Cactus.pov").read_bytes(), b"pov")
         self.assert_kept(OLD, "Cactus 1.1.directb2s", "Cactus 1.1.ini", "Cactus 1.1.vbs")
 
+    def test_a_new_file_named_for_the_folder_keeps_the_usual_ticks_when_it_replaces_the_only_table(
+            self) -> None:
+        (self.folder / "Cactus Other.vpx").unlink()
+        (self.offered / "Cactus.vpx").write_bytes(b"new")
+
+        ticked = {one["kind"]: one["carry"] for one in table_swap.plan(
+            GAME_ID, "t1", str(self.offered / "Cactus.vpx"))["files"]}
+
+        self.assertEqual(ticked, {"backglass": True, "ini": True, "pov": True, "script": False})
+
     def test_a_file_the_new_one_brings_is_placed_where_nothing_is(self) -> None:
         (self.offered / "Cactus 1.2.ini").write_bytes(b"theirs")
 

@@ -46,7 +46,7 @@ class SlotWords(unittest.TestCase):
                 "destination": "/games/300/300.vpx", "replaces": "replaces 300 old.vpx"}
         said, _thumbs = _drawn(item)
 
-        self.assertIn("Table · the game folder · replaces 300 old.vpx · 9 B", said)
+        self.assertIn("Table · replaces 300 old.vpx · 9 B", said)
 
 
 class Pictures(unittest.TestCase):

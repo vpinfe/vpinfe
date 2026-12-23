@@ -1549,6 +1549,11 @@ class ApiClient:
         never moved."""
         return str(self._post("/folders/uploads", {"path": path})["id"])
 
+    def upload_from_paths(self, paths: list[str]) -> str:
+        """A session over several files on this machine, side by side, the originals left where
+        they are. Raises with the API's reason where two share a name or one is not there."""
+        return str(self._post("/folders/uploads/files", {"paths": paths})["id"])
+
     def upload_image(self, upload_id: str) -> tuple[str, bytes]:
         """The one picture the session holds, with the name the server gave it. Raises with
         the API's reason where the session holds anything else."""
@@ -1588,7 +1593,10 @@ class ApiClient:
                     picks: dict[str, str] | None = None,
                     new_game_dir_name: str | None = None,
                     convert: dict | None = None,
-                    info_modes: dict[str, str] | None = None) -> dict:
+                    info_modes: dict[str, str] | None = None,
+                    game_names: dict[str, str] | None = None,
+                    game_vps: dict[str, str] | None = None,
+                    game_swaps: dict[str, dict] | None = None) -> dict:
         """Where each of those files would go. Nothing is written by asking."""
         path = f"/uploads/{upload_id}/plan"
         _refuse_the_event_loop(path)
@@ -1612,6 +1620,12 @@ class ApiClient:
             body["convert"] = convert
         if info_modes:
             body["info_modes"] = info_modes
+        if game_names:
+            body["game_names"] = game_names
+        if any((game_vps or {}).values()):
+            body["game_vps"] = game_vps
+        if any((game_swaps or {}).values()):
+            body["game_swaps"] = game_swaps
         response = self._session.post(f"{self._base}{path}", json=body, timeout=_TIMEOUT)
         self._answered(response)
         return response.json()
@@ -1624,7 +1638,10 @@ class ApiClient:
                      picks: dict[str, str] | None, new_game_dir_name: str | None,
                      selected: list[int] | None, declared: dict | None,
                      convert: dict | None,
-                     info_modes: dict[str, str] | None = None) -> dict[str, Any]:
+                     info_modes: dict[str, str] | None = None,
+                     game_names: dict[str, str] | None = None,
+                     game_vps: dict[str, str] | None = None,
+                     game_swaps: dict[str, dict] | None = None) -> dict[str, Any]:
         body: dict[str, Any] = {
             "game_dir": game_dir, "rom_name": rom_name,
             "allow_new_game": allow_new_game, "vps_id": vps_id,
@@ -1649,6 +1666,12 @@ class ApiClient:
             body["convert"] = convert
         if info_modes:
             body["info_modes"] = info_modes
+        if game_names:
+            body["game_names"] = game_names
+        if any((game_vps or {}).values()):
+            body["game_vps"] = game_vps
+        if any((game_swaps or {}).values()):
+            body["game_swaps"] = game_swaps
         return body
 
     def upload_import(self, upload_id: str, *, game_dir: str = "", rom_name: str = "",
@@ -1663,7 +1686,10 @@ class ApiClient:
                       selected: list[int] | None = None,
                       declared: dict | None = None,
                       convert: dict | None = None,
-                      info_modes: dict[str, str] | None = None) -> dict:
+                      info_modes: dict[str, str] | None = None,
+                      game_names: dict[str, str] | None = None,
+                      game_vps: dict[str, str] | None = None,
+                      game_swaps: dict[str, dict] | None = None) -> dict:
         """Do it. `selected` left out means every item the plan offered."""
         path = f"/uploads/{upload_id}/import"
         _refuse_the_event_loop(path)
@@ -1673,7 +1699,8 @@ class ApiClient:
             asset_kind=asset_kind, add_table=add_table, replace_table=replace_table,
             carry=carry, instead=instead, table_id=table_id, scope=scope, page=page,
             assignments=assignments, picks=picks, new_game_dir_name=new_game_dir_name,
-            selected=selected, declared=declared, convert=convert, info_modes=info_modes)
+            selected=selected, declared=declared, convert=convert, info_modes=info_modes,
+            game_names=game_names, game_vps=game_vps, game_swaps=game_swaps)
         response = self._session.post(f"{self._base}{path}", json=body,
                                       timeout=_IMPORT_TIMEOUT)
         self._answered(response)
@@ -1687,14 +1714,16 @@ class ApiClient:
         names = ("game_dir", "rom_name", "allow_new_game", "vps_id", "media_kind",
                  "location_id", "asset_kind", "add_table", "replace_table", "carry",
                  "instead", "table_id", "scope", "page", "assignments", "picks",
-                 "new_game_dir_name", "selected", "declared", "convert", "info_modes")
+                 "new_game_dir_name", "selected", "declared", "convert", "info_modes",
+                 "game_names", "game_vps", "game_swaps")
         defaults: dict[str, Any] = {
             "game_dir": "", "rom_name": "", "allow_new_game": False, "vps_id": "",
             "media_kind": "", "location_id": "", "asset_kind": "", "add_table": False,
             "replace_table": "", "carry": None, "instead": False, "table_id": "",
             "scope": "", "page": 1, "assignments": None, "picks": None,
             "new_game_dir_name": None, "selected": None, "declared": None, "convert": None,
-            "info_modes": None}
+            "info_modes": None, "game_names": None, "game_vps": None,
+            "game_swaps": None}
         body = self._import_body(**{name: asked.get(name, defaults[name]) for name in names})
         response = self._session.post(f"{self._base}{path}", json=body, timeout=_TIMEOUT)
         self._answered(response)

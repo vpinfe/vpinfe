@@ -3,7 +3,6 @@
 import unittest
 
 from common.config import config_schema
-from common.i18n import t
 from manager.library.import_dialog import STOP_ASKING, _where
 
 PLAN = {"game_dir": "/tables/Game (Maker 1990)"}
@@ -15,9 +14,8 @@ def _item(name: str, destination: str, action: str = "copy") -> dict[str, str]:
 
 
 class ImportDestinationTests(unittest.TestCase):
-    def test_a_file_kept_under_its_name_names_the_folder(self) -> None:
-        self.assertEqual(_where(PLAN, _item("rules.pdf", "rules.pdf")),
-                         t("manager.import_dialog.game_folder"))
+    def test_a_file_kept_under_its_name_in_the_game_folder_names_nothing(self) -> None:
+        self.assertEqual(_where(PLAN, _item("rules.pdf", "rules.pdf")), "")
 
     def test_a_renamed_file_says_its_new_name(self) -> None:
         self.assertEqual(_where(PLAN, _item("Rules.txt", "readme.txt")), "readme.txt")
