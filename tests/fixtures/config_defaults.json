@@ -144,6 +144,8 @@
   "presentation": {
     "backglass_media_priority": "video",
     "cab_mode": "false",
+    "collection_screens": "theme",
+    "collection_screens_fallback": "dim",
     "play_numbers": "game",
     "playfield_media_priority": "video",
     "playfield_media_rotation": "auto",

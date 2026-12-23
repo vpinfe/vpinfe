@@ -18,7 +18,12 @@ from typing import Any
 
 from common import i18n
 from common.apps.contract import Field
-from common.config import input_registry, loading_choices, setting_groups
+from common.config import (
+    collection_screen_choices,
+    input_registry,
+    loading_choices,
+    setting_groups,
+)
 from common.config.labels import humanize
 from common.i18n import t
 from common.ids import new_id
@@ -910,6 +915,18 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="color",
             choices=("color", "standard"),
             legacy=(("media", "realdmdmediapriority"),),
+        ),
+        ConfigOption(
+            "collection_screens",
+            type="choice",
+            default=collection_screen_choices.DEFAULT_SHOW,
+            choices=collection_screen_choices.SHOW_CHOICES,
+        ),
+        ConfigOption(
+            "collection_screens_fallback",
+            type="choice",
+            default=collection_screen_choices.DEFAULT_REST,
+            choices=collection_screen_choices.REST_CHOICES,
         ),
         ConfigOption(
             "play_numbers",
