@@ -363,13 +363,14 @@ describe("a button held at the cabinet takes the buttons back", () => {
   });
 
   test("let go in time, nothing is taken", async () => {
-    const { released, arm, hold, line } = await quickController();
+    const { vpin, released, arm, hold, line } = await quickController();
+    vpin.constructor.CAPTURE_TAKE_MS = 400;
     await arm(true, 6000, away);
 
     await hold(2, true);
     await wait(40);
     await hold(2, false);
-    await wait(100);
+    await wait(450);
 
     assert.equal(released.length, 0);
     assert.notEqual(line(), undefined);

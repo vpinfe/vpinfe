@@ -25,6 +25,7 @@ from common.config import paths
 from common.i18n import t
 from common.runtime import jobs
 from common.runtime import jobs as job_registry
+from tests.support.job_threads import wait_for_job_threads
 
 
 def _held(job_id: str) -> jobs.Job:
@@ -58,6 +59,7 @@ class TrackTests(unittest.TestCase):
     def setUp(self) -> None:
         jobs.reset_for_tests()
         self.addCleanup(jobs.reset_for_tests)
+        wait_for_job_threads(self)
         self.bus = _Recorder(self)
 
     def test_progress_reaches_the_bus_in_the_documented_shape(self) -> None:
@@ -148,6 +150,7 @@ class RegistryTests(unittest.TestCase):
     def setUp(self) -> None:
         jobs.reset_for_tests()
         self.addCleanup(jobs.reset_for_tests)
+        wait_for_job_threads(self)
 
     def test_submit_runs_off_thread_and_the_result_is_queryable_after(self) -> None:
         started, release = threading.Event(), threading.Event()
@@ -288,6 +291,7 @@ class JobEndpointTests(unittest.TestCase):
 
         jobs.reset_for_tests()
         self.addCleanup(jobs.reset_for_tests)
+        wait_for_job_threads(self)
         self.client = TestClient(httpapi.create_api_app(), raise_server_exceptions=False)
 
     def test_a_running_job_is_listed_and_addressable(self) -> None:
@@ -398,6 +402,7 @@ class ResultTests(unittest.TestCase):
     def setUp(self) -> None:
         job_registry.reset_for_tests()
         self.addCleanup(job_registry.reset_for_tests)
+        wait_for_job_threads(self)
         self.client = TestClient(httpapi.create_api_app(), raise_server_exceptions=False)
 
     def _finished(self, answer):
@@ -445,6 +450,7 @@ class KeptResultTests(unittest.TestCase):
         self.addCleanup(patched.stop)
         jobs.reset_for_tests()
         self.addCleanup(jobs.reset_for_tests)
+        wait_for_job_threads(self)
         self.dir = paths.JOBS_DIR
 
     def _run(self, answer, *, keep: bool = True, problems: int = 0) -> jobs.Job:
