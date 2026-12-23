@@ -3222,6 +3222,11 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 .manager-dock-grip:hover::before { background: var(--accent); }
 .manager-has-dock:has(> .manager-dock .manager-dock-empty) > .manager-dock,
 .manager-has-dock:has(> .manager-dock .manager-dock-empty) > .manager-dock-grip { display: none; }
+/* Hidden, so its row goes too: the reserved 300px under a hidden dock is blank page. */
+.manager-has-dock:has(> .manager-dock .manager-dock-empty) { grid-template-rows: minmax(0, 1fr); }
+.manager-has-dock:has(> .manager-dock .manager-dock-empty) > .manager-workbench-body {
+  grid-row: 1;
+}
 /* The work region keeps its room whether or not anything is in it: collapsing it
    reflows browse under the cursor that just picked something. */
 /* Centered in the reserved room: text in the top corner reads as a mistake. */
