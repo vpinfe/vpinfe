@@ -366,6 +366,7 @@ class Recorder:
                  tables: int | None = None, writable: bool = True) -> None:
         self.drawn = dict((report.get("recorders") or {}).get(capture_settings.DRAWN) or {})
         self.screens = {str(one.get("window")): one for one in report.get("screens") or []}
+        self.sound = (report.get("sound") or {}).get("reason")
         self.chosen = str(chosen or capture_settings.SCREEN)
         if self.chosen == capture_settings.DRAWN and not self.offered():
             self.chosen = capture_settings.SCREEN
@@ -411,10 +412,16 @@ class Recorder:
     def locked(self, key: str) -> bool:
         if key == RECORDER:
             return bool(self.missing()) and self.chosen != capture_settings.DRAWN
+        if key in SOUND:
+            return self.sound is not None
         return bool(self.cannot(key))
 
     def says(self, key: str) -> str:
-        return self.missing() if key == RECORDER else self.cannot(key)
+        if key == RECORDER:
+            return self.missing()
+        if key == "sound":
+            return preflight.words(self.sound) if self.sound else ""
+        return "" if key in SOUND else self.cannot(key)
 
     def under_heading(self, group: str) -> list[tuple[Any, Any]]:
         if group != setting_groups.SCREEN_RECORDING or self.chosen != capture_settings.DRAWN \
@@ -441,7 +448,7 @@ class Recorder:
         return saved
 
     def _owns(self, key: str) -> bool:
-        return key == RECORDER or key in WINDOWS or key == FSS
+        return key == RECORDER or key in WINDOWS or key == FSS or key in SOUND
 
     def draws(self, key: str, control: Callable[[], None]) -> Callable[[], None]:
         if not self._owns(key):

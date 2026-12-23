@@ -268,6 +268,38 @@ class RecordingPageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.served.config_values()["capture"]["record_command"],
                          "{recorder} -o {screen} -f {output}")
 
+    def _unable_to_record_sound(self) -> dict:
+        never = preflight.reason(adapters.SOUND_NOT_YET, {"desktop": "Windows"})
+        return {**self.report, "sound": {"available": False, "reason": never}}
+
+    async def test_a_desktop_that_cannot_record_sound_locks_the_switch_and_says_why(self) -> None:
+        self.report = self._unable_to_record_sound()
+        entries = await self._drawn()
+        label = t("config.capture.sound.label")
+        at = next(i for i, (one, _) in enumerate(entries) if one == label)
+        said = []
+        for one, draw in entries[at + 1:]:
+            if one is not panel.ASIDE:
+                break
+            self.line.reset_mock()
+            draw()
+            said.append(str(self.line.call_args.args[0]))
+
+        self.assertIn(t(adapters.SOUND_NOT_YET, desktop="Windows"), said)
+
+    def test_the_sound_switch_and_its_source_lock_together_where_sound_cannot_be_recorded(
+            self) -> None:
+        able = recording.Recorder(self.report, None)
+        unable = recording.Recorder(self._unable_to_record_sound(), None)
+
+        for key in ("sound", "sound_source"):
+            with self.subTest(key):
+                self.assertFalse(able.locked(key))
+                self.assertTrue(unable.locked(key))
+        self.assertEqual(able.says("sound"), "")
+        self.assertEqual(unable.says("sound"), t(adapters.SOUND_NOT_YET, desktop="Windows"))
+        self.assertEqual(unable.says("sound_source"), "")
+
     async def test_a_device_that_records_nothing_says_why_with_the_pages_name(self) -> None:
         self.report = self.unsupported
         await self._drawn()
