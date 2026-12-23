@@ -2477,7 +2477,8 @@ class VPinFECore {
         url = one.kind === "video" ? this.getVideoURL(index, one.media)
                                    : this.getImageURL(index, one.media);
       }
-      if (present(url)) rungs.push({ kind: one.kind, url, turn: !!one.turn });
+      const playfield = one.from === "table" && one.media === "playfield";
+      if (present(url)) rungs.push({ kind: one.kind, url, turn: !!one.turn, playfield });
     }
     return rungs;
   }
@@ -2502,7 +2503,7 @@ class VPinFECore {
     state.element?.remove();
     state.element = null;
     state.shown = null;
-    const { kind, url, turn } = rungs[0] || {};
+    const { kind, url, turn, playfield } = rungs[0] || {};
     if (!kind) {
       this.#applyLaunchIndicator("TableLaunching");
       return;
@@ -2518,6 +2519,10 @@ class VPinFECore {
       node.src = url;
     }
     if (turn) this.#turnForCabinet(node);
+    if (playfield) {
+      node.addEventListener("load", () => this.#turnForCabinet(node, this.#playfieldTurn(node)),
+                            { once: true });
+    }
     node.addEventListener("error", () => {
       if (this._loadingScreen === state && state.element === screen) {
         this.#showLoadingRung(rungs.slice(1), repeat);
@@ -2545,10 +2550,11 @@ class VPinFECore {
   }
 
   // A file a theme's own screen shows is drawn for a landscape screen, so on a cabinet it
-  // turns the way the rest of core's overlays do. A table's own art is turned by its kind.
+  // turns the way the rest of core's overlays do. A Playfield picture also turns to fill the
+  // surface, by `turn`, as it does in a theme. A table's own loading files are left alone.
   // Whether the device is a cabinet is context, not geometry: only the playfield's turn counts.
-  #turnForCabinet(node) {
-    const degrees = this.layout?.uprightRotation || 0;
+  #turnForCabinet(node, turn = 0) {
+    const degrees = ((this.layout?.uprightRotation || 0) + turn) % 360;
     if (!degrees) return;
     node.style.transform = `rotate(${degrees}deg)`;
     if (degrees === 90 || degrees === 270) {

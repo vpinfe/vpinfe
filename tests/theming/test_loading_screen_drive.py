@@ -19,6 +19,11 @@ from tests.support.live_instance import LiveInstance
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
     "890000000a49444154789c6360000002000100fd5c9a6b0000000049454e44ae426082")
+# Two pixels wide and one tall.
+WIDE_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000002000000010800000000d14920"
+    "560000000b49444154789c636868000001830101183522150000000049454e44"
+    "ae426082")
 
 FIRST_TABLE = "vpin.tableData[0] && vpin._reader.identity(vpin.tableData[0])"
 SCREEN = "document.querySelectorAll('.vpinfe-loading-screen')"
@@ -32,6 +37,7 @@ def _info(name: str) -> dict:
 @unittest.skipIf(chromium_path() is None, "no Chromium on this machine")
 class LoadingScreenDriveTests(unittest.TestCase):
     instance: LiveInstance
+    wide: LiveInstance
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -42,6 +48,11 @@ class LoadingScreenDriveTests(unittest.TestCase):
                    medias={"wheel.png": PNG, "table.png": PNG,
                            "bg.png": PNG, "dmd.png": PNG})
         cls.instance = cls.enterClassContext(LiveInstance(Path(tmp.name)))
+        wide = TemporaryDirectory()
+        cls.addClassCleanup(wide.cleanup)
+        write_game(Path(wide.name), "Wide Table", info=_info("Wide Table"),
+                   medias={"table.png": WIDE_PNG})
+        cls.wide = cls.enterClassContext(LiveInstance(Path(wide.name)))
 
     def _counts(self, settings: dict | None) -> tuple[int, int, str]:
         """Screens shown after a launch message, after the table runs, and what it shows."""
@@ -68,6 +79,34 @@ class LoadingScreenDriveTests(unittest.TestCase):
                                            "rungs": [PLAYFIELD]})
 
         self.assertEqual((shown, after, what), (1, 0, "IMG"))
+
+    def test_a_wide_playfield_picture_fills_a_portrait_screen(self) -> None:
+        async def run(instance: LiveInstance):
+            async with BrowserSession(chromium_path() or "") as browser:
+                await browser.send("Emulation.setDeviceMetricsOverride", {
+                    "width": 540, "height": 960, "deviceScaleFactor": 1, "mobile": False})
+                await browser.navigate(instance.theme_url("playfield"))
+                await browser.wait_for("document.body.dataset.ready === 'true'", timeout=90.0)
+                # The stylesheet every theme links, which the test theme does not.
+                await browser.evaluate(
+                    "new Promise((done) => { const link = document.createElement('link');"
+                    " Object.assign(link, {rel: 'stylesheet', onload: done,"
+                    " href: '/core/common/vpinfe-style.css'}); document.head.append(link); })"
+                    ".then(() => true)")
+                await browser.evaluate(
+                    "vpin.layout = {cabinet: true, uprightRotation: 0, surface: 'portrait'}")
+                table = await browser.evaluate(f"JSON.stringify({FIRST_TABLE})")
+                message = {"type": "TableLaunching", "table_id": json.loads(table),
+                           "loading_screen": {"mode": "image", "repeat": False, "audio": [],
+                                              "rungs": [PLAYFIELD]}}
+                await browser.evaluate(f"vpin.handleEvent({json.dumps(message)})")
+                await browser.wait_for(f"{SCREEN}[0]?.firstElementChild?.style.transform")
+                return json.loads(await browser.evaluate(
+                    f"(() => {{ const r = {SCREEN}[0].firstElementChild.getBoundingClientRect();"
+                    " return JSON.stringify([r.left, r.top, r.width, r.height]"
+                    ".map(Math.round)); })()"))
+
+        self.assertEqual(asyncio.run(run(self.wide)), [0, 0, 540, 960])
 
     def test_off_shows_no_screen(self) -> None:
         shown, _, _ = self._counts({"mode": "off", "repeat": False, "audio": [], "rungs": []})
