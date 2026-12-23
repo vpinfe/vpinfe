@@ -38,7 +38,7 @@ EXEMPT = frozenset({
 BASELINE: dict[str, int] = {
     "common/apps/__init__.py": 1,
     "common/config/setting_groups.py": 1,
-    "common/config/config_schema.py": 4,
+    "common/config/config_schema.py": 6,
     # The Displays section compares the launcher's Visual Pinball ini with the screens
     # found, so the imports of its screen keys and its ini reader are the comparison, and
     # the compositor probe names a window by the part Visual Pinball's title says it is.
@@ -86,7 +86,7 @@ BASELINE: dict[str, int] = {
     # Names are read from the table script the way the parser strips its comments.
     "common/games/formats/script_names.py": 1,
     "common/games/formats/script_folders.py": 1,
-    "common/games/table_lens.py": 18,
+    "common/games/table_lens.py": 20,
     "common/games/table_ops.py": 6,
     "common/games/tables.py": 8,
     "common/games/formats/vpx_parser.py": 13,
@@ -106,9 +106,9 @@ BASELINE: dict[str, int] = {
     # from the folder itself, and the step that claims them beside the ROMs.
     "common/uploads/asset_analyzer_service.py": 17,
     # The two folders a ROM's nvram and cfg are placed in.
-    "common/uploads/asset_import_service.py": 20,
+    "common/uploads/asset_import_service.py": 26,
     "manager/library/assets.py": 2,
-    "manager/kit/data.py": 3,
+    "manager/kit/data.py": 29,
     # The DMD panel's kinds are the names the plugin's keys take.
     "manager/settings/dmd_panel.py": 1,
     "manager/kit/game_tables.py": 1,
@@ -116,10 +116,10 @@ BASELINE: dict[str, int] = {
     "manager/library/media.py": 1,
     "manager/kit/media_ownership.py": 2,
     "manager/library/mediasource.py": 2,
-    "manager/settings/sections.py": 2,
+    "manager/settings/sections.py": 7,
     # Two lines are the VPX Mobile page id and its note key, which go when the page does. The
     # rest are the PinMAME Folder row.
-    "manager/settings/settings.py": 12,
+    "manager/settings/settings.py": 13,
     # Setup's Visual Pinball step: the walk's three pages and the session that holds them,
     # and the Screens answer handed to the launcher it makes.
     "manager/setup/setup.py": 14,
@@ -142,7 +142,7 @@ BASELINE: dict[str, int] = {
     "manager/workbench/game_match.py": 1,
     "manager/workbench/game_play.py": 2,
     "manager/workbench/game_table.py": 21,
-    "manager/workbench/launcher.py": 7,
+    "manager/workbench/launcher.py": 14,
     "manager/workbench/selection_marks.py": 5,
     "common/games/marks_ops.py": 4,
     # The device's own settings file is the one thing a send asks of it: its name and the
@@ -152,20 +152,28 @@ BASELINE: dict[str, int] = {
     "common/games/em_scores.py": 2,
     "httpapi/core_capabilities.py": 5,
     "httpapi/filesystem.py": 1,
-    "httpapi/games.py": 4,
+    "httpapi/games.py": 32,
     "httpapi/library.py": 2,
-    "httpapi/models.py": 23,
+    "httpapi/models.py": 41,
     "httpapi/tables.py": 1,
     # The library's PinMAME Folder is a setting of the library that every launcher's PinMAME
     # reads, so its name is the subject of these and not a Visual Pinball detail. The files
     # above that gained lines for it gained them from the same word.
     "common/games/launcher_ops.py": 2,
-    "common/games/pinmame_folder.py": 28,
+    "common/games/pinmame_folder.py": 36,
     "common/games/pinmame_folder_ops.py": 12,
     "common/games/remote_library.py": 4,
     "httpapi/locations.py": 4,
-    "manager/kit/api.py": 3,
+    "manager/kit/api.py": 13,
     "manager/settings/finder.py": 1,
+    # Moving a game's PinMAME files between its own folder and the library's PinMAME Folder:
+    # the folder's name is the subject of each of these, and the files above that gained
+    # lines gained them from the same word.
+    "common/games/pinmame_move.py": 51,
+    "manager/library/game_acts.py": 2,
+    "manager/library/pinmame_acts.py": 48,
+    "manager/library/rom_acts.py": 4,
+    "manager/overview/needs.py": 19,
 }
 
 

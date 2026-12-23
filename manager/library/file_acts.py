@@ -540,7 +540,7 @@ async def _ask_remove_asset(library: Any, only: File) -> bool:
         except Exception:  # noqa: BLE001 - the ask is made without the table names
             logger.debug("No tables for %s", only.game_id, exc_info=True)
             tables = []
-        detail, lines = rom_acts.removal(only.row, tables)
+        detail, lines = await rom_acts.removal_saying_who(library, only.game_id, only.row, tables)
         return await confirm.ask(t("manager.workbench.remove_asset", name=name), detail=detail,
                                  lines=lines, confirm=t("word.remove"), icon=verbs.REMOVE)
     count = None

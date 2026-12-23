@@ -1165,6 +1165,23 @@ class ApiClient:
     def undo_file_move(self, game_id: str, token: str) -> dict:
         return self._post(f"/games/{game_id}/moves/undo", {"undo": token})
 
+    def pinmame_move_plan(self, game_id: str, way: str) -> dict:
+        """What moving the game's PinMAME files to the PinMAME Folder (`to-folder`) or giving
+        it its own copy (`own-copy`) would do."""
+        return self._get(f"/games/{game_id}/pinmame/{way}")
+
+    def move_pinmame(self, game_id: str, way: str, shared_scores: bool = False) -> dict:
+        body = {"shared_scores": True} if shared_scores else {}
+        return self._post(f"/games/{game_id}/pinmame/{way}", body)
+
+    def pinmame_readers(self, game_id: str, rom: str) -> list[dict]:
+        """The other games that read this ROM from the PinMAME Folder, where this one does."""
+        return list(self._get(f"/games/{game_id}/pinmame/readers?rom={quote(rom, safe='')}")
+                    .get("readers") or [])
+
+    def undo_pinmame_move(self, game_id: str, token: str) -> dict:
+        return self._post(f"/games/{game_id}/pinmame/undo", {"undo": token})
+
     def check_kind_change(self, game_id: str, files: list[tuple[str, str]], to: str) -> dict:
         """How many of these media files (a kind and a path) find `to` filled."""
         return self._post(f"/games/{game_id}/moves/kind/check",

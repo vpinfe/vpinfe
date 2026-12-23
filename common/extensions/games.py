@@ -47,6 +47,13 @@ CONFIG_WRITE = "config:write"
 _OFFERED: dict[str, tuple[str, Callable[..., Any]]] = {}
 
 
+def _reported(landing: Path, game_dir: Path) -> str:
+    """Where a file landed for the caller: relative to the game, or the whole path where it
+    landed outside the game's folder."""
+    inside = landing.is_relative_to(game_dir)
+    return (landing.relative_to(game_dir) if inside else landing).as_posix()
+
+
 def offer(name: str, scope: str, run: Callable[..., Any]) -> None:
     """Core: let extensions call this, for anything declaring `scope`."""
     _OFFERED[name] = (scope, run)
@@ -419,7 +426,7 @@ class ExtensionGames(Offered):
         logger.info("%s put %s into %s", self._name, source.name, into)
         # Forward slashes, because this is answered to a caller rather than used as a
         # path here - the same rule every other path this project hands out follows.
-        return landing.relative_to(game_dir).as_posix()
+        return _reported(landing, game_dir)
 
     def put_rom_alias(self, game_id: str, alias: str, rom: str) -> str:
         """Write the game's ROM name map with one line: `alias` names `rom`.
@@ -445,7 +452,7 @@ class ExtensionGames(Offered):
         into.mkdir(parents=True, exist_ok=True)
         landing.write_text(f"{names[0]},{names[1]}\n", encoding="utf-8", newline="\n")
         logger.info("%s wrote %s", self._name, landing)
-        return landing.relative_to(game_dir).as_posix()
+        return _reported(landing, game_dir)
 
     def put_manufacturer_logos(self, makers: Iterable[object],
                                candidates: Iterable[tuple[str, str | Path]]) -> dict:

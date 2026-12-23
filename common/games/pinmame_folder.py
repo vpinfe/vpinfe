@@ -26,6 +26,11 @@ SECTION = "library"
 KEY = "pinmame_folder"
 OPTION = f"{SECTION}.{KEY}"
 
+# Where a ROM that arrives for a game with no PinMAME files of its own is put.
+NEW_ROMS_KEY = "new_roms_in"
+IN_GAME = "game"
+IN_SHARED = "shared"
+
 # The folder inside a game, and inside the PinMAME Folder, that holds one kind of file.
 ROMS = "roms"
 NVRAM = "nvram"
@@ -45,11 +50,14 @@ class Place:
     `base` is the folder holding `roms`, `nvram`, `cfg` and `alias.txt`. `state` is what
     the disk says about the PinMAME Folder and is only set when `where` is `shared`: a
     game's own folder is read through the game's, which is already known to be there.
+    `hides_shared` is a `pinmame` folder in the game with no ROMs in it, which VPX 10.8.0 on
+    Linux and macOS reads instead of the PinMAME Folder.
     """
 
     where: str
     base: Path
     state: path_state.PathState | None = None
+    hides_shared: bool = False
 
     @property
     def roms(self) -> Path:
@@ -143,7 +151,38 @@ def place(game_dir: str | os.PathLike[str]) -> Place:
     shared = configured()
     if not shared:
         return own
-    return Place(SHARED, Path(os.path.expanduser(shared)), look(shared))
+    return Place(SHARED, Path(os.path.expanduser(shared)), look(shared),
+                 hides_shared=(Path(game_dir) / GAME_FOLDER).is_dir())
+
+
+def new_rom_base(game_dir: str | os.PathLike[str]) -> Path:
+    """The folder a ROM arriving for this game goes into, with the nvram, cfg and alias
+    that come with it.
+
+    The game's own `pinmame` folder where it already has ROMs, where the PinMAME Folder
+    cannot be written, and where an empty `pinmame` folder would hide the PinMAME Folder
+    from the game: the ROM then goes in beside it.
+    """
+    here = place(game_dir)
+    own = Path(game_dir) / GAME_FOLDER
+    if here.where != SHARED or here.hides_shared:
+        return own
+    if str(get_ini_config().value(SECTION, NEW_ROMS_KEY) or IN_GAME) != IN_SHARED:
+        return own
+    if here.state is None or here.state.state != path_state.OK:
+        return own
+    return here.base
+
+
+def files_base(game_dir: str | os.PathLike[str]) -> Path:
+    """The folder a score, settings or name-map file for a game already in play goes into:
+    the one PinMAME reads the game from. A game on the PinMAME Folder is not given a
+    `pinmame` folder of its own, which VPX 10.8.0 would read in its place."""
+    here = place(game_dir)
+    if here.where == SHARED and not here.hides_shared \
+            and here.state is not None and here.state.state == path_state.OK:
+        return here.base
+    return Path(game_dir) / GAME_FOLDER
 
 
 def rom_count(folder: str | os.PathLike[str]) -> int:

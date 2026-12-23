@@ -30,7 +30,7 @@ from manager.extensions import ext_verbs
 from manager.kit import confirm, game_tables, marks_job, offload, panel, stars, undo, verbs, walks
 from manager.kit import dialog as frame
 from manager.kit.on_page import on_page
-from manager.library import collection_adds, getting_file, media_fill, vps_match
+from manager.library import collection_adds, getting_file, media_fill, pinmame_acts, vps_match
 from manager.library import record as recorder
 
 logger = logging.getLogger("vpinfe.manager.library.game_acts")
@@ -235,6 +235,7 @@ def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
     offered.append(panel.Verb(
         t("manager.backups.take_now"),
         lambda: backup_rows.back_up_games(library, games, lambda: refresh(ids)), group=MOVE))
+    offered += pinmame_acts.verbs_for(library, games, refresh, FILES)
     if collections is not None:
         offered.append(panel.Verb(t("manager.adds.menu"), draw=collections,
                                   group=COLLECTIONS))

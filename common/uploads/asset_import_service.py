@@ -32,6 +32,7 @@ from common.games import (
     library_folders,
     library_policy,
     media_placement,
+    pinmame_folder,
     table_files,
     table_swap,
 )
@@ -218,6 +219,8 @@ _FOLDERS: dict[str, tuple[str, ...]] = {
 }
 # The ROM name map sits in the folder that holds the machine's saved state.
 _FOLDERS["rom_alias"] = _FOLDERS["cfg"][:-1]
+# The kinds PinMAME reads from one folder, which is the game's or the PinMAME Folder.
+_PINMAME_KINDS = frozenset({"rom", "nvram", "cfg", "rom_alias"})
 
 
 def require_plain_rom(rom: str) -> str:
@@ -246,6 +249,10 @@ def folder_for(kind: str, game_dir: str | Path, rom: str = "") -> Path | None:
     parts = _FOLDERS.get(str(kind or ""))
     if parts is None:
         return None
+    if kind in _PINMAME_KINDS:
+        base = (pinmame_folder.new_rom_base(game_dir) if kind == "rom"
+                else pinmame_folder.files_base(game_dir))
+        return base.joinpath(*parts[1:])
     if not any("{rom}" in one for one in parts):
         return Path(game_dir).joinpath(*parts)
     wanted = require_plain_rom(rom)
@@ -270,6 +277,11 @@ def _in_game(kind: str, base: Path, rom: str = "") -> Path:
     if found is None:
         raise RuntimeError(f"{kind} has no folder inside a game")
     return found
+
+
+def _in_game_folder(path: Path, base: Path) -> bool:
+    """Whether a file is inside the game's own folder rather than the PinMAME Folder."""
+    return path.is_relative_to(base)
 
 
 def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
@@ -307,7 +319,10 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
     # copies of the rule would be right until one of them changed.
     if kind == "rom":
         name, action = _rom_dest_name(asset, source_name)
-        return PlannedItem(asset, str(_in_game(kind, base) / name), action)
+        dest = _in_game(kind, base) / name
+        if dest.exists() and not _in_game_folder(dest, base):
+            return BlockedItem(asset, t("error.uploads.rom_in_shared", name=name))
+        return PlannedItem(asset, str(dest), action)
     if kind in _COLOR_KINDS:
         return _plan_color(asset, base, rom_name)
     if kind in ("pup_pack", "music"):
@@ -326,7 +341,7 @@ def _plan_asset(asset: DetectedAsset, base: Path, vpx_stem: str, rom_name: str,
         part = pinmame_part(asset.entries[0].arcname)
         if not part:
             return BlockedItem(asset, t("error.uploads.cannot_import_kind"))
-        dest = base.joinpath("pinmame", *PurePosixPath(part).parts)
+        dest = pinmame_folder.new_rom_base(base).joinpath(*PurePosixPath(part).parts)
         return PlannedItem(asset, str(dest), "place_kept", default_enabled=not dest.exists())
     if kind == "readme":
         name = _safe_upload_name(_basename(asset.entries[0].arcname))

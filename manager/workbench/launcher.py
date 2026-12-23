@@ -17,9 +17,10 @@ from common.failures import why
 from common.i18n import t
 from manager.backups import backup_rows
 from manager.frontend import launchers as launchers_page
-from manager.kit import deeplink, game_tables, offload, panel, table_features, verbs
+from manager.kit import confirm, deeplink, game_tables, offload, panel, table_features, verbs
 from manager.kit.data import Library
 from manager.kit.on_page import on_page
+from manager.library import rom_acts
 from manager.settings import commands as commands_help
 from manager.settings import settings as settings_page
 from manager.workbench import launcher_types
@@ -63,12 +64,31 @@ def _play_action(context: dict[str, Any], table: dict[str, Any]) -> Callable[[],
     return draw
 
 
+async def _clearing_agreed(context: dict[str, Any], table: dict[str, Any]) -> bool:
+    """Clearing scores on exit clears the PinMAME Folder's, so the other games that read
+    them are named first."""
+    pinmame = (table.get("dependencies") or {}).get("pinmame") or {}
+    if pinmame.get("where") != "shared" or not pinmame.get("effective"):
+        return True
+    others = await rom_acts.others_reading(context["library"], context["game_id"],
+                                           str(pinmame["effective"]))
+    if not others:
+        return True
+    return await confirm.ask(
+        t("manager.pinmame.clear_title", rom=str(pinmame["effective"])),
+        detail=t("manager.pinmame.clear_detail", count=len(others)), lines=others,
+        confirm=t("manager.pinmame.clear_go"), icon=verbs.DELETE, danger=True)
+
+
 def launcher_rows(context: dict[str, Any], table: dict[str, Any]) -> list[tuple[Any, Any]]:
     """Which launcher plays this table and what it does after. Neither has a discovered
     value - each falls back to what applies everywhere - so empty is the revert."""
     overrides = table.get("overrides") or {}
 
     async def toggle(event: Any) -> None:
+        if event.value and not await _clearing_agreed(context, table):
+            await context["rebuild"]()
+            return
         await _save_overrides(context, {"delete_nvram_on_close": bool(event.value)},
                               table=True)
 

@@ -871,7 +871,8 @@ def _rom_actions(context: dict[str, Any]) -> None:
 
 @on_page
 async def _remove_rom(context: dict[str, Any], row: dict[str, Any]) -> None:
-    detail, lines = rom_acts.removal(row, context["tables"])
+    detail, lines = await rom_acts.removal_saying_who(
+        context["library"], context["game_id"], row, context["tables"])
     path = str(row.get("path") or "")
     if not await confirm.ask(t("manager.workbench.remove_asset", name=PurePosixPath(path).name),
                              detail=detail, lines=lines, confirm=t("word.remove"),

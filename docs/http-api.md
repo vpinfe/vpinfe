@@ -237,6 +237,12 @@ the documented entry point is a plain 200. Both spellings work.
 | POST | `/api/v1/games/{id}/moves/kind/check` | What changing these files to another kind would do, asked before it is: `{"to", "files": [{"kind", "path"}]}`, `path` relative to the game's folder. Answers how many can change (`movable`), how many of those find the new kind already filled (`filled`), how many of those cannot swap (`unswappable`), the ones that cannot change with a reason each (`skipped`), and whether a table of the game is playing |
 | POST | `/api/v1/games/{id}/moves/kind` | Change these files to another kind, `{"to", "files", "way", "on_clash"}`. `way` is `move` (the default) or `copy`. `on_clash` says what happens where the new kind already has a file: `skip` (the default) leaves both, `replace` keeps the file there in Backups, `swap` gives it the kind the moved file had, and cannot go with `copy`. Each file keeps its stem and page. Answers what changed, what was replaced, what was swapped, what was skipped and why, and an `undo` token for `moves/undo` |
 | POST | `/api/v1/games/{id}/moves/undo` | Put a move back, `{"undo"}`, once and only until the server restarts. Both files are as they were, and so is the ledger of where each came from; a backglass move settles the game's tables again |
+| GET | `/api/v1/games/{id}/pinmame/to-folder` | What moving the game's own `pinmame` folder to the PinMAME Folder would do: each file with its `kind` (`rom`, `scores`, `settings`, `alias`, `other`) and `fate` (`move`, `same` when the PinMAME Folder already holds the identical file, `differs` when a different one is there), the alias lines, `stops` (the files a different one is in the way of), `scores_differ` (whether any of those is the game's own scores) and `readers`, the other games that read the same ROM from the PinMAME Folder. Refused with `409` when no PinMAME Folder is set or it cannot be reached, when the game has no files of its own, and while a table of the game is playing |
+| POST | `/api/v1/games/{id}/pinmame/to-folder` | Move the game's `pinmame` folder to the PinMAME Folder, then remove it. `{"shared_scores": true}` keeps the PinMAME Folder's scores where the game's own differ; the game's own go to Backups. Any other file that differs stops the move with `409`, naming it in `details.files`, and nothing is replaced or changed. The files taken out of the game are kept in Backups; the answer has an `undo` token for `pinmame/undo` |
+| GET | `/api/v1/games/{id}/pinmame/own-copy` | What giving the game its own copy would do: the files the PinMAME Folder holds for the ROMs its tables use, as `to-folder` lists them. Refused when the game already has its own ROMs, when the PinMAME Folder holds no ROM for it, or when a file of the game is in the way |
+| POST | `/api/v1/games/{id}/pinmame/own-copy` | Copy those files into a `pinmame` folder of the game's own. The PinMAME Folder is not changed and no file of the game is replaced; the answer has an `undo` token |
+| GET | `/api/v1/games/{id}/pinmame/readers?rom=` | The other games that read this ROM from the PinMAME Folder, each with the tables that name it and whether the Folder holds scores for it. Empty for a game with a `pinmame` folder of its own |
+| POST | `/api/v1/games/{id}/pinmame/undo` | Put a move or copy back, `{"undo"}`, once and only until the server restarts |
 | POST | `/api/v1/games/{id}/media/{kind}/move` | Swap two pages of a flyer or instruction card. `{"table", "page", "to"}`: page `page` takes number `to` and the page there takes `page`; `table` is empty for the game's shared slot |
 | GET | `/api/v1/games/{id}/tables/{table_id}/media` | One table's media. `?codecs=true` as for the game's |
 | GET | `/api/v1/games/{id}/tables/{table_id}/media/{kind}` | Stream one table's media file. `?size=`, `?v=`, `?page=` and `?file=` as for the game's |
@@ -623,6 +629,10 @@ PinMAME reads one folder per game, all or nothing. `dependencies.pinmame.where` 
 game reads when it has no `pinmame/roms` of its own. For `shared`, `folder` carries its `path`
 on the install answering, its `state` (the `path_state` vocabulary of the config API) and a
 `reason` when it cannot be read. `folder` is `null` for `game`.
+
+`hides_shared` is `true` when the game has a `pinmame` folder with no ROMs in it beside a PinMAME
+Folder: VPX 10.8.0 on Linux and macOS reads that folder instead, so the table does not start. The
+table row carries it as `rom_hidden`, and which folder it reads as `rom_where`.
 
 ## Errors
 

@@ -57,6 +57,11 @@ UPDATE_EXTENSIONS, REINSTALL_EXTENSION, UNINSTALL_EXTENSION, GET_DEPENDENCIES = 
 # The row for Visual Pinball's log being off, which is also the key it is set aside under.
 LOGGING = "logging_off"
 
+# The row for a game whose empty `pinmame` folder hides the PinMAME Folder from Visual Pinball
+# 10.8.0, which is also the key it is set aside under.
+PINMAME_HIDDEN = "pinmame_hidden"
+MOVE_PINMAME = "move_pinmame"
+
 # The row for GNOME not letting VPinFE bring the table forward, which is also the key it is
 # set aside under.
 TABLE_FOCUS = "table_focus"
@@ -373,6 +378,23 @@ def leftovers_row(held: Any) -> Need | None:
                 tuple(sorted(ids)), _UNIT_SETTINGS)
 
 
+def pinmame_hidden_row(library: Any, watched: Mapping[str, Any]) -> Need | None:
+    """Games whose `pinmame` folder holds no ROMs, on a device whose Visual Pinball reads that
+    folder instead of the PinMAME Folder: the table will not start. The fix moves each game's
+    files into the PinMAME Folder."""
+    if not watched.get("pinmame_any_folder"):
+        return None
+    ids = tuple(sorted({str(row["game_id"]) for row in library.table_rows()
+                        if row.get("rom_hidden") and row.get("game_id")}))
+    if not ids:
+        return None
+    return Need(PINMAME_HIDDEN, t("manager.needs.pinmame_hidden"),
+                t("manager.needs.pinmame_hidden.tip"), DANGER, verbs.CANNOT_PLAY,
+                unfilled_opens(ids), ids, _UNIT_GAMES,
+                fix=Fix(MOVE_PINMAME, t("manager.pinmame.move"),
+                        t("manager.needs.pinmame_hidden.move_tip")))
+
+
 def logging_row(held: Any) -> Need | None:
     """Visual Pinball's log is off in these launchers, which leaves Take Picture unable to
     tell when the table has paused. Dismissed against the launchers, so a second one that
@@ -452,6 +474,7 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
     if left := leftovers_row(watched.get("leftovers") or ()):
         rows.append(left)
 
+    rows.append(pinmame_hidden_row(library, watched))
     rows.append(logging_row(watched.get("logging_off") or ()))
     rows.append(table_focus_row(str(watched.get("table_focus") or "")))
 
@@ -559,8 +582,8 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
 
 # Every row that can be set aside, in cost order. `unread` is not one: it is the page saying
 # it could not look, and setting that aside would hide the one thing it must say.
-ORDER = ("rom_missing", "wont_play", "launchers", "unreadable", "unmatched", "no_tables",
-         "unsupported", "no_playfield",
+ORDER = ("rom_missing", PINMAME_HIDDEN, "wont_play", "launchers", "unreadable", "unmatched",
+         "no_tables", "unsupported", "no_playfield",
          "no_backglass", "no_media", "fill_errors", "leftovers", "update", "recordings",
          LOGGING, TABLE_FOCUS, "untied", "older_format", "no_year",
          "score_names")
@@ -568,11 +591,12 @@ ORDER = ("rom_missing", "wont_play", "launchers", "unreadable", "unmatched", "no
 # The rows about this install rather than the library. Their stop is this install's alone;
 # a library row's is the library's, as the Checks page already keeps it.
 DEVICE_ROWS = ("launchers", "fill_errors", "leftovers", "update", "recordings", LOGGING,
-               TABLE_FOCUS)
+               TABLE_FOCUS, PINMAME_HIDDEN)
 
 # What a row's read cannot say while that read failed, by row.
 _READ_BY = {"update": "update", "recordings": "recordings", "fill_errors": "fill",
             "leftovers": "leftovers", LOGGING: "logging", TABLE_FOCUS: "table_focus",
+            PINMAME_HIDDEN: "pinmame_reads",
             WONT_PLAY: "media", UNSUPPORTED: "media"}
 
 _ICONS = {"rom_missing": verbs.CANNOT_PLAY, "launchers": verbs.CANNOT_PLAY,
@@ -584,7 +608,8 @@ _ICONS = {"rom_missing": verbs.CANNOT_PLAY, "launchers": verbs.CANNOT_PLAY,
           "older_format": verbs.OLDER_FORMAT, "score_names": verbs.OLDER_FORMAT,
           "untied": verbs.NO_MATCH,
           "no_year": verbs.NO_YEAR, WONT_PLAY: verbs.CANNOT_PLAY, UNSUPPORTED: verbs.NO_MEDIA,
-          LOGGING: verbs.HAD_ERRORS, TABLE_FOCUS: verbs.HAD_ERRORS}
+          LOGGING: verbs.HAD_ERRORS, TABLE_FOCUS: verbs.HAD_ERRORS,
+          PINMAME_HIDDEN: verbs.CANNOT_PLAY}
 
 
 def is_device(key: str) -> bool:
@@ -639,6 +664,7 @@ def name_of(key: str) -> str:
             "untied": t("manager.needs.untied"),
             "recordings": t("manager.needs.recordings"),
             LOGGING: t("manager.needs.logging.name"),
+            PINMAME_HIDDEN: t("manager.needs.pinmame_hidden"),
             TABLE_FOCUS: t("manager.needs.table_focus.name"),
             WONT_PLAY: t("manager.needs.wont_play"),
             UNSUPPORTED: t("manager.needs.unsupported")}[key]
@@ -665,6 +691,7 @@ def comes_back(key: str, need: Need | None = None) -> str:
             "update": t("manager.needs.back.update"),
             "recordings": t("manager.needs.back.recordings"),
             LOGGING: t("manager.needs.back.logging"),
+            PINMAME_HIDDEN: t("manager.needs.back.pinmame_hidden"),
             TABLE_FOCUS: t("manager.needs.back.table_focus"),
             "older_format": t("manager.needs.back.older_format"),
             "score_names": t("manager.needs.back.score_names"),

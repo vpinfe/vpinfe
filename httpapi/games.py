@@ -42,6 +42,7 @@ from common.games import (
     media_ops,
     outside_links,
     picture_ops,
+    pinmame_move,
     table_ops,
     table_swap,
     text_file,
@@ -517,6 +518,52 @@ def change_media_kind(game_id: str, body: models.KindChange) -> models.KindChang
     return models.KindChanged.model_validate(file_move.change_kind(
         game_id, [(one.kind, one.path) for one in body.files], body.to,
         way=body.way, on_clash=body.on_clash))
+
+
+@router.get("/{game_id}/pinmame/to-folder",
+            summary="What moving the game's PinMAME files to the PinMAME Folder would do",
+            dependencies=[requires(scopes.GAMES_READ)])
+def plan_pinmame_move(game_id: str) -> models.PinmameMovePlan:
+    return models.PinmameMovePlan.model_validate(pinmame_move.plan_move(game_id).as_dict())
+
+
+@router.post("/{game_id}/pinmame/to-folder",
+             summary="Move the game's PinMAME files to the PinMAME Folder",
+             dependencies=[requires(scopes.GAMES_WRITE)])
+def move_pinmame_to_folder(game_id: str,
+                           body: models.PinmameMoveChoice | None = None) -> models.PinmameMoved:
+    choice = body or models.PinmameMoveChoice()
+    return models.PinmameMoved.model_validate(
+        pinmame_move.move_to_shared(game_id, shared_scores=choice.shared_scores))
+
+
+@router.get("/{game_id}/pinmame/own-copy",
+            summary="What giving the game its own PinMAME files would do",
+            dependencies=[requires(scopes.GAMES_READ)])
+def plan_pinmame_copy(game_id: str) -> models.PinmameMovePlan:
+    return models.PinmameMovePlan.model_validate(pinmame_move.plan_copy(game_id).as_dict())
+
+
+@router.post("/{game_id}/pinmame/own-copy",
+             summary="Give the game its own copy of the PinMAME files it reads",
+             dependencies=[requires(scopes.GAMES_WRITE)])
+def give_pinmame_own_copy(game_id: str) -> models.PinmameCopied:
+    return models.PinmameCopied.model_validate(pinmame_move.give_own_copy(game_id))
+
+
+@router.get("/{game_id}/pinmame/readers",
+            summary="The other games that read a ROM from the PinMAME Folder",
+            dependencies=[requires(scopes.GAMES_READ)])
+def pinmame_readers(game_id: str,
+                    rom: str = Query(..., description="The ROM's name, without its extension"),
+                    ) -> models.PinmameReaders:
+    return models.PinmameReaders(readers=pinmame_move.readers_for(game_id, rom))
+
+
+@router.post("/{game_id}/pinmame/undo", summary="Put a PinMAME move back",
+             dependencies=[requires(scopes.GAMES_WRITE)])
+def undo_pinmame_move(game_id: str, body: models.FileMoveUndo) -> models.FileMoveUndone:
+    return models.FileMoveUndone.model_validate(pinmame_move.undo(game_id, body.undo))
 
 
 @router.post("/{game_id}/moves/undo", summary="Put a move back",
