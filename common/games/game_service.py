@@ -882,8 +882,8 @@ def companions_beside(source: Path, beside: Iterable[Path] | None = None) -> lis
     stem = source.stem.lower()
     listed = files_in(source.parent) if beside is None else beside
     found = [one for one in listed
-             if one != source and one.stem.lower() == stem
-             and one.suffix.lower() in wanted]
+             if one != source and one.name.lower().startswith(stem)
+             and one.name.lower()[len(stem):] in wanted]
     found += [one for one in settings_companions(source, listed) if one not in found]
     if ".vbs" in wanted:
         script = find_sidecar_script(source)

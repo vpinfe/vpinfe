@@ -231,8 +231,8 @@ def _followers(plan: _Plan) -> None:
     old, new = plan.source.stem, plan.target.stem
     root = plan.game_dir
     profiles = game_service.settings_companions(plan.source, launchers=True)
-    found = [(kind, path, path.with_name(new + path.suffix))
-             for kind, path in table_swap.named_files(root, plan.source.name).items()
+    found = [(kind, path, table_swap.renamed(path, new))
+             for kind, path in table_swap.named_paths(root, plan.source.name)
              if path not in profiles]
     if old.lower() != root.name.lower():
         for kind in file_move.MEDIA_KINDS:
