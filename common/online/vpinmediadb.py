@@ -11,11 +11,14 @@ from __future__ import annotations
 import logging
 
 from common.online import picture_changes, vpsdb_media
-from common.online.sources import Offer, Source, may_fetch
+from common.online.sources import FILL, SEARCH, Offer, Source, may_fetch
 
 logger = logging.getLogger("vpinfe.common.online.vpinmediadb")
 
 ID = "vpinmediadb"
+
+# Every file the manifest lists is at github.com and redirects to raw.githubusercontent.com.
+HOSTS = frozenset({"github.com", "raw.githubusercontent.com"})
 
 _MANIFEST: dict | None = None
 
@@ -34,15 +37,25 @@ def _manifest() -> dict:
     return _MANIFEST or {}
 
 
+# A copy with fewer than this share of the held copy's entries is taken as a broken
+# publication, not as the catalog having dropped nearly everything.
+SHRUNK_BELOW = 0.5
+
+
 def refresh_manifest(fetched: dict | None = None) -> None:
     """Read the index again, or take `fetched`, a copy the caller has just read. A failed
-    read keeps the copy already held."""
+    read, or a copy under `SHRUNK_BELOW` of the one held, keeps the copy already held."""
     global _MANIFEST
     from common.online.vpsdb_cache import VPinMediaDatabase
 
     fresh = fetched or VPinMediaDatabase(vpsdb_media.MANIFEST_URL).load()
-    if fresh:
-        _MANIFEST = fresh
+    if not fresh:
+        return
+    if _MANIFEST and len(fresh) < len(_MANIFEST) * SHRUNK_BELOW:
+        logger.warning("The VPinMediaDB index came back with %s entries against the %s held, "
+                       "so the held copy stays", len(fresh), len(_MANIFEST))
+        return
+    _MANIFEST = fresh
 
 
 def warm(config: object) -> bool:
@@ -69,6 +82,7 @@ def _offers(who: dict, kind: str) -> list[Offer]:
 SOURCE = Source(
     id=ID, name="VPinMediaDB", url="https://github.com/superhac/vpinmediadb",
     kinds=frozenset(vpsdb_media.MANIFEST_KINDS), refresh=warm, offers=_offers,
+    roles=frozenset({SEARCH, FILL}), hosts=HOSTS,
     upgrades=picture_changes.upgrades,
     automatic=(("automatic", "get_media_for_new_games"),),
     reachable=lambda: bool(_manifest()))

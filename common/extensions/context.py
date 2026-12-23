@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -1293,11 +1293,19 @@ class ExtensionSources:
         self._keys: set[str] = set()
 
     def contribute(self, key: str, name: str, kinds: Iterable[str],
-                   offers: Callable[[dict, str], Any],
-                   take: Callable[[dict, str, str], Any],
+                   offers: Callable[[dict, str], Any] | None = None,
+                   take: Callable[[dict, str, str], Any] | None = None,
                    take_many: Callable[[dict, list[dict]], Any] | None = None,
                    act: Callable[[dict, str, str, str], Any] | None = None,
-                   look: Callable[[dict, str, str], Any] | None = None) -> None:
+                   look: Callable[[dict, str, str], Any] | None = None, *,
+                   refresh: Callable[[Any], Any] | None = None,
+                   listing: Callable[[], Iterable[Any]] | None = None,
+                   upgrades: Callable[[dict, str], Any] | None = None,
+                   upgrades_for: Iterable[str] = (),
+                   automatic: Iterable[Iterable[str]] = (),
+                   roles: Iterable[str] = (), hosts: Iterable[str] = (), limits: int = 0,
+                   state: Callable[[], str] | None = None, sends: str = "",
+                   offers_all: Callable[[dict], Any] | None = None) -> None:
         """An Online source for the kinds of file in `kinds`, as core names them: a media
         kind, an asset kind, a whole-folder kind or `table`.
 
@@ -1332,6 +1340,17 @@ class ExtensionSources:
         `changed(vps_id)` says what a source offers for that entry has moved, so an open
         Discovery pane asks again.
 
+        A source with no `take` is a catalog, and core downloads its files: its `offers(who,
+        kind)` answers `[{url or index_key, name, size, bytes, version, hash, hash_algorithm,
+        main, label}]`, or `offers_all(who)` answers `{kind: [that]}` for every kind in one
+        ask, which core keeps for an hour.  `hosts` are the bare host names core may download
+        from for it, and every redirect must stay on one.  `roles` are some of `search`,
+        `fill` and `sync`; `limits` is the asks an hour its service allows, 0 for none;
+        `state()` answers `ready`, `needs_setup` or `unreachable`; `sends` is one plain
+        sentence on what it sends and to whom.  `refresh(config)`, `listing()`,
+        `upgrades(who, kind)`, `upgrades_for` and `automatic` are as for core's own sources.
+        No source replaces a file by itself: a newer file is something the person takes.
+
         Needs `games:read` in the manifest, and Library in its `tiers`.
         """
         from common.online import sources
@@ -1352,20 +1371,91 @@ class ExtensionSources:
         if isinstance(kinds, str) or not isinstance(kinds, Iterable):
             raise ContractError(f"{self._name} gives its Online source {wanted!r} kinds "
                                 "that are not a list of names")
-        if not callable(offers) or not callable(take):
-            raise ContractError(f"{self._name} gives its Online source {wanted!r} an offers "
-                                "or a take that is not a function")
-        for given in (take_many, act, look):
+        if take is not None and not callable(take):
+            raise ContractError(f"{self._name} gives its Online source {wanted!r} a take that "
+                                "is not a function")
+        for given in (offers, offers_all, take_many, act, look, refresh, listing, upgrades,
+                      state):
             if given is not None and not callable(given):
-                raise ContractError(f"{self._name} gives its Online source {wanted!r} a "
-                                    "take_many, act or look that is not a function")
+                raise ContractError(f"{self._name} gives its Online source {wanted!r} a verb "
+                                    "that is not a function")
+        if offers is None and offers_all is None:
+            raise ContractError(f"{self._name} gives its Online source {wanted!r} neither "
+                                "offers nor offers_all")
+        if take is None and (take_many or act or look):
+            raise ContractError(f"{self._name} gives its Online source {wanted!r} a take_many, "
+                                "act or look and no take")
+        if take is not None and offers is None:
+            raise ContractError(f"{self._name} gives its Online source {wanted!r} a take and "
+                                "no offers")
+        if isinstance(hosts, str) or isinstance(roles, str) or isinstance(automatic, str):
+            raise ContractError(f"{self._name} gives its Online source {wanted!r} hosts, roles "
+                                "or automatic that are not lists")
+        if not isinstance(limits, int) or isinstance(limits, bool) or limits < 0:
+            raise ContractError(f"{self._name} gives its Online source {wanted!r} a limit that "
+                                "is not a count")
+        source_id = f"{self._name}.{wanted}"
+        if take is None:
+            offers, offers_all = self._catalog(source_id, offers, offers_all)
         try:
-            sources.contribute(self._name, wanted, shown,
-                             frozenset(str(one).strip() for one in kinds), offers, take,
-                             take_many, act, look)
-        except ValueError as exc:
+            sources.contribute(
+                self._name, wanted, shown, frozenset(str(one).strip() for one in kinds),
+                offers, take, take_many, act, look,
+                refresh=refresh, listing=self._listing(listing), upgrades=upgrades,
+                upgrades_for=[str(one) for one in upgrades_for],
+                automatic=[(str(a), str(b)) for a, b in (tuple(one) for one in automatic)],
+                roles=[str(one) for one in roles],
+                hosts=[str(one).strip().lower() for one in hosts], limits=limits,
+                state=state, sends=str(sends or "").strip(), offers_all=offers_all)
+        except (ValueError, IndexError) as exc:
             raise ContractError(f"{self._name}: {exc}") from exc
         self._keys.add(wanted)
+
+    @staticmethod
+    def _catalog(source_id: str, offers: Callable[[dict, str], Any] | None,
+                 offers_all: Callable[[dict], Any] | None) -> tuple[Any, Any]:
+        """The answers of a catalog extension as `Offer`s: a row that is not an offer is left
+        out and logged, so one bad row costs itself."""
+        from common.online import sources
+
+        def offered(kind: str, rows: Any) -> list[Any]:
+            found = []
+            for one in rows if isinstance(rows, list) else []:
+                made = sources.offer_from(source_id, kind, one) if isinstance(one, dict) else None
+                if made is None:
+                    logger_for(source_id).warning("Offered something that is not an offer")
+                else:
+                    found.append(made)
+            return found
+
+        wrapped = wrapped_all = None
+        if offers is not None:
+            ask = offers
+
+            def wrapped(who: dict, kind: str) -> list[Any]:
+                return offered(kind, ask(who, kind))
+        if offers_all is not None:
+            ask_all = offers_all
+
+            def wrapped_all(who: dict) -> dict[str, list[Any]]:
+                answer = ask_all(who)
+                return {str(kind): offered(str(kind), rows)
+                        for kind, rows in (answer.items() if isinstance(answer, dict) else ())}
+        return wrapped, wrapped_all
+
+    @staticmethod
+    def _listing(listing: Callable[[], Iterable[Any]] | None) -> Callable[[], Iterable[Any]] | None:
+        if listing is None:
+            return None
+        from common.online import sources
+
+        def listed() -> Iterator[Any]:
+            for one in listing():
+                if isinstance(one, dict):
+                    yield sources.Listed(str(one.get("id") or ""), str(one.get("vps_id") or ""),
+                                         str(one.get("kind") or ""),
+                                         str(one.get("version") or ""), str(one.get("date") or ""))
+        return listed
 
     def changed(self, vps_id: str) -> None:
         """What this extension's sources offer for the VPS entry has moved: a download

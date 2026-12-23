@@ -26,9 +26,16 @@ import os
 from collections.abc import Collection, Iterable
 from typing import Any
 
-from common.games import file_listing, info_files, table_files, unwritten
+from common.games import (
+    file_listing,
+    game_identity,
+    info_files,
+    media_records,
+    table_files,
+    unwritten,
+)
 from common.games.game import Game
-from common.games.game_metadata import keep_game_meta, load_game_meta
+from common.games.game_metadata import effective_vps_id, keep_game_meta, load_game_meta
 from common.games.info_codec import ASSETS_KEY
 from common.games.tables import (
     ABSENT_SINCE_KEY,
@@ -51,7 +58,8 @@ def _reconcile(game: Game, on_disk: list[str],
     """
     config = load_game_meta(game)
     news = {"found": 0, "absent": 0, "returned": 0, "split": 0,
-            "files_listed": 0, "files_dropped": 0, "files_absent": 0, "files_returned": 0}
+            "files_listed": 0, "files_dropped": 0, "files_absent": 0, "files_returned": 0,
+            "records_dropped": 0, "records_stamped": 0, "records_adopted": 0}
     if on_disk:
         _reconcile_tables(config, on_disk, news)
         info_path = info_files.info_path_of(game)
@@ -67,6 +75,12 @@ def _reconcile(game: Game, on_disk: list[str],
             news[f"files_{key}"] = count
         if any(changed.values()):
             config[ASSETS_KEY] = held
+        assets = config.get(ASSETS_KEY)
+        if isinstance(assets, dict):
+            for key, count in media_records.follow(
+                    assets, folder, {"game_id": game_identity.game_id(game) or "",
+                                     "vps_id": effective_vps_id(config)}, listing).items():
+                news[f"records_{key}"] = count
     return config, news
 
 
@@ -106,7 +120,8 @@ def discover(games: Iterable[Game]) -> dict[str, int]:
     folder, and no writes.
     """
     totals = {"found": 0, "absent": 0, "returned": 0, "split": 0, "games": 0,
-              "files_listed": 0, "files_dropped": 0, "files_absent": 0, "files_returned": 0}
+              "files_listed": 0, "files_dropped": 0, "files_absent": 0, "files_returned": 0,
+              "records_dropped": 0, "records_stamped": 0, "records_adopted": 0}
     for game in games:
         on_disk = getattr(game, "table_files", None)
         listing = getattr(game, "file_listing", None)
@@ -130,10 +145,12 @@ def discover(games: Iterable[Game]) -> dict[str, int]:
 
     if totals["games"]:
         logger.info("Discovery: %s tables found, %s newly absent, %s back; files %s listed, "
-                    "%s dropped, %s newly absent, %s back; across %s games",
+                    "%s dropped, %s newly absent, %s back; records %s dropped, %s adopted; "
+                    "across %s games",
                     totals["found"], totals["absent"], totals["returned"],
                     totals["files_listed"], totals["files_dropped"], totals["files_absent"],
-                    totals["files_returned"], totals["games"])
+                    totals["files_returned"], totals["records_dropped"],
+                    totals["records_adopted"], totals["games"])
     return totals
 
 

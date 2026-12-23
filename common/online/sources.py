@@ -13,8 +13,13 @@ a source that declares no `upgrades` simply has none:
 - **upgrades for a game:** `upgrades(who, kind)`, what is later than what you hold;
 - **take:** `take(who, kind, row)` fetches the file and places it, the source's own doing.
   A source with no `take` answers `offers` with `Offer`s and core fetches each address;
-- **acting on its own:** `automatic` names the settings by which it may fill or replace
-  anything without being asked.
+- **acting on its own:** `automatic` names the settings by which it may fill an empty
+  slot without being asked. No source replaces a file on its own: a newer version is
+  something the person takes.
+
+A source also declares the `roles` it plays, the `hosts` core may download from for it, the
+`limits` of its service, its `state` and what it `sends`. A source that answers every kind
+in one search declares `offers_all`; core keeps its answer for a game for an hour.
 
 Built-in sources register here the way an extension's do. A new source costs the code that
 talks to its site and one `register`; the pane, Settings and the API read this registry and
@@ -24,16 +29,23 @@ is why `register` refuses a kind core has none for.
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import logging
 import re
 import threading
+import time
+from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from common.config.config_store import ConfigStore
+from common.security.http_client import HostQuietError
 
 logger = logging.getLogger("vpinfe.common.online.sources")
 
@@ -52,6 +64,11 @@ class Offer:
 
     `size` is that source's own word for a variant - "4k" against vpinmediadb, empty
     for a source that publishes one of a thing - and only it has to understand it.
+    `length` is the file's size in bytes where the source says it. A file core fetches is
+    at `url` on a declared host; a folder source's file has an `index_key` that only that
+    source can turn into a file, never a path. `version` is the source's own id for the
+    file, `digest` and `algorithm` the hash it publishes, `main` its own first choice
+    among several of a kind and `label` a short name for an alternate.
     """
 
     source: str
@@ -60,6 +77,40 @@ class Offer:
     kind: str
     size: str = ""
     md5: str = ""
+    length: int = 0
+    version: str = ""
+    digest: str = ""
+    algorithm: str = ""
+    main: bool = False
+    label: str = ""
+    index_key: str = ""
+
+    @property
+    def check(self) -> tuple[str, str]:
+        """The algorithm and hash to check the bytes against: the published one, else the
+        md5, else none."""
+        if self.digest:
+            return self.algorithm or "md5", self.digest
+        return ("md5", self.md5) if self.md5 else ("", "")
+
+    @property
+    def ident(self) -> str:
+        """The id this file is held under in the ledger: the source's own version, else the
+        hash it publishes."""
+        return self.version or self.digest or self.md5
+
+    def matches(self, version: str, hashed: str = "") -> bool:
+        """Whether this is the file a ledger entry holds, by its version first and then its
+        hash. The same bytes under a new id are the same file, so a hash also matches."""
+        ids = {one.lower() for one in (self.ident, self.md5, self.digest) if one}
+        return any(one and one.lower() in ids for one in (version, hashed))
+
+    def comparable(self, version: str, hashed: str = "") -> bool:
+        """Whether this offer says enough to tell whether a ledger entry holds it: it names
+        a version and the entry has one, or it publishes an md5 the entry's hash can be
+        read against."""
+        return bool((version and self.version) or (hashed and self.md5)
+                    or (hashed and self.digest and self.algorithm.lower() in ("", "md5")))
 
 
 @dataclass(frozen=True)
@@ -73,6 +124,22 @@ class Listed:
     kind: str
     version: str = ""
     date: str = ""
+
+
+# What a source can do for the person. None of them replaces a file: that is the person's.
+SEARCH = "search"
+FILL = "fill"
+SYNC = "sync"
+ROLES = frozenset({SEARCH, FILL, SYNC})
+
+# Ids a ledger may hold from a catalog that has since gone, so no extension can ever take one
+# and be mistaken for it.
+KEPT_IDS = frozenset({"vpinmediadb"})
+
+READY = "ready"
+NEEDS_SETUP = "needs_setup"
+UNREACHABLE = "unreachable"
+STATES = frozenset({READY, NEEDS_SETUP, UNREACHABLE})
 
 
 def _reachable() -> bool:
@@ -128,6 +195,20 @@ class Source:
     # Whether asking now can get an answer, for a caller about to ask about many games, so
     # a source that is down costs one failed request rather than one each.
     reachable: Callable[[], bool] = _reachable
+    # The roles it declares; none declared means the ones its verbs imply.
+    roles: frozenset[str] = field(default_factory=frozenset)
+    # The hosts core may download from for it, and every redirect hop must be on one.
+    hosts: frozenset[str] = field(default_factory=frozenset)
+    # Asks an hour its service allows, 0 where it declares none.
+    limits: int = 0
+    # READY, NEEDS_SETUP or UNREACHABLE. Takes over `reachable` where declared.
+    state: Callable[[], str] | None = None
+    # One plain sentence on what it sends and to whom.
+    sends: str = ""
+    # Asked about many games at once: `catalog(whos)` answers {vps_id: {kind: [Offer]}}.
+    catalog: Callable[[list[dict]], Mapping[str, Mapping[str, list[Offer]]]] | None = None
+    # Answers every kind for a game in one ask: {kind: [Offer]}.
+    offers_all: Callable[[dict], Mapping[str, list[Offer]]] | None = None
 
     @property
     def built_in(self) -> bool:
@@ -135,14 +216,33 @@ class Source:
 
     @property
     def hands_files(self) -> bool:
-        """Whether core fetches what it offers: `offers` answers `Offer`s and there is no
-        `take`."""
+        """Whether core fetches what it offers: its `offers` answer `Offer`s and it has no
+        `take` of its own."""
         return self.offers is not None and self.take is None
+
+    @property
+    def plays(self) -> frozenset[str]:
+        """The roles it plays: those it declares, else search where it offers and fill where
+        core fetches its files."""
+        if self.roles:
+            return self.roles
+        return frozenset({*((SEARCH,) if self.offers is not None else ()),
+                          *((FILL,) if self.hands_files else ())})
+
+    def status(self) -> str:
+        """Whether asking it can get an answer now."""
+        if self.state is not None:
+            return self.state()
+        return READY if self.reachable() else UNREACHABLE
 
 
 _lock = threading.RLock()
 _sources: dict[str, Source] = {}
 _built_in_loaded = False
+# The name every source id has been registered under, kept past the source, so a file a
+# source placed is still credited to it by name after it is gone.
+_names: dict[str, str] = {}
+_names_loaded = False
 
 
 def slot_kinds() -> frozenset[str]:
@@ -181,51 +281,219 @@ def names_for(kind: str) -> frozenset[str]:
     return frozenset(names)
 
 
+def _names_path() -> Path:
+    from common.config.paths import STATE_DIR
+
+    return STATE_DIR / "source-names.json"
+
+
+def _load_names() -> None:
+    global _names_loaded
+    with _lock:
+        if _names_loaded:
+            return
+        _names_loaded = True
+        try:
+            held = json.loads(_names_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(held, dict):
+            for source_id, name in held.items():
+                if isinstance(source_id, str) and isinstance(name, str):
+                    _names.setdefault(source_id, name)
+
+
+def _remember_names() -> None:
+    from common.atomic_write import write_atomic
+
+    with _lock:
+        snapshot = dict(_names)
+    try:
+        if json.loads(_names_path().read_text(encoding="utf-8")) == snapshot:
+            return
+    except (OSError, ValueError):
+        pass
+    try:
+        _names_path().parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(_names_path(), lambda handle: json.dump(snapshot, handle, indent=1,
+                                                              sort_keys=True))
+    except OSError:
+        logger.warning("The names of sources could not be kept", exc_info=True)
+
+
+def name_of(source_id: str) -> str:
+    """The name of the source with this id: its own while it is registered, else the one it
+    was last registered under, else the id."""
+    _load_names()
+    with _lock:
+        live = _sources.get(source_id)
+        return live.name if live else _names.get(source_id, source_id)
+
+
+def reserved_ids() -> frozenset[str]:
+    """Every id an origin may not be recorded under: the registered sources' and the kept
+    ones, remembered ones included."""
+    _load_names()
+    with _lock:
+        return frozenset({*KEPT_IDS, *_sources, *_names})
+
+
+def size_preferences() -> dict[str, str]:
+    """The sizes the person asked for, which a source that answers by size may use."""
+    from common.config.config_access import MediaConfig
+    from common.config.paths import get_ini_config
+
+    media = MediaConfig.from_config(get_ini_config())
+    return {"playfield_resolution": media.playfield_resolution,
+            "playfield_video_resolution": media.playfield_video_resolution}
+
+
+# What a source that answers every kind at once said for a game, kept an hour.
+ANSWER_KEPT_FOR = 3600.0
+ANSWERS_KEPT = 500
+_answers: OrderedDict[tuple[str, str, str, str, str], tuple[float, Mapping]] = OrderedDict()
+
+
+def _answer_key(source_id: str, who: Mapping[str, Any]) -> tuple[str, str, str, str, str]:
+    return (source_id, str(who.get("game_id") or ""), str(who.get("vps_id") or ""),
+            str(who.get("playfield_resolution") or ""),
+            str(who.get("playfield_video_resolution") or ""))
+
+
+def _asking(source: Source) -> Callable[[dict, str], list[Offer]]:
+    """`offers` for a source that declares only `offers_all`: its answer for the game, held
+    for an hour, cut to the kind."""
+    ask = source.offers_all
+    assert ask is not None
+
+    def offers_of(who: dict, kind: str) -> list[Offer]:
+        key = _answer_key(source.id, who)
+        now = time.monotonic()
+        with _lock:
+            held = _answers.get(key)
+            if held is not None and now - held[0] < ANSWER_KEPT_FOR:
+                _answers.move_to_end(key)
+                return list(held[1].get(kind) or [])
+            _answers.pop(key, None)
+        if not may_fetch():
+            return []
+        answer = ask(dict(who))
+        with _lock:
+            _answers[key] = (now, answer)
+            while len(_answers) > ANSWERS_KEPT:
+                _answers.popitem(last=False)
+        return list(answer.get(kind) or [])
+
+    return offers_of
+
+
+def _drop_answers(*, source_id: str = "", vps_id: str | None = None,
+                  game_id: str = "") -> None:
+    with _lock:
+        for key in [one for one in _answers
+                    if (source_id and one[0] == source_id)
+                    or (game_id and one[1] == game_id)
+                    or (vps_id is not None and (not vps_id or one[2] == vps_id))]:
+            _answers.pop(key, None)
+
+
+def game_changed(game_id: str, vps_id: str = "") -> None:
+    """The media a game holds has changed, so what a source said it lacks is asked again.
+    Asks made by a VPS id alone are dropped too, where it is given."""
+    if game_id:
+        _drop_answers(game_id=game_id)
+    if vps_id:
+        _drop_answers(vps_id=vps_id)
+
+
+def _hostname(value: str) -> bool:
+    return bool(value) and value == value.lower() and re.fullmatch(
+        r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*", value) is not None
+
+
 def register(source: Source) -> None:
     """Add a source, or replace the one with its id. Refuses one that serves a kind core has
-    no slot for, one that lists kinds and cannot offer them, and one that offers none."""
+    no slot for, one that lists kinds and cannot offer them, one that offers none, a role
+    that is not one, a host that is not a plain name, and a kept id that is not its own."""
     if not source.id or not source.name:
         raise ValueError("a source has an id and a name")
+    if source.id in KEPT_IDS and source.extension:
+        raise ValueError(f"{source.id!r} is reserved")
+    if source.offers is None and source.offers_all is not None:
+        source = dataclasses.replace(source, offers=_asking(source))
     if source.kinds and source.offers is None:
         raise ValueError(f"{source.id!r} serves {', '.join(sorted(source.kinds))} and "
                          "cannot offer them")
     if source.offers is not None and not source.kinds:
         raise ValueError(f"{source.id!r} offers no kind of file")
+    if source.roles - ROLES:
+        raise ValueError(f"{source.id!r} plays {', '.join(sorted(source.roles - ROLES))}, "
+                         f"which is none of {', '.join(sorted(ROLES))}")
+    if any(not _hostname(host) for host in source.hosts):
+        raise ValueError(f"{source.id!r} names a host that is not a bare host name")
+    if source.limits < 0:
+        raise ValueError(f"{source.id!r} has a negative limit")
     unknown = sorted(source.kinds - slot_kinds())
     if unknown:
         raise ValueError(f"{source.id!r} offers {', '.join(unknown)}, which core has no slot "
                          f"for: {', '.join(sorted(slot_kinds()))}")
+    _load_names()
     with _lock:
         _sources[source.id] = source
+        _names[source.id] = source.name
+    _drop_answers(source_id=source.id)
+    _remember_names()
     logger.info("%s is a source of %s", source.name, ", ".join(sorted(source.kinds)) or "nothing")
 
 
 def contribute(extension: str, key: str, name: str, kinds: frozenset[str],
-               offers: Callable[[dict, str], Any], take: Callable[[dict, str, str], Any],
+               offers: Callable[[dict, str], Any] | None = None,
+               take: Callable[[dict, str, str], Any] | None = None,
                take_many: Callable[[dict, list[dict]], Any] | None = None,
                act: Callable[[dict, str, str, str], Any] | None = None,
-               look: Callable[[dict, str, str], Any] | None = None) -> None:
+               look: Callable[[dict, str, str], Any] | None = None, *,
+               refresh: Callable[[ConfigStore], bool] | None = None,
+               listing: Callable[[], Iterable[Listed]] | None = None,
+               upgrades: Callable[[dict, str], Any] | None = None,
+               upgrades_for: Iterable[str] = (),
+               automatic: Iterable[tuple[str, str]] = (),
+               roles: Iterable[str] = (), hosts: Iterable[str] = (), limits: int = 0,
+               state: Callable[[], str] | None = None, sends: str = "",
+               offers_all: Callable[[dict], Mapping[str, list[Offer]]] | None = None) -> None:
     """Add the source an extension offers. Its id is namespaced by the extension, so two
-    may name a source the same and a built-in id never collides with either."""
+    may name a source the same and a built-in id never collides with either.
+
+    A source with no `take` is a catalog: its `offers` answer `Offer`s and core fetches
+    each from a host the source declares."""
     if not KEY_PATTERN.fullmatch(key):
         raise ValueError(f"{key!r} is not a key: it is lower-case words joined by underscores")
     if not kinds:
         raise ValueError(f"{key!r} offers no kind of file")
+    if offers is None and offers_all is None:
+        raise ValueError(f"{key!r} has neither offers nor offers_all")
     register(Source(id=f"{extension}.{key}", name=name, kinds=frozenset(kinds),
                     extension=extension, key=key, offers=offers, take=take,
-                    take_many=take_many, act=act, look=look))
+                    take_many=take_many, act=act, look=look, refresh=refresh,
+                    listing=listing, upgrades=upgrades, upgrades_for=frozenset(upgrades_for),
+                    automatic=tuple(automatic), roles=frozenset(roles),
+                    hosts=frozenset(hosts), limits=int(limits), state=state, sends=sends,
+                    offers_all=offers_all))
 
 
 def unregister(source_id: str) -> None:
     with _lock:
         _sources.pop(source_id, None)
+    _drop_answers(source_id=source_id)
 
 
 def forget(extension: str) -> None:
     """Drop every source an extension contributed."""
     with _lock:
-        for one in [one for one in _sources.values() if one.extension == extension]:
+        gone = [one for one in _sources.values() if one.extension == extension]
+        for one in gone:
             _sources.pop(one.id, None)
+    for one in gone:
+        _drop_answers(source_id=one.id)
 
 
 def _load_built_in() -> None:
@@ -279,10 +547,22 @@ def enabled(source: Source) -> bool:
 
 # What hands files over directly: the catalogs core fetches from.
 
+def _ranked(found: list[Source]) -> list[Source]:
+    """`found` in the order the install set in `source_order`. A source it does not name
+    follows those it does, in the order it was declared; an id that names no source is
+    ignored."""
+    from common.games.library_policy import get_library_policy
+
+    rank: dict[str, int] = {}
+    for name in get_library_policy().get("source_order"):
+        rank.setdefault(name.strip().lower(), len(rank))
+    return sorted(found, key=lambda one: rank.get(one.id.lower(), len(rank)))
+
+
 def catalogs(enabled_ids: tuple[str, ...] | None = None) -> list[Source]:
-    """The sources core fetches from, in the order they were declared. None means all of
+    """The sources core fetches from, in the install's `source_order`. None means all of
     them."""
-    found = [one for one in all_sources() if one.hands_files]
+    found = _ranked([one for one in all_sources() if one.hands_files])
     if enabled_ids is None:
         return found
     wanted = {name.strip().lower() for name in enabled_ids if name.strip()}
@@ -295,29 +575,193 @@ def enabled_ids() -> tuple[str, ...]:
     return tuple(one.id for one in catalogs() if one.id.lower() not in off)
 
 
-def offers(kind: str, vps_id: str, enabled_ids: tuple[str, ...] | None = None) -> list[Offer]:
+def filling_ids() -> tuple[str, ...]:
+    """The catalogs a fill and the newer-version check use: on, and playing the fill role.
+    In the install's order."""
+    return tuple(one.id for one in catalogs(enabled_ids()) if FILL in one.plays)
+
+
+def offer_from(source_id: str, kind: str, one: Mapping[str, Any]) -> Offer | None:
+    """The `Offer` an extension's answer describes, or None where it is not one: it names
+    neither a `url` nor an `index_key`, or a field is not the kind of thing it should be."""
+    words: dict[str, str] = {}
+    for field_name in ("url", "index_key", "name", "size", "version", "hash", "hash_algorithm",
+                       "label"):
+        found = one.get(field_name, "")
+        if not isinstance(found, str):
+            return None
+        words[field_name] = found.strip()
+    length, main = one.get("bytes", 0), one.get("main", False)
+    if (isinstance(length, bool) or not isinstance(length, int) or length < 0
+            or not isinstance(main, bool) or not (words["url"] or words["index_key"])):
+        return None
+    shown = words["name"] or words["url"].rsplit("/", 1)[-1] or words["index_key"]
+    md5 = words["hash"].lower() if words["hash_algorithm"].lower() in ("", "md5") else ""
+    return Offer(source=source_id, name=shown, url=words["url"], kind=kind, size=words["size"],
+                 md5=md5, length=length, version=words["version"], digest=words["hash"],
+                 algorithm=words["hash_algorithm"].lower(), main=main, label=words["label"],
+                 index_key=words["index_key"])
+
+
+def _declared(source: Source, offer: Offer) -> bool:
+    return not offer.url or (urlsplit(offer.url).hostname or "").lower() in source.hosts
+
+
+def passed_over(source: Source, *, automatic: bool = False) -> str:
+    """Why the source is not asked now, as a person reads it, or "" where it is: it needs
+    setup, it cannot be reached or its limit is spent. Each cause is said once through
+    `source_notices`. Nothing is counted here: `ask` counts the asks it makes."""
+    from common.i18n import t
+    from common.online import source_limits, source_notices
+
+    if not may_fetch():
+        return ""
+    state = source.status()
+    if state == NEEDS_SETUP:
+        said = t("said.source.needs_setup", source=source.name)
+        source_notices.say(source.id, source_notices.NEEDS_SETUP, said)
+        return said
+    source_notices.clear(source.id, source_notices.NEEDS_SETUP)
+    if state == UNREACHABLE:
+        said = t("said.source.unreachable", source=source.name)
+        source_notices.say(source.id, source_notices.UNREACHABLE, said)
+        return said
+    source_notices.clear(source.id, source_notices.UNREACHABLE)
+    if not source_limits.allow(source.id, source.limits, automatic=automatic, record=False):
+        minutes = max(1, -(-source_limits.seconds_to_wait(
+            source.id, source.limits, automatic=automatic) // 60))
+        said = t("said.source.busy", source=source.name, minutes=minutes)
+        # A pause only automatic asks observe is not the person's to hear about.
+        if not automatic or not source_limits.allow(source.id, source.limits, record=False):
+            source_notices.say(source.id, source_notices.BUSY, said)
+        return said
+    source_notices.clear(source.id, source_notices.BUSY)
+    return ""
+
+
+def _held(source: Source, who: Mapping[str, Any]) -> bool:
+    """Whether the source's answer for this game is already kept, so asking costs it nothing."""
+    with _lock:
+        held = _answers.get(_answer_key(source.id, who))
+    return held is not None and time.monotonic() - held[0] < ANSWER_KEPT_FOR
+
+
+def ask(source: Source, kind: str, who: Mapping[str, Any], *,
+        automatic: bool = False) -> list[Offer]:
+    """What the source offers for `kind`, with `who` plus the sizes the person prefers. An
+    offer whose address is on a host the source did not declare is dropped. An ask that
+    reaches the source is counted against its limit, and one its limit refuses is empty."""
+    return _ask(source, kind, who, automatic=automatic) or []
+
+
+def _ask(source: Source, kind: str, who: Mapping[str, Any], *,
+         automatic: bool) -> list[Offer] | None:
+    """`ask`, but None where the source's limit refused the ask."""
+    from common.online import source_limits
+
+    asked = {**size_preferences(), **who}
+    if may_fetch() and not (source.offers_all is not None and _held(source, asked)) \
+            and not source_limits.allow(source.id, source.limits, automatic=automatic):
+        return None
+    found = []
+    for offer in (source.offers(asked, kind) if source.offers else []):
+        if _declared(source, offer):
+            found.append(offer)
+        else:
+            logger.warning("Source %s offered a file from a host it does not declare",
+                           source.id)
+    return found
+
+
+def is_alternate(offer: Offer, among: Iterable[Offer]) -> bool:
+    """Whether the source offers this file as one of several, not as its own first choice.
+    Only that source's own offers are weighed."""
+    return not offer.main and any(one.main for one in among if one.source == offer.source)
+
+
+def reply_for(source: Source, kind: str, who: Mapping[str, Any], *,
+              automatic: bool = False) -> list[Offer] | None:
+    """What the source offers for `kind`: empty where it has none, or serves no such kind,
+    or needs setting up and so is passed over; None where it could not be asked now, because
+    it cannot be reached, its limit is spent, it said to wait or the ask failed."""
+    from common.online import source_limits
+
+    if source.offers is None or kind not in source.kinds:
+        return []
+    if passed_over(source, automatic=automatic):
+        # An answer already kept costs the source nothing, so its limit does not hold it.
+        kept = source.offers_all is not None and _held(source, {**size_preferences(), **who})
+        if source.status() == NEEDS_SETUP:
+            return []
+        if not (kept and source.status() == READY):
+            return None
+    try:
+        return _ask(source, kind, who, automatic=automatic)
+    except HostQuietError as exc:
+        source_limits.wait_until(source.id, exc.until - time.time())
+        logger.warning("Source %s said to wait", source.id)
+        return None
+    except Exception:
+        logger.warning("Source %s could not be asked for %s", source.id, kind,
+                       exc_info=True)
+        return None
+
+
+def answer_for(source: Source, kind: str, who: Mapping[str, Any], *,
+               automatic: bool = False) -> list[Offer] | None:
+    """What the source offers for `kind`, or None unless that is a complete answer. An ask
+    that failed, timed out, was passed over, was told to wait, was held back by the
+    source's limit, or came back empty is not one, so nothing is concluded from it."""
+    return reply_for(source, kind, who, automatic=automatic) or None
+
+
+def first_offers(kind: str, vps_id: str, enabled_ids: tuple[str, ...] | None = None, *,
+                 who: Mapping[str, Any] | None = None,
+                 automatic: bool = False) -> tuple[list[Offer], Source | None]:
+    """The offers of the first catalog in order that has a file for this kind, and the
+    catalog that could not be asked where one above the answer could not.
+
+    A catalog with none passes the slot down. One that could not be asked holds it: the
+    walk stops there and nothing lower is asked, so a lower source never fills what a higher
+    one may yet have."""
+    for source in catalogs(enabled_ids):
+        reply = reply_for(source, kind, {**(who or {}), "vps_id": vps_id}, automatic=automatic)
+        if reply is None:
+            return [], source
+        if any(one.url for one in reply):
+            return reply, None
+    return [], None
+
+
+def of_first(found: list[Offer]) -> list[Offer]:
+    """The offers of the source `found` leads with, `found` being in catalog order."""
+    return [one for one in found if one.source == found[0].source] if found else []
+
+
+def offers(kind: str, vps_id: str, enabled_ids: tuple[str, ...] | None = None, *,
+           who: Mapping[str, Any] | None = None, automatic: bool = False) -> list[Offer]:
     """What every enabled catalog has for this kind, for this game.
 
     One source being down is not the others failing: a source that raises is logged
     and skipped, because a catalog that cannot be reached should cost its own results
-    and nothing else.
+    and nothing else. A source that `passed_over` is skipped. `automatic` is for an ask
+    nobody made: it stops short of the source's limit.
     """
     found: list[Offer] = []
     for source in catalogs(enabled_ids):
-        if kind not in source.kinds or source.offers is None:
-            continue
-        try:
-            found.extend(source.offers({"vps_id": vps_id}, kind))
-        except Exception:
-            logger.warning("Source %s could not be asked for %s", source.id, kind,
-                           exc_info=True)
+        found.extend(answer_for(source, kind, {**(who or {}), "vps_id": vps_id},
+                                automatic=automatic) or [])
     return found
 
 
 def url_for(source_id: str, kind: str, vps_id: str, size: str = "",
-            enabled_ids: tuple[str, ...] | None = None) -> Offer | None:
-    """The offer a named catalog publishes, or None. The only way a URL is produced."""
-    for offer in offers(kind, vps_id, enabled_ids):
+            enabled_ids: tuple[str, ...] | None = None, *,
+            who: Mapping[str, Any] | None = None) -> Offer | None:
+    """The offer a named catalog publishes, or None. The only way a URL is produced. Only
+    that catalog is asked."""
+    if enabled_ids is not None and source_id.lower() not in {one.lower() for one in enabled_ids}:
+        return None
+    for offer in offers(kind, vps_id, (source_id,), who=who):
         if offer.source == source_id and (not size or offer.size == size):
             return offer
     return None
@@ -376,6 +820,7 @@ def changed(vps_id: str) -> None:
     """Note that what a source would offer for this VPS entry has moved, so an open
     Discovery pane draws it again. Safe from any thread."""
     vps_id = str(vps_id or "").strip()
+    _drop_answers(vps_id=vps_id)
     with _lock:
         _changes.append((_changes[-1][0] + 1 if _changes else 1, vps_id))
         del _changes[:-CHANGES_KEPT]
@@ -398,3 +843,4 @@ def clear() -> None:
         for one in [one for one in _sources.values() if not one.built_in]:
             _sources.pop(one.id, None)
         _changes.clear()
+        _answers.clear()

@@ -28,14 +28,16 @@ def _fake(source_id: str = "fake", kinds: frozenset[str] = frozenset({"wheel"}))
         return [Offer(source=source_id, name=f"{source_id}.png",
                       url=f"{url}{who['vps_id']}.png", kind=kind)]
 
-    return Source(id=source_id, name=source_id.title(), url=url, kinds=kinds, offers=offers)
+    return Source(id=source_id, name=source_id.title(), url=url, kinds=kinds, offers=offers,
+                  hosts=frozenset({"example.invalid"}))
 
 
 def _broken() -> Source:
     def offers(who: dict, kind: str) -> list[Offer]:
         raise RuntimeError("that catalog is down")
 
-    return Source(id="broken", name="Broken", kinds=frozenset({"wheel"}), offers=offers)
+    return Source(id="broken", name="Broken", kinds=frozenset({"wheel"}), offers=offers,
+                  hosts=frozenset({"example.invalid"}))
 
 
 class RegistryTests(unittest.TestCase):
@@ -181,9 +183,9 @@ class VPinMediaDBTests(unittest.TestCase):
     """The one shipped source that has variants, since that is what the size means."""
 
     ENTRY = {"vps-1": {
-        "1k": {"table": "https://example.invalid/1k/table.png"},
-        "4k": {"table": "https://example.invalid/4k/table.png"},
-        "wheel": "https://example.invalid/wheel.png",
+        "1k": {"table": "https://github.com/1k/table.png"},
+        "4k": {"table": "https://github.com/4k/table.png"},
+        "wheel": "https://github.com/wheel.png",
     }}
 
     def test_every_size_is_offered_largest_first(self) -> None:
@@ -196,7 +198,7 @@ class VPinMediaDBTests(unittest.TestCase):
                 only(vpinmediadb.SOURCE):
             offer = sources.url_for("vpinmediadb", "playfield", "vps-1", "1k")
         assert offer is not None
-        self.assertEqual(offer.url, "https://example.invalid/1k/table.png")
+        self.assertEqual(offer.url, "https://github.com/1k/table.png")
 
 
 if __name__ == "__main__":

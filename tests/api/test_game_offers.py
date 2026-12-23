@@ -36,14 +36,16 @@ def _catalog(source_id: str, kinds: frozenset[str] = frozenset({"wheel", "topper
                       url=f"https://example.invalid/{who['vps_id']}/{kind}.png", kind=kind,
                       size="4k")]
 
-    return Source(id=source_id, name=source_id.title(), kinds=kinds, offers=offers)
+    return Source(id=source_id, name=source_id.title(), kinds=kinds, offers=offers,
+                  hosts=frozenset({"example.invalid"}))
 
 
 def _raising(source_id: str, exc: Exception) -> Source:
     def offers(who: dict, kind: str) -> list[Offer]:
         raise exc
 
-    return Source(id=source_id, name=source_id.title(), kinds=frozenset({"wheel"}), offers=offers)
+    return Source(id=source_id, name=source_id.title(), kinds=frozenset({"wheel"}),
+                  offers=offers, hosts=frozenset({"example.invalid"}))
 
 
 def _resource(game_id: str) -> dict[str, Any]:
@@ -273,7 +275,7 @@ class AskingAboutAnEntry(TempTree):
             return game_offers.KindOffers(kind, note="from an extension")
 
         held = Source(id="ext", name="Ext", kinds=frozenset({"wheel"}), extension="wovp",
-                      key="ext", offers=lambda who, kind: [])
+                      key="ext", offers=lambda who, kind: [], take=lambda *given: None)
         with only(held), mock.patch.object(game_offers, "_extension_answer", answer):
             kept = game_offers.wire_for_entry("vps-9", ["wheel"], name="Other")
             left = game_offers.wire_for_entry("vps-9", ["wheel"], name="Other",

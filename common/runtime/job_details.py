@@ -165,6 +165,7 @@ def _dof_config(result: Any) -> str:
 _KINDS: dict[str, Callable[[Any], str]] = {
     jobs.KIND_LIBRARY_SCAN: _library_scan,
     jobs.KIND_MEDIA_FILL: _media_fill,
+    jobs.KIND_MEDIA_UPDATE: _media_fill,
     jobs.KIND_MEDIA_LOOK: _media_look,
     jobs.KIND_MEDIA_ROTATE: _media_rotate,
     jobs.KIND_MEDIA_CONVERT: _media_convert,

@@ -1327,6 +1327,24 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
 
     state["stop_job"] = _stop
 
+    @on_page
+    async def _undo(job_id: str, rebuild: Callable[[], Awaitable[None]]) -> None:
+        if not await confirm.ask(
+                t("manager.job.undo_question"), detail=t("manager.job.undo_detail"),
+                confirm=t("manager.job.undo"), icon=verbs.RESTORE, danger=False):
+            return
+        try:
+            done = await offload.io(ApiClient().undo_media_job, job_id)
+        except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
+            ui.notify(t("manager.job.could_not_undo"), caption=why(exc), type="negative")
+            return
+        left = int(done.get("left") or 0)
+        ui.notify(t("said.media_undone_left", put=int(done.get("put_back") or 0), count=left)
+                  if left else t("said.media_undone", count=int(done.get("put_back") or 0)))
+        await rebuild()
+
+    state["undo_job"] = _undo
+
     async def _watch_run() -> None:
         """A recording run left waiting, with Resume and Discard."""
         found: dict[str, Any] = {}

@@ -28,7 +28,7 @@ class LibraryPolicyTests(ConfigStoreTests):
         self.assertEqual(self.policy.values(),
                          {"hidden_media_kinds": [], "shown_media_kinds": [],
                           "hidden_asset_kinds": [], "hidden_sources": [],
-                          "hidden_checks": []})
+                          "hidden_checks": [], "source_order": []})
 
     def test_the_less_common_media_kinds_start_off_and_a_choice_either_way_wins(self) -> None:
         """Protects: (a) a new library starts on the short list and a choice is kept."""

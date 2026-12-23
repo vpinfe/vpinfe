@@ -22,6 +22,8 @@ from common.games import (
     media_convert,
     media_fill,
     media_rotate,
+    media_undo,
+    media_update,
     owned,
     score_view_names,
 )
@@ -178,6 +180,25 @@ def fill_media(response: Response, payload: models.MediaFillRequest) -> models.J
     """Accepted, not done. Fills gaps only: a file already there is never replaced."""
     slots = [(slot.game_id, slot.kind) for slot in payload.slots]
     return _accepted(response, media_fill.start(payload.game_ids, payload.kinds, slots))
+
+
+@router.post("/media/update", summary="Update changed media", status_code=202,
+             dependencies=[requires(scopes.GAMES_WRITE)])
+def update_media(response: Response, payload: models.MediaUpdateRequest) -> models.JobResource:
+    """Accepted, not done. The newer file a source publishes replaces the one it placed, and
+    the old one goes to the backups folder. Only a file still as it was placed is replaced.
+    The job can be undone as a whole."""
+    job = (media_update.start_update(payload.game_id) if payload.game_id
+           else media_update.start_update_all(payload.confirmed))
+    return _accepted(response, job)
+
+
+@router.post("/media/undo", summary="Undo a media job",
+             dependencies=[requires(scopes.GAMES_WRITE)])
+def undo_media(payload: models.MediaUndoRequest) -> models.MediaUndoResult:
+    """Put back what a finished job displaced and take away what it placed. A file that has
+    changed since is left as it is and counted in `left`."""
+    return models.MediaUndoResult(**media_undo.undo(payload.job_id))
 
 
 @router.post("/media/rotate", summary="Turn pictures and videos", status_code=202,

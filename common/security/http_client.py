@@ -7,22 +7,25 @@ before the time it said to wait.
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import logging
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import requests
 
 from common import service_errors
+from common.atomic_write import staged_for
 from common.i18n import t
 from common.security import pinned_certificates
 
@@ -263,3 +266,88 @@ def download_file(
                     written += len(chunk)
                     if progress is not None:
                         progress(written)
+
+
+# The most a file of each family may be, whatever size an offer declares.
+CEILINGS = {"image": 64 * 1024 * 1024, "video": 256 * 1024 * 1024, "audio": 64 * 1024 * 1024}
+MAX_HOPS = 5
+_REDIRECTS = frozenset({301, 302, 303, 307, 308})
+_ALGORITHMS = frozenset({"md5", "sha1", "sha256", "sha512"})
+_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+class DamagedDownloadError(requests.RequestException):
+    """A download core refused to keep: past its size, the wrong bytes, or from a host the
+    source did not declare. Nothing was written to the target."""
+
+
+@dataclass(frozen=True)
+class Downloaded:
+    size: int
+    md5: str
+
+
+def _hasher(algorithm: str) -> Any:
+    name = algorithm.lower() or "md5"
+    if name not in _ALGORITHMS:
+        raise DamagedDownloadError(t("said.why.damaged_download"))
+    return hashlib.new(name)
+
+
+def _declared_hop(url: str, hosts: Collection[str]) -> None:
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    secure = parts.scheme == "https" or (parts.scheme == "http" and host in _LOOPBACK)
+    if not secure or host not in {one.lower() for one in hosts}:
+        raise DamagedDownloadError(t("said.why.undeclared_at", host=_host(url)))
+
+
+def download_checked(url: str, dest: Path, *, hosts: Collection[str], size: int = 0,
+                     ceiling: int = CEILINGS["video"], digest: str = "",
+                     algorithm: str = "md5", timeout: int = DOWNLOAD_TIMEOUT,
+                     progress: Callable[[int], None] | None = None) -> Downloaded:
+    """Fetch `url` to `dest` only over https from `hosts`, following each redirect by hand
+    and checking the host it names. The bytes replace `dest` only once they are no more than
+    the smaller of `ceiling` and the declared `size`, exactly that size when one is declared,
+    and match `digest`; any other outcome leaves `dest` as it was."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    limit = min(size, ceiling) if size else ceiling
+    asked = _hasher(algorithm) if digest else None
+    md5 = hashlib.md5()
+    written = 0
+    where = url
+    for _hop in range(MAX_HOPS + 1):
+        _declared_hop(where, hosts)
+        response = _asked(requests.get, where, timeout=timeout, stream=True,
+                          allow_redirects=False)
+        if response.status_code not in _REDIRECTS:
+            break
+        moved = response.headers.get("location", "")
+        response.close()
+        if not moved:
+            raise DamagedDownloadError(t("said.why.damaged_download"))
+        where = urljoin(where, moved)
+    else:
+        raise DamagedDownloadError(t("said.why.damaged_download"))
+    with response, staged_for(dest) as staged:
+        response.raise_for_status()
+        told = _number(response.headers.get("content-length"))
+        if told is not None and told > limit:
+            raise DamagedDownloadError(t("said.why.damaged_download"))
+        with open(staged, "wb") as handle:
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                if not chunk:
+                    continue
+                written += len(chunk)
+                if written > limit:
+                    raise DamagedDownloadError(t("said.why.damaged_download"))
+                handle.write(chunk)
+                md5.update(chunk)
+                if asked is not None:
+                    asked.update(chunk)
+                if progress is not None:
+                    progress(written)
+        if (size and written != size) or (asked is not None
+                                          and asked.hexdigest() != digest.lower()):
+            raise DamagedDownloadError(t("said.why.damaged_download"))
+    return Downloaded(size=written, md5=md5.hexdigest())

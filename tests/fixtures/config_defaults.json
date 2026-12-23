@@ -118,7 +118,8 @@
     "instruction_card_name": "visual_pinball",
     "new_roms_in": "game",
     "pinmame_folder": "",
-    "shown_media_kinds": ""
+    "shown_media_kinds": "",
+    "source_order": ""
   },
   "logger": {
     "level": "debug",

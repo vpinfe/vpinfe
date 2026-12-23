@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import os
 from collections.abc import Collection
@@ -10,6 +9,7 @@ from pathlib import Path
 
 import requests
 
+from common.file_md5 import file_md5
 from common.games import media_placement
 from common.games.game import Game
 from common.games.info_file import MetaConfig
@@ -88,19 +88,6 @@ def published_url(media_index: dict | None, vps_id: str, kind: str,
         return None
     pick = next((item for item in options if item["size"] == size), options[0])
     return pick["url"], pick["md5"]
-
-
-def file_md5(path: str | Path) -> str:
-    """The file's own hash, or "" when it cannot be read."""
-    try:
-        with open(path, "rb") as handle:
-            digest = hashlib.md5()
-            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(chunk)
-            return digest.hexdigest()
-    except OSError:
-        logger.debug("Could not hash %s", path, exc_info=True)
-        return ""
 
 
 class VPSMediaDownloader:

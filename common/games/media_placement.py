@@ -22,11 +22,13 @@ from __future__ import annotations
 
 import logging
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
+from common.atomic_write import staged_for
 from common.games import info_files, library_policy
 from common.i18n import t
 from common.media.media_specs import (
@@ -273,23 +275,41 @@ def can_keep(game_dir: Path, going: list[Path]) -> None:
         backup_folder.for_writing()
 
 
-def keep_displaced(game_dir: Path, going: list[Path]) -> None:
-    """Copy the files a write is about to replace or remove into Backups.
+class Kept(NamedTuple):
+    """A file a write took away and the Backups copy that holds it."""
+
+    original: Path
+    copy: Path
+
+
+class Placed(NamedTuple):
+    """What a placement did: the file now in the slot, the files it took away, and the
+    Backups copy of each that had one."""
+
+    path: Path
+    gone: list[Path]
+    kept: list[Kept]
+
+
+def keep_displaced(game_dir: Path, going: list[Path]) -> list[Kept]:
+    """Copy the files a write is about to replace or remove into Backups, and answer which
+    copy holds which file.
 
     A copy that was taken stays if the write then fails: by then a sibling may already be
     gone, and the copy is what holds it.
     """
     game_id, held = _holding(game_dir, going)
     if not held:
-        return
+        return []
     from common.backups import folder as backup_folder
     from common.backups import media as backup_media
     from common.backups.copies import REASON_REPLACE
 
     folder = backup_folder.for_writing()
-    for path in held:
-        backup_media.keep(folder, game_id, path, path.relative_to(game_dir).as_posix(),
-                          REASON_REPLACE)
+    return [Kept(path, backup_media.keep(folder, game_id, path,
+                                         path.relative_to(game_dir).as_posix(),
+                                         REASON_REPLACE))
+            for path in held]
 
 
 def place(game_dir: str | Path, kind: str, stem: str, source: str | Path,
@@ -312,6 +332,12 @@ def place(game_dir: str | Path, kind: str, stem: str, source: str | Path,
     it sits beside whatever works, and the resolver never picks it. Its page is the one asked
     for. A file of that exact name is copied to Backups before it is written over.
     """
+    return place_detailed(game_dir, kind, stem, source, page, unsupported=unsupported).path
+
+
+def place_detailed(game_dir: str | Path, kind: str, stem: str, source: str | Path,
+                   page: int = 1, *, unsupported: bool = False) -> Placed:
+    """`place`, answering what it took away as well as where the file landed."""
     game_dir = Path(game_dir)
     source = Path(source)
     number = page if unsupported else _number_for(game_dir, kind, stem, page)
@@ -320,20 +346,49 @@ def place(game_dir: str | Path, kind: str, stem: str, source: str | Path,
     medias = game_dir / "medias"
     target = medias / name
     displaced = [] if unsupported else list(_family_at_tier(game_dir, kind, stem, number))
-    keep_displaced(game_dir, displaced or ([target] if unsupported and target.is_file() else []))
+    kept = keep_displaced(game_dir,
+                          displaced or ([target] if unsupported and target.is_file() else []))
     medias.mkdir(parents=True, exist_ok=True)
 
-    for sibling in displaced:
-        # By spelling: where the filesystem ignores case, a Path of another case compares
-        # equal, and a file kept under its old spelling would be written over in place.
-        if str(sibling) != str(target):
-            try:
-                sibling.unlink()
-            except OSError:
-                logger.warning("Could not remove %s", sibling)
+    with staged_for(target) as staged:
+        shutil.copy2(source, staged)
+        for sibling in displaced:
+            # By spelling, and before the staged file is moved in: where the filesystem
+            # ignores case, a sibling spelled another way is the target's own file, and
+            # removing it afterwards would remove the new file, while leaving it would keep
+            # the old spelling.
+            if str(sibling) != str(target):
+                try:
+                    sibling.unlink()
+                except OSError:
+                    logger.warning("Could not remove %s", sibling)
+    return Placed(target, displaced, kept)
 
-    shutil.copy2(source, target)
-    return target
+
+def place_over(game_dir: str | Path, old: Path, source: str | Path,
+               also: Iterable[Path] = ()) -> Placed:
+    """Install `source` under the name of the file it replaces, with the extension it has.
+
+    `old` and every file in `also` are copied to Backups first and then go, so a newer file
+    another tool placed keeps that tool's name and nothing is left behind it. A file already
+    at the new name that is not one of these is copied to Backups as well and written over.
+    """
+    game_dir = Path(game_dir)
+    source = Path(source)
+    target = old.with_suffix(source.suffix)
+    going = [old, *also]
+    if str(target) not in {str(one) for one in going}:
+        going.append(target)
+    kept = keep_displaced(game_dir, going)
+    with staged_for(target) as staged:
+        shutil.copy2(source, staged)
+        for path in going:
+            if str(path) != str(target):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("Could not remove %s", path)
+    return Placed(target, [one for one in going if str(one) != str(target)], kept)
 
 
 def renumber_moves(game_dir: Path, kind: str, stem: str,
@@ -430,9 +485,11 @@ def _renamed(spec: MediaSpec, path: Path, token: str | None, number: int, extens
 
 
 def record_origin(game_dir: str | Path, path: Path, host: str = "user",
-                  md5: str = "") -> None:
-    """Note who placed the file, so the surface can say so later. `md5` is the
-    publisher's own hash: while the file still matches it, the file is ours to update.
+                  md5: str = "", version: str = "", alternate: bool = False) -> None:
+    """Note who placed the file, so the surface can say so later. `md5` is the hash of the
+    bytes written (read from the file when the caller has none): while the file still
+    matches it, the file is the one that was placed. `version` is the source's own id for
+    it when that is not the hash, and `alternate` that it was one of the source's alternates.
     """
     game_dir = Path(game_dir)
     info = info_files.game_info_path(game_dir)
@@ -440,7 +497,8 @@ def record_origin(game_dir: str | Path, path: Path, host: str = "user",
         return
     try:
         from common.games.info_file import MetaConfig
-        MetaConfig(str(info)).add_asset(str(path), host, md5)
+        MetaConfig(str(info)).add_asset(str(path), host, md5, version=version,
+                                        alternate=alternate)
     except Exception:
         # The bytes are on disk and resolution never consults the ledger, so a failure
         # here costs provenance, not the file.

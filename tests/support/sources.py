@@ -14,9 +14,18 @@ from common.online.sources import Source
 @contextmanager
 def only(*held: Source) -> Iterator[None]:
     """The registry holding these sources and no others, the ones that ship included."""
+    from collections import OrderedDict
+
+    from common.online import source_limits, source_notices
+
+    source_limits.clear()
+    source_notices.reset()
     with patch.object(sources, "_sources", {one.id: one for one in held}), \
-            patch.object(sources, "_built_in_loaded", True):
+            patch.object(sources, "_built_in_loaded", True), \
+            patch.object(sources, "_answers", OrderedDict()):
         yield
+    source_limits.clear()
+    source_notices.reset()
 
 
 def built_ins_afresh() -> Any:

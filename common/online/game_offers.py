@@ -75,11 +75,13 @@ def _ask_one(source: Source, kind: str, who: Mapping[str, Any]) -> KindOffers | 
     """One source's answer for one kind, or None where it has gone since it was listed.
     Any other failure is that source's answer: its reason, and the rest are unaffected."""
     try:
-        if source.extension:
+        if source.extension and source.take is not None:
             return _extension_answer(source, kind, who)
-        assert source.offers is not None
-        return KindOffers(kind, offers=list(source.offers({"vps_id": who.get("vps_id", "")},
-                                                          kind)))
+        said = sources.passed_over(source)
+        if said:
+            return KindOffers(kind, error=said)
+        return KindOffers(kind, offers=sources.ask(
+            source, kind, {key: who.get(key, "") for key in ("game_id", "vps_id", "name")}))
     except SourceGoneError:
         return None
     except Exception as exc:  # noqa: BLE001 - a source that is down costs its own answer

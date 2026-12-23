@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from common import service_errors
 from common.failures import why
@@ -23,6 +23,7 @@ from common.games import (
     library_policy,
     media_lookup,
     media_placement,
+    media_places,
     media_probe,
     media_service,
 )
@@ -364,7 +365,10 @@ def displaced(game_id: str, kind: str, filename: str, table_id: str = "",
 
 def _wrote(game_dir: Path, kind: str, written: Path, game_id: str,
            table_id: str, table_stem: str | None) -> dict:
+    from common.online import sources
+
     reread(game_dir)
+    sources.game_changed(game_id)
     entries = media_service.media_map(game_dir, _prefix(game_id, table_id), table_stem)
     turned_on = library_policy.turn_media_kinds_on([kind], over_switched_off=True)
     return {"written": written.name, "media": {kind: entries[kind]},
@@ -378,7 +382,8 @@ def reread(game_dir: Path) -> None:
 
 
 def place_file(game_id: str, kind: str, table_id: str, source: Path,
-               origin: str = "user", md5: str = "", page: int = 1) -> dict:
+               origin: str = "user", md5: str = "", page: int = 1, version: str = "",
+               alternate: bool = False) -> dict:
     """Copy a file into the slot and answer with what now resolves. A `page` past 1 goes
     beside the page 1 the slot shows.
 
@@ -393,17 +398,39 @@ def place_file(game_id: str, kind: str, table_id: str, source: Path,
                                           details={"path": str(source)})
     game_dir = _folder(game)
     table_stem = stem_or_refuse(game, table_id) if table_id else game_dir.name
-    try:
-        stem = media_placement.page_stem(game_dir, kind, table_stem,
-                                         table_stem if table_id else "", page)
-        written = media_placement.place(game_dir, kind, stem, source, page)
-    except media_placement.UnplaceableError as exc:
-        raise service_errors.RefusedError(why(exc)) from exc
-    # Recorded with who placed it, which is what lets a later media refresh tell its own
-    # art from something hand-placed and leave the latter alone.
-    media_placement.record_origin(game_dir, written, origin, md5)
+    with media_places.game_lock(game_id):
+        try:
+            stem = media_placement.page_stem(game_dir, kind, table_stem,
+                                             table_stem if table_id else "", page)
+            # Recorded with who placed it, which is what lets a later media refresh tell
+            # its own art from something hand-placed and leave the latter alone.
+            written = media_places.put(game_dir, game_id, kind, stem, Path(source),
+                                       origin=origin, md5=md5, page=page, version=version,
+                                       alternate=alternate).path
+        except media_placement.UnplaceableError as exc:
+            raise service_errors.RefusedError(why(exc)) from exc
     return _wrote(game_dir, kind, written, game_id, table_id,
                   table_stem if table_id else None)
+
+
+def replace_file(game_id: str, place: media_places.Place) -> dict:
+    """Put a file over the files it replaces, under the name of the first, and answer with
+    what now resolves. The caller has checked that those files are still the ones it saw."""
+    game = game_lens.game_for_writing(game_id)
+    kind = kind_or_refuse(place.kind)
+    game_dir = _folder(game)
+    table_stem = stem_or_refuse(game, place.table_id) if place.table_id else None
+    first, *rest = (game_dir.joinpath(*PurePosixPath(one.path).parts)
+                    for one in place.replaces)
+    with media_places.game_lock(game_id):
+        try:
+            written = media_places.put(
+                game_dir, game_id, kind, "", place.staged, origin=place.source,
+                md5=place.hash, version=place.version, alternate=place.alternate,
+                over=first, also=rest).path
+        except OSError as exc:
+            raise service_errors.BlockedError(why(exc)) from exc
+    return _wrote(game_dir, kind, written, game_id, place.table_id, table_stem)
 
 
 def place_upload(game_id: str, kind: str, table_id: str, staged: Path,
@@ -416,12 +443,13 @@ def place_upload(game_id: str, kind: str, table_id: str, staged: Path,
     game = game_lens.game_for_writing(game_id)
     kind = kind_or_refuse(kind)
     game_dir = _folder(game)
-    try:
-        at = media_placement.page_stem(game_dir, kind, stem, stem if table_id else "", page)
-        written = media_placement.place(game_dir, kind, at, str(staged), page)
-    except media_placement.UnplaceableError as exc:
-        raise service_errors.RefusedError(why(exc)) from exc
-    media_placement.record_origin(game_dir, written)
+    with media_places.game_lock(game_id):
+        try:
+            at = media_placement.page_stem(game_dir, kind, stem, stem if table_id else "", page)
+            written = media_placement.place(game_dir, kind, at, str(staged), page)
+        except media_placement.UnplaceableError as exc:
+            raise service_errors.RefusedError(why(exc)) from exc
+        media_placement.record_origin(game_dir, written)
     return _wrote(game_dir, kind, written, game_id, table_id,
                   stem if table_id else None)
 
@@ -436,25 +464,31 @@ def fetch_file(game_id: str, kind: str, table_id: str, source: str, vps_id: str,
     matcher got wrong, is exactly when the art has to come from another entry.
     """
     import tempfile
+    from urllib.parse import urlsplit
 
     from common.online import sources
-    from common.security.http_client import download_file
+    from common.security.http_client import CEILINGS, download_checked
 
-    offer = sources.url_for(source, kind, vps_id, size, sources.enabled_ids())
-    if offer is None:
+    offer = sources.url_for(source, kind, vps_id, size, sources.enabled_ids(),
+                            who={"game_id": game_id})
+    held = sources.get(source)
+    if offer is None or not offer.url or held is None:
         raise service_errors.NotFoundError(
             t("error.games.source_lacks_media"),
             details={"source": source, "vps_id": vps_id, "kind": kind, "size": size})
     with tempfile.TemporaryDirectory() as staging:
-        staged = Path(staging) / Path(offer.url).name
+        staged = Path(staging) / Path(urlsplit(offer.url).path).name
+        algorithm, wanted = offer.check
         try:
-            download_file(offer.url, staged)
+            done = download_checked(
+                offer.url, staged, hosts=held.hosts, size=offer.length,
+                ceiling=CEILINGS.get(media_family(kind), CEILINGS["video"]), digest=wanted,
+                algorithm=algorithm)
         except Exception as exc:
             raise service_errors.UnavailableError(why(exc)) from exc
-        # Stamped with the source and the source's own hash. Without the hash this art is
-        # indistinguishable from hand-placed later, so a refresh would leave it untouched
-        # forever - the bulk downloader has always recorded one.
-        return place_file(game_id, kind, table_id, staged, offer.source, offer.md5)
+        # Without the hash of the bytes written this art reads as hand-placed later.
+        return place_file(game_id, kind, table_id, staged, offer.source, done.md5,
+                          version=offer.ident)
 
 
 def move_page(game_id: str, kind: str, table_id: str, page: int, to: int) -> dict:
@@ -467,9 +501,10 @@ def move_page(game_id: str, kind: str, table_id: str, page: int, to: int) -> dic
     game_dir = _folder(game)
     lens = stem_or_refuse(game, table_id) if table_id else game_dir.name
     try:
-        stem = media_placement.page_stem(game_dir, kind, lens,
-                                         lens if table_id else "", 2)
-        written = media_placement.move_page(game_dir, kind, stem, page, to)
+        with media_places.game_lock(game_id):
+            stem = media_placement.page_stem(game_dir, kind, lens,
+                                             lens if table_id else "", 2)
+            written = media_placement.move_page(game_dir, kind, stem, page, to)
     except media_placement.UnplaceableError as exc:
         raise service_errors.RefusedError(why(exc)) from exc
     except OSError as exc:
@@ -491,15 +526,16 @@ def remove(game_id: str, kind: str, table_id: str = "", page: int | None = None,
     game = game_lens.game_for_writing(game_id)
     game_dir = _folder(game)
     lens = stem_or_refuse(game, table_id) if table_id else game_dir.name
-    stem = _reached(game_dir, kind, lens)
-    try:
-        if keep_copy:
-            return _removed_with_a_copy(game_id, game_dir, kind, stem, page)
-        removed = media_placement.remove(game_dir, kind, stem, page)
-    except media_placement.UnplaceableError as exc:
-        raise service_errors.RefusedError(why(exc)) from exc
-    except OSError as exc:
-        raise service_errors.BlockedError(why(exc)) from exc
+    with media_places.game_lock(game_id):
+        stem = _reached(game_dir, kind, lens)
+        try:
+            if keep_copy:
+                return _removed_with_a_copy(game_id, game_dir, kind, stem, page)
+            removed = media_placement.remove(game_dir, kind, stem, page)
+        except media_placement.UnplaceableError as exc:
+            raise service_errors.RefusedError(why(exc)) from exc
+        except OSError as exc:
+            raise service_errors.BlockedError(why(exc)) from exc
     if removed:
         reread(game_dir)
     return {"removed": removed, "undo": ""}
@@ -541,5 +577,5 @@ def get_missing_media(game_ids: list[str]) -> dict:
 
 __all__ = ["detail", "displaced", "fetch_file", "game_media", "get_missing_media",
            "kind_or_refuse", "media_file", "move_page", "overrides", "place_file", "place_upload",
-           "placements", "remove", "stem_or_refuse", "table_media",
+           "placements", "remove", "replace_file", "stem_or_refuse", "table_media",
            "use_logos_for_wheels"]
