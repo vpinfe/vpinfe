@@ -15,6 +15,7 @@ CATALOG = served()
 REPO = Path(__file__).resolve().parents[2]
 
 CABINET = {
+    "manager.settings.outside_words.devices": "a word typed in Settings search, not shown",
     "app.vpx.field.Player.BGSet.choice.1.label": "Visual Pinball's view for a cabinet's screen",
     "app.vpx.field.TableOverride.ViewCabMode.choice.2.help": "the physical cabinet",
     "app.vpx.field.TableOverride.ViewDTMode.choice.2.help": "the physical cabinet",

@@ -41,7 +41,7 @@ from common.host import (
     key_simulator,
     tools,
 )
-from common.i18n import t
+from common.i18n import t, under
 from common.media import launch_lines
 from common.media.media_specs import MEDIA_SPECS, NAMED_TOKENS, VIDEO_FAMILY, media_label_map
 from common.online import theme_source_checks as online_checks
@@ -86,6 +86,7 @@ from manager.settings import (
     vpx_displays,
 )
 from manager.settings import commands as commands_help
+from manager.settings.finder import Finder, Hooks
 from manager.settings.linked import Linked
 from manager.setup import setup as setup_page
 
@@ -2101,6 +2102,7 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
                             stands_in: dict[str, list[tuple[Any, Any]]] | None = None,
                             linked: Sequence[Linked] = (),
                             below: dict[str, dict[str, list[tuple[Any, Any]]]] | None = None,
+                            collect: list | None = None,
                             ) -> None:
     """One page of a device's settings, drawn exactly as this install's are.
 
@@ -2118,6 +2120,9 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
     another machine's disk would put a red cross on a file that is perfectly fine over
     there - which is why a device's pages pass none. `browse` is the same story: browsing
     is always this machine's own disk, so a device's pages pass none of that either.
+
+    `collect` takes the page's entries instead of drawing them, for a search that draws the
+    rows it found among those of several pages. A page with nothing to say adds nothing.
     """
     def refill() -> None:
         again = context.get("refill")
@@ -2141,7 +2146,8 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
     if drawn_elsewhere:
         drawn = displays.without_drawn(drawn)
     if not drawn and not blocks:
-        panel.facts(ui, [panel.intro(t("manager.settings.page_empty"))])
+        if collect is None:
+            panel.facts(ui, [panel.intro(t("manager.settings.page_empty"))])
         return
 
     # Read before the first wait: the page being drawn is only known to the client until then.
@@ -2200,6 +2206,9 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
         if foot is not None and source is context.get("library"):
             entries += await foot(source, refill, offered=offered,
                                   **({"test": recorder.shows_screen()} if recorder else {}))
+    if collect is not None:
+        collect.extend(_spliced(entries, blocks or []))
+        return
     panel.facts(ui, _spliced(entries, blocks or []))
 
 
@@ -2241,22 +2250,77 @@ def build_system(library: Library, state: dict[str, Any], redraw: Callable[[], N
         chosen = pages[0][1][0]
     state["settings_page"] = chosen
 
-    work, draw_index = panel.sections(_index_entries(state, pages), chosen,
-                                      lambda key: open_page(state, redraw, key),
-                                      rail_px=RAIL_PX, keep="settings")
+    finder: Finder | None = None
 
-    def reindex() -> None:
+    def pick(key: str) -> None:
+        if finder is not None:
+            finder.end()
+        open_page(state, redraw, key)
+
+    def reindex(open_key: str | None = None) -> None:
         draw_index(_index_entries(state, system_pages(discovery.get("features"))),
-                   str(state.get("settings_page") or ""))
+                   str(state.get("settings_page") or "") if open_key is None else open_key)
+
+    finder = Finder(library, state, lambda: system_pages(discovery.get("features")),
+                    _finder_hooks(library, state, discovery, redraw, lambda key: reindex(key)))
+    work, draw_index = panel.sections(_index_entries(state, pages), chosen, pick,
+                                      rail_px=RAIL_PX, keep="settings", head=finder.head)
 
     state["reindex_settings"] = reindex
     with work:
         body = ui.column().classes("min-w-0 overflow-auto gap-0 manager-workbench-body "
                                    "manager-settings-body")
+    finder.mount(work, body)
     # Later, because a page reads the schema and the values over HTTP and the draw it is
     # part of runs on the event loop, where the client refuses a call.
     busy.fill(body, lambda: _draw_system_page(library, redraw, body, known[chosen],
                                               discovery, state.get("trouble") or [], state))
+
+
+def _finder_hooks(library: Library, state: dict[str, Any], discovery: dict[str, Any],
+                  redraw: Callable[[], None], reindex: Callable[[str], None]) -> Hooks:
+    """What Search in Settings asks of the pages: their entries, or a whole page drawn into
+    a place of its own."""
+    async def collect(page: DevicePage, sink: list, refill: Callable[[], None],
+                      saved: Callable[[], Awaitable[None]]) -> Any:
+        return await _draw_schema_page(library, page[0], page[3],
+                                       state.get("trouble") or [], state, refill, saved,
+                                       collect=sink)
+
+    async def whole(page: DevicePage, into: Any) -> None:
+        await _draw_system_page(library, redraw, into, page, discovery,
+                                state.get("trouble") or [], state)
+
+    async def schema() -> list[dict]:
+        return settings_here(await offload.io(library.config_schema))
+
+    async def marked(page: DevicePage) -> Any:
+        return await _marked(library, page[3], state.get("trouble") or [])
+
+    async def recheck() -> None:
+        if again := state.get("recheck_trouble"):
+            await again()
+
+    def kinds(key: str) -> dict[str, str]:
+        words = under("manager.settings.kind_words")
+        return {label: str(words.get(kind, ""))
+                for registry, _heading, _above in PAGE_KINDS.get(key, ())
+                if registry in TWO_COLUMNS
+                for kind, label in KIND_PAGES[registry][3](None).items()}
+
+    async def fingerprint() -> Any:
+        try:
+            return await offload.io(library.config_values)
+        except Exception:  # noqa: BLE001 - what cannot be read is read again next time
+            return None
+
+    return Hooks(
+        collects=lambda page: page[2] == SCHEMA_PAGE and page[0] != input_page.KEY,
+        collect=collect, whole=whole,
+        schema=schema, block_names=lambda page, blocks: _with_windows(page[3], blocks),
+        marked=marked, recheck=recheck, label=_page_label, reindex=reindex,
+        current=lambda: str(state.get("settings_page") or ""),
+        kinds=kinds, fingerprint=fingerprint)
 
 
 def _index_entries(state: dict[str, Any],
@@ -2380,10 +2444,12 @@ async def _marked(library: Library, sections: tuple[str, ...], trouble: Any) -> 
 async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...],
                             trouble: Any, state: dict[str, Any] | None,
                             refill: Callable[[], None],
-                            saved: Callable[[], Awaitable[None]]) -> tuple[Any, ...] | None:
+                            saved: Callable[[], Awaitable[None]],
+                            collect: list | None = None) -> tuple[Any, ...] | None:
     """The head and the settings of one schema page, drawn where the caller stands.
 
     Answers what its marks were read from, so a later write can tell whether they moved.
+    With `collect`, the settings' entries go into it and nothing is drawn, head included.
     """
     try:
         schema = settings_here(await offload.io(library.config_schema))
@@ -2392,7 +2458,8 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
         checks = await offload.io(library.config_path_checks)
         offered = await _suggestions(library, schema, sections)
     except Exception as exc:  # noqa: BLE001 - a settings page says why, never 500s
-        panel.facts(ui, [panel.intro(t("said.settings_unreadable"), hint=why(exc))])
+        if collect is None:
+            panel.facts(ui, [panel.intro(t("said.settings_unreadable"), hint=why(exc))])
         return None
     marks = field_marks(trouble, checks)
     found = await _tools_found(library, sections)
@@ -2464,7 +2531,8 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
             recording.report_of(offered),
             (values.get(recording.SECTION) or {}).get(recording.RECORDER), refill,
             writable=_writable(schema, recording.SECTION))]
-    page_head(key, findings)
+    if collect is None:
+        page_head(key, findings)
     await build_device_page(library, {"library": library, "refill": refill, "saved": saved},
                             schema, values, sections, checks=marks,
                             suggestions=offered, blocks=blocks, browse=library.folders,
@@ -2472,7 +2540,8 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
                             waiting=Waiting(library, await _waiting(library)),
                             stands_in=stands_in, linked=linked,
                             below=_preferred_formats(library, key, schema, values, refill,
-                                                     saved))
+                                                     saved),
+                            collect=collect)
     return (checks, trouble, found, browser)
 
 

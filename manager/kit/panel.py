@@ -395,7 +395,8 @@ KEEP_RAIL_SCROLL_JS = """
 
 
 def sections(entries: Sequence[tuple[Any, ...]], current: str,
-             on_pick: Callable[[str], Any], *, rail_px: int = RAIL_PX, keep: str = ""
+             on_pick: Callable[[str], Any], *, rail_px: int = RAIL_PX, keep: str = "",
+             head: Callable[[Any], None] | None = None
              ) -> tuple[Any, Callable[[Sequence[tuple[Any, ...]], str], None]]:
     """The rail and the region it opens into: that region, and a call that draws the rail
     again from other `entries` where it stands.
@@ -410,19 +411,29 @@ def sections(entries: Sequence[tuple[Any, ...]], current: str,
 
     `keep` names a rail whose scroll position survives the view being drawn again, as
     every pick of a row does.
+
+    `head` draws once above the rows, given the element that holds the rail and the work,
+    and is left alone when the rows are drawn again.
     """
-    with ui.element("div").classes("w-full grow min-h-0 manager-sections-box"):
+    with ui.element("div").classes("w-full grow min-h-0 manager-sections-box") as box:
         frame = ui.element("div").classes("w-full grow min-h-0 manager-sections") \
             .style(f"--rail-w: {rail_px}px")
         with frame:
             rail = ui.element("div").classes("min-h-0 manager-section-rail")
+            if head is not None:
+                with rail:
+                    head(box)
             work = ui.element("div").classes("min-w-0 manager-section-work") \
                 .style(f"order: {WORK_ORDER}")
 
     def draw(rows: Sequence[tuple[Any, ...]], open_key: str) -> None:
         if rail.is_deleted:
             return
-        rail.clear()
+        if head is None:
+            rail.clear()
+        else:
+            for row in list(rail.default_slot.children)[1:]:
+                row.delete()
         with rail:
             # Where the rows stack, the work sits under the open row: rows after it are
             # ordered past the work, which is ordered just after the rows before it.

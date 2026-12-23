@@ -59,7 +59,8 @@ AREAS: dict[str, tuple[str, ...]] = {
                 "game_acts",
                 "change_kind", "media_drag", "row_drag", "rule_sheet", "tageditor",
                 "text_editor", "wizard_settle"),
-    "settings": ("settings", "sections", "attract", "binding_editor", "binding_table",
+    "settings": ("settings", "find", "finder", "sections", "attract", "binding_editor",
+                 "binding_table",
                  "chrome_options", "commands", "displays", "dmd_panel", "dof", "folders",
                  "input_page", "library_folders", "input_relay", "linked", "loading_screen",
                  "opd_host", "pad_host", "placement_panel", "presets",
@@ -100,6 +101,7 @@ UPWARD = {
     ("file_acts", "game_match"),
     ("game_acts", "game_match"),
     ("launchers", "all_settings"),
+    ("finder", "all_settings"),
     ("ext_row", "core"),
     ("ext_sections", "core"),
 }
