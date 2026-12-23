@@ -1148,6 +1148,39 @@
     "other": "{count:n} àřè ñöţ ɱàţçĥèđ ţö ṼÞŠ, šö ñöţĥîñĝ çàñ ƀè ŀööķèđ ûþ ƒöř ţĥöšè"
   },
   "manager.media_fill.unreachable": "{sources} çöûŀđ ñöţ ƀè řèàçĥèđ",
+  "manager.away.loading": "Ŀöàđîñĝ ĝàɱèš",
+  "manager.away.no_permission_here": "ɱàçÖŠ ĥàšñ'ţ àŀŀöŵèđ ṼÞîñƑÈ ţö řèàđ {path}",
+  "manager.away.no_permission_other": "ṼÞîñƑÈ çàñ'ţ řèàđ {path}",
+  "manager.away.no_permission_remote": "Àŀŀöŵ ṼÞîñƑÈ ţö řèàđ {path} öñ {device}",
+  "manager.away.not_answering": "Ŀîƀřàřý ƒöŀđèř {path} îšñ'ţ àñšŵèřîñĝ",
+  "manager.away.not_connected": "Ŀîƀřàřý ƒöŀđèř {path} îšñ'ţ çöññèçţèđ",
+  "manager.away.not_found": "Ŀîƀřàřý ƒöŀđèř {path} çàñ'ţ ƀè ƒöûñđ",
+  "manager.away.open_privacy": "Öþèñ Þřîṽàçý & Šèçûřîţý",
+  "manager.away.remote_note": "Àŀŀöŵ îţ öñ {device}",
+  "manager.away.many.no_permission_here": {
+    "one": "ɱàçÖŠ ĥàšñ'ţ àŀŀöŵèđ ṼÞîñƑÈ ţö řèàđ {count:n} ŀîƀřàřý ƒöŀđèř",
+    "other": "ɱàçÖŠ ĥàšñ'ţ àŀŀöŵèđ ṼÞîñƑÈ ţö řèàđ {count:n} ŀîƀřàřý ƒöŀđèřš"
+  },
+  "manager.away.many.no_permission_other": {
+    "one": "ṼÞîñƑÈ çàñ'ţ řèàđ {count:n} ŀîƀřàřý ƒöŀđèř",
+    "other": "ṼÞîñƑÈ çàñ'ţ řèàđ {count:n} ŀîƀřàřý ƒöŀđèřš"
+  },
+  "manager.away.many.no_permission_remote": {
+    "one": "Àŀŀöŵ ṼÞîñƑÈ ţö řèàđ {count:n} ŀîƀřàřý ƒöŀđèř öñ {device}",
+    "other": "Àŀŀöŵ ṼÞîñƑÈ ţö řèàđ {count:n} ŀîƀřàřý ƒöŀđèřš öñ {device}"
+  },
+  "manager.away.many.not_answering": {
+    "one": "{count:n} ŀîƀřàřý ƒöŀđèř îšñ'ţ àñšŵèřîñĝ",
+    "other": "{count:n} ŀîƀřàřý ƒöŀđèřš àřèñ'ţ àñšŵèřîñĝ"
+  },
+  "manager.away.many.not_connected": {
+    "one": "{count:n} ŀîƀřàřý ƒöŀđèř îšñ'ţ çöññèçţèđ",
+    "other": "{count:n} ŀîƀřàřý ƒöŀđèřš àřèñ'ţ çöññèçţèđ"
+  },
+  "manager.away.many.not_found": {
+    "one": "{count:n} ŀîƀřàřý ƒöŀđèř çàñ'ţ ƀè ƒöûñđ",
+    "other": "{count:n} ŀîƀřàřý ƒöŀđèřš çàñ'ţ ƀè ƒöûñđ"
+  },
   "manager.assets.assets": "{shown:n} öƒ {count:n} àššèţš",
   "manager.assets.assets_missing": "{count:n} àššèţš, {gaps:n} ɱîššîñĝ",
   "manager.assets.unused_view.help": "Çöřřèçţŀý ñàɱèđ ƒîŀèš ţĥàţ ñöţĥîñĝ ŀöàđš",
@@ -6738,6 +6771,7 @@
   "error.path.nothing_there": "Ñöţĥîñĝ îš àţ ţĥàţ þàţĥ",
   "error.path.not_connected": "Îţš šĥàřè îš ñöţ ɱöûñţèđ öñ ţĥîš đèṽîçè",
   "error.path.not_answering": "Ñö àñšŵèř îñ ţîɱè. Çĥèçķ ţĥàţ ţĥè šèřṽèř öř đřîṽè ĥöŀđîñĝ îţ îš öñ.",
+  "error.path.no_permission": "ṼÞîñƑÈ îš ñöţ àŀŀöŵèđ ţö řèàđ îţ",
   "error.path.unwritable": "Ñöţĥîñĝ çàñ ƀè ŵřîţţèñ ĥèřè",
   "error.path.read_only": "{name} îš řèàđ-öñŀý",
   "error.path.not_set": "{name} ĥàš ñö þàţĥ šèţ",
@@ -7801,6 +7835,7 @@
   "word.next": "Ñèẋţ",
   "word.no": "Ñö",
   "word.no_file": "Ñö ƒîŀè",
+  "word.no_permission": "Ñö þèřɱîššîöñ",
   "word.none": "Ñöñè",
   "word.not_answering": "Ñöţ àñšŵèřîñĝ",
   "word.not_connected": "Ñöţ çöññèçţèđ",

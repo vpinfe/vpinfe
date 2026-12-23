@@ -121,12 +121,20 @@ def _held(reload: bool) -> tuple[list[Any], bool]:
                 _AWAY.add(key)
                 logger.warning("Skipped %s: %s", location.path, state.reason)
                 continue
+            try:
+                if key in _PARSERS:
+                    _PARSERS[key].load_games(reload=True)
+                else:
+                    _PARSERS[key] = GameParser(
+                        location.path, get_ini_config(),
+                        one_game=location.kind == library_folders.KIND_GAME)
+            except OSError as exc:
+                # It answered a moment ago and no longer does: away, like one that never did.
+                _PARSERS.pop(key, None)
+                _AWAY.add(key)
+                logger.warning("Skipped %s: %s", location.path, exc)
+                continue
             _AWAY.discard(key)
-            if key in _PARSERS:
-                _PARSERS[key].load_games(reload=True)
-            else:
-                _PARSERS[key] = GameParser(location.path, get_ini_config(),
-                                           one_game=location.kind == library_folders.KIND_GAME)
         parser = _PARSERS.get(key)
         if parser is None:
             continue
@@ -165,6 +173,19 @@ def reread_media_settings() -> bool:
         return False
     all_games(reload=True)
     return True
+
+
+def any_away_now_answers(answering: list[tuple[str, str]]) -> bool:
+    """Whether a location held away is among those `answering` (path, kind) pairs."""
+    with _LOCK:
+        return any(key in _AWAY for key in answering)
+
+
+def retry_away() -> None:
+    """Ask again about every location found away, and read the ones that now answer."""
+    with _LOCK:
+        _AWAY.clear()
+    all_games()
 
 
 def waiting_for() -> list[str]:

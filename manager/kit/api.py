@@ -1720,6 +1720,10 @@ class ApiClient:
         """
         return dict(self._get("/locations", _LIBRARY_TIMEOUT) or {})
 
+    def retry_locations(self) -> dict:
+        """Ask again about the locations that were away, and read the ones that now answer."""
+        return dict(self._post("/locations/retry", {}, _LIBRARY_TIMEOUT) or {})
+
     def pinmame_folder(self) -> dict:
         """The library's PinMAME Folder as this install has it, with the folder VPX
         already reads and this device's way to the library's where it is empty. Read

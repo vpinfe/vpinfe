@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import partial
@@ -27,12 +28,12 @@ from common.failures import why
 from common.games import library_folders as model
 from common.games import tables
 from common.i18n import t
-from manager.kit import arrange, confirm, offload, panel, undo, verbs
+from manager.kit import acting, arrange, confirm, offload, panel, undo, verbs
 from manager.kit import dialog as frame
 from manager.kit.data import Library
 from manager.kit.on_page import on_page
 from manager.library import import_report
-from manager.settings import library_folders
+from manager.settings import away, library_folders
 
 logger = logging.getLogger("vpinfe.manager.settings.folders")
 
@@ -375,6 +376,7 @@ def _row(block: Folders, folder: Folder, at: int, of: int) -> None:
         with ui.column().classes("gap-0 grow min-w-0"):
             panel.path_text(folder.path)
             _caption(block, folder)
+            _away_action(block, folder)
         if chip := state_chip(folder):
             word, level, tip = chip
             ui.label(word).classes(f"manager-tier manager-tier--{level} shrink-0") \
@@ -382,6 +384,31 @@ def _row(block: Folders, folder: Folder, at: int, of: int) -> None:
         _button, menu = panel.menu_button(verbs.MORE, t("manager.folders.more"))
         with menu:
             panel.verb_entries(acts(block, folder, at, of), menu.close)
+
+
+def _away_action(block: Folders, folder: Folder) -> None:
+    """What can be done about a folder that cannot be read, under its path. Where macOS holds
+    the permission and this page is on another device, only that device can allow it."""
+    if folder.reachable or not folder.path or folder.state == path_state.UNSET:
+        return
+    if folder.state != path_state.NO_PERMISSION or sys.platform != "darwin":
+        panel.action(t("manager.page.try_again"), partial(_try_again, block),
+                     icon=verbs.REFRESH, hint=panel.NO_HINT, inline=True)()
+    elif acting.browser_is_here():
+        panel.action(t("manager.away.open_privacy"), away.open_privacy,
+                     icon=verbs.GO, hint=panel.NO_HINT, inline=True)()
+    else:
+        ui.label(t("manager.away.remote_note", device=away.device_name())) \
+            .classes("manager-member-table")
+
+
+@on_page
+async def _try_again(block: Folders) -> None:
+    try:
+        await offload.io(block.library.retry_locations)
+    except Exception as exc:  # noqa: BLE001 - the reason belongs on the page
+        ui.notify(t("said.action_failed"), caption=why(exc), type="negative")
+    block.redraw()
 
 
 def _caption(block: Folders, folder: Folder) -> None:

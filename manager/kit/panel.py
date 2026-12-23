@@ -1168,6 +1168,7 @@ _VALUE_STATES = {
     path_state.NOT_CONNECTED: ("cancel", "negative"),
     path_state.NOT_EXECUTABLE: ("error", "warning"),
     path_state.NOT_ANSWERING: ("error", "warning"),
+    path_state.NO_PERMISSION: ("cancel", "negative"),
 }
 
 

@@ -60,7 +60,7 @@ AREAS: dict[str, tuple[str, ...]] = {
                 "game_acts",
                 "change_kind", "media_drag", "row_drag", "rule_sheet", "tageditor",
                 "text_editor", "wizard_settle"),
-    "settings": ("settings", "find", "finder", "sections", "attract", "binding_editor",
+    "settings": ("settings", "find", "finder", "sections", "attract", "away", "binding_editor",
                  "binding_table",
                  "chrome_options", "commands", "displays", "dmd_panel", "dof", "folders",
                  "input_page", "library_folders", "input_relay", "linked", "loading_screen",

@@ -28,6 +28,16 @@ def list_locations() -> dict[str, Any]:
     return library_folder_ops.listing()
 
 
+@router.post("/retry", summary="Ask again about the locations that were away",
+             dependencies=[requires(scopes.CONFIG_WRITE)])
+def retry_locations() -> dict[str, Any]:
+    """Read again every location that could not be reached, and answer as the listing does.
+
+    Declared above `/{location_id}`.
+    """
+    return library_folder_ops.retry()
+
+
 @router.get("/pinmame-folder", summary="The library's PinMAME Folder as this install has it",
             dependencies=[requires(scopes.CONFIG_READ)])
 def pinmame_folder() -> dict[str, Any]:

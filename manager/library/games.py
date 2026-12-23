@@ -380,6 +380,8 @@ def _nothing_yet(words: str, library: Any, state: dict[str, Any],
                 UPDATES_KEY):
         state.pop(key, None)
     sections.metadata_line(library, state)
+    if state.get("away"):
+        return
     placed = library.has_a_folder()
     panel.facts(ui, [panel.intro(t(words if placed else "manager.games.empty_no_folder"))])
     with ui.row().classes("items-center gap-2 px-3"):

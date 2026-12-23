@@ -46,6 +46,9 @@ WRONG_KIND = "wrong_kind"
 # permissions problem and not a typo, and they are fixed differently.
 NOT_EXECUTABLE = "not_executable"
 NOT_ANSWERING = "not_answering"
+# A folder that is there and cannot be listed. Not Ready: reading it would raise, and the
+# library skips it the way it skips a share that is not mounted.
+NO_PERMISSION = "no_permission"
 
 # How long a caller waits for the disk before calling a path Not answering.
 PROBE_SECONDS = 2.0
@@ -106,6 +109,17 @@ class Ask:
         return self.path, self.kind, self.writable
 
 
+def _listable(folder: Path) -> bool:
+    """Whether its entries can be read. A folder can be there, and a stat of it answer, while
+    listing it is refused: on macOS until the person allows it, elsewhere by its mode."""
+    try:
+        with os.scandir(folder) as entries:
+            next(entries, None)
+    except PermissionError:
+        return False
+    return True
+
+
 def _look(ask: Ask) -> PathState:
     wanted = str(resolve_launcher_path(ask.path)) if ask.kind == EXE else ask.path
     # Resolved the way `canonical` resolves it. Reading the raw string would call `~/tables`
@@ -123,6 +137,8 @@ def _look(ask: Ask) -> PathState:
     if ask.kind == DIR:
         if not path.is_dir():
             return PathState(WRONG_KIND, t("error.path.expected_folder"), origin)
+        if not _listable(path):
+            return PathState(NO_PERMISSION, t("error.path.no_permission"), origin)
     else:
         if path.is_dir():
             return PathState(WRONG_KIND, t(_WANTED[ask.kind]), origin)

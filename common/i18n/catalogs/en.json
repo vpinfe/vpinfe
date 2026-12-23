@@ -1148,6 +1148,39 @@
     "other": "{count:n} are not matched to VPS, so nothing can be looked up for those"
   },
   "manager.media_fill.unreachable": "{sources} could not be reached",
+  "manager.away.loading": "Loading games",
+  "manager.away.no_permission_here": "macOS hasn't allowed VPinFE to read {path}",
+  "manager.away.no_permission_other": "VPinFE can't read {path}",
+  "manager.away.no_permission_remote": "Allow VPinFE to read {path} on {device}",
+  "manager.away.not_answering": "Library folder {path} isn't answering",
+  "manager.away.not_connected": "Library folder {path} isn't connected",
+  "manager.away.not_found": "Library folder {path} can't be found",
+  "manager.away.open_privacy": "Open Privacy & Security",
+  "manager.away.remote_note": "Allow it on {device}",
+  "manager.away.many.no_permission_here": {
+    "one": "macOS hasn't allowed VPinFE to read {count:n} library folder",
+    "other": "macOS hasn't allowed VPinFE to read {count:n} library folders"
+  },
+  "manager.away.many.no_permission_other": {
+    "one": "VPinFE can't read {count:n} library folder",
+    "other": "VPinFE can't read {count:n} library folders"
+  },
+  "manager.away.many.no_permission_remote": {
+    "one": "Allow VPinFE to read {count:n} library folder on {device}",
+    "other": "Allow VPinFE to read {count:n} library folders on {device}"
+  },
+  "manager.away.many.not_answering": {
+    "one": "{count:n} library folder isn't answering",
+    "other": "{count:n} library folders aren't answering"
+  },
+  "manager.away.many.not_connected": {
+    "one": "{count:n} library folder isn't connected",
+    "other": "{count:n} library folders aren't connected"
+  },
+  "manager.away.many.not_found": {
+    "one": "{count:n} library folder can't be found",
+    "other": "{count:n} library folders can't be found"
+  },
   "manager.assets.assets": "{shown:n} of {count:n} assets",
   "manager.assets.assets_missing": "{count:n} assets, {gaps:n} missing",
   "manager.assets.unused_view.help": "Correctly named files that nothing loads",
@@ -6738,6 +6771,7 @@
   "error.path.nothing_there": "Nothing is at that path",
   "error.path.not_connected": "Its share is not mounted on this device",
   "error.path.not_answering": "No answer in time. Check that the server or drive holding it is on.",
+  "error.path.no_permission": "VPinFE is not allowed to read it",
   "error.path.unwritable": "Nothing can be written here",
   "error.path.read_only": "{name} is read-only",
   "error.path.not_set": "{name} has no path set",
@@ -7801,6 +7835,7 @@
   "word.next": "Next",
   "word.no": "No",
   "word.no_file": "No file",
+  "word.no_permission": "No permission",
   "word.none": "None",
   "word.not_answering": "Not answering",
   "word.not_connected": "Not connected",

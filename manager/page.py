@@ -83,7 +83,7 @@ from manager.library import record as recorder
 from manager.overview import needs
 from manager.remote import remote
 from manager.security import security, sign_in_notice
-from manager.settings import folders, sections, shelves, waiting
+from manager.settings import away, folders, sections, shelves, waiting
 from manager.settings import settings as settings_page
 from manager.settings.library_folders import KIND_IMPORT, hold_library
 from manager.setup import setup as setup_page
@@ -452,9 +452,9 @@ def _read_hub() -> dict[str, Any]:
 
     client = ApiClient()
     library = Library(client)
-    _, devices, extensions, trouble, shell = together(
+    _, devices, extensions, trouble, shell, unread = together(
         library.load, client.devices, client.extensions, settings_page.local_trouble,
-        partial(_read_shell, client))
+        partial(_read_shell, client), partial(away.read, client))
     return {
         "library": library,
         "devices": devices,
@@ -464,6 +464,7 @@ def _read_hub() -> dict[str, Any]:
         # This machine's own configuration, asked of this machine: a path is only
         # answerable by the install holding it, and the Manager is served by that one.
         "trouble": trouble,
+        "away": unread,
         **shell,
     }
 
@@ -863,6 +864,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                              "ranked_orders": community_page.ranked_orders(
                                  installed_extensions)}
     state["nav_views"] = {key: (label, icon) for key, label, icon, _feature in nav_items}
+    away_bar = away.Bar(library, state, loaded["away"], lambda: redraw())
     # Before anything is built, so the first render is the place asked for rather than
     # the front door followed by a jump.
     deeplink.apply(state, {"view": view, "game": game, "table": table,
@@ -1344,6 +1346,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     job_timer = ui.timer(JOBS_RUNNING_S, _watch_jobs)
     ui.timer(waiting.POLL_S, waiting_bar.refresh)
     ui.timer(0.1, waiting_bar.refresh, once=True)
+    ui.timer(away.POLL_S, away_bar.refresh)
+    ui.timer(0.2, away_bar.refresh, once=True)
     ui.timer(0.1, power_menu.load, once=True)
     ui.timer(waiting.POLL_S, power_menu.reload)
 
@@ -2055,6 +2059,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         with ui.column().classes("w-full gap-0 min-w-0 shrink-0") \
                 .style(f"min-height:{HEADER_H_PX}px"):
             waiting_bar.place()
+            away_bar.place()
             if pending:
                 setup_line(window=in_the_frontends_window)
             with ui.row().classes("items-center gap-2 w-full no-wrap"):

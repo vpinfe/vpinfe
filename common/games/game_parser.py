@@ -107,8 +107,7 @@ class GameParser:
 
         logger.debug("Loading games and image paths...")
         folders = ([self.games_root_file_path] if self.one_game
-                   else [d for d in sorted(self.games_root_file_path.iterdir())
-                         if d.is_dir() and not d.name.startswith('.')])
+                   else self._game_folders())
 
         # Reading a folder is almost entirely waiting: on a network share the directory
         # listings are nearly the whole scan and the parsing is a fraction of it. Threads
@@ -127,6 +126,19 @@ class GameParser:
             len(self.games),
             len(self.missing_games)
         )
+
+    def _game_folders(self) -> list[Path]:
+        """The folders under the root that can be games. A listing the root refuses raises
+        to the caller, which skips the whole location; one entry that cannot be asked about
+        is left out and the rest are kept."""
+        found: list[Path] = []
+        for entry in sorted(self.games_root_file_path.iterdir()):
+            try:
+                if entry.is_dir() and not entry.name.startswith('.'):
+                    found.append(entry)
+            except OSError:
+                logger.exception("Could not look at %s", entry)
+        return found
 
     def _scan_folders(self, folders: list[Path]) -> list[ScanResult]:
         """Every folder read, in the order they were listed.
@@ -148,7 +160,12 @@ class GameParser:
         """One folder, with what it found kept local to this call."""
         missing: list[dict] = []
         unreadable: list[UnreadableGame] = []
-        game = self._build_game(game_dir, missing=missing, unreadable=unreadable)
+        try:
+            game = self._build_game(game_dir, missing=missing, unreadable=unreadable)
+        except OSError:
+            # One folder the disk refuses must not take the others' games down with it.
+            logger.exception("Skipping %s, it could not be read", game_dir)
+            return None, missing, unreadable
         return game, missing, unreadable
 
     def _build_game(self, game_dir: Path, *, missing: list[dict] | None = None,
