@@ -135,6 +135,35 @@ describe("the controller window", () => {
     assert.equal(screen().children[0].style.transform, "rotate(270deg)");
   });
 
+  // Every pairing of who turns the screen and which way the picture lies.
+  for (const [what, layout, size, expected] of [
+    ["a wide picture on a screen the OS turned", [0, "portrait"], [1920, 1080], "rotate(90deg)"],
+    ["a wide picture on a page VPinFE turned", [90, "portrait"], [1920, 1080], "rotate(180deg)"],
+    ["a tall picture on a page VPinFE turned", [270, "portrait"], [1080, 1920], "rotate(270deg)"],
+    ["a tall picture on a screen the OS turned", [0, "portrait"], [1080, 1920], undefined],
+    ["a wide picture on a wide screen", [0, "landscape"], [1920, 1080], undefined],
+  ]) {
+    test(`turns the Playfield picture as a theme does: ${what}`, async () => {
+      const { vpin, screen } = await window_();
+      vpin.layout = { cabinet: true, uprightRotation: layout[0], surface: layout[1] };
+      await launch(vpin, "picture-only", SCREEN());
+      const [picture] = screen().children;
+      [picture.naturalWidth, picture.naturalHeight] = size;
+      picture.listeners.load[0]();
+
+      assert.equal(picture.style.transform, expected);
+      const quarter = expected === "rotate(90deg)" || expected === "rotate(270deg)";
+      assert.equal(picture.style.width, quarter ? "100vh" : undefined);
+    });
+  }
+
+  test("leaves the table's own Loading Image as it was made", async () => {
+    const { vpin, screen } = await window_();
+    vpin.layout = { cabinet: true, uprightRotation: 0, surface: "portrait" };
+    await launch(vpin, "with-image", SCREEN({ mode: "image", rungs: [IMAGE, PLAYFIELD] }));
+    assert.equal(screen().children[0].listeners.load, undefined);
+  });
+
   test("Spinner shows only the spinner, and Off shows only the dim", async () => {
     for (const [mode, spinner] of [["spinner", true], ["off", false]]) {
       const { vpin, screen, kinds, root } = await window_();

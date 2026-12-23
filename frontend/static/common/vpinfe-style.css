@@ -734,6 +734,8 @@ html[data-vpinfe-waiting-turn="270"]::after { transform: translate(-50%, -50%) r
   position: fixed;
   inset: 0;
   display: grid;
+  /* The screen and no more, so a file on its side is centered instead of growing the cell. */
+  grid-template: 100% / 100%;
   place-items: center;
   background: #000;
   pointer-events: none;
