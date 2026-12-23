@@ -1124,8 +1124,9 @@ inside the theme's own folder:
 ```
 
 Each key is optional, and a name that is not a file of the right type in your folder, or that
-leaves it, is ignored. When core turns the playfield, it turns your files with it;
-the table's own files and the person's are shown as they are.
+leaves it, is ignored. When core turns the playfield, it turns your files with it. The table's
+Playfield picture is turned the same way a theme turns it, so it fills the screen; the table's
+other files and the person's are shown as they are.
 
 The screen is a `div.vpinfe-loading-screen` holding a `video` or an `img`, added to `<html>` and
 removed again, so a theme restyles it in CSS. Under Off core draws no spinner. A theme that draws
