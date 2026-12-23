@@ -52,7 +52,7 @@ field.
 ## Lists
 
 `ctx.ui.list(key, rows, *, columns, area, title, views, status, acts, tag, verbs, add,
-detail, save)`.
+detail, save, order)`.
 A list an extension holds, shown in the rail.
 
 ```python
@@ -92,6 +92,21 @@ rows with one id mean the extension could not answer
 | `community` | Community | always |
 | `system` | System | always |
 
+`area="panel"` gives a list no place in the rail.  It is drawn in its own extension's panel, as a
+section named by `title`: a line for each row with its identifier, the row fields that
+column names in `under`, a chip for each `state` value, and the row's `verbs` in a menu (a
+row needs an `id` to have one).  Under the rows are the actions its `add` names and, once
+it has rows, its `acts` that run an action and filling games from the extension's media
+source.  Use it for a short list that belongs to one extension, such as the folders it
+reads.  Left out of the rail, it is not offered a page of its own, a need cannot open it,
+and its title is not compared with another list's.
+
+**Order.**  `order=` lets the person put a panel list's rows in order, by dragging or with
+**Move Up** and **Move Down**.  `order(ids)` is called with every row's id, in the new order,
+and the list is read again.  The line above the rows is `list.<key>.order`, to say what the
+order decides, and the words of an empty list are `list.<key>.empty`.  Only a list with
+`area="panel"` takes it.
+
 A list is in the rail only while its extension runs.  A page still open when the extension
 stops says Off, or Stopped with the reason, in place of Refresh, and the list is not asked.
 
@@ -108,7 +123,7 @@ from `register`, so the extension fails to start and the log names the clash.
 |---|---|
 | `field` | Required.  The row key it shows |
 | `identifier` | `True` on the one column that is the row's name.  Left out, it is the first column that is not a `state`, `chips`, `link` or `picture`, wherever the columns are put.  Two marked, or a marked `state`, `chips`, `link` or `picture` column, raises `ContractError` |
-| `kind` | `text` (default), `number`, `date`, `state`, `chips`, `link`, `picture`, `game` or `table`; see [Cell kinds](#cell-kinds) and [Games and tables](#games-and-tables) |
+| `kind` | `text` (default), `number`, `date`, `state`, `chips`, `link`, `picture`, `path`, `game` or `table`; see [Cell kinds](#cell-kinds) and [Games and tables](#games-and-tables) |
 | `header` | Shown as written; left out, `list.<key>.column.<field>.header`, then the field |
 | `help` | The tooltip on the header.  Left out, `...help` in the catalog, then the header |
 | `under` | The identifier only.  Row fields shown on the line beneath its value, as a game's maker and year are |
@@ -119,11 +134,11 @@ from `register`, so the extension fails to start and the log names the clash.
 | `icon` | The identifier only.  A Material icon name or SVG path, drawn where there is no picture |
 
 A column key core does not read stops the extension from starting, with the key in the reason.
-The identifier is the row's name, so it is a `text`, `number`, `date`, `game` or `table` column, and the only one that can carry `under`, `picture` or `icon`.
+The identifier is the row's name, so it is a `text`, `number`, `date`, `path`, `game` or `table` column, and the only one that can carry `under`, `picture` or `icon`.
 
 ### Cell kinds
 
-The first three draw a value as text.  The other four draw it as something the person can see
+The first three draw a value as text.  The others draw it as something the person can see
 at a glance.
 
 | `kind` | the field holds | drawn as |
@@ -135,6 +150,7 @@ at a glance.
 | `chips` | a list of strings | one plain chip for each string |
 | `link` | a web address | a link that opens in a new tab, marked as leaving |
 | `picture` | a web address, or a file in the extension's folder | a small picture |
+| `path` | a folder or file on this device | the path, cut from the left where it does not fit, with a control that copies it |
 
 **State.**  `states` is `{value: look}`, and a look is one of:
 
@@ -252,7 +268,7 @@ An act's label is `list.<key>.act.<act>.label`, falling back to the act's key.
 
 **Verbs.**  What a person can do to rows: one, or several selected.  Each verb is in the row's
 right-click menu and in the menu the bar shows while any row is selected.  `{"key", "run",
-"link" or "action", "each", "danger", "needs", "one", "label"}`:
+"link" or "action", "each", "danger", "needs", "one", "label", "undo"}`:
 
 | key | meaning |
 |---|---|
@@ -265,6 +281,7 @@ right-click menu and in the menu the bar shows while any row is selected.  `{"ke
 | `needs` | A row field that is true or false.  The verb is dimmed on a row where it is not, with the words `list.<key>.verb.<verb>.needs` behind an info mark.  With several rows selected, it acts on the rows where the field is true.  Core checks this again when the verb is pressed |
 | `one` | The verb makes no sense over several rows.  With several selected it stays in the menu, dimmed.  Core turns it down for any other number of rows |
 | `label` | Shown as written; left out, `list.<key>.verb.<verb>.label`, then the verb's key |
+| `undo` | With `run`: a function that puts back what `run` just took, called with the ids `run` had rows for.  The verb then acts at once, `danger` or not, with no question, and the Manager says the run's message with **Undo** |
 
 The question a danger verb asks has a singular and a plural, `{"one": "Remove this row?",
 "other": "Remove {count} rows?"}`.  Left out, core asks "`<label>` this row?" or "`<label>`

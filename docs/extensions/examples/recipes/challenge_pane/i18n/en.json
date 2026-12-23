@@ -1,6 +1,6 @@
 {
   "name": "Challenge Pane",
-  "description": "Opens a pane beside the weekly challenges, with facts and fields you can change.",
+  "description": "A pane beside each weekly challenge",
   "list.board.title": "Challenge Pane",
   "list.board.column.name.header": "Challenge",
   "pane.under": "Week {week}",

@@ -770,6 +770,7 @@ async def _draw_extension(container: ui.column, title: ui.column | None, library
         _blank(container, title, t("manager.page.extension"),
                t("manager.page.select_extension"))
         return
+    state["extension_shown"] = (name, state.get("build_seq"))
     with container:
         found, _listing = await extensions_page.load(library)
     entry = next((one for one in found if one["name"] == name), None)
@@ -781,13 +782,17 @@ async def _draw_extension(container: ui.column, title: ui.column | None, library
         title.clear()
     with container:
         if title is not None:
-            _title(title, extensions_page.shown(entry), extensions_page.author_of(entry),
+            _title(title, extensions_page.shown(entry), extensions_page.description_of(entry),
                    ext_page.picture(entry["record"]) if entry["record"] else None)
         context: dict[str, Any] = {"library": library, "extension": entry, "state": state,
                                    "redraws": [], "dock": None, "menu": menu}
-        context["rebuild"] = _rebuilds(
-            context, f"extension:{name}",
-            lambda: build_extension(container, title, library, name, state, menu))
+
+        async def again() -> None:
+            # An undo can be pressed after the pane has moved to something else.
+            if state.get("extension_shown") == (name, state.get("build_seq")):
+                await build_extension(container, title, library, name, state, menu)
+
+        context["rebuild"] = _rebuilds(context, f"extension:{name}", again)
         context["refill"] = extensions_page.refiller(context)
         fixed = sections_for("extension")
         context["rail"] = (*(one for one in fixed if one.key != "extension_actions"),

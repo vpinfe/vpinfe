@@ -44,6 +44,9 @@ NOT_A_REGION: dict[tuple[str, str], str] = {
     ("game_table.py", "_override.draw.say_saved"):
         "Hides the Saved note beside a field a few seconds after it appears. Fills no "
         "region.",
+    ("wizard.py", "open_dialog"):
+        "Follows the job a pressed action started, once the dialog is drawn. The dialog's "
+        "body is the job's own report, which says what it is waiting for.",
     ("clipboard.py", "_show_to_copy"):
         "Selects the text in a dialog once the dialog has focused itself. Draws nothing.",
     ("binding_table.py", "Table.__init__"):

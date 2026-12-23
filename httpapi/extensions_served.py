@@ -93,6 +93,11 @@ def router(name: str, running: Any) -> APIRouter:
         library(request)
         return ask(serving.settings_read)
 
+    @get("/settings/{key}/secret", "The saved value of a secret setting, for its eye")
+    def get_setting_secret(request: Request, key: str) -> dict:
+        library(request)
+        return ask(serving.settings_secret, key)
+
     @put("/settings", "Change settings the extension declared")
     def put_settings(request: Request, body: models.ExtensionValues) -> dict:
         library(request)
@@ -118,6 +123,15 @@ def router(name: str, running: Any) -> APIRouter:
     def post_list_verb(request: Request, key: str, verb: str,
                        body: models.ExtensionVerb) -> dict:
         return ask(serving.list_verb, key, verb, body.ids, changing(request))
+
+    @post("/lists/{key}/verbs/{verb}/undo", "Put back what a list's verb just took")
+    def post_list_verb_undo(request: Request, key: str, verb: str,
+                            body: models.ExtensionVerb) -> dict:
+        return ask(serving.list_verb_undo, key, verb, body.ids, changing(request))
+
+    @post("/lists/{key}/order", "Put a list's rows in order")
+    def post_list_order(request: Request, key: str, body: models.ExtensionVerb) -> dict:
+        return ask(serving.list_order, key, body.ids, changing(request))
 
     @get("/lists/{key}/detail/{row_id:path}", "What the pane beside a list shows for a row")
     def get_list_detail(request: Request, key: str, row_id: str) -> dict:
@@ -145,6 +159,10 @@ def router(name: str, running: Any) -> APIRouter:
     @put("/sections/{key}", "Change fields in a section of the extension's panel")
     def put_section(request: Request, key: str, body: models.ExtensionValues) -> dict:
         return ask(serving.section_save, key, body.values, changing(request))
+
+    @post("/sections/{key}/acts/{act}", "Do one of a section's acts")
+    def post_section_act(request: Request, key: str, act: str) -> dict:
+        return ask(serving.section_act, key, act, changing(request))
 
     # -- panel groups --------------------------------------------------------------
 

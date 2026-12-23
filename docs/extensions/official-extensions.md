@@ -28,8 +28,8 @@ that it meets [the rules](#the-rules), and that what runs is what we listed.
 ## How an extension gets on the list
 
 The Extension List is a file in the `vpinfe/extensions` repository. Each entry is a name, the
-address of a public repository and, optionally, a `ref` (a tag or a branch) and `min_vpinfe`, the
-oldest VPinFE it works with:
+address of a public repository and, optionally, a `ref` (a tag or a branch), `min_vpinfe`, the
+oldest VPinFE it works with, and `media_source`:
 
 ```json
 {
@@ -39,6 +39,9 @@ oldest VPinFE it works with:
   ]
 }
 ```
+
+`"media_source": true` marks an extension that supplies media, which its manifest cannot say for
+itself. Settings > Library > Media offers More Sources while one of those is not installed.
 
 The entry does not say anything else about the extension. Its version, display name, author and
 description are read from its own `extension.json` at that `ref`, so the repository stays the one

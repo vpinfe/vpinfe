@@ -1,6 +1,6 @@
 {
   "name": "Weekly Board",
-  "description": "Lists the weekly challenges, with a state, tags, a link and a picture for each.",
+  "description": "Lists the weekly challenges",
   "list.board.title": "Weekly Board",
   "list.board.column.name.header": "Challenge",
   "list.board.column.status.header": "Status",

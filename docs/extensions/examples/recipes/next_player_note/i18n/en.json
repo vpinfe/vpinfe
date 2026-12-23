@@ -1,6 +1,6 @@
 {
   "name": "Next Player Note",
-  "description": "A note for whoever plays next, which a Remote can read and change.",
+  "description": "A note for whoever plays next",
   "panel.title": "Next Player Note",
   "section.note.title": "Note",
   "section.note.field": "Note",

@@ -8,6 +8,7 @@ with `set` in place of its value, as it does everywhere else.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -21,17 +22,31 @@ SECTION_KEYS = frozenset({"key", "label", "facts", "fields", "rows"})
 FACT_KEYS = frozenset({"label", "value", "kind", "to", "help", "tier", "says", "keys",
                        "picture"})
 FIELD_KEYS = frozenset({"key", "type", "label", "value", "help", "choices", "min", "max",
-                        "unit", "wants", "placeholder"})
+                        "unit", "wants", "placeholder", "opens"})
 ROW_KEYS = frozenset({"label", "under"})
 # A panel group answers the one section itself, with no title or sections around it.
 GROUP_KEYS = frozenset({"facts", "fields", "rows"})
 GROUP_SECTION = "group"
+# An entry of the extension's own panel may also title groups of its own and say it is busy.
+OWN_KEYS = GROUP_KEYS | {"groups", "busy", "actions"}
+GROUP_TITLED_KEYS = frozenset({"title", "facts", "fields", "rows"})
+# What a fact of such an entry may carry beyond a panel group's: a button on its row, and
+# lines under its value.
+OWN_FACT_KEYS = frozenset({"act", "lines"})
+BUTTON_KEYS = frozenset({"key", "label", "icon"})
+ACTION_KEYS = frozenset({"key", "label", "description", "icon", "out", "url"})
+LINE_KEYS = frozenset({"kind", "text", "to", "job", "tier", "reason", "value", "act", "when"})
+LINE_KINDS = ("link", "chip", "bar", "text")
 
 # The cell drawings of a list that a fact can use. A `game` or `table` fact is the id, drawn
 # as one row of the name control.
-FACT_KINDS = ("text", "number", "date", "state", "chips", "link", "picture", "game", "table")
+FACT_KINDS = ("text", "number", "date", "ago", "state", "chips", "link", "picture", "game",
+              "table")
 LIBRARY_FACTS = ("game", "table")
 TIERS = ("on", "off", "unknown", "warn", "bad")
+
+
+_ICON = re.compile(r"[a-z][a-z0-9_]*")
 
 
 class PaneError(ValueError):
@@ -85,9 +100,75 @@ def _limit(value: Any, what: str) -> float:
     return number
 
 
-def _fact(one: Any, where: str) -> dict:
+def _button(one: Any, where: str) -> dict:
+    button = _dict(one, f"{where} button")
+    _only(button, BUTTON_KEYS, f"{where} button")
+    key = str(button.get("key") or "").strip()
+    if not key:
+        raise PaneError("error.extensions.pane_shape", what=f"{where} button", need="a key")
+    icon = _text(button, "icon", f"{where} button").strip()
+    if icon and not _ICON.fullmatch(icon):
+        raise PaneError("error.extensions.pane_shape", what=f"{where} button icon",
+                        need="a Material icon name")
+    return {"key": key, "label": _text(button, "label", f"{where} button") or key,
+            "icon": icon}
+
+
+def _action(one: Any) -> dict:
+    """One line of an own panel's actions: a picture, a name and what pressing it does."""
+    action = _dict(one, "an action")
+    _only(action, ACTION_KEYS, "an action")
+    shaped_button = _button({k: v for k, v in action.items() if k in BUTTON_KEYS}, "an action")
+    shaped_button["description"] = _text(action, "description", "an action")
+    if action.get("out"):
+        shaped_button["out"] = True
+    address = _text(action, "url", "an action").strip()
+    if address:
+        if not address.startswith(("https://", "http://")):
+            raise PaneError("error.extensions.pane_shape", what="an action url",
+                            need="a web address")
+        shaped_button["url"] = address
+    return shaped_button
+
+
+def _line(one: Any, where: str) -> dict:
+    """One line under a fact's value: a link, a chip with its reason, a bar, or a
+    sentence."""
+    line = _dict(one, f"{where} line")
+    _only(line, LINE_KEYS, f"{where} line")
+    kind = str(line.get("kind") or "")
+    if kind not in LINE_KINDS:
+        raise PaneError("error.extensions.pane_kind", what=f"{where} line", kind=kind,
+                        drawn=", ".join(LINE_KINDS))
+    tier = str(line.get("tier") or "")
+    if tier and tier not in TIERS:
+        raise PaneError("error.extensions.pane_tier", what=f"{where} line", tier=tier,
+                        drawn=", ".join(TIERS))
+    to = _text(line, "to", f"{where} line")
+    job = _text(line, "job", f"{where} line")
+    if kind == "link":
+        if bool(to) == bool(job) or (to and not is_openable(to)):
+            raise PaneError("error.extensions.pane_line_link", what=f"{where} line")
+    elif to or job:
+        raise PaneError("error.extensions.pane_line_own", what=f"{where} line", kind=kind)
+    if kind == "bar":
+        value = _limit(line.get("value", 0), f"{where} line value")
+        if not 0 <= value <= 1:
+            raise PaneError("error.extensions.pane_shape", what=f"{where} line value",
+                            need="a number from 0 to 1")
+    else:
+        value = 0.0
+    if kind != "chip" and (tier or line.get("reason")):
+        raise PaneError("error.extensions.pane_line_own", what=f"{where} line", kind=kind)
+    return {"kind": kind, "text": _text(line, "text", f"{where} line"), "to": to, "job": job,
+            "tier": tier, "reason": _text(line, "reason", f"{where} line"), "value": value,
+            "when": _text(line, "when", f"{where} line"),
+            "act": _button(line["act"], f"{where} line") if line.get("act") else None}
+
+
+def _fact(one: Any, where: str, own: bool = False) -> dict:
     fact = _dict(one, f"{where} fact")
-    _only(fact, FACT_KEYS, f"{where} fact")
+    _only(fact, FACT_KEYS | (OWN_FACT_KEYS if own else frozenset()), f"{where} fact")
     kind = str(fact.get("kind") or "text")
     if kind not in FACT_KINDS:
         raise PaneError("error.extensions.pane_kind", what=f"{where} fact", kind=kind,
@@ -112,13 +193,19 @@ def _fact(one: Any, where: str) -> dict:
                             need=f"one of {', '.join(id_keys_of(kind))}")
     elif any(fact.get(own) is not None for own in ("says", "keys", "picture")):
         raise PaneError("error.extensions.pane_own", what=f"{where} fact")
-    return {"label": _text(fact, "label", f"{where} fact"), "value": value, "kind": kind,
-            "to": _text(fact, "to", f"{where} fact"),
-            "help": _text(fact, "help", f"{where} fact"),
-            "tier": tier,
-            "says": _text(fact, "says", f"{where} fact"),
-            "keys": keys if kind in LIBRARY_FACTS else "",
-            "picture": _text(fact, "picture", f"{where} fact")}
+    out: dict[str, Any] = {"label": _text(fact, "label", f"{where} fact"), "value": value,
+           "kind": kind,
+           "to": _text(fact, "to", f"{where} fact"),
+           "help": _text(fact, "help", f"{where} fact"),
+           "tier": tier,
+           "says": _text(fact, "says", f"{where} fact"),
+           "keys": keys if kind in LIBRARY_FACTS else "",
+           "picture": _text(fact, "picture", f"{where} fact")}
+    if own:
+        out["act"] = _button(fact["act"], f"{where} fact") if fact.get("act") else None
+        out["lines"] = [_line(each, f"{where} fact")
+                        for each in _list(fact.get("lines"), f"{where} fact lines")]
+    return out
 
 
 def _field(one: Any, where: str) -> dict:
@@ -134,6 +221,8 @@ def _field(one: Any, where: str) -> dict:
     out: dict[str, Any] = {"key": key, "type": kind,
                            "label": _text(field, "label", f"{where} field") or key,
                            "help": _text(field, "help", f"{where} field")}
+    if field.get("opens"):
+        out["opens"] = str(field["opens"])
     choices = []
     for each in _list(field.get("choices"), f"{where} field {key} choices"):
         if not isinstance(each, (list, tuple)) or len(each) != 2:
@@ -177,7 +266,8 @@ def _row(one: Any, where: str) -> dict:
             "under": _text(row, "under", f"{where} row")}
 
 
-def _section(section: dict, key: str, label: str, names: set[str]) -> dict:
+def _section(section: dict, key: str, label: str, names: set[str],
+             own: bool = False) -> dict:
     """One section's facts, fields and rows, shaped. `names` holds the field keys the pane
     has so far, and takes this section's."""
     fields = [_field(each, f"section {key}") for each in _list(section.get("fields"), "fields")]
@@ -187,7 +277,7 @@ def _section(section: dict, key: str, label: str, names: set[str]) -> dict:
         names.add(each["key"])
     return {
         "key": key, "label": label,
-        "facts": [_fact(each, f"section {key}")
+        "facts": [_fact(each, f"section {key}", own)
                   for each in _list(section.get("facts"), "facts")],
         "fields": fields,
         "rows": [_row(each, f"section {key}") for each in _list(section.get("rows"), "rows")],
@@ -232,6 +322,76 @@ def grouped(answer: Any) -> dict | None:
     if not (section["facts"] or section["fields"] or section["rows"]):
         return None
     return section
+
+
+def own(answer: Any) -> dict | None:
+    """What an entry of the extension's own panel answers: the facts, fields and rows of
+    `grouped`, groups of the same under a title each, and `busy` where something it shows is
+    changing. None where it has nothing to say."""
+    if answer is None:
+        return None
+    found = _dict(answer, "the answer")
+    _only(found, OWN_KEYS, "the answer")
+    names: set[str] = set()
+    section = _section(found, GROUP_SECTION, "", names, own=True)
+    groups = []
+    for index, one in enumerate(_list(found.get("groups"), "groups")):
+        held = _dict(one, "a group")
+        _only(held, GROUP_TITLED_KEYS, "a group")
+        shaped_group = _section(held, f"{GROUP_SECTION}{index + 1}", "", names, own=True)
+        shaped_group["title"] = _text(held, "title", "a group").strip()
+        if not shaped_group["title"]:
+            raise PaneError("error.extensions.pane_shape", what="a group", need="a title")
+        if shaped_group["facts"] or shaped_group["fields"] or shaped_group["rows"]:
+            groups.append(shaped_group)
+    section["groups"] = groups
+    busy = found.get("busy", False)
+    if not isinstance(busy, bool):
+        raise PaneError("error.extensions.pane_shape", what="busy", need="true or false")
+    section["busy"] = busy
+    section["actions"] = [_action(each) for each in _list(found.get("actions"), "actions")]
+    if not (section["facts"] or section["fields"] or section["rows"] or groups
+            or section["actions"]):
+        return None
+    return section
+
+
+TOLD_KEYS = frozenset({"message", "caption", "url", "action", "setting", "then"})
+THEN_KEYS = frozenset({"label", "act"})
+
+
+def told(answer: Any) -> dict:
+    """What a section's act answered: the message with its caption, an address to open, a
+    dialog to open, a setting of the extension to open its Settings at, and one button on
+    the message that does another act."""
+    found = _dict(answer, "the answer")
+    _only(found, TOLD_KEYS, "the answer")
+    url = _text(found, "url", "the answer")
+    if url and not is_openable(url):
+        raise PaneError("error.extensions.pane_link", what="the answer url")
+    out: dict[str, Any] = {"message": _text(found, "message", "the answer"),
+           "caption": _text(found, "caption", "the answer"), "url": url,
+           "action": _text(found, "action", "the answer"),
+           "setting": _text(found, "setting", "the answer"), "then": None}
+    if found.get("then") is not None:
+        then = _dict(found["then"], "the answer then")
+        _only(then, THEN_KEYS, "the answer then")
+        act = _text(then, "act", "the answer then").strip()
+        if not act:
+            raise PaneError("error.extensions.pane_shape", what="the answer then",
+                            need="an act")
+        out["then"] = {"act": act, "label": _text(then, "label", "the answer then") or act}
+    if out["then"] and not out["message"]:
+        raise PaneError("error.extensions.pane_shape", what="the answer then",
+                        need="a message to hold it")
+    return out
+
+
+def fields_of(section: dict | None) -> list[dict]:
+    """Every field a section offers, those of its groups after its own."""
+    held = section or {}
+    return [*held.get("fields", []),
+            *(one for group in held.get("groups", []) for one in group["fields"])]
 
 
 def accepted(fields: list[dict], values: dict, refuse: Callable[..., Exception]

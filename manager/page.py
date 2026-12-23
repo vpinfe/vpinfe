@@ -35,7 +35,7 @@ from manager import power, rail_marks
 from manager import update_count as update_count_module
 from manager.backups import backups as backups_page
 from manager.devices import devices as devices_page
-from manager.extensions import ext_links, ext_mark, ext_pages, ext_sections
+from manager.extensions import ext_links, ext_mark, ext_page, ext_pages, ext_sections
 from manager.extensions import ext_lists as community_page
 from manager.extensions import extensions as extensions_page
 from manager.frontend import launchers as launchers_page
@@ -964,6 +964,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         ui.on(moved, lambda event, source_group=source_group: theme_sources.moved(
             state, source_group, event))
     ui.on(folders.MOVED, lambda event: folders.moved(state, event))
+    ui.on(ext_sections.MOVED, lambda event: ext_sections.moved(state, event.args))
     ui.on(shelves.MOVED, lambda event: shelves.moved(state, event))
     ui.on(media_sources.MOVED, lambda event: media_sources.moved(state, event))
     ui.on("hub_dock_px", lambda event: core.dock_dragged(state, event.args))
@@ -1067,7 +1068,9 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     reads = reads_before_drawing(state["view"], library)
     await asyncio.gather(
         run.io_bound(library.warm, games.SCOPE + views.VIEWS_SUFFIX,
-                     f"{games.SCOPE}.tables" + views.VIEWS_SUFFIX),
+                     f"{games.SCOPE}.tables" + views.VIEWS_SUFFIX,
+                     *([ext_page.LIST_SCOPE + views.VIEWS_SUFFIX]
+                       if state["view"] == "extensions" else [])),
         *([run.io_bound(reads)] if reads is not None else []))
     # So a report's links, from a tab of its own, can land here.
     ui.run_javascript(f"window.name = {json.dumps(report_groups.MANAGER_WINDOW)}")

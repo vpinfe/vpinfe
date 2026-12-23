@@ -1,6 +1,6 @@
 {
   "name": "OS Update",
-  "description": "Installs the operating system's updates on a VPinOS cabinet, after asking.",
+  "description": "Installs updates on a VPinOS cabinet",
   "action.updates.label": "System Updates",
   "action.restart.label": "Restart",
   "dialog.waiting": "Updates Waiting",

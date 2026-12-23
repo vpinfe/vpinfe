@@ -783,6 +783,27 @@ class SwitchTests(HostCase):
         self.assertFalse(record.has_settings)
         self.assertEqual(self.store.declared("declares"), {"settings": False})
 
+    def test_a_switched_off_extension_still_says_what_sources_it_had(self) -> None:
+        """A list of sources keeps one that is off, and only `register` contributes it."""
+        body = ('def register(ctx):\n'
+                '    ctx.sources.contribute("shelf", "A Shelf", ["wheel"],\n'
+                '                      offers=lambda who, kind: [], hosts=["example.com"])\n')
+        directory = self.make("offering", {"scopes": ["games:read"],
+                                           "tiers": ["library"]}, body)
+        self.registry.load(directory)
+        self.assertEqual(self.registry.switched_off_sources(), [])
+
+        with self.assertLogs(self.LOG, "INFO"):
+            self.registry.switch("offering", False)
+        later = host.Registry(self.store)
+        self.addCleanup(later.clear)
+        later.load(directory)
+
+        self.assertEqual(
+            [(one.id, one.name, one.kinds, one.hands_files, one.ships)
+             for one in later.switched_off_sources()],
+            [("offering.shelf", "A Shelf", ("wheel",), True, False)])
+
     def test_a_name_nothing_answers_to_is_not_written(self) -> None:
         self.assertIsNone(self.registry.switch("nothing", False))
         self.assertTrue(self.store.enabled("nothing"))

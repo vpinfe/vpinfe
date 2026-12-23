@@ -297,7 +297,8 @@ def forget(state: dict[str, Any]) -> None:
     for name in ("collection", "launcher", "player", "backup", "picture", "job", "extension",
                  "entry", "sets", "subject"):
         state[name] = None
-    for name in ("slot", "section", "log_view", "discovery_tab", "opening", "find", "pane"):
+    for name in ("slot", "section", "log_view", "discovery_tab", "opening", "find", "pane",
+                 "focus_field"):
         state.pop(name, None)
 
 

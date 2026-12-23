@@ -290,7 +290,7 @@ class Online:
         """The switched-on sources from extensions that offer this kind."""
         names = source_registry.names_for(self.host.source_kind)
         return [item for item in self.known or []
-                if item.get("extension") and item.get("enabled")
+                if item.get("extension") and item.get("enabled") and not item.get("folders")
                 and names & set(item.get("kinds") or ())]
 
     async def draw(self, body: ui.column) -> None:
@@ -443,22 +443,24 @@ class Online:
         """A file VPS lists. Picking it says where to fetch it: the file itself comes from
         the other site, so the pick is complete only once the person has dropped it."""
         features = self.host.listing.listed_as == "tableFiles"
-        detail = game_tables.JOIN.join(part for part in (
-            _day(record), vps_records.site_of(record)[0],
-            vps_records.what_it_is(record, features=features)) if part)
         site, page = vps_records.site_of(record)
+        day, what = _day(record), vps_records.what_it_is(record, features=features)
+        detail = game_tables.JOIN.join(part for part in (day, site, what) if part)
+        name = vps_records.told(record) or t("manager.discovery.unnamed_file")
 
         def pick() -> None:
             self.choose(record)
             self.host.choose_trip(
-                pick_pane.Trip(site, page, partial(self._opened, record)) if page else None,
-                row)
+                pick_pane.Trip(site, page, partial(self._opened, record), name,
+                               game_tables.JOIN.join(part for part in (day, what) if part))
+                if page else None, row)
 
         row = candidates.choice(
             str(record.get("img_url") or ""),
-            vps_records.told(record) or t("manager.discovery.unnamed_file"), detail, pick,
+            name, detail, pick,
             glyph=self.host.glyph or icons.GAMES, slot=True, use=None,
             more=() if page else (t("manager.picker.no_page"),),
+            trailing=_way_out(page, site, partial(self._opened, record)) if page else None,
             tag=self._used_as() if used else "", tag_here=used, missing=vps_match.NO_PICTURE)
         if nested:
             row.classes(add="manager-source-row--under")
@@ -503,16 +505,16 @@ class Online:
 
     def _database_row(self, offer: dict[str, Any], source: dict[str, Any]) -> None:
         name = str(source.get("name") or offer["source"])
-        root = str(source.get("url") or "").rstrip("/")
+        page = str(offer.get("page") or "")
         size = str(offer.get("size") or "")
         vps_id = str(self.game().get("vps_id") or "")
-        meta = " · ".join(part for part in (
-            name, t(SIZE_NAMES[size]) if size in SIZE_NAMES else size) if part)
+        said = t(SIZE_NAMES[size]) if size in SIZE_NAMES else size
+        meta = " · ".join(part for part in (name, said) if part)
         used = self._is_current(offer)
         src = str(offer.get("url") or "")
         taken = self.host.entry(
             pick_pane.card_for(self.host.family or "image", src, str(offer.get("name") or ""),
-                               meta),
+                               _under_link(name, page, name, said), site=name, page=page),
             partial(self.host.take_offer, offer, name, vps_id),
             filename=str(offer.get("name") or ""))
 
@@ -524,17 +526,10 @@ class Online:
             self.clear()
             await taken.use()
 
-        def trailing() -> None:
-            if not root:
-                return
-            from urllib.parse import quote
-            with ui.element("span").classes("shrink-0").on("click.stop", js_handler="() => {}"):
-                panel.out(to=f"{root}/tree/main/{quote(vps_id, safe='')}",
-                          hint=t("manager.discovery.folder_hint", site=name))()
-
         taken.bind(candidates.choice(
             src, str(offer.get("name") or ""), meta, pick, family=self.host.family or "image",
-            glyph=self.host.glyph, slot=True, use=use, trailing=trailing,
+            glyph=self.host.glyph, slot=True, use=use,
+            trailing=_way_out(page, name) if page else None,
             tag=self._used_as() if used else "", tag_here=used))
 
     # --- extension sources ----------------------------------------------------------
@@ -550,7 +545,7 @@ class Online:
             self._failed_line(t("manager.mediasource.sources_failed"),
                               RuntimeError(self.found.offers_error))
         for source in self._from_extensions():
-            if source.get("status") == "needs_setup":
+            if source.get("status") in ("needs_setup", "needs_key"):
                 self._setup_line(source)
                 drew = True
                 continue
@@ -625,18 +620,17 @@ class Online:
                 return
             await self._taken(source, row["key"], answer or {}, taking)
 
-        pieces: list[str | tuple[str, ...]] = [str(source["name"])]
-        if row.get("site"):
-            pieces.append((row["site"], row["page"], t("manager.discovery.page_hint",
-                                                       site=row["site"]))
-                          if row.get("page") else row["site"])
-        if row.get("note"):
-            pieces.append(row["note"])
+        page = str(row.get("page") or "")
+        site = str(row.get("site") or source["name"])
+        line = " · ".join(str(part) for part in (source["name"], row.get("site"), row.get("note"))
+                          if part)
         here = bool(row.get("current"))
         picture = str(row.get("picture") or "")
         taken = self.host.entry(
             pick_pane.card_for("image", picture, str(row["name"]),
-                               " · ".join(str(one) for one in pieces if isinstance(one, str))),
+                               _under_link(site, page, source["name"], row.get("site"),
+                                           row.get("note")),
+                               site=site, page=page),
             take)
 
         async def use() -> None:
@@ -648,9 +642,10 @@ class Online:
             taken.pick()
 
         taken.bind(candidates.row(
-            picture, row["name"], candidates.credits(*pieces),
+            picture, row["name"], line,
             str(row.get("tag") or "") or (self._used_as() if here else ""), pick,
-            family="image", glyph=self.host.glyph, use=use, tag_here=here))
+            family="image", glyph=self.host.glyph, use=use, tag_here=here,
+            trailing=_way_out(page, site) if page else None))
 
     @on_page
     async def _taken(self, source: dict[str, Any], row_key: str, answer: dict[str, Any],
@@ -742,6 +737,23 @@ def _asset_key(game_dir: str, item: dict[str, Any]) -> str:
     if item.get("action") in _FILE_ACTIONS:
         return inside.as_posix()
     return ""
+
+
+def _way_out(to: str, site: str,
+             opened: Callable[[], Any] | None = None) -> Callable[[], None]:
+    """The open-in-new mark at the end of a row, which opens `to` without picking the row."""
+    def draw() -> None:
+        with ui.element("span").classes("shrink-0") \
+                .on("click.stop", js_handler="() => {}") \
+                .on("dblclick.stop", js_handler="() => {}"):
+            panel.out(to=to, hint=t("manager.pane.open_site", site=site), on_click=opened)()
+
+    return draw
+
+
+def _under_link(site: str, page: str, *parts: Any) -> str:
+    """A picked item's line, without the site where a link naming it follows."""
+    return " · ".join(str(part) for part in parts if part and not (page and part == site))
 
 
 def _day(record: dict[str, Any]) -> str:

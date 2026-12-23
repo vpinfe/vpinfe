@@ -155,9 +155,14 @@ def _held(record: Record) -> dict[str, str]:
 def _setting(record: Record, one: dict, held: dict[str, str]) -> dict:
     key, kind, default = one["key"], one["type"], one["default"]
     stored = held.get(key) or ""
+    showing = one.get("shown") is None or bool(called(record, f"setting {key} shown", one["shown"]))
     out: dict[str, Any] = {
         "key": key, "type": kind, "label": said(record, f"settings.{key}.label", key),
-        "help": said(record, f"settings.{key}.help", default=default)}
+        "help": said(record, f"settings.{key}.help", default=default) if showing else ""}
+    if one.get("link") and showing:
+        found = [each for each in record.links() if each["key"] == one["link"]]
+        if found:
+            out["link"] = {"label": found[0]["label"], "url": found[0]["url"]}
     if kind == "secret":
         out["set"] = bool(stored)
     elif kind == "switch":
@@ -181,6 +186,16 @@ def settings_read(record: Record) -> dict:
     held = _held(record)
     return {"fields": [_setting(record, one, held)
                        for one in _context(record).ui.settings_declared]}
+
+
+def settings_secret(record: Record, key: str) -> dict:
+    """The saved value of a secret setting, for the page that asks for it when its eye is
+    pressed. Nothing else answers a secret."""
+    declared = {one["key"]: one for one in _context(record).ui.settings_declared}
+    one = declared.get(key)
+    if one is None or one["type"] != "secret":
+        raise NotFoundError(i18n.t("error.extensions.no_setting", key=key))
+    return {"value": _held(record).get(key) or ""}
 
 
 def settings_write(record: Record, values: dict) -> dict:
@@ -378,6 +393,37 @@ def list_verb(record: Record, key: str, verb: str, ids: list[str],
     return _message(record, at, called(record, at, chosen["run"], rows))
 
 
+def list_verb_undo(record: Record, key: str, verb: str, ids: list[str],
+                   need: Need | None = None) -> dict:
+    """Ask the extension to put back what a verb took. The ids are not looked up, since
+    what they named may be gone."""
+    functions = _list(record, key)
+    chosen = functions.verbs.get(verb)
+    if chosen is None or chosen["undo"] is None:
+        raise NotFoundError(i18n.t("error.extensions.no_verb", display=record.display_name,
+                                   key=verb))
+    _need(record, need, chosen["run"], functions.tier, f"list:{key}")
+    at = f"list {key} verb {verb} undo"
+    return _message(record, at, called(record, at, chosen["undo"], list(dict.fromkeys(ids))))
+
+
+def list_order(record: Record, key: str, ids: list[str],
+               need: Need | None = None) -> dict:
+    """Put a list's rows in the order of `ids`, which names each row it holds once."""
+    functions = _list(record, key)
+    if functions.order is None:
+        raise NotFoundError(i18n.t("error.extensions.no_order", display=record.display_name,
+                                   key=key))
+    _need(record, need, functions.order, functions.tier, f"list:{key}")
+    held = [row["id"] for row in list_rows(record, key, addressed=False)["rows"]
+            if "id" in row]
+    if sorted(ids) != sorted(held):
+        raise RefusedError(i18n.t("error.extensions.order_rows",
+                                  display=record.display_name))
+    at = f"list {key} order"
+    return _message(record, at, called(record, at, functions.order, list(ids)))
+
+
 def _detail(record: Record, key: str) -> Any:
     found = _list(record, key).detail
     if found is None:
@@ -452,16 +498,29 @@ def section_read(record: Record, key: str) -> dict:
     at = f"section {key}"
     answer = plain(record, at, called(record, at, _section(record, key).read))
     try:
-        shown = pane.grouped(answer)
+        shown = pane.own(answer)
     except pane.PaneError as exc:
         raise ExtensionError(i18n.t(exc.line, display=record.display_name,
                                     id=f"its section {key}", **exc.params)) from exc
     try:
-        _addressed_facts(record, (shown or {}).get("facts", []))
+        for held in (shown or {}), *((shown or {}).get("groups") or []):
+            _addressed_facts(record, held.get("facts", []))
     except pictures.OutboundNotDeclaredError as exc:
         raise ExtensionError(i18n.t("error.extensions.picture_outbound",
                                     display=record.display_name, key=at)) from exc
-    return {"key": key, "section": shown}
+    return {"key": key, "section": shown,
+            "acts": _menu(record, "section", key, _section(record, key))}
+
+
+def section_act(record: Record, key: str, act: str, need: Need | None = None) -> dict:
+    """Do one of a section's acts and answer what to say, checked."""
+    functions = _section(record, key)
+    answered = _act(record, "section", key, functions, act, need)
+    try:
+        return pane.told(answered)
+    except pane.PaneError as exc:
+        raise ExtensionError(i18n.t(exc.line, display=record.display_name,
+                                    id=f"its section {key}", **exc.params)) from exc
 
 
 def section_save(record: Record, key: str, values: dict, need: Need | None = None) -> dict:
@@ -472,7 +531,7 @@ def section_save(record: Record, key: str, values: dict, need: Need | None = Non
         raise NotFoundError(i18n.t("error.extensions.no_section_save",
                                    display=record.display_name, key=key))
     _need(record, need, functions.save, functions.tier, f"section:{key}")
-    offered = (section_read(record, key)["section"] or {}).get("fields", [])
+    offered = pane.fields_of(section_read(record, key)["section"])
     changes = pane.accepted(
         offered, values or {},
         lambda line, **params: RefusedError(i18n.t(line, display=record.display_name,
@@ -641,6 +700,8 @@ def needs_read(record: Record) -> list[dict]:
             "key": f"ext:{record.name}:{kind}",
             "label": said(record, f"need.{kind}.label", record.display_name, count=count),
             "says": said(record, f"need.{kind}.says", "", count=count),
+            "line": said(record, f"need.{kind}.line", "", count=count),
+            "button": said(record, f"need.{kind}.button", "", count=count),
             "tone": found["tone"], "opens": found["opens"], "to": found["to"],
             "count": count, "covered": ids or token or [str(kind)]})
     return out
@@ -765,6 +826,10 @@ def _subject(sent: Any) -> dict[str, str]:
     return who if any(who[key] for key in GAME_KEYS) else {}
 
 
+# What a step has to show or ask for pressing its button to be more than a click.
+ASKS = ("fields", "help", "notes", "steps", "acts", "welcome", "errors", "live", "summary")
+
+
 def dialog_ask(record: Record, key: str, step: str = "", rows: Sequence[str] = (),
                who: Mapping[str, Any] | None = None) -> dict:
     """The step to draw. A dialog with no `check` has no step after this one, so the step is
@@ -772,11 +837,16 @@ def dialog_ask(record: Record, key: str, step: str = "", rows: Sequence[str] = (
     over and `who` the game it was opened for, each handed to an `ask` that names it. A
     later call is handed `who` the same way, beside its values."""
     dialog = _dialog(record, key)
-    answer = _titled(record, key, plain(record, f"action {key}", called(
+    asked = plain(record, f"action {key}", called(
         record, f"action {key}", dialog.ask, step,
-        **_extras(dialog.ask, rows=list(rows), who=_subject(who)))))
+        **_extras(dialog.ask, rows=list(rows), who=_subject(who))))
+    says_title = isinstance(asked, dict) and bool(asked.get("title"))
+    answer = _titled(record, key, asked)
     if not hasattr(dialog, "check") and not (answer.get("summary") or answer.get("confirm")):
         answer = {**answer, "confirm": answer["title"]}
+        if answer.get("ready", True) and not says_title \
+                and not any(answer.get(key) for key in ASKS):
+            answer = {**answer, "at_once": True}
     return answer
 
 
@@ -804,7 +874,15 @@ def dialog_act(record: Record, key: str, act: str, values: dict, step: str = "",
                     **_extras(do, step=step, who=_subject(who)))
     if answer is None:
         return dialog_ask(record, key, step, _chosen(values), who)
-    return _titled(record, key, plain(record, f"action {key} act {act}", answer))
+    opens = answer.pop("url", "") if isinstance(answer, dict) else ""
+    if isinstance(answer, dict) and answer.get("done"):
+        finished = plain(record, f"action {key} act {act}",
+                         {name: str(answer[name]) for name in ("message", "caption")
+                          if answer.get(name)})
+        finished["done"] = True
+        return {**finished, "url": opens} if pictures.is_openable(opens) else finished
+    shown = _titled(record, key, plain(record, f"action {key} act {act}", answer))
+    return {**shown, "url": opens} if pictures.is_openable(opens) else shown
 
 
 def dialog_run(record: Record, key: str, values: dict, step: str = "",
@@ -820,7 +898,10 @@ def dialog_run(record: Record, key: str, values: dict, step: str = "",
                         **_extras(run, step=step, progress=tracker, who=_subject(who)))
     finally:
         tracker.clear()
-    return _message(record, f"action {key} run", answer)
+    said = _message(record, f"action {key} run", answer)
+    if "url" in said and not pictures.is_openable(said["url"]):
+        said = {name: value for name, value in said.items() if name != "url"}
+    return said
 
 
 def dialog_progress(record: Record, key: str) -> dict:
@@ -1194,7 +1275,7 @@ __all__ = [
     "ExtensionError", "Progress", "account_act", "account_available",
     "account_card", "account_read", "account_read_card", "account_write", "called",
     "dialog_act", "dialog_ask", "dialog_check", "dialog_progress", "dialog_run",
-    "list_about", "list_act", "list_rows", "plain", "said", "settings_read",
+    "list_about", "list_act", "list_rows", "plain", "said", "settings_read", "settings_secret",
     "settings_write", "source_act", "source_look", "source_offers", "source_take",
     "source_take_many",
 ]

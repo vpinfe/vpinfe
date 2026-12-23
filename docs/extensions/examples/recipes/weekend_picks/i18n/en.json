@@ -1,6 +1,6 @@
 {
   "name": "Weekend Picks",
-  "description": "Adds the games chosen in the Games grid to a collection, and takes them out again.",
+  "description": "Adds chosen games to a collection",
   "settings.collection.label": "Collection",
   "settings.collection.help": "The collection the picks go in, made the first time a game is picked",
   "verb.game.pick.label": "Add to Picks",

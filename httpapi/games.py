@@ -463,7 +463,8 @@ def place_backglass_picture(game_id: str, body: models.MediaFromFile) -> models.
              dependencies=[requires(scopes.GAMES_WRITE), requires(scopes.VPS_READ)])
 def fetch_media(game_id: str, kind: str, body: models.MediaFetch) -> models.MediaWritten:
     return models.MediaWritten(**media_ops.fetch_file(
-        game_id, kind, body.table, body.source, body.vps_id, body.size))
+        game_id, kind, body.table, body.source, body.vps_id, body.size, body.index_key,
+        body.version))
 
 
 @router.get("/{game_id}/media/{kind}/detail", summary="One shared slot, in detail",
@@ -734,6 +735,8 @@ def get_game_offers(
                                             "for more. None asks every kind each source serves"),
     vps_id: str = Query("", description="Ask about this entry instead of the game's own"),
     name: str = Query("", description="The entry's name, where `vps_id` is another's"),
+    folders: bool = Query(False, description="Ask only the sources that read folders on "
+                                             "this device"),
 ) -> models.GameOffers:
     """Every enabled source's answer for the game, together. A source that cannot answer a
     kind says why on that kind and the rest still arrive. Needs `games:read` as well as the
@@ -744,7 +747,7 @@ def get_game_offers(
     reach.answer_at(reach.LIBRARY)
     identity = request.state.identity
     return models.GameOffers.model_validate(game_offers.wire_for_game(
-        game_id, kind, vps_id=vps_id, name=name,
+        game_id, kind, vps_id=vps_id, name=name, folders=folders,
         permits=lambda source: identity.can(scopes.extension_scope(source.extension,
                                                                    reach.LIBRARY))))
 

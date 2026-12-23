@@ -144,7 +144,7 @@ the third file.
 ```json
 {
   "name": "Example Scores",
-  "description": "Lists, flags, removes and posts the scores on Example Scores.",
+  "description": "Lists and posts scores on Example Scores",
   "log.started": "Example Scores started"
 }
 ```
@@ -1148,7 +1148,7 @@ The manifest gains a name for people and a version of its own.
 `display_name` is a product name, shown as written in every language, so it is not in the catalog
 and `en.json` drops its `name` key.  `version` is shown and never interpreted, so a number you
 choose is the number a person sees.  `requires_platform` is the version of the extension platform
-the extension was built against, and this build offers 1.  `platforms` is not here because the
+the extension was built against, and this build offers 1 and 2.  `platforms` is not here because the
 extension runs wherever VPinFE does; when one does not, it is a list of `linux`, `windows`,
 `macos` or the name of a Linux distribution.
 
@@ -1415,7 +1415,7 @@ def register(ctx):
 
 ```json
 {
-  "description": "Lists, flags, removes and posts the scores on Example Scores.",
+  "description": "Lists and posts scores on Example Scores",
   "log.started": "Example Scores started",
   "settings.site.label": "Site",
   "settings.site.help": "Where the scores are read from.  Blank uses {default}",

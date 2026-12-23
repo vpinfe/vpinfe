@@ -189,7 +189,7 @@ def watch_once(config: ConfigStore) -> None:
     compare_if_owed()
     for source in sources.watched():
         try:
-            changed = bool(source.refresh(config)) if source.refresh else False
+            changed = sources.refresh_source(source, config)
         except Exception:
             logger.warning("%s could not be refreshed; will try again", source.name,
                            exc_info=True)

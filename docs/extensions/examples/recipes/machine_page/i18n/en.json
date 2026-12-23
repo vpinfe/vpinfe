@@ -1,6 +1,6 @@
 {
   "name": "Machine Page",
-  "description": "A panel for the machine itself: a fact, a choice and an action.",
+  "description": "A panel for the machine itself",
   "panel.title": "Machine",
   "section.state.title": "State",
   "section.state.checked": "Last Checked",

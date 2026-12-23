@@ -150,8 +150,9 @@ Core draws what the source answers and keeps the rest to itself:
 
 - The tab is there on every slot whose kind some enabled source offers.  A slot nothing offers
   has no Online tab, so an install without such an extension looks as it did.
-- The source is named first in each row's line, then `site`, which is a link to `page`, the
-  file's page on that site.
+- The source is named first in each row's line, then `site`.
+- A row with a `page`, the file's web page, ends in an open-in-new mark that goes there, and
+  picking the row shows the same link under the file.
 - A row with `current` set is drawn as Current.
 - Settings lists the source under Sources on the Library, Discovery page, with a switch.  A
   source switched off is not asked, and with every source off the tab says so.
@@ -182,6 +183,20 @@ reason, and the dialog stays open.
 
 A backglass has two kinds.  `backglass` is the picture, and `backglass_file` is the `.directb2s`
 file a table loads.
+
+### A source that reads folders
+
+A source whose files are in folders on this device gives `files(key)` in place of `take`, and
+needs `fs:read` and `games:read`.  Its offers carry an `index_key` where another source's carry
+a `url`: `files(key)` answers the path of the file that key stands for, or `None`, and core
+copies that file into the game itself, only from a folder in `ctx.files.roots()`, so a path is
+never taken from the browser.  A source never moves, renames or changes what it reads.
+
+An offer found by the game's name alone, not by its VPS entry, carries `name_match: true`.  It is
+listed for a person to pick and never filled on its own.  `by_name=True` asks the source for a
+game with no VPS entry, and `newer=False` leaves it out of the check for a newer file.
+`ctx.sources.put_first(key)` puts it ahead of the other catalogs when a person adds a first
+folder.
 
 ### In Discovery
 

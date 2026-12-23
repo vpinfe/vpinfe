@@ -1,6 +1,6 @@
 {
   "name": "Import Folder",
-  "description": "Imports a folder of downloaded files into the library as a new game.",
+  "description": "Imports a folder as a new game",
   "settings.folder.label": "Folder",
   "settings.folder.help": "The folder whose files are imported",
   "action.import_folder.label": "Import the Folder",

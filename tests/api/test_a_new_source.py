@@ -67,12 +67,24 @@ class _Registered(TempTree):
         return next(one for one in found if one["id"] == ID)
 
 
+class AnOffersPage(unittest.TestCase):
+    def test_only_a_web_address_is_kept_as_its_page(self) -> None:
+        for said, kept in (("https://example.invalid/t", "https://example.invalid/t"),
+                           ("javascript:alert(1)", ""), ("http://[x", ""), ("", "")):
+            offer = sources.offer_from(
+                ID, "wheel", {"url": "https://example.invalid/a.png", "page": said})
+            assert offer is not None
+            self.assertEqual(kept, offer.page, said)
+
+
 class TheApi(_Registered):
     def test_it_is_listed_with_what_it_declares(self) -> None:
         self.assertEqual(
             {"id": ID, "name": "Made Up", "url": "https://example.invalid/", "enabled": True,
-             "kinds": ["wheel"], "extension": "", "key": "", "always_on": False,
-             "versions": True, "catalog": True, "status": "ready", "notice": ""},
+             "kinds": ["wheel"], "extension": "", "key": "", "contributor": "",
+             "always_on": False,
+             "versions": True, "catalog": True, "status": "ready", "notice": "",
+             "folders": False, "fillable_games": 0, "key_setting": ""},
             self.listed())
 
     def test_the_catalogs_are_listed_first_and_the_spreadsheet_has_no_switch(self) -> None:
@@ -89,7 +101,8 @@ class TheApi(_Registered):
                                 params={"vps_id": "vps-9", "kind": "wheel"}).json()["offers"]
 
         self.assertIn({"source": ID, "name": "made-up.png", "kind": "wheel", "size": "",
-                       "md5": "", "url": "https://example.invalid/vps-9"}, found)
+                       "md5": "", "url": "https://example.invalid/vps-9",
+                       "index_key": "", "label": "", "name_match": False, "page": ""}, found)
 
     def test_it_is_asked_for_a_game_with_every_other_source_in_the_one_answer(self) -> None:
         game = {"private": False, "vps_id": "vps-3", "name": "Taxi"}
@@ -100,7 +113,8 @@ class TheApi(_Registered):
         asked = {one["id"]: one for one in answer["sources"]}
         self.assertEqual({ID, "vpinmediadb"}, set(asked))
         self.assertEqual([{"source": ID, "name": "made-up.png", "kind": "wheel", "size": "",
-                           "md5": "", "url": "https://example.invalid/vps-3"}],
+                           "md5": "", "url": "https://example.invalid/vps-3",
+                           "index_key": "", "label": "", "name_match": False, "page": ""}],
                          asked[ID]["kinds"][0]["offers"])
 
     def test_switched_off_it_is_listed_and_not_asked(self) -> None:

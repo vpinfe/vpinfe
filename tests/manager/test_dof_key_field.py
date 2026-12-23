@@ -64,8 +64,7 @@ class TheDofKeyFieldTests(unittest.TestCase):
     def test_a_key_that_is_held_is_not_drawn_as_true(self) -> None:
         seen = self._drawn(True)
 
-        self.assertEqual((seen["value"], seen["placeholder"]),
-                         ("", t("manager.ext_page.secret_set")))
+        self.assertEqual((seen["value"], seen["saved"]), ("", True))
         self.assertTrue(seen["secret"])
 
     def test_a_key_that_is_not_held_says_so_and_has_no_clear(self) -> None:

@@ -20,13 +20,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 
 from nicegui import background_tasks, ui
 
 from common import icons
 from common.config import path_state
+from common.failures import why
 from common.games.collection_store import COLLECTIONS_WHEEL, LAST_COLLECTION
 from common.i18n import t
 from manager.kit import dropdown, game_tables, offload, place, tag_chips, thumbnails, verbs
@@ -643,7 +644,8 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
           held: dict[str, str] | None = None,
           default: str = "", whose: str = "", secret: bool = False,
           marked: bool = True, readonly: bool = False,
-          browse_tip: str = "") -> Callable[[], None]:
+          browse_tip: str = "", saved: bool = False,
+          reveal: Callable[[], Awaitable[str]] | None = None) -> Callable[[], None]:
     """Free text the user can set.
 
     Written when you leave it or when you press Enter, and `debounce=0` is what makes
@@ -680,7 +682,11 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
     `prefix` and `suffix` are drawn around a one-line field's text without being part of
     it: what is typed, and what is saved, is the middle.
 
-    `secret` hides what is typed and tells the browser not to offer to remember it.
+    `secret` hides what is typed, tells the browser and password managers not to offer to
+    remember it, and draws an eye that shows what is typed. With `saved` the box holds a
+    key already: it reads as dots until something is typed over them, and `reveal`, which
+    answers that key, is what the eye asks for - only when it is pressed, so the key is
+    never in the page before.
 
     `on_control` is handed the control once it exists, for a caller that needs it back -
     the wizard's own first-field focus and per-field refusals among them.
@@ -780,7 +786,10 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
                 if readonly:
                     control.props("readonly")
                 if secret:
-                    control.props("type=password autocomplete=new-password")
+                    control.props(f"type=password autocomplete=off {NO_PASSWORD_MANAGER}")
+                    if saved:
+                        control.classes("manager-secret-held")
+                        control.props["placeholder"] = SECRET_DOTS
                 if prefix:
                     control.props["prefix"] = prefix
                 if suffix:
@@ -794,9 +803,11 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
                     with control:
                         ui.tooltip().bind_text_from(
                             control, "value", backward=lambda said: said or left_empty)
-                if status is not None or browse is not None:
+                if secret or status is not None or browse is not None:
                     control.classes("manager-adorned")
                     with control.add_slot("append"):
+                        if secret and (reveal is not None or not saved):
+                            secret_eye(control, held, reveal, disabled)
                         if status is not None:
                             status(control)
                         if browse is not None:
@@ -1459,6 +1470,66 @@ def hint(control: Any, said: str) -> None:
         control.props(f'hint="{said}"')
     else:
         control.props(remove="hint")
+
+
+# Tells 1Password, LastPass and the browser's own manager to leave a key box alone.
+NO_PASSWORD_MANAGER = "data-1p-ignore data-lpignore=true data-bwignore=true data-form-type=other"
+SECRET_DOTS = "\u2022" * 12
+
+
+def secret_eye(control: ui.input, held: dict[str, str],
+               reveal: Callable[[], Awaitable[str]] | None, disabled: bool) -> None:
+    """The eye in a secret box's append slot. It shows what is typed; where the box holds a
+    saved key and `reveal` answers it, pressing the eye on an empty box asks for the key and
+    shows it, and pressing again, or leaving the box, puts the dots back."""
+    fetched = {"key": ""}
+    button = ui.button(icon=verbs.REVEAL).props("flat round dense")
+    button.tooltip(t("manager.ext_page.secret_show"))
+    tip = cast(ui.tooltip, ui.context.slot.children[-1])
+    tip.props('anchor="top middle" self="bottom middle"')
+    button.props["aria-label"] = t("manager.ext_page.secret_show")
+    button.on("mousedown", js_handler="(event) => event.preventDefault()")
+    if disabled:
+        button.disable()
+
+    def draw(shown: bool) -> None:
+        said = t("manager.ext_page.secret_hide" if shown else "manager.ext_page.secret_show")
+        control.props("type=text" if shown else "type=password")
+        button.props(f"icon={verbs.CONCEAL if shown else verbs.REVEAL}")
+        button.props["aria-label"] = said
+        tip.set_text(said)
+
+    def conceal() -> None:
+        if control.is_deleted:
+            return
+        if fetched["key"] and (control.value or "") == fetched["key"]:
+            control.value = ""
+            held["was"] = ""
+        fetched["key"] = ""
+        draw(False)
+
+    @on_page
+    async def toggle() -> None:
+        if control.props.get("type") == "text":
+            conceal()
+            return
+        if not control.value and reveal is not None:
+            try:
+                key = await reveal()
+            except Exception as exc:  # noqa: BLE001
+                ui.notify(t("manager.ext_page.secret_show_failed"), caption=why(exc),
+                          type="negative")
+                return
+            if not key or control.value:
+                return
+            control.value = key
+            held["was"] = key
+            fetched["key"] = key
+        draw(True)
+        control.run_method("focus")
+
+    button.on_click(toggle)
+    control.on("blur", lambda: conceal() if control.props.get("type") == "text" else None)
 
 
 def browse_button(on_click: Callable[[], Any], tip: str = "") -> ui.button:
@@ -2485,10 +2556,15 @@ def link(label: str, *, to: str, on_click: Callable[[], Any] | None = None,
     return draw
 
 
-def link_tile(*, to: str, classes: str = "") -> ui.link:
+def link_tile(*, to: str, classes: str = "", new_tab: bool = False,
+              rel: str = "") -> ui.link:
     """An anchor that holds a picture and words, to be entered with `with`. The browser
-    follows the address, which is how a game opens from outside the Games page."""
-    return ui.link(target=to).classes(classes)
+    follows the address, which is how a game opens from outside the Games page. `new_tab`
+    opens it in one, with `rel` as the link's own."""
+    row = ui.link(target=to, new_tab=new_tab).classes(classes)
+    if rel:
+        row.props["rel"] = rel
+    return row
 
 
 def menu_link(label: str, *, to: str) -> None:

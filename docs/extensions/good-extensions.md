@@ -22,7 +22,10 @@ Every sentence a person reads is a key in `i18n/en.json`, asked for with `ctx.t`
   absent and unremarkable, `warn` is absent and worth fixing, `bad` is absent and breaking.  See
   [Chips say what the absence costs](../conventions.md#chips-say-what-the-absence-costs).  A column
   where every row would carry a chip is text.
-- **A name that has to read the same everywhere is `display_name`**, not a key.
+- **A name that has to read the same everywhere is `display_name`**, not a key.  A source or a
+  service goes by its own name, spelled its way, such as `VPXMedia`.
+- **The description says what it is or does in 40 characters or less.**  It shows under the name,
+  and `--check-extension` warns when it is longer.
 - **A token is not a label.**  A row field holds `pending`, and the state's word is `Pending`.  See
   [A token is not a label](../conventions.md#a-token-is-not-a-label).
 

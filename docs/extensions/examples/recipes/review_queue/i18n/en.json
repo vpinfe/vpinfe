@@ -1,6 +1,6 @@
 {
   "name": "Review Queue",
-  "description": "Asks on Overview for the scores flagged on Example Scores, and lists them.",
+  "description": "Asks you to look at flagged scores",
   "settings.site.label": "Site",
   "settings.key.label": "Key",
   "error.refused": "The site did not accept the key",

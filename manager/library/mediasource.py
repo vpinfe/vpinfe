@@ -58,6 +58,7 @@ from manager.kit import (
     confirm,
     deeplink,
     folder_picker,
+    game_tables,
     kind_words,
     offload,
     panel,
@@ -595,7 +596,9 @@ class _Sources:
         if not self.shown():
             return
         self.browse_roots = starts
+        matches = await self.folder_matches()
         with body:
+            self.draw_folder_matches(matches)
             if not self.merged:
                 ui.label(t("manager.mediasource.on_device.line", device=_host_name(self.library))) \
                     .classes("manager-help")
@@ -613,6 +616,14 @@ class _Sources:
 
     def folder_opened(self, listing: dict[str, Any]) -> None:
         """The host list went down into a folder."""
+
+    async def folder_matches(self) -> list[dict[str, Any]]:
+        """What the sources that read this device's folders have for the game, as each of
+        their offers. Empty where this dialog fills no media slot of a game."""
+        return []
+
+    def draw_folder_matches(self, matches: list[dict[str, Any]]) -> None:
+        """The matches of Media Folders, above the browser."""
 
     def _first_folder(self, today: str, starts: list[dict[str, Any]]) -> str:
         """Where the host tab opens: the game's own folder where this dialog is for one game."""
@@ -890,17 +901,29 @@ class _Slot(_OnlineTab, _OneFile):
         if len(self.placements) < 2:
             self._describe_placement()
             return
-        names = {str(item.get("table") or ""): t("manager.picker.this_table"
-                                                 if item.get("table")
-                                                 else "manager.picker.game")
+        names = {str(item.get("table") or ""): self._placement_name(item)
                  for item in self.placements}
         with ui.column().classes("w-full gap-1 manager-destination"):
             ui.label(t("manager.picker.applies_to")).classes("manager-pair-label")
             self.where = ui.radio(
                 names, value=self.destination,
                 on_change=lambda event: self._choose_placement(str(event.value or ""))) \
-                .props("inline dense")
+                .props("dense" if len(names) > 2 else "inline dense")
         self._describe_placement()
+
+    def _placement_name(self, item: dict[str, Any]) -> str:
+        """Game, or the table. With several tables in the folder each reads as the game
+        panel's own Tables section names it, so no two options read alike."""
+        if not item.get("table"):
+            return t("manager.picker.game")
+        if sum(1 for one in self.placements if one.get("table")) < 2:
+            return t("manager.picker.this_table")
+        tables = list(self.context.get("tables") or [])
+        row = next((one for one in tables if one.get("id") == item["table"]), None)
+        if row is None:
+            return _trimmed_stem(str(item.get("label") or ""))
+        said = game_tables.name_among(row, tables)
+        return _trimmed_stem(said) if said == str(row.get("filename") or "") else said
 
     def _choose_placement(self, table: str) -> None:
         self.placed_at = next((item for item in self.placements
@@ -974,17 +997,50 @@ class _Slot(_OnlineTab, _OneFile):
                     if item.get("table") == self.table_id), None)
         return not self.destination and not (own or {}).get("displaces")
 
+    async def folder_matches(self) -> list[dict[str, Any]]:
+        if self.target.file or self.page != 1 or not self.game_id:
+            return []
+        try:
+            answer = await offload.io(self.library.game_offers, self.game_id, "", "",
+                                      [self.source_kind], True)
+        except Exception:  # noqa: BLE001 - the folder browser below still works
+            logger.warning("Your folders could not be asked for %s", self.kind, exc_info=True)
+            return []
+        return [{**offer, "source_name": str(one["name"])}
+                for one in answer.get("sources") or () if one.get("folders")
+                for each in one.get("kinds") or () if not each.get("error")
+                for offer in each.get("offers") or () if offer.get("index_key")]
+
+    def draw_folder_matches(self, matches: list[dict[str, Any]]) -> None:
+        if not matches:
+            return
+        ui.label(t("manager.mediasource.media_folders")).classes("manager-help")
+        for offer in matches:
+            name = str(offer.get("name") or "")
+            src = self.library.folder_file_url(str(offer["source"]), str(offer["index_key"]))
+            folder = str(offer.get("label") or "")
+            taken = self.entry(pick_pane.card_for(self.target.family, src, name, folder),
+                               partial(self.take_offer, offer, str(offer["source_name"]), ""),
+                               filename=name)
+            mark = offer.get("name_match")
+            taken.bind(candidates.row(
+                src, name, folder,
+                t("manager.mediasource.name_match") if mark else "", taken.pick,
+                family=self.target.family, line=not self.target.family, use=taken.use))
+
     @on_page
     async def take_offer(self, offer: dict[str, Any], source_name: str, vps_id: str) -> None:
         # Held: an ongoing notification never times out, so one nothing dismisses
         # outlives the answer it was waiting for.
         fetching = ui.notification(
-            t("manager.mediasource.fetching", source_name=source_name),
+            t("manager.mediasource.copying" if offer.get("index_key")
+              else "manager.mediasource.fetching", source_name=source_name),
             spinner=True, timeout=None)
         try:
             await run.io_bound(self.library.fetch_media, self.game_id, self.destination,
                                self.kind, offer["source"], vps_id,
-                               str(offer.get("size") or ""))
+                               str(offer.get("size") or ""), str(offer.get("index_key") or ""),
+                               str(offer.get("version") or ""))
         except Exception as exc:
             ui.notify(t("manager.mediasource.fetch_failed"), caption=why(exc),
                       type="negative")

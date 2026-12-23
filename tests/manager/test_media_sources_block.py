@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from manager.settings import media_sources
 
@@ -119,13 +119,55 @@ class TheSwitches(_Offloaded):
         self.assertEqual(["one"], [one["id"] for one in block.found])
 
 
-class TheKindsLine(unittest.TestCase):
-    def test_the_kinds_are_named_as_the_kinds_block_names_them(self) -> None:
-        self.assertEqual("Wheel, Logo, Table Audio",
-                         media_sources.kinds_line(["wheel", "logo", "audio"]))
+class TheSwitchThatIsTheExtensions(_Offloaded):
+    """One switch for a source and the extension it comes from."""
 
-    def test_a_source_with_no_kinds_has_no_line(self) -> None:
-        self.assertEqual("", media_sources.kinds_line([]))
+    def setUp(self) -> None:
+        super().setUp()
+        self.switch = self.enterContext(patch.object(
+            media_sources.ext_page, "switch", new=AsyncMock(return_value=True)))
+
+    def _with(self, *found: dict[str, Any], hidden: list[str] | None = None) -> Any:
+        block = _block(*found, hidden=hidden)
+        block.library.extensions.return_value = [{"name": "pack"}]
+        block.library.media_sources.return_value = list(found)
+        block.library.library_policy.return_value = {}
+        return block
+
+    async def test_turning_it_off_turns_the_extension_off_and_hides_nothing(self) -> None:
+        block = self._with(_source("one", contributor="pack"))
+
+        await block.flip("one", False)
+
+        self.switch.assert_awaited_once_with({"name": "pack"}, False)
+        block.library.put_library_policy.assert_not_called()
+
+    async def test_turning_on_one_whose_extension_is_off_turns_the_extension_on(self) -> None:
+        block = self._with(_source("one", contributor="pack", enabled=False))
+
+        self.assertFalse(block.is_on("one"))
+        await block.flip("one", True)
+
+        self.switch.assert_awaited_once_with({"name": "pack"}, True)
+        block.library.put_library_policy.assert_not_called()
+
+    async def test_one_that_was_hidden_as_well_turns_the_extension_on_too(self) -> None:
+        block = self._with(_source("one", contributor="pack", enabled=False), hidden=["one"])
+        block.library.extensions.return_value = [{"name": "pack", "enabled": False}]
+
+        await block.flip("one", True)
+
+        block.library.put_library_policy.assert_called_once_with({"hidden_sources": []})
+        self.switch.assert_awaited_once_with({"name": "pack", "enabled": False}, True)
+
+    async def test_one_of_two_from_an_extension_is_hidden_on_its_own(self) -> None:
+        block = self._with(_source("one", contributor="pack"),
+                           _source("two", contributor="pack"))
+
+        await block.flip("one", False)
+
+        self.switch.assert_not_awaited()
+        block.library.put_library_policy.assert_called_once_with({"hidden_sources": ["one"]})
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from common.config import paths
@@ -94,8 +95,9 @@ class Case(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def listed(self, **changes: str) -> extension_list.Listed:
-        values = {"name": "alpha", "repository": REPO, "ref": "main", "version": "1.0.0"}
+    def listed(self, **changes: Any) -> extension_list.Listed:
+        values: dict[str, Any] = {"name": "alpha", "repository": REPO, "ref": "main",
+                                  "version": "1.0.0"}
         values.update(changes)
         return extension_list.Listed(**values)
 

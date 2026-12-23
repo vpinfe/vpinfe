@@ -35,7 +35,8 @@ def _update_one(record: dict[str, Any]) -> str:
         return "left"
     kind = str(record["kind"])
     offer = sources.url_for(str(record["source"]), kind, str(record["vps_id"]),
-                            str(record["size"]), who={"game_id": record["game_id"]})
+                            str(record["size"]), who={"game_id": record["game_id"]},
+                            version=str(record.get("version") or ""))
     source = sources.get(str(record["source"]))
     if offer is None or not offer.url or source is None:
         return "left"
@@ -60,7 +61,7 @@ def _run(job: jobs.Job, records: list[dict[str, Any]]) -> dict[str, int]:
     for source in sources.watched():
         if source.refresh is not None and source.id in sources.filling_ids():
             try:
-                source.refresh(get_ini_config())
+                sources.refresh_source(source, get_ini_config())
             except Exception:
                 logger.warning("Updating art: %s could not be refreshed", source.id,
                                exc_info=True)

@@ -21,7 +21,9 @@ LOCAL = "/manager"
 
 
 def _library_facts(sections: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [fact for section in sections for fact in section.get("facts") or []
+    return [fact for section in sections
+            for held in (section, *(section.get("groups") or []))
+            for fact in held.get("facts") or []
             if fact["kind"] in KINDS and fact["value"]]
 
 

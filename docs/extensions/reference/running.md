@@ -59,7 +59,7 @@ has the traceback.
 |---|---|---|
 | The manifest is missing, unreadable, names a bad name, an unknown capability or feature or a platform that is not a name, or says no platform | Not loaded. State *failed* | The extension's page, with the reason in words (for instance "Its folder has no extension.json") |
 | The manifest's `name` is not the folder's | Not loaded | "Its manifest calls it X, so its folder has to be called that too" |
-| `requires_platform` is not offered | Not loaded | "Built for extension platform 2, and this build offers 1" |
+| `requires_platform` is not offered | Not loaded | "Built for extension platform 3, and this build offers 1 and 2" |
 | `dependencies` is not a list of exact `name==version` pins, names a package VPinFE already includes, lists one twice, or lists more than 40 | Not loaded. State *failed* | The reason in words, for instance "Its manifest lists requests, which VPinFE already includes" |
 | The manifest names a platform this device is not, or a feature this install lacks | Not started, listed as *off* | "It does not run on Windows", or the missing features, with a button to open this device's settings |
 | `scopes` names a scope that does not exist | Taken out at startup | "Asks for scopes that do not exist: ..." |

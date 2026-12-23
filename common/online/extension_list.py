@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 from common import atomic_write, timestamps
 from common.config import paths
@@ -62,12 +63,15 @@ class Listed:
     author: str = ""
     description: str = ""
     updated: str = ""
+    # The list's own word for it: the manifest has no say.
+    media_source: bool = False
 
-    def as_dict(self) -> dict[str, str]:
+    def as_dict(self) -> dict[str, Any]:
         return {"name": self.name, "url": self.repository, "ref": self.ref,
                 "version": self.version, "min_vpinfe": self.minimum, "needs": self.needs,
                 "display_name": self.display_name, "author": self.author,
-                "description": self.description, "updated": self.updated}
+                "description": self.description, "updated": self.updated,
+                "media_source": self.media_source}
 
 
 @dataclass(frozen=True)
@@ -119,7 +123,8 @@ def held() -> Held | None:
                 display_name=str(one.get("display_name") or ""),
                 author=str(one.get("author") or ""),
                 description=str(one.get("description") or ""),
-                updated=str(one.get("updated") or "")))
+                updated=str(one.get("updated") or ""),
+                media_source=bool(one.get("media_source"))))
     return Held(str(data.get("checked") or ""), tuple(kept))
 
 
@@ -214,7 +219,8 @@ def _described(client: ThemeRegistryClient, entry: dict,
         display_name=str(manifest.get("display_name") or ""),
         author=str(manifest.get("author") or ""),
         description=str(manifest.get("description") or ""),
-        updated=_dated(client, repository, ref, earlier)), False
+        updated=_dated(client, repository, ref, earlier),
+        media_source=bool(entry.get("media_source"))), False
 
 
 def _dated(client: ThemeRegistryClient, repository: str, ref: str,

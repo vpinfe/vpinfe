@@ -18,6 +18,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from common.online.sources import SwitchedOff
+
 # Imported for the seed it registers: it must exist before a 2.x config is converted.
 from . import handover  # noqa: F401
 from .context import LOG_ROOT, ExtensionContext, logger_for
@@ -79,6 +81,10 @@ def load_from(root: Path | str) -> list[Record]:
 
 def records() -> list[Record]:
     return registry().records()
+
+
+def switched_off_sources() -> list[SwitchedOff]:
+    return registry().switched_off_sources()
 
 
 def running(name: str) -> bool:

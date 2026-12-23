@@ -1,6 +1,6 @@
 {
   "name": "Add Score",
-  "description": "Lists the scores on Example Scores and adds one from a button above the list.",
+  "description": "Lists scores and adds one from a button",
   "settings.site.label": "Site",
   "settings.key.label": "Key",
   "error.refused": "The site did not accept the key",

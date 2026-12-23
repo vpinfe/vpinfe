@@ -54,6 +54,10 @@ EXCLUDE = "close"
 HIDE = "visibility_off"
 UNHIDE = "visibility"
 
+# Showing what a secret box holds, and putting the dots back.
+REVEAL = "visibility"
+CONCEAL = "visibility_off"
+
 # Holding a pick where it is, and letting it follow again.
 LOCK = "lock"
 UNLOCK = "lock_open"

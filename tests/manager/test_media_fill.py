@@ -61,6 +61,11 @@ class OutcomeTests(unittest.TestCase):
                          ("Downloaded 1 file, Elsewhere could not be reached", "warning"))
 
 
+    def test_a_copy_says_copied(self) -> None:
+        self.assertEqual(outcome({"filled": 26}, True), ("Copied 26 files", "positive"))
+        self.assertEqual(outcome({"filled": 1}, True), ("Copied 1 file", "positive"))
+
+
 def _row(game: str, kind: str, *, present: bool = False, table: str = "",
          standing_in: str = "", vps_id: str = "vps1") -> dict:
     return {"game_id": game, "kind": kind, "present": present, "table": table,
@@ -120,39 +125,35 @@ def _plan(missing: int, available: int, *, unmatched: int = 0,
 
 
 class KindTests(unittest.TestCase):
-    """An Overview finding: one kind for its games, asked plainly."""
+    """An Overview finding: one kind for its games, asked plainly in the checking window."""
 
-    def _confirm(self, plan: dict, answer: bool = True) -> tuple[mock.Mock, ...]:
-        with mock.patch.object(media_fill.offload, "io",
-                               mock.AsyncMock(return_value=plan)), \
-                mock.patch.object(media_fill.confirm, "ask",
-                                  mock.AsyncMock(return_value=answer)) as ask, \
+    def _confirm(self, answer: list[str]) -> tuple[mock.Mock, ...]:
+        with mock.patch.object(media_fill, "_choose_while_checking",
+                               mock.AsyncMock(return_value=answer)) as choose, \
                 mock.patch.object(media_fill, "get", mock.AsyncMock()) as get, \
-                mock.patch.object(media_fill, "ApiClient") as client, \
-                mock.patch.object(media_fill.ui, "notify") as notify:
+                mock.patch.object(media_fill, "ApiClient") as client:
             asyncio.run(media_fill.confirm_kind(["g1", "g2"], "playfield", {},
                                               lambda: None))
             if get.await_args:
                 get.await_args.args[0]()
-        return ask, get, client, notify
+        return choose, get, client
 
     def test_it_gets_that_kind_for_those_games(self) -> None:
-        ask, _get, client, _notify = self._confirm(_plan(2, 2))
+        _choose, _get, client = self._confirm(["playfield"])
 
-        self.assertEqual(ask.await_args.args[0], "Download Playfield media for 2 games?")
         client.return_value.fill_media.assert_called_once_with(["g1", "g2"], ["playfield"])
 
-    def test_the_question_counts_what_a_source_has(self) -> None:
-        ask, *_ = self._confirm(_plan(2, 1, unmatched=1))
-
-        self.assertEqual(ask.await_args.args[0], "Download Playfield media for 1 of 2 games?")
-        self.assertEqual(ask.await_args.kwargs["lines"],
-                         ["1 is not matched to VPS, so nothing can be looked up for it"])
-
     def test_cancelled_fetches_nothing(self) -> None:
-        _ask, get, *_ = self._confirm(_plan(2, 2), answer=False)
+        _choose, get, _client = self._confirm([])
 
         get.assert_not_awaited()
+
+    def test_the_question_counts_what_a_source_has(self) -> None:
+        self.assertEqual(media_fill._kind_question(_plan(2, 2), "playfield"),
+                         ("Download Playfield media for 2 games?", []))
+        self.assertEqual(media_fill._kind_question(_plan(2, 1, unmatched=1), "playfield"),
+                         ("Download Playfield media for 1 of 2 games?",
+                          ["1 is not matched to VPS, so nothing can be looked up for it"]))
 
     def test_nothing_to_get_says_why_and_asks_nothing(self) -> None:
         cases = ((_plan(2, 0), "No source has Playfield media for these games"),
@@ -162,25 +163,27 @@ class KindTests(unittest.TestCase):
                   "VPinMediaDB could not be reached"))
         for plan, said in cases:
             with self.subTest(said=said):
-                ask, get, _client, notify = self._confirm(plan)
+                verdict = media_fill._nothing_for_kind(plan, "playfield")
 
-                ask.assert_not_awaited()
-                get.assert_not_awaited()
-                self.assertEqual(notify.call_args.args[0], said)
+                self.assertIsNotNone(verdict)
+                self.assertEqual(verdict[0], said)  # type: ignore[index]
+
+    def test_something_to_get_says_nothing(self) -> None:
+        self.assertIsNone(media_fill._nothing_for_kind(_plan(2, 2), "playfield"))
 
     def test_no_source_on_still_asks_when_the_games_own_files_have_art(self) -> None:
         plan = {"games": 2, "unmatched": 2, "sources": [], "unreachable": [],
                 "kinds": [{"kind": "backglass", "missing": 2, "available": 2, "local": 2}]}
-        with mock.patch.object(media_fill.offload, "io", mock.AsyncMock(return_value=plan)), \
-                mock.patch.object(media_fill.confirm, "ask",
-                                  mock.AsyncMock(return_value=False)) as ask, \
-                mock.patch.object(media_fill, "get", mock.AsyncMock()), \
-                mock.patch.object(media_fill, "ApiClient"), \
-                mock.patch.object(media_fill.ui, "notify") as notify:
-            asyncio.run(media_fill.confirm_kind(["g1", "g2"], "backglass", {}, lambda: None))
 
-        ask.assert_awaited_once()
-        notify.assert_not_called()
+        self.assertIsNone(media_fill._nothing_for_kind(plan, "backglass"))
+
+    def test_no_source_and_no_files_says_so(self) -> None:
+        plan = {"games": 2, "unmatched": 2, "sources": [], "unreachable": [],
+                "kinds": [{"kind": "backglass", "missing": 2, "available": 0}]}
+
+        self.assertEqual(media_fill._nothing_for_kind(plan, "backglass"),
+                         ("No online sources are switched on, and no game has a backglass file",
+                          "warning"))
 
 
 class FromFilesTests(unittest.TestCase):
@@ -200,6 +203,48 @@ class FromFilesTests(unittest.TestCase):
                            {"kind": "scoreview", "local": 2}]}
 
         self.assertEqual(media_fill._from_files(found), 5)
+
+
+
+class SourceTests(unittest.TestCase):
+    """The window for one source: the ways it cannot be asked say so and open nothing."""
+
+    SOURCE = {"id": "vpxmedia", "name": "VPXMedia"}
+
+    def _ask(self, listed: dict, plan: dict | None = None) -> tuple[mock.Mock, ...]:
+        async def io(call: Any, *args: Any) -> Any:
+            return call(*args)
+
+        with mock.patch.object(media_fill.offload, "io", io), \
+                mock.patch.object(media_fill, "ApiClient") as client, \
+                mock.patch.object(media_fill, "_choose_while_checking",
+                                  mock.AsyncMock(return_value=[])) as choose, \
+                mock.patch.object(media_fill.undo, "act") as act, \
+                mock.patch.object(media_fill.ui, "notify") as notify:
+            client.return_value.media_sources.return_value = [listed]
+            client.return_value.fill_plan.return_value = plan or {"files": 0}
+            asyncio.run(media_fill.ask_source(self.SOURCE, {}))
+        return choose, act, notify
+
+    def test_a_refused_key_offers_the_way_to_enter_one(self) -> None:
+        choose, act, _notify = self._ask(
+            {"id": "vpxmedia", "enabled": True, "status": "needs_key",
+             "contributor": "vpxmedia", "notice": "VPXMedia didn't accept this key"})
+
+        choose.assert_not_awaited()
+        self.assertEqual(act.call_args.args[:2], ("VPXMedia didn't accept this key", "Enter a Key"))
+
+    def test_a_source_that_cannot_be_reached_is_said_so(self) -> None:
+        choose, _act, notify = self._ask({"id": "vpxmedia", "enabled": True,
+                                          "status": "unreachable"})
+
+        choose.assert_not_awaited()
+        self.assertEqual(notify.call_args.args[0], "Couldn't reach VPXMedia")
+
+    def test_a_source_with_nothing_missing_closes_the_window_saying_so(self) -> None:
+        self.assertEqual(media_fill._nothing_from({"files": 0}, "VPXMedia"),
+                         ("VPXMedia has nothing your games are missing", "info"))
+        self.assertIsNone(media_fill._nothing_from({"files": 2}, "VPXMedia"))
 
 
 if __name__ == "__main__":

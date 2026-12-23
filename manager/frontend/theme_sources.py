@@ -269,17 +269,15 @@ def _title(group: str, source: dict[str, Any]) -> str:
 def acts(block: Block, group: str, source: dict[str, Any], at: int,
          of: int) -> list[panel.Verb]:
     """What the row's menu holds, in order: the moves, Rename, then Remove last and in red.
-    An end the row is already at is shown and refused rather than left out, so the two
-    moves keep their places from row to row."""
+    A move that can't happen is left out."""
     address = str(source["address"])
     found: list[panel.Verb] = []
-    if of > 1:
+    if at > 0:
         found.append(panel.Verb(t("manager.theme_sources.move_up"),
-                                partial(block.step, group, address, -1) if at > 0 else None,
-                                hint=t("manager.theme_sources.already_first")))
+                                partial(block.step, group, address, -1)))
+    if at < of - 1:
         found.append(panel.Verb(t("manager.theme_sources.move_down"),
-                                partial(block.step, group, address, 1) if at < of - 1 else None,
-                                hint=t("manager.theme_sources.already_last")))
+                                partial(block.step, group, address, 1)))
     found.append(panel.Verb(t("manager.theme_sources.rename"),
                             partial(rename_source, block, group, source)))
     found.append(panel.Verb(t("word.remove"), partial(block.remove, group, source),

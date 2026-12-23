@@ -81,7 +81,7 @@ is what a person consents to, so a capability nobody has heard of cannot be cons
 | `net:outbound` | The network.  A declaration for the person installing, and what lets a list column show a web image; see below |
 | `proc:spawn` | Starting programs.  A declaration for the person installing |
 | `hardware:usb` | USB devices.  A declaration for the person installing |
-| `fs:read` | `ctx.files.set_roots`: the folders core will take a path from |
+| `fs:read` | `ctx.files.set_roots`: the folders core will take a path from. `ctx.media_layouts`: listing a frontend's media folders |
 | `fs:write` | Moving a file out of those folders with `ctx.games.add_table(..., move=True)` |
 | `os:updates` | `ctx.os.call("updates.check")` and `ctx.os.call("updates.apply")`: looking for system updates and installing them.  Where the system ships a helper; see [`ctx.os`](context.md#ctxos) |
 

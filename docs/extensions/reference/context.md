@@ -21,6 +21,7 @@ and the rest of the model rests on that.
 | `ctx.tokens` | A name a user may write into a command |
 | `ctx.games` | The library, and everything core offers by name |
 | `ctx.uploads` | Importing files, the way a drop does |
+| `ctx.media_layouts` | How PinballX, PinballY and Popper lay their media out, and which game a file belongs to |
 | `ctx.sources` | Somewhere online Add and Replace can get a file from |
 | `ctx.collections` | Collections: read them, make them, fill them, put them in order |
 | `ctx.apps` | A way to play a table |
@@ -307,6 +308,20 @@ The folders now declared, resolved.
 
 ```python
 inside = any(path.startswith(root) for root in ctx.files.roots())
+```
+
+Does not raise.
+
+### `ctx.files.may_read`
+
+`ctx.files.may_read() -> bool`.
+
+Whether the manifest declared `fs:read`, which a source that reads folders needs: see [A source
+that reads folders](offers.md#a-source-that-reads-folders).
+
+```python
+if not ctx.files.may_read():
+    return
 ```
 
 Does not raise.

@@ -3,7 +3,7 @@
 `ctx.games` is the library and everything core offers by name.  `ctx.uploads` imports files into
 it, the way a drop onto the Manager does.  `ctx.sources` is where Add and Replace can get a
 file from online.  `ctx.collections` is the collections.  `ctx.apps` is how another format of
-table becomes first class.
+table becomes first class.  `ctx.media_layouts` reads how another frontend files its media.
 
 ## `ctx.games`
 
@@ -19,8 +19,8 @@ declared folders.
 
 | call | scope it needs |
 |---|---|
-| `kinds`, `existing`, `folder_name_for`, `folder`, `survey`, `companions_of`, `companions_for`, `roms_of`, `reads_of`, `script_reads_of`, `saved_sets`, `asset_kinds` | `games:read` |
-| `create`, `add_table`, `put_saved_sets`, `put_asset`, `put_rom_alias`, `put_media`, `put_other_media` | `games:write` |
+| `kinds`, `existing`, `folder_name_for`, `folder`, `survey`, `companions_of`, `companions_for`, `roms_of`, `reads_of`, `script_reads_of`, `saved_sets`, `asset_kinds`, `sync_scan`, `sync_known`, `sync_unsent`, `sync_undoable` | `games:read` |
+| `create`, `add_table`, `put_saved_sets`, `put_asset`, `put_rom_alias`, `put_media`, `put_other_media`, `sync_apply`, `sync_job`, `sync_undo` | `games:write` |
 | `put_manufacturer_logos` | `config:write` |
 | `reaches` | none |
 
@@ -339,6 +339,78 @@ ctx.games.put_other_media(game_id, "Other1", "/data/old/Taxi.png")   # (Other1) 
 Raises `ValueError` as above, `FileExistsError` as above, and `ContractError` outside the declared
 folders.
 
+### `ctx.games.sync_scan`
+
+`ctx.games.sync_scan(kinds, profile, client) -> dict`.  Required: all three.
+
+Builds what a review site is sent about the library, for an extension that syncs one.  `kinds` maps
+each media kind the site knows to the type it calls it (`{"wheel": "Wheel"}`), `profile` is the
+library's name on the site, and `client` is `{"name", "version"}`.  Core reads the library itself:
+a game marked Private is left out entirely, a media file is reported by a tagged name, size and
+SHA-1 and never by path or content, and nothing else leaves.  Hashes are remembered by path, size and
+modified time.  A game whose folder name cannot be sent, or that has more than 200 media files, is
+left out and named in `left_out` with `reason` `name` or `files`.
+
+Answers `{"token", "payload", "tables", "left_out", "bytes"}`.  `payload` is the request body to
+send as it is.  Keep `token`: `sync_apply` needs it, and it still works after a restart.  Raises
+`RefusedError` and sends nothing where the library has no table to send, is over 5,000 tables or
+5 MB, or the name is not one the site takes.
+
+### `ctx.games.sync_known`
+
+`ctx.games.sync_known(token) -> bool`.  Whether a scan is still remembered.
+
+### `ctx.games.sync_unsent`
+
+`ctx.games.sync_unsent(token) -> int`.  Required: `token`.
+
+How many games the library holds now that the scan under `token` did not carry.  A game marked
+Private and a game left out for a reason in `left_out` are not counted.  Answers 0 where the scan is
+no longer remembered.  A scan is remembered for 60 days.
+
+### `ctx.games.sync_apply`
+
+`ctx.games.sync_apply(token, plan, source) -> dict`.  Required: all three.
+
+Writes the plan the site answered a scan with, as one job with one Undo.  `source` is the key the extension gave `ctx.sources.contribute`.  Every item is checked against what the scan sent: its table and folder
+label must be in the scan and the folder must still exist; a name containing `/`, `\`, `..` or a
+leading dot is refused; the download is made only from the source's declared hosts and checked
+against the item's size and SHA-1.  The file is named as the library's Kinds settings say, not as the
+plan names it, and an item whose slot has been filled since the scan is skipped.  Only an item whose
+`action` is `replace` takes over files, each found through the scan's own list and hash-checked, and
+the old file goes to Backups.
+
+Called inside `sync_job`'s `work`, it writes into that job and `job` is its id.  Answers
+`{"items": [{"n", "result", "error"}], "counts", "job"}`, where `result` is `ok`, `skipped` or
+`failed`: the body of the site's report.  Raises `JobBusyError` where other media work is running,
+having written nothing.
+
+### `ctx.games.sync_job`
+
+`ctx.games.sync_job(work, title="", started_by="person") -> Job`.  Required: `work`.
+
+Runs `work(job)` on its own thread as the library's one media sync.  Jobs lists it under `title`,
+Stop ends it after the file in hand, and `sync_apply` called inside `work` writes into it, so one
+Undo takes the run back.  `started_by` is `"person"` or `"schedule"`.  A run that ends without
+failing and with nothing recorded in it is dropped and never listed.  Raises `JobBusyError` where
+other media work is running.
+
+### `ctx.games.sync_undoable`
+
+`ctx.games.sync_undoable(job_id) -> bool`.  Required: `job_id`.
+
+Whether the sync `job_id` is one this extension started, has finished, placed files, and has not
+been undone.
+
+### `ctx.games.sync_undo`
+
+`ctx.games.sync_undo(job_id) -> dict`.  Required: `job_id`.
+
+Takes back what the sync `job_id` placed, as Undo on the Jobs page does: files it added are
+removed, files it replaced are put back, and a file that has changed since is left as it is.
+Answers `{"put_back", "left"}`.  Raises `ContractError` for a job that is not one of this
+extension's syncs, and the error Undo gives for a job that is running or already undone.
+
 ### `ctx.games.reaches`
 
 `ctx.games.reaches() -> tuple[str, ...]`.
@@ -557,14 +629,98 @@ Raises `ContractError` as `plan` does, and for a `declared` field it does not ta
 refusals the routes give raise an error whose text says why, for `ctx.why`, and so does a
 source with nothing in it to import.
 
+## `ctx.media_layouts`
+
+How another frontend files a game's media: a folder per kind, each file named for the game.
+Core holds the layouts, so everything that reads one agrees about what a folder holds.  It is
+new in platform 2, so an extension that calls it says `requires_platform: 2`.  Listing a folder
+needs the `fs:read` capability; the tables of which folder holds which kind need nothing.  It
+lists the folder it is given and returns names and paths.  It opens no file, and it does not
+require the folder to be one declared through `ctx.files.set_roots`, because an importer finds
+where a frontend keeps its media by reading that frontend's database first.
+
+Two layouts are known: `pinballx`, which PinballY shares, and `popper`.
+
+### `ctx.media_layouts.kinds`
+
+`ctx.media_layouts.kinds(layout) -> dict`.  Required: `layout`.
+
+Which of the library's media kinds each of the layout's folders holds, by the folder's name as
+the frontend writes it.  A folder that is not in the answer holds nothing of ours.
+
+```python
+by_folder = ctx.media_layouts.kinds("popper")   # {"PlayField": "playfield", ...}
+```
+
+### `ctx.media_layouts.read`
+
+`ctx.media_layouts.read(layout, media_root, names, shared=None) -> dict`.  Required: `layout`,
+`media_root`, `names`.
+
+The files filed under each game, as `(folder, path, shared)` for each key of `names`.
+`names` maps a key to the names its files may be filed under.  A file belongs to a game when
+its name starts with one of them, without regard to case, and the longest name wins across
+every key given, so pass the whole database at once.  A `pinballx` file that PinballX left as
+a backup, named like `Taxi.old[1].png`, is skipped.  `shared` is what `shared` answered, so a source with
+several systems lists its shared folders once.
+
+```python
+shared = ctx.media_layouts.shared(root / "Media")
+found = ctx.media_layouts.read("pinballx", root / "Media" / "Visual Pinball X",
+                               {"Taxi": ["Taxi", "Taxi (Williams 1988)"]}, shared)
+```
+
+Raises `ContractError` for a layout core does not know, and for listing a folder without
+`fs:read`.
+
+### `ctx.media_layouts.shared`
+
+`ctx.media_layouts.shared(root) -> dict`.  Required: `root`.
+
+The files in the folders every `pinballx` system shares, as `(file name, path)` by folder,
+for the folders under `root`.  List it once for a source and hand it to `read`.
+
+### `ctx.media_layouts.unlisted`
+
+`ctx.media_layouts.unlisted(media_root) -> list`.  Required: `media_root`.
+
+The folders under a `pinballx` system's media folder that no kind is read from: whatever else
+a person filed art in.
+
+### `ctx.media_layouts.popper_folders`
+
+`ctx.media_layouts.popper_folders(media_root) -> list`.  Required: `media_root`.
+
+`(folder as Popper names it, folder name on disk)` for each folder under an emulator's media
+directory, matched without regard to case.  The folders of generated thumbnails are left out.
+
+### `ctx.media_layouts.holds_popper_media`
+
+`ctx.media_layouts.holds_popper_media(folder) -> bool`.  Required: `folder`.
+
+Whether a folder is an emulator's media directory: it has one of Popper's folders in it.
+
+### `ctx.media_layouts.flyer_pages`
+
+`ctx.media_layouts.flyer_pages() -> tuple`.
+
+The pages of a PinballY flyer, in the order it shows them.
+
+### `ctx.media_layouts.layouts`
+
+`ctx.media_layouts.layouts() -> tuple`.
+
+The layouts core can read.
+
 ## `ctx.sources`
 
 An Online source in Add and Replace.  See [An Online source](offers.md#an-online-source).
 
 ### `ctx.sources.contribute`
 
-`ctx.sources.contribute(key, name, kinds, offers, take, take_many=None, act=None, look=None)`.
-Required: the first five.
+`ctx.sources.contribute(key, name, kinds, offers, take, take_many=None, act=None, look=None,
+files=None, by_name=False, newer=True)`.  Required: the first five, or the first four with
+`files` in place of `take`.
 
 `key` is lower-case words joined by underscores, and the source is stored under
 `<extension>.<key>`.  `name` is what the person reads.  `kinds` is a list of the names a slot is
@@ -595,6 +751,24 @@ ctx.sources.contribute("files", "Example Files", ["wheel", "pup_pack"],
 Needs `games:read` in the manifest's `scopes` and Library in its `tiers`; without them the call
 raises `ContractError`, and so does a `key` used twice, a `name` or `key` that is empty, and an
 `offers` or `take` that is not callable.  A source is removed when its extension is switched off.
+
+A source that waits for a key gives `state`, a function answering `ready`, `needs_key` or
+`unreachable`, `key_setting`, the key of the extension's setting that holds the key, and `reason`,
+a function answering in the source's own words why it cannot be used now.  Core shows the reason on the
+source's row and in the fill window, and a click on the row opens the setting.  A source that
+answers `needs_key` is skipped by a fill and never counted as empty.
+
+### `ctx.sources.put_first`
+
+`ctx.sources.put_first(key)`.  Required: `key`.
+
+Switches the source `key` on and asks it before every other catalog, for the moment a person
+gives it something to read.  The order is theirs to change after.  Raises `ContractError` for a
+`key` the extension has not contributed.
+
+```python
+ctx.sources.put_first("folders")
+```
 
 ### `ctx.sources.changed`
 

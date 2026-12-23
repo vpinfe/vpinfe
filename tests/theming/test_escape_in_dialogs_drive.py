@@ -102,7 +102,7 @@ def serve(port: int) -> None:
         async def run(_values: dict, _step: str) -> dict:
             heard["wizard_run"] = "running"
             await released.wait()
-            return {"ok": True, "message": "Finished"}
+            return {"ok": True, "message": "Finished", "summary": [["Games", "3"]]}
 
         async def wizard_flow() -> None:
             heard["wizard"] = "open"

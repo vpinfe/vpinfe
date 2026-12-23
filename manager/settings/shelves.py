@@ -174,13 +174,14 @@ def _flipper(block: Shelves, shelf_id: str) -> Callable[[Any], Any]:
 
 def _moves(block: Shelves, shelf_id: str, at: int, of: int) -> None:
     """Move Up and Move Down, because a drag needs a way to do the same without a pointer.
-    An end the row is already at is shown and refused, so the entries keep their places."""
+    A move that can't happen is left out."""
+    found: list[panel.Verb] = []
+    if at > 0:
+        found.append(panel.Verb(t("manager.theme_sources.move_up"),
+                                partial(block.step, shelf_id, -1)))
+    if at < of - 1:
+        found.append(panel.Verb(t("manager.theme_sources.move_down"),
+                                partial(block.step, shelf_id, 1)))
     _button, menu = panel.menu_button(verbs.MORE, t("manager.theme_sources.move"))
     with menu:
-        panel.verb_entries([
-            panel.Verb(t("manager.theme_sources.move_up"),
-                       partial(block.step, shelf_id, -1) if at > 0 else None,
-                       hint=t("manager.theme_sources.already_first")),
-            panel.Verb(t("manager.theme_sources.move_down"),
-                       partial(block.step, shelf_id, 1) if at < of - 1 else None,
-                       hint=t("manager.theme_sources.already_last"))])
+        panel.verb_entries(found)

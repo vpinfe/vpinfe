@@ -146,6 +146,15 @@ class SetupFirstRunDrive(unittest.TestCase):
                     await choose_none_yet()
                 if title in (t("manager.setup.vpx.title_one"), t("manager.setup.vpx.title_many")):
                     await choose_not_installed()
+                if title == t("manager.setup.media.title"):
+                    # Next waits for a key, which no run here has.
+                    await walk.act(
+                        lambda: click_text(f"{CARD} button", t("word.skip")),
+                        mark=f"window.fromTitle = {json.dumps(title)}",
+                        until=(f"(document.querySelector({json.dumps(TITLE)}) || "
+                               "{innerText: ''}).innerText.trim() !== window.fromTitle"))
+                    await walk.drawn()
+                    continue
                 if await forward_says() == t("word.finish"):
                     break
                 await walk.act(

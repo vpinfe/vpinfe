@@ -135,9 +135,33 @@ class TheAddresses(unittest.TestCase):
             with self.subTest(home=bad):
                 self.assertEqual(self.refused(home=bad), "extension.reason.manifest_bad_home")
 
+    def test_the_about_and_its_site_are_optional(self) -> None:
+        found = contract.parse(MANIFEST)
+
+        self.assertEqual((found.about, found.about_site), ("", ""))
+
+    def test_an_about_is_a_short_line_and_its_site_a_web_address(self) -> None:
+        found = contract.parse({**MANIFEST, "about": "A site where people share things",
+                                "about_site": "https://example.net/a"})
+
+        self.assertEqual((found.about, found.about_site),
+                         ("A site where people share things", "https://example.net/a"))
+
+    def test_an_about_that_is_empty_or_long_is_refused(self) -> None:
+        for bad in ("", 5, " ".join(["word"] * 13), "two\nlines"):
+            with self.subTest(about=bad):
+                self.assertEqual(self.refused(about=bad), "extension.reason.manifest_bad_about")
+
+    def test_an_about_site_that_is_not_a_web_address_is_refused(self) -> None:
+        for bad in ("example.net", "ftp://example.net", "", 5):
+            with self.subTest(about_site=bad):
+                self.assertEqual(self.refused(about_site=bad),
+                                 "extension.reason.manifest_bad_site")
+
     def test_every_refusal_says_what_to_write(self) -> None:
         for fields in ({"author": ""}, {"author": "x" * 61}, {"version": "v1"},
-                       {"home": "nope"}, {"source": "nope"}, {"picture": "../a.png"}):
+                       {"about": ""}, {"about_site": "nope"}, {"home": "nope"},
+                       {"source": "nope"}, {"picture": "../a.png"}):
             with self.subTest(fields=fields), self.assertRaises(contract.ManifestError) as caught:
                 contract.parse({**MANIFEST, **fields})
 

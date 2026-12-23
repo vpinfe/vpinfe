@@ -256,12 +256,16 @@ def _unread(failed: Any) -> str:
 
 def extension_rows(raised: Any) -> list[Need]:
     """The rows running extensions raise, after core's own, in the order they answered."""
-    from manager.extensions import ext_lists, ext_sections
+    from manager.extensions import ext_lists, ext_page, ext_sections
 
     out = []
     for one in raised:
         if str(one.get("opens") or "") == "action":
             opens = Opens(extension=str(one["extension"]), action=str(one["to"]))
+        elif str(one.get("opens") or "") == "setting":
+            opens = Opens("extensions", keys={
+                "extension": str(one["extension"]), "section": ext_page.SETTINGS_RAIL,
+                ext_page.FOCUS_FIELD: str(one["to"])})
         elif str(one.get("opens") or "") == "section":
             opens = Opens("extensions", keys={
                 "extension": str(one["extension"]),
