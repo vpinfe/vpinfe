@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from common.games.library_discovery import discover
+from common.games.library_discovery import discover, follow_media
 from common.games.library_enrichment import enrich
 from common.games.table_identity import ensure_unique_table_ids
 from common.i18n import t
@@ -42,6 +42,8 @@ def refresh(reporter: JobReporter | None = None, job: jobs.Job | None = None) ->
     if reporter:
         reporter.progress(1, 4, t("said.finding_tables"))
     found = discover(games)
+    found.update({key: count for key, count in follow_media(games).items()
+                  if key.startswith("records_")})
     # Between the halves, not after: this is what makes a discovered entry addressable.
     ensure_unique_table_ids(games)
 
@@ -112,6 +114,7 @@ def read_at_startup(games: list, unseen: list, reporter: JobReporter | None = No
     matched = auto_match.match_new(unseen)
     again = auto_match.match_new(waiting)
     read = enrich(games, reporter)
+    follow_media(games)
     _resolve_collections(games)
     _art_for(unseen, waiting)
     if job:

@@ -72,5 +72,17 @@ class PeriodicTests(unittest.TestCase):
         self.assertEqual(submit.call_count, 2)
 
 
+class RefreshFollowsTheMediaRecordsTests(unittest.TestCase):
+    def test_a_manual_refresh_checks_the_records_of_placed_media_and_reports_them(self) -> None:
+        with patch("common.games.game_repository.all_games", return_value=[]), \
+                patch.object(library_refresh, "follow_media",
+                             return_value={"records_stamped": 2, "games": 7}) as follow:
+            result = library_refresh.refresh()
+
+        follow.assert_called_once_with([])
+        self.assertEqual(result["discovered_records_stamped"], 2)
+        self.assertEqual(result["discovered_games"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
