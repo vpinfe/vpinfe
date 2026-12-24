@@ -204,13 +204,12 @@ def build(found: list[dict[str, Any]], library: Any,
                                   "manager-panel manager-grid-bar"):
         bar = panel.grid_bar()
         wire_views, _picker, showing, describe = view_control(library, SCOPE, VIEWS,
-                                                    _ALL, columns, bar=bar,
-                                                    art_in_lists=True)
+                                                    _ALL, columns, bar=bar)
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.assets.search_assets"))
             library_add.add_action(library, state, "assets")
-        with bar.bottom, panel.bar_end():
+        with bar.tally():
             count = ui.label(said()).classes("text-xs manager-label")
             show_selection = panel.selection_menu(
                 t("manager.assets.assets_menu"), lambda: grid.selection(table),

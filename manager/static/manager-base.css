@@ -3558,9 +3558,9 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 /* The search box gives way first and furthest; the picker only once that has run out,
    and never below the point where a view name stops being readable. The menu beside it
    is an icon and never shrinks. */
-.manager-view-picker { flex: 0 1 13rem; flex-shrink: 1; min-width: 8rem; }
-.manager-view-menu { flex: 0 0 auto; }
-.manager-bar-end .q-field { flex: 0 1 16rem; flex-shrink: 6;
+.manager-view-picker { flex: 1 1 9rem; max-width: 18rem; min-width: 8rem; }
+.manager-view-menu, .manager-view-more { flex: 0 0 auto; }
+.manager-bar-end .q-field { flex: 1 1 7rem; flex-shrink: 6; max-width: 16rem;
                             min-width: 4rem; width: auto; }
 /* Narrow: the second row's description and key wrap instead of running under the count
    and the buttons, which drop to a line of their own when the text takes the row. */
@@ -3572,10 +3572,17 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
      off the edge: the search drops under the picker, the count and buttons share a line. */
   .manager-bar-row { flex-wrap: wrap; row-gap: 4px; }
   .manager-bar-end { flex-wrap: wrap; row-gap: 4px; justify-content: flex-end; }
-  .manager-bar-row > .manager-bar-end:has(.q-field) { flex: 1 1 100%; order: -1; }
-  .manager-bar-end .q-field { flex: 1 1 8rem; }
+  .manager-bar-row:has(> .manager-view-picker):has(> .manager-bar-end .q-field)::after {
+    content: ""; order: 9; flex: 1 1 100%; height: 0;
+  }
+  .manager-bar-row > .manager-bar-end:has(.q-field) { flex: 1 1 8rem; order: 10; }
+  .manager-bar-row:has(> .manager-bar-end .q-field) > .manager-view-menu { order: 11; }
+  .manager-bar-end .q-field { flex: 1 1 8rem; max-width: none; }
+  .manager-grid-bar .manager-view-menu .q-btn__content > .block {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
   .manager-bar-foot > .manager-bar-end { flex: 1 1 auto; max-width: 100%; }
-  .manager-view-picker { flex: 1 1 8rem; }
+  .manager-view-picker { flex: 1 1 6rem; min-width: 6rem; }
 }
 
 /* The line and whatever annotates it take the row together; the description alone sizes
@@ -3598,7 +3605,40 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 }
 .manager-filter-chip.q-btn .q-btn__content { flex-direction: row-reverse; }
 .manager-filter-chip.q-btn .q-icon { font-size: 1.1em; margin: 0 0 0 4px; }
-.manager-filter-chips { flex: 0 1 auto; min-width: 0; }
+.manager-filter-chips { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.manager-filter-chip.q-btn { max-width: 100%; min-width: 0; }
+.manager-filter-chip.q-btn .q-btn__content { flex-wrap: nowrap; min-width: 0; }
+.manager-filter-chip.q-btn .q-btn__content > .block {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* A chip for a filter whose column is showing says what the funnel in that header already
+   says, so it is drawn only where the headers are out of reach: a phone, a list squeezed
+   beside the panel, and a column scrolled off the side. */
+.manager-filter-chip.manager-chip-anchored { display: none; }
+.manager-grid-bar .manager-bar-foot > .manager-view-line:not(
+  :has(> :not(.manager-view-purpose, .manager-filter-chips))):not(
+  :has(.manager-view-purpose-text, .manager-filter-chip:not(.manager-chip-anchored))) {
+  display: none;
+}
+@media (min-width: 641px) {
+  body:not(.manager-list-narrow) .manager-filter-chip.manager-chip-seen { display: none; }
+  body:not(.manager-list-narrow) .manager-grid-bar .manager-bar-foot > .manager-view-line:not(
+    :has(> :not(.manager-view-purpose, .manager-filter-chips))):not(
+    :has(.manager-view-purpose-text,
+         .manager-filter-chip:not(.manager-chip-anchored, .manager-chip-seen))) {
+    display: none;
+  }
+}
+/* What an empty grid says, where the rows would be. */
+.manager-no-rows {
+  display: flex; align-items: baseline; gap: 12px; color: var(--ink-3);
+}
+/* AG Grid lets clicks through its overlay, so the button asks for them back. */
+.manager-no-rows-clear {
+  background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
+  pointer-events: auto;
+}
+.manager-no-rows-clear:hover { text-decoration: underline; text-underline-offset: 2px; }
 .manager-view-purpose { flex: 0 1 auto; min-width: 0; }
 
 /* The second row carries text and a count, not controls to hit, so it gives back the
@@ -6000,7 +6040,7 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
     display: contents;
   }
   .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-end > .q-field {
-    order: 10; flex: 1 1 14rem; min-width: 10rem; width: auto;
+    order: 10; flex: 1 1 8rem; min-width: 8rem; width: auto; margin-left: auto;
   }
   .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-foot > .manager-bar-end > * {
     order: 20; margin-right: 0;
@@ -6014,6 +6054,19 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
     .manager-bar-row:not(.manager-bar-foot) > .manager-bar-end > :not(.q-field) { order: 50; }
   .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-foot > .manager-view-line {
     order: 100; flex: 1 1 100%;
+  }
+
+  /* When the view and its buttons plus the search and Columns do not fit one row, the search
+     and Columns go to a second row together, whatever the view's name or buttons. The bar is
+     its own container, and an empty ::before ahead of the search forces that break. */
+  .manager-grid-bar:not(.manager-grid-bar--flow) { container-type: inline-size; }
+  @container (max-width: 620px) {
+    .manager-grid-bar:not(.manager-grid-bar--flow):has(.manager-bar-end > .q-field)::before {
+      content: ""; order: 9; flex: 1 1 100%; height: 0;
+    }
+    .manager-grid-bar:not(.manager-grid-bar--flow) .manager-bar-end > .q-field {
+      max-width: none; margin-left: 0;
+    }
   }
 
   /* A list squeezed beside an open panel keeps the bar to two rows: the view and the search
@@ -6043,3 +6096,32 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
 .manager-saved { display: inline-flex; gap: 8px; align-items: center; flex: 0 0 auto;
   font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .manager-saved-undo { cursor: pointer; text-decoration: underline; color: var(--q-primary); }
+
+/* The page's header carries what the page is about as a whole: its name, how many it
+   shows and what acts on the ones ticked, then Reload and Add at the far end. On a narrow
+   screen, or a list squeezed beside a panel, the count and what acts on it take a line
+   under the name and Add stays beside it. */
+.manager-page-head > .manager-bar-reload { margin-left: auto; }
+/* Centered in the same band, a smaller line sits higher than the title's. Dropping it by the
+   baseline difference (about a third of the size difference, `text-xs` being 12px) puts the
+   count's text on the title's baseline where the two share a line. */
+@media (min-width: 641px) {
+  body:not(.manager-list-narrow) .manager-page-head > .manager-label {
+    position: relative; top: calc((var(--fs-title) - 12px) * 0.35);
+  }
+}
+/* A header slot with nothing to show takes no gap: the Reload on a page without an Add
+   ends flush with the bar. On a phone the slot holds the mobile-only menu, so it stays. */
+@media (min-width: 641px) {
+  .manager-page-slot:not(:has(> :not(.manager-mobile-only))) { display: none; }
+}
+.manager-page-head > .manager-label { white-space: nowrap; min-width: 0; flex: 0 1 auto;
+                                      overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .manager-page-bar { flex-wrap: wrap !important; row-gap: 0; }
+  .manager-page-bar > .manager-page-head { order: 5; flex: 1 1 100%; }
+  .manager-page-bar > :last-child { margin-left: auto; }
+}
+body.manager-list-narrow .manager-page-bar { flex-wrap: wrap !important; row-gap: 0; }
+body.manager-list-narrow .manager-page-bar > .manager-page-head { order: 5; flex: 1 1 100%; }
+body.manager-list-narrow .manager-page-bar > :last-child { margin-left: auto; }

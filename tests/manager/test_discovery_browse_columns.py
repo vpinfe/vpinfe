@@ -505,6 +505,8 @@ class _Driven:
         self.asked: list[Any] = []
         self.ui = test.enterContext(mock.patch.object(games, "ui"))
         self.panel = test.enterContext(mock.patch.object(games, "panel"))
+        self.more = mock.MagicMock()
+        self.panel.menu_button.return_value = (self.more, mock.MagicMock())
 
         async def inline(call: Any, *args: Any, **more: Any) -> Any:
             return call(*args, **more)
@@ -514,6 +516,8 @@ class _Driven:
         test.enterContext(mock.patch.object(games.renderers, "draw_as"))
         test.enterContext(mock.patch.object(games.run, "io_bound", inline))
         test.enterContext(mock.patch.object(games.grid, "apply_layout", mock.AsyncMock()))
+        test.enterContext(mock.patch.object(games.grid, "on_narrowing_cleared"))
+        self.undo = test.enterContext(mock.patch.object(games, "undo"))
         test.enterContext(mock.patch.object(
             games, "_ask_name", lambda save, **_kw: self.asked.append(save)))
         test.enterContext(mock.patch("manager.kit.on_page.ui"))
@@ -525,15 +529,15 @@ class _Driven:
             unfiltered=frozenset() if self.counted else discovery.COUNTED_FIELDS)
         wire(self.table)
         await self.work[0]()
-        opener = self.ui.button.return_value.props.return_value.classes.return_value \
-            .tooltip.return_value.on_click.call_args.args[0]
-        self.opener = opener
+        self.opener = self.more.on_click.call_args.args[0]
 
     async def menu(self) -> list[Any]:
-        """The save and the rename the view menu offers, in the order it lists them."""
+        """Save As beside the picker and the rename in the view's own menu, in that order."""
         self.asked.clear()
         self.ui.menu_item.reset_mock()
-        await self.opener()
+        saving = self.panel.action.return_value.return_value.on_click.call_args_list[1].args[0]
+        saving()
+        self.opener()
         for call in self.ui.menu_item.call_args_list:
             action = call.args[1]
             if getattr(action, "__name__", "") == "<lambda>":
@@ -545,8 +549,8 @@ class _Driven:
 
     def marked_modified(self) -> bool:
         picker = self.panel.DescribedSelect.return_value.classes.return_value
-        return any(call.kwargs.get("add") == "suffix=modified"
-                   for call in picker.props.call_args_list)
+        return any(call.args == ("suffix", "modified")
+                   for call in picker.props.__setitem__.call_args_list)
 
 
 class ViewsWaitForACount(unittest.IsolatedAsyncioTestCase):
@@ -656,6 +660,37 @@ class SavingKeepsWhatWasHeldBack(unittest.IsolatedAsyncioTestCase):
         await save("Mine")
 
         self.assertFalse(driven.marked_modified())
+
+    async def test_undoing_a_save_gives_the_view_back_as_it_was(self) -> None:
+        driven = await self._driven(counted=False)
+        driven.table.model = {"manufacturer": {"values": ["Stern"]}}
+        save, _rename = await driven.menu()
+        await save("Mine")
+
+        await driven.undo.offer.call_args.args[1]()
+
+        (kept,) = driven.stored()
+        self.assertEqual(SAVED.filters, kept["filters"])
+
+    async def test_saving_over_a_name_with_no_description_keeps_the_old_one(self) -> None:
+        described = views.View(id="mine", name="Mine", builtin=False, columns=("name", "held"),
+                               help="Tables to fix", filters=SAVED.filters)
+        driven = _Driven(self, counted=False, saved=described, active=described.id)
+        await driven.start()
+        save, _rename = await driven.menu()
+
+        await save("Mine", "")
+
+        (kept,) = driven.stored()
+        self.assertEqual("Tables to fix", kept["help"])
+
+    async def test_a_new_name_offers_no_undo(self) -> None:
+        driven = await self._driven(counted=False)
+        save, _rename = await driven.menu()
+
+        await save("Another")
+
+        driven.undo.offer.assert_not_called()
 
     async def test_renaming_before_a_count_keeps_the_held_filter(self) -> None:
         driven = await self._driven(counted=False)

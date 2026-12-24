@@ -218,10 +218,10 @@ class RowDragDrive(unittest.TestCase):
             seen["payload"] = {item["mimeType"]: item["data"] for item in both["items"]}
             await let_go(both)
             await browser.evaluate(API + ".deselectAll()")
-            # The bar above the list drops "selected" from its count and may lose a line;
+            # The header drops "selected" from its count and the list may gain a line;
             # the rows move with it, so aim only once it has.
             await browser.wait_for(
-                "!document.querySelector('.manager-grid-bar').textContent.includes('selected')")
+                "!document.querySelector('.manager-page-bar').textContent.includes('selected')")
 
             await browser.evaluate(MARK)
             one = await grab("delta", "name")

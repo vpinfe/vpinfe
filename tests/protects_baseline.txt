@@ -501,7 +501,6 @@ tests/manager/test_api_client.py
 tests/manager/test_app_control_notices.py
 tests/manager/test_appearance_tokens.py
 tests/manager/test_art_addresses.py
-tests/manager/test_art_in_lists_row.py
 tests/manager/test_assets_and_rom_state.py
 tests/manager/test_assets_first_column.py
 tests/manager/test_authenticator_panel.py

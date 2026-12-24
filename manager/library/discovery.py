@@ -816,7 +816,7 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
             bar = panel.grid_bar()
             wire_views, _picker, showing, describe = view_control(
                 library, SCOPE, VIEWS, fields, columns, bar=bar,
-                art_in_lists=True, opened=opened,
+                opened=opened,
                 left_opened=lambda: discovery_ask.drop_opening(state, BROWSE),
                 unfiltered=frozenset() if counted else COUNTED_FIELDS)
             describe()

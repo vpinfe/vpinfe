@@ -245,7 +245,7 @@ async def _fill(library: Library, state: dict[str, Any],
                 panel.add_action([(t("manager.themes.add_theme"),
                                    lambda: theme_sources.add_source(library, redraw))],
                                  main=True)
-            with bar.bottom, panel.bar_end():
+            with bar.tally():
                 count = ui.label(_themes_said(len(built), len(built))) \
                     .classes("text-xs manager-label")
                 show_selection = panel.selection_menu(

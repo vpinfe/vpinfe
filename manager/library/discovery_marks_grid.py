@@ -182,7 +182,7 @@ async def fill(
                 "manager-panel manager-grid-bar manager-grid-bar--flow"):
             bar = panel.grid_bar()
             wire_views, _picker, showing, describe = view_control(
-                library, SCOPE, VIEWS, fields, grid_columns, bar=bar, art_in_lists=True)
+                library, SCOPE, VIEWS, fields, grid_columns, bar=bar)
             describe()
             with bar.bottom, panel.bar_end():
                 count = ui.label(summary(shown["count"])).classes("text-xs manager-label")

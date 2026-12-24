@@ -308,14 +308,14 @@ def build(collections: list[dict[str, Any]], library: Any,
         bar = panel.grid_bar()
         wire_views, _picker, showing, describe = view_control(
             library, SCOPE, COLLECTION_VIEWS, fields, columns, bar=bar,
-            annotate=annotate, art_in_lists=True)
+            annotate=annotate)
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.collections.search_collections"))
             panel.add_action([(t("manager.collections.new_collection"),
                                lambda: collection_adds.ask_new(library, created))],
                               main=True)
-        with bar.bottom, panel.bar_end():
+        with bar.tally():
             count = ui.label(t("manager.collections.collections",
                                count=len(collections_only()))).classes("text-xs manager-label")
             show_selection = panel.selection_menu(

@@ -15,7 +15,8 @@ import inspect
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from types import SimpleNamespace
@@ -824,12 +825,25 @@ def field(value: str, on_save: Callable[[str], Any], *, lines: int = 0,
 
 
 class GridBar:
-    """The bar above a grid: two rows, each with a left side and a right-aligned end."""
+    """The bar above a grid: the view and the search on the top row, the view's own line
+    under it. The count, the selection's controls and Reload sit in the page's header."""
 
     def __init__(self) -> None:
         self.top = ui.row().classes("w-full items-center gap-2 no-wrap manager-bar-row")
         self.bottom = ui.row().classes(
             "w-full items-center gap-2 no-wrap manager-bar-row manager-bar-foot")
+
+    @contextmanager
+    def tally(self) -> Iterator[None]:
+        """Where the count and what acts on the selection are drawn: beside the page's name
+        in its header when it has one, else at the end of the bar's second row."""
+        header = mobile_bar()
+        if header is not None:
+            with header.fresh_head():
+                yield
+            return
+        with self.bottom, bar_end():
+            yield
 
 
 def grid_bar() -> GridBar:
@@ -847,24 +861,30 @@ MOBILE_BAR = "manager_mobile_bar"
 
 
 class MobileBar:
-    """The page header's end on a narrow screen: the page's Add beside a menu holding its
-    Reload. The page draws them in its own bar; this takes them up to the header and puts
-    them back, so the page never draws a second copy."""
+    """The page header: the page's Add at its end, its count and selection controls after
+    its name, and on a narrow screen a menu holding its Reload. The page draws them in its
+    own bar; this takes them up to the header, so the page never draws a second copy."""
 
-    def __init__(self, actions: Any) -> None:
+    def __init__(self, actions: Any, head: Any = None) -> None:
         self.actions = actions
+        self.head = head
         self.narrow = False
         self.menu: Any = None
         self.more: Any = None
         self.reloads: dict[str, tuple[Any, Any]] = {}
         self.hoisted: list[tuple[Any, Any, int, str]] = []
 
+    def fresh_head(self) -> Any:
+        """The header's row for the page's count and selection controls, emptied: the bar
+        that drew into it before is being drawn again."""
+        self.head.clear()
+        return self.head
+
     def hoist(self, button: Any) -> None:
         self._forget_gone()
         slot = button.parent_slot
         self.hoisted.append((button, slot.parent, list(slot.children).index(button), slot.name))
-        if self.narrow:
-            button.move(self.actions, 0)
+        button.move(self.actions, 0)
 
     def _forget_gone(self) -> None:
         """What a redraw cleared goes: a hoisted Add whose bar is gone is deleted rather than
@@ -899,11 +919,6 @@ class MobileBar:
     def seat(self, narrow: bool) -> None:
         self.narrow = narrow
         self._forget_gone()
-        for button, parent, index, slot in self.hoisted:
-            if narrow:
-                button.move(self.actions, 0)
-            else:
-                button.move(parent, index, target_slot=slot)
 
 
 def mobile_bar() -> MobileBar | None:
@@ -976,13 +991,15 @@ def search(placeholder: str) -> Any:
 
 
 def refresh(on_click: Callable[[], Any], label: str, hint: str = "") -> Any:
-    """The Reload at the end of a grid's bar, in words, after its count. Returned, so a
-    caller whose read takes a while can disable it until the read is back."""
-    button = ui.button(label, icon=verbs.REFRESH, on_click=on_click) \
-        .props("flat dense no-caps no-wrap size=sm") \
-        .classes("shrink-0 manager-action manager-bar-reload")
+    """Reload, as an icon at the end of the page's header. Returned, so a caller whose read
+    takes a while can disable it until the read is back."""
+    button = ui.button(icon=verbs.REFRESH, on_click=on_click) \
+        .props("flat dense round size=sm") \
+        .classes("shrink-0 manager-bar-reload")
+    button.props["aria-label"] = label
+    button.tooltip(label)
     if hint:
-        button.tooltip(hint)
+        button.props["aria-description"] = hint
     bar = mobile_bar()
     if bar is not None:
         button.classes("manager-reload")
@@ -2015,7 +2032,7 @@ def action(label: str,
            # result and this is what receives it.
            on_click: Callable[[Any], Any] | Callable[[], Any] | None = None, *,
            icon: str = "", inline: bool = False, danger: bool = False, hint: str = "",
-           enabled: bool = True, js: str = "") -> Callable[[], None]:
+           enabled: bool = True, js: str = "") -> Callable[[], Any]:
     """A verb, which follows the value it acts on.
 
     Weight follows the target: an action on a field or a section takes `.manager-action`;
@@ -2028,7 +2045,7 @@ def action(label: str,
     given here runs in the browser at the moment of the click and `emit(...)`s its result,
     which `on_click` then receives.
     """
-    def draw() -> None:
+    def draw() -> ui.button:
         classes = "manager-action manager-action--inline" if inline else "manager-action"
         control = ui.button(label, icon=icon or None,
                             on_click=None if js else on_click) \
@@ -2040,6 +2057,7 @@ def action(label: str,
         if not enabled:
             control.disable()
         _hint_on(control, hint)
+        return control
 
     return draw
 

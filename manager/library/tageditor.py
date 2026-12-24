@@ -198,7 +198,7 @@ def build(rows: list[dict[str, Any]], library: Any,
             search = panel.search(t("manager.tageditor.search_tags"))
             panel.add_action([(t("manager.tageditor.new_tag"), write_down)],
                              main=True)
-        with bar.bottom, panel.bar_end():
+        with bar.tally():
             count = ui.label(t("manager.tageditor.tags_counted", count=len(rows))) \
                 .classes("text-xs manager-label")
             show_selection = panel.selection_menu(

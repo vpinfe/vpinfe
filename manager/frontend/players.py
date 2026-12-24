@@ -238,8 +238,7 @@ async def _fill(library: Library, state: dict[str, Any],
                               "manager-panel manager-grid-bar"):
             bar = panel.grid_bar()
             wire_views, _picker, showing, describe = view_control(
-                library, SCOPE, PLAYER_VIEWS, fields, columns, bar=bar,
-                art_in_lists=True)
+                library, SCOPE, PLAYER_VIEWS, fields, columns, bar=bar)
             describe()
             with bar.top, panel.bar_end():
                 search = panel.search(t("manager.players.search_players"))
@@ -249,7 +248,7 @@ async def _fill(library: Library, state: dict[str, Any],
                      (t("manager.players.add_guest"),
                       lambda: add_guest(library, state, redraw))],
                     main=True)
-            with bar.bottom, panel.bar_end():
+            with bar.tally():
                 count = ui.label(t("manager.players.players_count", count=len(built))) \
                     .classes("text-xs manager-label")
                 show_selection = panel.selection_menu(

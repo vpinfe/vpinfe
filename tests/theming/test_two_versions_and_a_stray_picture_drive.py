@@ -58,7 +58,7 @@ class TwoVersionsAndAStrayPictureDrive(unittest.TestCase):
     @staticmethod
     async def _open(browser: BrowserSession, drop: Path, count: int) -> None:
         await browser.evaluate(
-            "[...document.querySelectorAll('.manager-grid-bar .q-btn')]"
+            "[...document.querySelectorAll('.manager-page-bar .q-btn')]"
             ".find(b => b.innerText.trim().startsWith('add')).click()")
         await browser.wait_for("!!document.querySelector('.q-menu .q-item')")
         await browser.evaluate("document.querySelector('.q-menu .q-item').click()")

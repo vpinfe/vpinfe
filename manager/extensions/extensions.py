@@ -287,7 +287,7 @@ async def _fill(library: Library, state: dict[str, Any],
             describe()
             with bar.top, panel.bar_end():
                 search = panel.search(t("manager.extensions.search"))
-            with bar.bottom, panel.bar_end():
+            with bar.tally():
                 count = ui.label(_extensions_said(len(built), len(built))) \
                     .classes("text-xs manager-label")
                 checked = ui.label(_checked_said(listing)).classes("text-xs manager-label")
