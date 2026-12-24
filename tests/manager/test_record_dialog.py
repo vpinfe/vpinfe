@@ -66,7 +66,7 @@ class RowTests(unittest.TestCase):
         self.assertEqual([record.holds(_row("wheel", source=source))
                           for source in (None, "vpinmediadb", "user", "unknown", "capture",
                                        "backglass_file", "b2spro_file")],
-                         ["Missing", "VPinMediaDB", "Yours", "Yours", "Recorded",
+                         ["Missing", "Downloaded", "Yours", "Yours", "Recorded",
                           "DirectB2S File", "B2S Pro File"])
 
     def test_a_kind_starts_as_held_and_a_dimmed_kind_never_ticks(self) -> None:
@@ -93,26 +93,9 @@ class RowTests(unittest.TestCase):
                          {"playfield": True, "playfield_fss": True})
         self.assertEqual(
             record.rows_of(kinds, {"playfield_fss": _row("playfield_fss", reason=no_view)})[1],
-            (("playfield_fss",), "This table has no Full Single Screen view"))
+            (("playfield_fss",), "No Full Single Screen view"))
 
-    def test_a_dimmed_row_keeps_what_the_device_holds_for_it(self) -> None:
-        slots = {"topper": _row("topper", reason=TOPPER),
-                 "topper_video": _row("topper_video", reason=TOPPER)}
-        windows: dict[str, tuple[str, ...]] = {"topper": ("topper", "topper_video")}
-
-        self.assertEqual(
-            record.tick_changes({"topper": False, "topper_video": False, "audio": True},
-                                slots, {"topper": "both"}, windows),
-            {"sound": True})
-
-    def test_a_kind_the_dialog_did_not_offer_is_not_saved_as_unticked(self) -> None:
-        windows: dict[str, tuple[str, ...]] = {"playfield": ("playfield", "playfield_video"),
-                                                       "topper": ("topper", "topper_video")}
-
-        self.assertEqual(record.tick_changes({"playfield": True, "playfield_video": True},
-                                             {}, {}, windows), {})
-
-    def test_the_ticks_start_from_the_device_and_save_back_as_its_choice(self) -> None:
+    def test_the_ticks_start_from_the_devices_choice(self) -> None:
         windows: dict[str, tuple[str, ...]] = {"playfield": ("playfield", "playfield_video")}
         device = {"playfield": "image", "sound": True}
 
@@ -120,18 +103,26 @@ class RowTests(unittest.TestCase):
                          {"playfield": True, "playfield_video": False,
                           "playfield_fss": False, "playfield_fss_video": False,
                           "audio": True})
-        self.assertEqual(
-            record.tick_changes({"playfield": True, "playfield_video": True,
-                                 "playfield_fss": True, "playfield_fss_video": True,
-                                 "audio": True}, {}, device, windows),
-            {"playfield": "both", "playfield_fss": "both"})
+
+    def test_a_window_is_a_line_of_two_ticks_or_one_across_and_silence_has_none(self) -> None:
+        silent: dict[str, Any] = {"key": "capture.recorder.no_sound", "fix": "none", "remedy": None,
+                  "params": {}}
+        slots = {"topper": _row("topper", reason=TOPPER),
+                 "topper_video": _row("topper_video", reason=TOPPER),
+                 "audio": _row("audio", reason=silent)}
+        kinds = ["backglass", "backglass_video", "topper", "topper_video", "audio"]
+
+        self.assertEqual(record.ticks_of(kinds, slots), [
+            [(("backglass",), ""), (("backglass_video",), "")],
+            [(("topper", "topper_video"),
+              "Visual Pinball X doesn't show the Topper on a screen of its own")]])
 
 
 class TouchesTests(unittest.TestCase):
     def test_what_each_choice_touches(self) -> None:
         cases = (
             (_plan(_row("playfield_video"), _row("backglass", "leave", "user")),
-             "Fills 1 - replaces none"),
+             "Fills 1"),
             (_plan(_row("playfield_video"),
                    _row("backglass_video", "replace", "vpinmediadb", goes=True),
                    replacing={"vpinmediadb": 1}),
@@ -155,7 +146,7 @@ class TouchesTests(unittest.TestCase):
     def test_a_shared_file_other_tables_keep_is_a_fill_not_a_replace(self) -> None:
         plan = _plan(_row("playfield_video", "replace", "vpinmediadb", goes=False))
 
-        self.assertEqual(record.touches(plan), "Fills 1 - replaces none")
+        self.assertEqual(record.touches(plan), "Fills 1")
 
     def test_the_estimate_is_said_in_minutes(self) -> None:
         self.assertEqual([record.about(seconds) for seconds in (20, 59, 95, 1500)],

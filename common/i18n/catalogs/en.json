@@ -191,7 +191,7 @@
   "capture.screen.not_found": "Can't tell which screen is the {window}",
   "capture.screen.not_shown": "{app} doesn't show the {window} on a screen of its own",
   "capture.screen.not_shown_last": "{app} showed no {window} window when last recorded",
-  "capture.screen.topper_needs_recorder": "No screen is set as Topper. Record With Visual Pinball to record it.",
+  "capture.screen.topper_needs_recorder": "Only Visual Pinball records the Topper",
   "capture.screen.unreadable": "The desktop didn't say which screens it has",
   "capture.sound.needs_loopback": "Needs a loopback audio device",
   "capture.sound.no_input": "FFmpeg here can't read sound",
@@ -223,7 +223,7 @@
   "capture.tool.needed": "Needs {tool}",
   "capture.unsupported.no_session": "No desktop session to record",
   "capture.unsupported.no_way": "This desktop gives VPinFE no way to record its screens",
-  "capture.view.no_fss": "This table has no Full Single Screen view",
+  "capture.view.no_fss": "No Full Single Screen view",
   "capture.view.same_as_playfield": "Recorded as the Playfield, which this table plays in Full Single Screen",
   "config.backups.folder.description": "Changing it asks whether to move the backups already made",
   "config.backups.folder.label": "Backups Folder",
@@ -4021,7 +4021,7 @@
   "manager.record.existing": "Existing Files",
   "manager.record.existing.choose": "Choose After Recording",
   "manager.record.existing.choose.description": "Records everything selected, and you choose which to use",
-  "manager.record.existing.fill": "Fill Empty Slots",
+  "manager.record.existing.fill": "Missing Only",
   "manager.record.existing.replace_all": "Replace All",
   "manager.record.existing.replace_all.description": "Records everything selected, and replaces what is there, kept in Backups first",
   "manager.record.existing.replace_downloaded": "Replace Downloaded Media",
@@ -4045,13 +4045,21 @@
     "one": "1 has one",
     "other": "{count:n} have one"
   },
-  "manager.record.media": "Media",
+  "manager.record.back": "Back to Record Media",
+  "manager.record.from_screen": {
+    "one": "1 will be recorded from the screen",
+    "other": "{count:n} will be recorded from the screen"
+  },
   "manager.record.missing": "{count:n} missing",
   "manager.record.missing_have": "{missing:n}, {have:n}",
   "manager.record.new_recording": "New recording",
   "manager.record.nothing_there": "Nothing there yet",
   "manager.record.empty": "Nothing to record",
   "manager.record.record": "Record",
+  "manager.record.record_count": {
+    "one": "Record 1",
+    "other": "Record {count:n}"
+  },
   "manager.record.replace_confirm": "Record and Replace",
   "manager.record.record_media": "Record Media…",
   "manager.record.recorded": {
@@ -4059,6 +4067,11 @@
     "other": "Recorded {count:n} files"
   },
   "manager.record.recorded_failed": "{recorded:n}, {failed:n} failed",
+  "manager.record.recorded_by": "{recorder}, {length}",
+  "manager.record.recorder_screen": "Screen Recording",
+  "manager.record.recorder_vpx": "Visual Pinball",
+  "manager.record.recording": "Recording",
+  "manager.record.recording_settings": "Recording Settings",
   "manager.record.recording_for": {
     "one": "Recording, about 1 min",
     "other": "Recording, about {count:n} min"
@@ -4067,9 +4080,8 @@
     "one": "Replace 1 file?",
     "other": "Replace {count:n} files?"
   },
-  "manager.record.replace_detail": "Each is copied into Backups, then replaced when its recording is placed",
+  "manager.record.replace_detail": "The old files are kept in Backups",
   "manager.record.replaces_downloaded": "replaces {count:n} downloaded",
-  "manager.record.replaces_none": "replaces none",
   "manager.record.replaces_some_yours": "replaces {count:n}, {yours} of them yours",
   "manager.record.replaces_yours": "replaces {count:n} of yours",
   "manager.record.review": "Review",
@@ -4091,8 +4103,6 @@
     "other": "{count:n} recordings still waiting"
   },
   "manager.record.said_detail": "{said} ({detail})",
-  "manager.record.save_defaults": "Save as Device Defaults",
-  "manager.record.saved_defaults": "Saved as this device's defaults",
   "manager.record.skip": "Skip",
   "manager.record.skip.help": "Leaves this one waiting and moves to the next",
   "manager.record.stop": "Stop",
@@ -4119,6 +4129,9 @@
   "manager.record.used": "Used",
   "manager.record.vpinfe_own": "VPinFE's own",
   "manager.record.yours": "Yours",
+  "manager.record.downloaded": "Downloaded",
+  "manager.record.fss": "Playfield Full Single Screen",
+  "manager.record.fss_video": "Playfield Full Single Screen Video",
   "manager.recording.choose_screens": "Choose Screens",
   "manager.recording.choose_screens.help": "Asks on this device's own screen, to pick which ones VPinFE records",
   "manager.recording.choose_screens_ask": "Choose screens?",

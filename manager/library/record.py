@@ -1,6 +1,6 @@
-"""Record Media for one game or table: which kinds, what becomes of the files already
-there, and the Recording settings for this recording only. Then the recording as a job,
-and a look at what it kept for a decision.
+"""Record Media for one game or table: which kinds, and what becomes of the files already
+there. How it records is the device's Recording settings, one press away. Then the
+recording as a job, and a look at what it kept for a decision.
 
 What a choice fills and replaces, and how long it takes, are the device's answer to
 `POST /capture/plan`, asked again at each change rather than worked out here.
@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, Literal
 
@@ -19,7 +20,8 @@ from nicegui import ui
 from common.capture import preflight
 from common.capture import settings as capture_settings
 from common.capture.adapters import PLAYFIELD
-from common.capture.run import EXISTING, FILL, INTERRUPTED, REPLACED
+from common.capture.recorders import NO_SOUND
+from common.capture.run import CHOOSE, EXISTING, FILL, INTERRUPTED, REPLACED
 from common.capture.session import AUDIO, FSS, FSS_VIDEO, KINDS
 from common.failures import why
 from common.games import asset_origin
@@ -123,20 +125,41 @@ def blocked(row: dict[str, Any] | None) -> str:
     return preflight.words(reason) if reason else ""
 
 
+def silent(row: dict[str, Any] | None) -> bool:
+    """Whether a plan row is Table Audio under a recorder that records no sound, which the
+    dialog leaves out rather than dims."""
+    return ((row or {}).get("reason") or {}).get("key") == NO_SOUND
+
+
+def ticks_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]],
+             windows: dict[str, tuple[str, ...]] | None = None
+             ) -> list[list[tuple[tuple[str, ...], str]]]:
+    """The Media ticks a line at a time, each with its kinds and why they cannot be
+    recorded: a window's picture and video side by side, or one tick across where the same
+    thing stops both."""
+    lines: list[list[tuple[tuple[str, ...], str]]] = []
+    for pair in _rows(windows):
+        here = [kind for kind in pair if kind in kinds and not silent(slots.get(kind))]
+        said = [blocked(slots.get(kind)) for kind in here]
+        if len(here) == 2 and said[0] and said[0] == said[1]:
+            lines.append([(tuple(here), said[0])])
+        elif here:
+            lines.append([((kind,), why_not) for kind, why_not in zip(here, said, strict=True)])
+    return lines
+
+
 def rows_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]],
             windows: dict[str, tuple[str, ...]] | None = None
             ) -> list[tuple[tuple[str, ...], str]]:
-    """The Media rows: each one's kinds and why they cannot be recorded. A window whose
-    picture and video are stopped by the same thing is one row."""
-    rows: list[tuple[tuple[str, ...], str]] = []
-    for pair in _rows(windows):
-        here = [kind for kind in pair if kind in kinds]
-        said = [blocked(slots.get(kind)) for kind in here]
-        if len(here) == 2 and said[0] and said[0] == said[1]:
-            rows.append((tuple(here), said[0]))
-            continue
-        rows += [((kind,), why_not) for kind, why_not in zip(here, said, strict=True)]
-    return rows
+    """The Media ticks one after another: each one's kinds and why they cannot be
+    recorded."""
+    return [cell for line in ticks_of(kinds, slots, windows) for cell in line]
+
+
+def kind_labels() -> dict[str, str]:
+    """The kinds' names, with the playfield's Full Single Screen kinds spelled out."""
+    return {**media_label_map(), FSS: t("manager.record.fss"),
+            FSS_VIDEO: t("manager.record.fss_video")}
 
 
 def holds(row: dict[str, Any] | None) -> str:
@@ -145,7 +168,16 @@ def holds(row: dict[str, Any] | None) -> str:
         return t("manager.media_ownership.missing")
     if source in YOURS - {asset_origin.RECORDED}:
         return t("manager.record.yours")
+    if media_ownership.checked_for_updates(str(source)):
+        return t("manager.record.downloaded")
     return media_ownership.source_name(str(source))
+
+
+def record_label(plan: dict[str, Any]) -> str:
+    """Record, with how many files it will make where there are some."""
+    files = int(plan.get("fills") or 0) + int(plan.get("replacing") or 0) \
+        + int(plan.get("asks") or 0)
+    return t("manager.record.record_count", count=files) if files else t("manager.record.record")
 
 
 def counted(row: dict[str, Any] | None) -> str:
@@ -181,26 +213,6 @@ def device_ticks(device: dict[str, Any], windows: dict[str, tuple[str, ...]]
     return held
 
 
-def tick_changes(chosen: dict[str, bool], slots: dict[str, dict[str, Any]],
-                 device: dict[str, Any], windows: dict[str, tuple[str, ...]]
-                 ) -> dict[str, Any]:
-    """The What to Record settings that the ticks now differ from the device's in. A kind
-    that was not offered, or is dimmed, was not answered, so it stays as the device holds
-    it."""
-    before = device_ticks(device, windows)
-    now = {kind: (chosen.get(kind, on) if not blocked(slots.get(kind)) else on)
-           for kind, on in before.items()}
-    changes: dict[str, Any] = {}
-    for window, pair in windows.items():
-        if now[pair[0]] != before[pair[0]] or now[pair[1]] != before[pair[1]]:
-            changes[window] = recording.chosen({"image": now[pair[0]], "video": now[pair[1]]})
-    if now[FSS] != before[FSS] or now[FSS_VIDEO] != before[FSS_VIDEO]:
-        changes[recording.FSS] = recording.chosen({"image": now[FSS], "video": now[FSS_VIDEO]})
-    if now[AUDIO] != before[AUDIO]:
-        changes["sound"] = now[AUDIO]
-    return changes
-
-
 def fell_back_of(plan: dict[str, Any]) -> int | None:
     """How many tables of a plan are recorded from the screen instead; None before there
     is a plan, when the library's own tally stands."""
@@ -209,7 +221,7 @@ def fell_back_of(plan: dict[str, Any]) -> int | None:
 
 def touches(plan: dict[str, Any]) -> str:
     """What the chosen Existing Files will do: how many it fills, and what it replaces or
-    asks about."""
+    asks about. Nothing is said of replacing where nothing is replaced."""
     if not plan.get("recording"):
         return t("manager.record.empty")
     fills, asks = int(plan.get("fills") or 0), int(plan.get("asks") or 0)
@@ -221,7 +233,7 @@ def touches(plan: dict[str, Any]) -> str:
     if asks:
         then = t("manager.record.asks_about", count=asks)
     elif not replacing:
-        then = t("manager.record.replaces_none")
+        return filled
     elif not yours:
         then = t("manager.record.replaces_downloaded", count=replacing)
     elif yours == replacing:
@@ -241,6 +253,20 @@ def about(seconds: int) -> str:
 
 def recording_for(seconds: int) -> str:
     return t("manager.record.recording_for", count=_minutes(seconds))
+
+
+def recorded_by(plan: dict[str, Any], held: Settings) -> str:
+    """Who records and for how long, as the Recording row says it: the table's own
+    recorder for one table, the device's over many."""
+    targets_of = plan.get("targets") or []
+    option = {one["key"]: one for one in held.options}
+    recorder = str(targets_of[0].get("recorder") or "") if len(targets_of) == 1 else ""
+    recorder = recorder or str(held.value(option.get(recording.RECORDER, {})) or "")
+    length = held.value(option.get("length", {}))
+    return t("manager.record.recorded_by",
+             recorder=t("manager.record.recorder_vpx" if recorder == capture_settings.DRAWN
+                        else "manager.record.recorder_screen"),
+             length=t("manager.settings.seconds", value=length))
 
 
 def slots_of(plan: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -316,11 +342,6 @@ class Settings:
         else:
             self.changed[key] = value
 
-    def kept(self) -> None:
-        """The changed values are now the device's."""
-        self.device.update(self.changed)
-        self.changed.clear()
-
 
 def options_of(schema: list[dict[str, Any]]) -> list[dict[str, Any]]:
     section = next((block for block in schema
@@ -383,34 +404,56 @@ def setting_rows(held: Settings, report: dict[str, Any], changed: Callable[[], A
     return entries
 
 
+@dataclass
+class Read:
+    """What the device answered when the dialog opened, and again each time it is left for
+    its Recording settings and returned to."""
+
+    report: dict[str, Any]
+    schema: list[dict[str, Any]]
+    values: dict[str, Any]
+    playing: dict[str, Any]
+    windows: dict[str, tuple[str, ...]]
+    kinds: list[str]
+    whole: dict[str, Any]
+    slots: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    @property
+    def device(self) -> dict[str, Any]:
+        return dict((self.values or {}).get(recording.SECTION) or {})
+
+
+async def _read(library: Any, named: Sequence[Target]) -> Read:
+    report, schema, values, playing = await asyncio.gather(
+        offload.io(library.capture_report), offload.io(library.config_schema),
+        offload.io(library.config_values), offload.io(library.play_state))
+    windows = windows_of(library, report)
+    kinds = order(set(library.kept_kinds().get("media") or ()) or None, windows)
+    whole = await offload.io(library.plan_capture, {**targets(named), "kinds": kinds})
+    return Read(report, schema, values, playing or {}, windows, kinds, whole, slots_of(whole))
+
+
 @on_page
 async def ask(library: Any, named: Sequence[Target], title: str,
               state: dict[str, Any], then: Callable[[], Any], *,
               only: Sequence[str] | None = None) -> None:
     """The Record dialog for these games or tables, then the recording. `only` ticks
-    those kinds and no others, and the ticks are then not the device's to save."""
+    those kinds and no others."""
     try:
-        report, schema, values, playing = await asyncio.gather(
-            offload.io(library.capture_report), offload.io(library.config_schema),
-            offload.io(library.config_values), offload.io(library.play_state))
-        kinds = order(set(library.kept_kinds().get("media") or ()) or None,
-                      windows_of(library, report))
-        whole = await offload.io(library.plan_capture, {**targets(named), "kinds": kinds})
+        read = await _read(library, named)
     except Exception as exc:  # noqa: BLE001 - said, and nothing was recorded
         ui.notify(t("manager.record.could_not_read"), caption=why(exc), type="warning")
         return
-    if not preflight.offered(report):
-        ui.notify(preflight.words(report.get("reason") or {}), type="warning")
+    if not preflight.offered(read.report):
+        ui.notify(preflight.words(read.report.get("reason") or {}), type="warning")
         return
-    slots = slots_of(whole)
-    device = dict((values or {}).get(recording.SECTION) or {})
-    held = Settings(options_of(schema), device)
-    windows = windows_of(library, report)
-    chosen = ticked(kinds, slots, {kind: kind in only for kind in kinds}
-                    if only is not None else device_ticks(device, windows))
-    running = bool((playing or {}).get("launching"))
-    answer = await _dialog(library, list(named), title, kinds, slots, chosen, held,
-                           report, running, windows, only is None)
+
+    def starting(now: Read) -> dict[str, bool]:
+        return {kind: kind in only for kind in now.kinds} if only is not None \
+            else device_ticks(now.device, now.windows)
+
+    chosen = ticked(read.kinds, read.slots, starting(read))
+    answer = await _dialog(library, list(named), title, read, chosen, starting)
     if answer is None:
         return
     if len(named) == 1:
@@ -419,98 +462,131 @@ async def ask(library: Any, named: Sequence[Target], title: str,
         await _start_run(library, answer, state, then)
 
 
-async def _dialog(library: Any, named: list[Target], title: str,
-                  kinds: list[str], slots: dict[str, dict[str, Any]],
-                  chosen: dict[str, bool], held: Settings, report: dict[str, Any],
-                  running: bool, windows: dict[str, tuple[str, ...]],
-                  saves_ticks: bool = True) -> dict[str, Any] | None:
-    labels = media_label_map()
-    now: dict[str, Any] = {"existing": FILL, "plan": {}, "said": "", "asked": 0}
-    shown: dict[str, Any] = {}
+async def _dialog(library: Any, named: list[Target], title: str, read: Read,
+                  chosen: dict[str, bool],
+                  starting: Callable[[Read], dict[str, bool]]) -> dict[str, Any] | None:
+    labels = kind_labels()
+    now: dict[str, Any] = {"existing": FILL, "plan": {}, "asked": 0, "settings": False}
+    held = Settings(options_of(read.schema), read.device)
     many = len(named) > 1
+    touched: set[str] = set()
+
+    def running() -> bool:
+        return bool(read.playing.get("launching"))
 
     def request() -> dict[str, Any]:
-        return asked(named, now["existing"], kinds, chosen, held.changed)
-
-    def ticks() -> dict[str, Any]:
-        return tick_changes(chosen, slots, held.device, windows) if saves_ticks else {}
+        return asked(named, now["existing"], read.kinds, chosen, {})
 
     def show() -> None:
-        plan = now["plan"]
-        if "touches" in shown:
-            shown["touches"].set_text(now["said"])
-            shown["estimate"].set_text(about(int(plan.get("estimate_seconds") or 0))
-                                       if plan.get("recording") else "")
-        go.set_enabled(bool(plan.get("recording")) and not running)
-        keep.set_enabled(bool(held.changed) or bool(ticks()))
+        go.set_enabled(bool(now["plan"].get("recording")) and not running())
+        go.set_text(record_label(now["plan"]))
+        aside.refill()
 
     async def replan() -> None:
         now["asked"] += 1
-        asked = now["asked"]
-        body = request()
+        asked_at = now["asked"]
+        body_asked = request()
         try:
-            plan = await offload.io(library.plan_capture, body) if body["kinds"] \
-                else {"recording": [], "kinds": []}
-            said = touches(plan)
+            plan = await offload.io(library.plan_capture, body_asked) if body_asked["kinds"] \
+                else {"recording": [], "kinds": [], "targets": now["plan"].get("targets") or []}
         except Exception as exc:  # noqa: BLE001 - the refusal is what the line says
-            plan, said = {}, why(exc)
-        if asked != now["asked"]:
-            return
-        counted_before = fell_back_of(now["plan"])
-        now["plan"], now["said"] = plan, said
-        if fell_back_of(plan) != counted_before:
-            tuning.refill()
-        show()
+            plan = {"error": why(exc)}
+        if asked_at == now["asked"]:
+            now["plan"] = plan
+            show()
 
     def tick(kind: str, on: bool) -> Any:
         chosen[kind] = on
+        touched.add(kind)
         return replan()
 
     async def pick(event: Any) -> None:
         now["existing"] = str(event.value)
         await replan()
 
-    def draw_tuning() -> None:
-        panel.facts(ui, setting_rows(held, report, replan, tuning.refill,
-                                     fell_back_of(now["plan"]), browse=library.folders))
+    def draw_ticks() -> None:
+        _what(read, chosen, labels, tick, many)
 
-    tuning = panel.region(draw_tuning)
-
-    def draw() -> None:
-        body.clear()
+    def draw_ask() -> None:
+        plan = now["plan"]
+        recording_now = bool(plan.get("recording"))
+        who = {**plan, "targets": plan.get("targets") or read.whole.get("targets") or []}
         existing = {choice: t(f"manager.record.existing.{choice}") for choice in EXISTING}
+        said = plan.get("error") or (
+            "" if not plan or now["existing"] == CHOOSE else touches(plan))
+        falling = fell_back_of(plan) if many else 0
         entries: list[tuple[Any, Any]] = [
-            (panel.HEADING, t("manager.record.media")),
-            (panel.FULL, lambda: _what(kinds, slots, chosen, labels, tick, many,
-                                       windows, notes_of(report))),
             (t("manager.record.existing"),
              panel.select(existing, now["existing"], pick,
                           describes={existing[choice]:
                                      t(f"manager.record.existing.{choice}.description")
                                      for choice in EXISTING if choice != FILL})),
-            (panel.ASIDE, lambda: shown.update(touches=panel.line(""))),
-            (t("manager.record.estimate"),
-             lambda: shown.update(estimate=ui.label("").classes("manager-fact-value"))),
-            (panel.FULL, tuning),
         ]
-        with body:
-            panel.facts(ui, entries)
-        show()
+        if said:
+            entries.append((panel.ASIDE, lambda: panel.line(said)))
+        if recording_now:
+            entries.append((t("manager.record.estimate"),
+                            lambda: ui.label(about(int(plan.get("estimate_seconds") or 0)))
+                            .classes("manager-fact-value")))
+        entries.append((t("manager.record.recording"), lambda: _uses(who, held, settings_page)))
+        if falling:
+            entries.append((panel.ASIDE,
+                            lambda: panel.line(t("manager.record.from_screen", count=falling))))
+        panel.facts(ui, entries)
+
+    ticks = panel.region(draw_ticks)
+    aside = panel.region(draw_ask)
+
+    async def settings_page() -> None:
+        """The device's Recording settings, in this dialog: Record Media stays where it
+        was, with what it was holding, for the way back."""
+        now["settings"] = True
+        try:
+            held_height = int(await ui.run_javascript(
+                f"getHtmlElement({held_area.id}).offsetHeight"
+                f" + getHtmlElement({heading.id}).offsetHeight", timeout=3.0) or 0)
+        except TimeoutError:
+            held_height = 0
+        if held_height:
+            page_area.style(f"height: {held_height}px")
+        heading.set_visibility(False)
+        held_area.set_visibility(False)
+        ticks_foot.set_visibility(False)
+        page_area.clear()
+        page_area.set_visibility(True)
+        page_foot.set_visibility(True)
+        page = settings.SchemaPage(library, "hardware.recording", (recording.SECTION,),
+                                   None, [], t("manager.record.recording_settings"))
+        with page_area:
+            page.region()
+        await page.region.refilled()
 
     @on_page
-    async def save_defaults() -> None:
+    async def come_back() -> None:
         try:
-            now_ticks = ticks()
-            await offload.io(library.put_config,
-                             {recording.SECTION: {**held.changed, **now_ticks}})
-        except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
-            ui.notify(t("manager.settings.save_failed"), caption=why(exc),
-                      type="negative")
-            return
-        held.device.update(now_ticks)
-        held.kept()
-        ui.notify(t("manager.record.saved_defaults"), type="positive")
-        draw()
+            fresh = await _read(library, named)
+        except Exception as exc:  # noqa: BLE001 - the dialog keeps what it had
+            ui.notify(t("manager.record.could_not_read"), caption=why(exc), type="warning")
+        else:
+            was_blocked = {kind: bool(blocked(read.slots.get(kind))) for kind in read.kinds}
+            kept = {kind: on for kind, on in chosen.items() if kind in touched}
+            read.__dict__.update(fresh.__dict__)
+            held.options, held.device = options_of(read.schema), read.device
+            wants = starting(read)
+            chosen.clear()
+            chosen.update(ticked(read.kinds, read.slots,
+                                 {kind: kept[kind] if kind in kept and not was_blocked.get(kind)
+                                  else wants.get(kind, False) for kind in read.kinds}))
+        now["settings"] = False
+        now["plan"] = {}
+        show()
+        page_area.set_visibility(False)
+        page_foot.set_visibility(False)
+        heading.set_visibility(True)
+        held_area.set_visibility(True)
+        ticks_foot.set_visibility(True)
+        ticks.refill()
+        await replan()
 
     @on_page
     async def record() -> None:
@@ -524,47 +600,79 @@ async def _dialog(library: Any, named: list[Target], title: str,
             return
         box.submit(confirmed(request(), plan))
 
-    with frame.opened(title, size="wide", ignore_outside_click=True) as box:
-        if running:
-            with ui.element("div").classes("manager-attention w-full"):
-                ui.icon("error_outline").classes("manager-attention-icon")
-                ui.label(t("manager.record.table_running")) \
-                    .classes("manager-attention-line")
-        body = ui.column().classes("w-full gap-0")
-        with frame.footer():
-            keep = frame.aside(t("manager.record.save_defaults"), save_defaults,
-                               icon=verbs.SAVE)
+    with frame.opened("", size="wide", ignore_outside_click=True) as box:
+        heading = ui.label(title).classes("manager-dialog-title")
+        held_area = ui.element("div").classes("manager-dialog-body")
+        with held_area:
+            if running():
+                with ui.element("div").classes("manager-attention w-full"):
+                    ui.icon("error_outline").classes("manager-attention-icon")
+                    ui.label(t("manager.record.table_running")) \
+                        .classes("manager-attention-line")
+            ticks()
+            aside()
+        page_area = ui.element("div").classes("manager-dialog-body") \
+            .style("max-height: calc(100vh - 12rem); overflow-y: auto")
+        page_area.set_visibility(False)
+        ticks_foot = frame.footer()
+        with ticks_foot:
             frame.cancel(lambda: box.submit(None))
             go = frame.answer(t("manager.record.record"), record, icon=verbs.RECORD)
+        page_foot = frame.footer()
+        with page_foot:
+            frame.back(t("manager.record.back"), come_back)
+        page_foot.set_visibility(False)
         go.set_enabled(False)
-        keep.set_enabled(False)
-        draw()
     await replan()
     answer: dict[str, Any] | None = await box
     return answer
 
 
-def _what(kinds: list[str], slots: dict[str, dict[str, Any]], chosen: dict[str, bool],
-          labels: dict[str, str], tick: Callable[[str, bool], Any], many: bool,
-          windows: dict[str, tuple[str, ...]], notes: dict[str, str]) -> None:
-    """A tick per kind with what its slot holds now, or over many how many have none; a
-    row the device cannot record, dimmed with why."""
-    with ui.grid(columns="max-content minmax(0, 1fr)") \
-            .classes("w-full items-center gap-x-4 gap-y-1"):
-        for row_kinds, why_not in rows_of(kinds, slots, windows):
-            kind = row_kinds[0]
-            box = ui.checkbox(labels.get(kind, kind), value=chosen.get(kind, False)) \
-                .props("dense")
-            if why_not:
-                box.set_enabled(False)
-                ui.label(why_not).classes("manager-help")
-                continue
-            box.on_value_change(lambda event, kind=kind: tick(kind, bool(event.value)))
-            ui.label(counted(slots.get(kind)) if many else holds(slots.get(kind))) \
-                .classes("manager-member-qualifier")
-            if any(one in notes for one in row_kinds):
-                ui.label(next(notes[one] for one in row_kinds if one in notes)) \
-                    .classes("manager-help col-span-2")
+def _uses(plan: dict[str, Any], held: Settings,
+          open_settings: Callable[[], Any]) -> None:
+    """Who records, and for how long, with the way to change it."""
+    with ui.row().classes("items-center gap-3 no-wrap min-w-0"):
+        ui.label(recorded_by(plan, held)).classes("manager-fact-value")
+        panel.action(t("manager.record.recording_settings"), open_settings, icon=verbs.TUNE,
+                     hint=panel.NO_HINT)()
+
+
+def _what(read: Read, chosen: dict[str, bool], labels: dict[str, str],
+          tick: Callable[[str, bool], Any], many: bool) -> None:
+    """A tick per kind with what its slot holds now, or over many how many have none, a
+    screen's picture and video side by side; a kind the device cannot record, dimmed with
+    why, which where several have the same why is said once above them."""
+    notes = notes_of(read.report)
+    lines = ticks_of(read.kinds, read.slots, read.windows)
+    reasons = [why for line in lines for _kinds, why in line if why]
+    shared = [why for why in dict.fromkeys(reasons) if reasons.count(why) > 1]
+    with ui.column().classes("w-full gap-y-2 manager-record-ticks"):
+        for said_once in shared:
+            with ui.element("div").classes("manager-attention w-full"):
+                ui.icon("error_outline").classes("manager-attention-icon")
+                ui.label(said_once).classes("manager-attention-line")
+        for line in lines:
+            with ui.grid(columns="repeat(auto-fill, minmax(15rem, 1fr))") \
+                    .classes("w-full gap-x-6 gap-y-2"):
+                for row_kinds, why_not in line:
+                    kind = row_kinds[0]
+                    with ui.column().classes("gap-0 min-w-0" + (
+                            " col-span-full" if len(row_kinds) == 2 else "")):
+                        box = ui.checkbox(labels.get(kind, kind),
+                                          value=chosen.get(kind, False)).props("dense")
+                        if why_not:
+                            box.set_enabled(False)
+                            if why_not not in shared:
+                                ui.label(why_not).classes("manager-help pl-7")
+                            continue
+                        box.on_value_change(
+                            lambda event, kind=kind: tick(kind, bool(event.value)))
+                        said = counted(read.slots.get(kind)) if many \
+                            else holds(read.slots.get(kind))
+                        ui.label(said).classes("manager-help pl-7")
+                        if any(one in notes for one in row_kinds):
+                            ui.label(next(notes[one] for one in row_kinds if one in notes)) \
+                                .classes("manager-help pl-7")
 
 
 def capability(library: Any) -> dict[str, Any] | None:
@@ -664,7 +772,7 @@ def waiting(run: dict[str, Any]) -> tuple[str, str]:
 def run_failures(tables: Sequence[dict[str, Any]]) -> str:
     """Why a run's games or kinds failed, each reason once: with the kinds it stopped, or
     how many games it stopped where they failed whole."""
-    labels = media_label_map()
+    labels = kind_labels()
     kinds: dict[str, list[str]] = {}
     games: dict[str, int] = {}
     for one in tables:
@@ -788,7 +896,7 @@ def failed_because(one: dict[str, Any]) -> str:
 
 def failures(failed: Sequence[dict[str, Any]]) -> str:
     """Why kinds failed, each reason once with the kinds it stopped."""
-    labels = media_label_map()
+    labels = kind_labels()
     stopped: dict[str, list[str]] = {}
     for one in failed:
         kind = str(one.get("kind") or "")
@@ -995,7 +1103,7 @@ def proposal(library: Any, row: dict[str, Any], decided: Callable[[bool], Any], 
     once it is done."""
     kind, game_id = str(row.get("kind") or ""), str(row.get("game_id") or "")
     table_id = str(row.get("table_id") or "")
-    label = media_label_map().get(kind, kind)
+    label = kind_labels().get(kind, kind)
     replaces = row.get("replaces") or None
     if titled:
         panel.facts(ui, [(panel.HEADING, label)])
