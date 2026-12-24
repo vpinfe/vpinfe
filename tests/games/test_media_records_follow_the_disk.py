@@ -12,12 +12,12 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from common.games import asset_origin, media_placement, media_records
-from common.games.library_discovery import discover
+from common.games.library_discovery import discover, follow_media
 from common.games.tables import MODIFIED_KEY, SIZE_KEY
 from common.online import sources
 from extensions.vpinmediadb import catalog as vpinmediadb
 from tests.support.library import TempTree, fake_game, game_info, write_game
-from tests.support.saved import saved_record
+from tests.support.saved import save_record, saved_record
 from tests.support.vpinmediadb import SOURCE as VPINMEDIADB
 
 NAME = "Fathom (Bally 1981)"
@@ -241,7 +241,8 @@ class ScanTests(_Folder):
     def _scan(self) -> dict:
         info = saved_record(self.folder / f"{NAME}.info")
         game = fake_game(self.folder, NAME, meta=info, file_listing=[WHEEL])
-        return discover([game])
+        discover([game])
+        return follow_media([game])
 
     def test_the_scan_records_the_file_and_a_settled_library_is_not_rewritten(self) -> None:
         first = self._scan()
@@ -253,6 +254,56 @@ class ScanTests(_Folder):
         self.assertEqual(first["records_adopted"], 1)
         self.assertEqual(second["records_adopted"], 0)
         self.assertEqual(info.stat().st_mtime_ns, written)
+
+
+class StartupTests(_Folder):
+    def _unstamped_game(self):
+        self.record()
+        info = self.folder / f"{NAME}.info"
+        record = saved_record(info)
+        source = record["assets"][WHEEL]["source"]
+        del source[SIZE_KEY], source[MODIFIED_KEY]
+        save_record(info, record)
+        return fake_game(self.folder, NAME, meta=saved_record(info), file_listing=[WHEEL])
+
+    def test_the_pass_before_the_manager_opens_reads_no_media_file(self) -> None:
+        game = self._unstamped_game()
+
+        with patch.object(media_records, "file_md5") as read:
+            discover([game])
+
+        read.assert_not_called()
+
+    def test_the_pass_after_it_stamps_the_record_and_a_second_pass_reads_nothing(self) -> None:
+        game = self._unstamped_game()
+
+        first = follow_media([game])
+        with patch.object(media_records, "file_md5") as read:
+            second = follow_media([game])
+
+        read.assert_not_called()
+        self.assertEqual((first["records_stamped"], second["records_stamped"]), (1, 0))
+        kept = saved_record(self.folder / f"{NAME}.info")["assets"][WHEEL]["source"]
+        self.assertIn(SIZE_KEY, kept)
+        self.assertEqual(self.path.read_bytes(), PLACED)
+
+    def test_an_edit_made_while_the_files_are_read_is_kept(self) -> None:
+        game = self._unstamped_game()
+        info = self.folder / f"{NAME}.info"
+        real = media_records.file_md5
+
+        def read_and_edit(path):
+            held = saved_record(info)
+            held["assets"][WHEEL]["note"] = "kept"
+            save_record(info, held)
+            return real(path)
+
+        with patch.object(media_records, "file_md5", side_effect=read_and_edit):
+            follow_media([game])
+
+        kept = saved_record(info)["assets"][WHEEL]
+        self.assertEqual(kept.get("note"), "kept")
+        self.assertIn(SIZE_KEY, kept["source"])
 
 
 if __name__ == "__main__":
