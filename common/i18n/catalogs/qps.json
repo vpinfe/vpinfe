@@ -192,7 +192,7 @@
   "capture.screen.not_found": "Çàñ'ţ ţèŀŀ ŵĥîçĥ šçřèèñ îš ţĥè {window}",
   "capture.screen.not_shown": "{app} đöèšñ'ţ šĥöŵ ţĥè {window} öñ à šçřèèñ öƒ îţš öŵñ",
   "capture.screen.not_shown_last": "{app} šĥöŵèđ ñö {window} ŵîñđöŵ ŵĥèñ ŀàšţ řèçöřđèđ",
-  "capture.screen.topper_needs_recorder": "Ñö šçřèèñ îš šèţ àš Ţöþþèř. Řèçöřđ Ŵîţĥ Ṽîšûàŀ Þîñƀàŀŀ ţö řèçöřđ îţ.",
+  "capture.screen.topper_needs_recorder": "Öñŀý Ṽîšûàŀ Þîñƀàŀŀ řèçöřđš ţĥè Ţöþþèř",
   "capture.screen.unreadable": "Ţĥè đèšķţöþ đîđñ'ţ šàý ŵĥîçĥ šçřèèñš îţ ĥàš",
   "capture.sound.needs_loopback": "Ñèèđš à ŀööþƀàçķ àûđîö đèṽîçè",
   "capture.sound.no_input": "ƑƑɱþèĝ ĥèřè çàñ'ţ řèàđ šöûñđ",
@@ -224,7 +224,7 @@
   "capture.tool.needed": "Ñèèđš {tool}",
   "capture.unsupported.no_session": "Ñö đèšķţöþ šèššîöñ ţö řèçöřđ",
   "capture.unsupported.no_way": "Ţĥîš đèšķţöþ ĝîṽèš ṼÞîñƑÈ ñö ŵàý ţö řèçöřđ îţš šçřèèñš",
-  "capture.view.no_fss": "Ţĥîš ţàƀŀè ĥàš ñö Ƒûŀŀ Šîñĝŀè Šçřèèñ ṽîèŵ",
+  "capture.view.no_fss": "Ñö Ƒûŀŀ Šîñĝŀè Šçřèèñ ṽîèŵ",
   "capture.view.same_as_playfield": "Řèçöřđèđ àš ţĥè Þŀàýƒîèŀđ, ŵĥîçĥ ţĥîš ţàƀŀè þŀàýš îñ Ƒûŀŀ Šîñĝŀè Šçřèèñ",
   "config.backups.folder.description": "Çĥàñĝîñĝ îţ àšķš ŵĥèţĥèř ţö ɱöṽè ţĥè ƀàçķûþš àŀřèàđý ɱàđè",
   "config.backups.folder.label": "Ɓàçķûþš Ƒöŀđèř",
@@ -4033,7 +4033,7 @@
   "manager.record.existing": "Èẋîšţîñĝ Ƒîŀèš",
   "manager.record.existing.choose": "Çĥööšè Àƒţèř Řèçöřđîñĝ",
   "manager.record.existing.choose.description": "Řèçöřđš èṽèřýţĥîñĝ šèŀèçţèđ, àñđ ýöû çĥööšè ŵĥîçĥ ţö ûšè",
-  "manager.record.existing.fill": "Ƒîŀŀ Èɱþţý Šŀöţš",
+  "manager.record.existing.fill": "Ḿîššîñĝ Öñŀý",
   "manager.record.existing.replace_all": "Řèþŀàçè Àŀŀ",
   "manager.record.existing.replace_all.description": "Řèçöřđš èṽèřýţĥîñĝ šèŀèçţèđ, àñđ řèþŀàçèš ŵĥàţ îš ţĥèřè, ķèþţ îñ Ɓàçķûþš ƒîřšţ",
   "manager.record.existing.replace_downloaded": "Řèþŀàçè Đöŵñŀöàđèđ Ḿèđîà",
@@ -4057,13 +4057,21 @@
     "one": "1 ĥàš öñè",
     "other": "{count:n} ĥàṽè öñè"
   },
-  "manager.record.media": "Ḿèđîà",
+  "manager.record.back": "Ɓàçķ ţö Řèçöřđ Ḿèđîà",
+  "manager.record.from_screen": {
+    "one": "1 ŵîŀŀ ƀè řèçöřđèđ ƒřöɱ ţĥè šçřèèñ",
+    "other": "{count:n} ŵîŀŀ ƀè řèçöřđèđ ƒřöɱ ţĥè šçřèèñ"
+  },
   "manager.record.missing": "{count:n} ɱîššîñĝ",
   "manager.record.missing_have": "{missing:n}, {have:n}",
   "manager.record.new_recording": "Ñèŵ řèçöřđîñĝ",
   "manager.record.nothing_there": "Ñöţĥîñĝ ţĥèřè ýèţ",
   "manager.record.empty": "Ñöţĥîñĝ ţö řèçöřđ",
   "manager.record.record": "Řèçöřđ",
+  "manager.record.record_count": {
+    "one": "Řèçöřđ 1",
+    "other": "Řèçöřđ {count:n}"
+  },
   "manager.record.replace_confirm": "Řèçöřđ àñđ Řèþŀàçè",
   "manager.record.record_media": "Řèçöřđ Ḿèđîà…",
   "manager.record.recorded": {
@@ -4071,6 +4079,11 @@
     "other": "Řèçöřđèđ {count:n} ƒîŀèš"
   },
   "manager.record.recorded_failed": "{recorded:n}, {failed:n} ƒàîŀèđ",
+  "manager.record.recorded_by": "{recorder}, {length}",
+  "manager.record.recorder_screen": "Šçřèèñ Řèçöřđîñĝ",
+  "manager.record.recorder_vpx": "Ṽîšûàŀ Þîñƀàŀŀ",
+  "manager.record.recording": "Řèçöřđîñĝ",
+  "manager.record.recording_settings": "Řèçöřđîñĝ Šèţţîñĝš",
   "manager.record.recording_for": {
     "one": "Řèçöřđîñĝ, àƀöûţ 1 ɱîñ",
     "other": "Řèçöřđîñĝ, àƀöûţ {count:n} ɱîñ"
@@ -4079,9 +4092,8 @@
     "one": "Řèþŀàçè 1 ƒîŀè?",
     "other": "Řèþŀàçè {count:n} ƒîŀèš?"
   },
-  "manager.record.replace_detail": "Èàçĥ îš çöþîèđ îñţö Ɓàçķûþš, ţĥèñ řèþŀàçèđ ŵĥèñ îţš řèçöřđîñĝ îš þŀàçèđ",
+  "manager.record.replace_detail": "Ţĥè öŀđ ƒîŀèš àřè ķèþţ îñ Ɓàçķûþš",
   "manager.record.replaces_downloaded": "řèþŀàçèš {count:n} đöŵñŀöàđèđ",
-  "manager.record.replaces_none": "řèþŀàçèš ñöñè",
   "manager.record.replaces_some_yours": "řèþŀàçèš {count:n}, {yours} öƒ ţĥèɱ ýöûřš",
   "manager.record.replaces_yours": "řèþŀàçèš {count:n} öƒ ýöûřš",
   "manager.record.review": "Řèṽîèŵ",
@@ -4103,8 +4115,6 @@
     "other": "{count:n} řèçöřđîñĝš šţîŀŀ ŵàîţîñĝ"
   },
   "manager.record.said_detail": "{said} ({detail})",
-  "manager.record.save_defaults": "Šàṽè àš Đèṽîçè Đèƒàûŀţš",
-  "manager.record.saved_defaults": "Šàṽèđ àš ţĥîš đèṽîçè'š đèƒàûŀţš",
   "manager.record.skip": "Šķîþ",
   "manager.record.skip.help": "Ŀèàṽèš ţĥîš öñè ŵàîţîñĝ àñđ ɱöṽèš ţö ţĥè ñèẋţ",
   "manager.record.stop": "Šţöþ",
@@ -4131,6 +4141,9 @@
   "manager.record.used": "Ûšèđ",
   "manager.record.vpinfe_own": "ṼÞîñƑÈ'š öŵñ",
   "manager.record.yours": "Ýöûřš",
+  "manager.record.downloaded": "Đöŵñŀöàđèđ",
+  "manager.record.fss": "Þŀàýƒîèŀđ Ƒûŀŀ Šîñĝŀè Šçřèèñ",
+  "manager.record.fss_video": "Þŀàýƒîèŀđ Ƒûŀŀ Šîñĝŀè Šçřèèñ Ṽîđèö",
   "manager.recording.choose_screens": "Çĥööšè Šçřèèñš",
   "manager.recording.choose_screens.help": "Àšķš öñ ţĥîš đèṽîçè'š öŵñ šçřèèñ, ţö þîçķ ŵĥîçĥ öñèš ṼÞîñƑÈ řèçöřđš",
   "manager.recording.choose_screens_ask": "Çĥööšè šçřèèñš?",

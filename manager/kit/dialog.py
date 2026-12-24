@@ -265,6 +265,11 @@ def tick(label: str) -> ui.checkbox:
     return ui.checkbox(label).props("dense").classes("manager-dialog-tick")
 
 
+def back(label: str, on_click: Callable[[], Any]) -> ui.button:
+    """The way out of a view drawn inside a dialog, to the view it came from."""
+    return answer(label, on_click, icon=verbs.BACK)
+
+
 def answer(label: str, on_click: Callable[[], Any], *, icon: str,
            danger: bool = False, needs: ui.checkbox | None = None) -> ui.button:
     """The button that says yes. With `needs`, a `tick`, it does nothing until that is set."""

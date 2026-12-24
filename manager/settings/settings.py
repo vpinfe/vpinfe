@@ -1156,11 +1156,11 @@ PAGE_NOTES: dict[str, str] = {
 }
 
 
-def page_head(key: str, findings: Sequence[Callable[[], None]] = ()) -> None:
+def page_head(key: str, findings: Sequence[Callable[[], None]] = (), title: str = "") -> None:
     """A page's name, in `panel.header`'s treatment: the cyan heading is for a group within
     a page, and using it for the page's own name ranked the two the same."""
     said = PAGE_NOTES.get(key, "")
-    panel.header(_page_label(key), t(said) if said else "", findings)
+    panel.header(title or _page_label(key), t(said) if said else "", findings)
 
 
 # The two kind pages are not schema pages. What they switch is a *list* in the config,
@@ -2429,9 +2429,9 @@ class SchemaPage:
     """
 
     def __init__(self, library: Library, key: str, sections: tuple[str, ...],
-                 state: dict[str, Any] | None, trouble: Any) -> None:
+                 state: dict[str, Any] | None, trouble: Any, title: str = "") -> None:
         self.library, self.key, self.sections = library, key, sections
-        self.state, self.trouble = state, trouble
+        self.state, self.trouble, self.title = state, trouble, title
         self.read: tuple[Any, ...] | None = None
         self.region = panel.region(self.draw, self._shown)
 
@@ -2443,7 +2443,7 @@ class SchemaPage:
     async def draw(self) -> None:
         self.read = await _draw_schema_page(self.library, self.key, self.sections,
                                             self._trouble(), self.state, self.region.refill,
-                                            self.settled)
+                                            self.settled, title=self.title)
 
     def _trouble(self) -> Any:
         if self.state is not None and "trouble" in self.state:
@@ -2474,7 +2474,8 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
                             trouble: Any, state: dict[str, Any] | None,
                             refill: Callable[[], None],
                             saved: Callable[[], Awaitable[None]],
-                            collect: list | None = None) -> tuple[Any, ...] | None:
+                            collect: list | None = None,
+                            title: str = "") -> tuple[Any, ...] | None:
     """The head and the settings of one schema page, drawn where the caller stands.
 
     Answers what its marks were read from, so a later write can tell whether they moved.
@@ -2565,7 +2566,7 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
             (values.get(recording.SECTION) or {}).get(recording.RECORDER), refill,
             writable=_writable(schema, recording.SECTION))]
     if collect is None:
-        page_head(key, findings)
+        page_head(key, findings, title)
     await build_device_page(library, {"library": library, "refill": refill, "saved": saved},
                             schema, values, sections, checks=marks,
                             suggestions=offered, blocks=blocks, browse=library.folders,
