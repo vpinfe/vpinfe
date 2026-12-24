@@ -968,6 +968,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     ui.on("hub_dock_px", lambda event: core.dock_dragged(state, event.args))
     ui.on("hub_dock_w", lambda event: core.dock_widened(event.args))
     ui.on("hub_row_focus", grid.row_focused)
+    ui.on("hub_clear_narrowing", grid.narrowing_cleared)
     ui.on("hub_row_pick", lambda: state["pick_row"]())
     ui.on("hub_row_whole", lambda: state["whole_window"](True))
     ui.on("hub_stacked", lambda event: state["stacked_changed"](event.args))
@@ -2274,17 +2275,20 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             away_bar.place()
             if pending:
                 setup_line(window=in_the_frontends_window)
-            with ui.row().classes("items-center gap-2 w-full no-wrap"):
+            with ui.row().classes("items-center gap-2 w-full no-wrap manager-page-bar"):
                 with ui.element("div").classes(
                         "manager-nav-mark manager-mobile-only cursor-pointer shrink-0") \
                         .on("click", lambda: left.show()):
                     ui.icon("menu", size="24px").classes("opacity-70")
                     state["menu_badge"] = ui.label("").classes("manager-nav-badge")
                     state["menu_badge"].set_visibility(False)
-                ui.label(title).classes("grow min-w-0 truncate manager-page-title")
-                menu = ui.row().classes("items-center shrink-0 no-wrap")
-                end_of_bar = ui.row().classes("items-center shrink-0 no-wrap gap-1")
-                bar = panel_parts.MobileBar(end_of_bar)
+                ui.label(title).classes("min-w-0 truncate manager-page-title")
+                head = ui.row().classes(
+                    "items-center grow min-w-0 gap-2 no-wrap manager-page-head")
+                menu = ui.row().classes("items-center shrink-0 no-wrap manager-page-slot")
+                end_of_bar = ui.row().classes(
+                    "items-center shrink-0 no-wrap gap-1 manager-page-slot")
+                bar = panel_parts.MobileBar(end_of_bar, head)
                 bar.narrow = bool(state.get("mobile"))
                 setattr(ui.context.client, panel_parts.MOBILE_BAR, bar)
                 _draw_mark(state["menu_badge"], state.get("menu_mark"))
@@ -2579,11 +2583,11 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
       };
       new ResizeObserver(say).observe(box);
       say();
-      // The list's own width, for the bar's rules: 480 px or less beside an open panel.
+      // The list's own width, for the bar's rules: 560 px or less beside an open panel.
       const list = box.querySelector('.q-splitter__before');
       if (list) {
         const fit = () => document.body.classList.toggle(
-          'manager-list-narrow', list.getBoundingClientRect().width <= 480);
+          'manager-list-narrow', list.getBoundingClientRect().width <= 560);
         new ResizeObserver(fit).observe(list);
         fit();
       }

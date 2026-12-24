@@ -281,13 +281,12 @@ def build(found: list[dict[str, Any]], library: Any,
         bar = panel.grid_bar()
         wire_views, _picker, showing, describe = view_control(library, SCOPE, VIEWS,
                                                     _ALL, columns, bar=bar,
-                                                    arriving=state.pop("arriving", None),
-                                                    art_in_lists=True)
+                                                    arriving=state.pop("arriving", None))
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.media.search_media"))
             library_add.add_action(library, state, "media")
-        with bar.bottom, panel.bar_end():
+        with bar.tally():
             count = ui.label(said(0)).classes("text-xs manager-label")
             show_selection = panel.selection_menu(
                 t("manager.media.media_menu"), lambda: grid.selection(table),

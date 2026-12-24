@@ -60,7 +60,7 @@ class WhichGameInADropDrive(unittest.TestCase):
             await walk.visit("/manager?view=games")
             await browser.wait_for(API + ".getDisplayedRowCount() > 0")
             await browser.evaluate(
-                "[...document.querySelectorAll('.manager-grid-bar .q-btn')]"
+                "[...document.querySelectorAll('.manager-page-bar .q-btn')]"
                 ".find(b => b.innerText.trim().startsWith('add')).click()")
             await browser.wait_for("!!document.querySelector('.q-menu .q-item')")
             await browser.evaluate("document.querySelector('.q-menu .q-item').click()")

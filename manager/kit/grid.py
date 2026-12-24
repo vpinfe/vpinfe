@@ -533,6 +533,24 @@ def row_focused(event: Any) -> Any:
     return mine(event) if mine is not None else None
 
 
+def on_narrowing_cleared(scope: str, handler: Callable[[], Any]) -> None:
+    """Call `handler` when the empty grid under `scope` is asked to show everything again.
+    Registering it is also what puts the Clear Filters button on that grid's empty
+    message: a grid nothing can clear says only that nothing matches."""
+    _NARROWING_CLEARS.setdefault(ui.context.client, {})[scope] = handler
+    ui.run_javascript("window.__hubClearable = Object.assign(window.__hubClearable || {}, "
+                      f"{{{json.dumps(scope)}: true}});")
+
+
+def narrowing_cleared(event: Any) -> Any:
+    args = event.args if isinstance(event.args, dict) else {}
+    mine = _NARROWING_CLEARS.get(ui.context.client, {}).get(str(args.get("scope") or ""))
+    return mine() if mine is not None else None
+
+
+_NARROWING_CLEARS: weakref.WeakKeyDictionary[Any, dict[str, Callable[[], Any]]] = \
+    weakref.WeakKeyDictionary()
+
 # Weak, so a client that has gone takes its handlers with it.
 _ROW_FOCUS: weakref.WeakKeyDictionary[Any, dict[str, Any]] = weakref.WeakKeyDictionary()
 
@@ -1101,6 +1119,41 @@ _RANK_BY_SEARCH = """params => {
 }"""
 
 
+def _no_rows(scope: str) -> str:
+    """What an empty grid says. Where filters or a search emptied it, that nothing matches
+    and, if something can clear them, the way back; otherwise AG Grid's own words."""
+    words = {"none": i18n.under("grid").get("noRowsToShow") or "No Rows To Show",
+             "nothing": t("manager.grid.nothing_matches"),
+             "clear": t("manager.grid.clear_filters")}
+    return """class {
+  init(params) {
+    const api = params.api, words = __WORDS__, scope = __SCOPE__;
+    this.api = api;
+    this.el = document.createElement('div');
+    this.el.className = 'manager-no-rows';
+    this.draw = () => {
+      const clear = api.isAnyFilterPresent()
+        && window.__hubClearable && window.__hubClearable[scope];
+      this.el.replaceChildren();
+      const said = document.createElement('span');
+      said.textContent = clear ? words.nothing : words.none;
+      this.el.append(said);
+      if (!clear) return;
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'manager-link manager-no-rows-clear';
+      go.textContent = words.clear;
+      go.addEventListener('click', () => emitEvent('hub_clear_narrowing', {scope: scope}));
+      this.el.append(go);
+    };
+    this.draw();
+    api.addEventListener('filterChanged', this.draw);
+  }
+  getGui() { return this.el; }
+  destroy() { this.api.removeEventListener('filterChanged', this.draw); }
+}""".replace("__WORDS__", json.dumps(words)).replace("__SCOPE__", json.dumps(scope))
+
+
 def build(columns: list[dict[str, Any]], rows: list[dict[str, Any]], scope: str,
           # Any, not None: NiceGUI takes a sync or an async handler and so do these,
           # so a coroutine is as valid a return as nothing. Its own Handler type is
@@ -1221,9 +1274,14 @@ def build(columns: list[dict[str, Any]], rows: list[dict[str, Any]], scope: str,
         ":onRowDataUpdated": "params => { params.context.changed = true; }",
         ":onSortChanged": _SORT_CHOSEN,
         ":postSortRows": _RANK_BY_SEARCH,
+        # AG Grid shows its empty message only for a grid given no rows, not for one
+        # whose filters took them all.
         ":onModelUpdated":
-            "params => window.__hubFollowFocus && "
-            "window.__hubFollowFocus(params.api, params.context)",
+            "params => { window.__hubFollowFocus && "
+            "window.__hubFollowFocus(params.api, params.context); "
+            "const api = params.api, shown = api.getDisplayedRowCount(); "
+            "if (shown === 0 && api.isAnyFilterPresent()) api.showNoRowsOverlay(); "
+            "else if (shown > 0) api.hideOverlay(); }",
         ":onFirstDataRendered":
             "params => window.__hubFollowFocus && "
             "window.__hubFollowFocus(params.api, params.context)",
@@ -1232,6 +1290,7 @@ def build(columns: list[dict[str, Any]], rows: list[dict[str, Any]], scope: str,
         # AG Grid's own words - the filter menu on every column, "No Rows To Show", the
         # column menu. Empty in English, where its built-ins are already right.
         **({"localeText": grid_locale} if (grid_locale := i18n.under("grid")) else {}),
+        ":noRowsOverlayComponent": _no_rows(scope),
         "suppressDragLeaveHidesColumns": True,
         "animateRows": False,
         "suppressColumnMoveAnimation": True,

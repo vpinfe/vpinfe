@@ -321,7 +321,14 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
                                   lambda: backup_go_back.ask(library)))
                 panel.add_action(strip, main=True,
                                  heading=t("manager.backups.menu") if len(strip) > 1 else "")
-            with bar.bottom, panel.bar_end():
+                if built:
+                    cleanup = panel.action(t("manager.backups.clean_up"),
+                                           lambda: backup_cleanup.ask(library, built, refresh),
+                                           icon=verbs.CLEAN, hint=panel.NO_HINT)()
+                    header = panel.mobile_bar()
+                    if header is not None:
+                        header.hoist(cleanup)
+            with bar.tally():
                 if built:
                     count = ui.label(summary(built)).classes("text-xs manager-label")
                 show_selection = panel.selection_menu(
@@ -329,10 +336,6 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
                     lambda chosen: acts(library, chosen, refresh,
                                         check=bool(grid_module.hidden_count(table))),
                     lambda: table.run_grid_method("deselectAll"))
-                if built:
-                    panel.action(t("manager.backups.clean_up"),
-                                 lambda: backup_cleanup.ask(library, built, refresh),
-                                 icon=verbs.CLEAN, hint=panel.NO_HINT)()
 
         _folder_line(found.get("folder") or {})
         if not built:

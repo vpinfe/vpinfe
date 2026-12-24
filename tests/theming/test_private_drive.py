@@ -93,7 +93,7 @@ class PrivateDrive(unittest.TestCase):
 
             async def selection_menu() -> list:
                 await browser.evaluate(
-                    "[...document.querySelectorAll('.manager-grid-bar .q-btn')]"
+                    "[...document.querySelectorAll('.manager-page-head .q-btn')]"
                     ".find(b => b.textContent.includes('more_vert'))"
                     ".setAttribute('data-drive', 'actions')")
                 await walk.act(lambda: browser.click("[data-drive=actions]"),

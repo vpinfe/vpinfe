@@ -917,7 +917,7 @@ def build(found: list[dict[str, Any]], library: Any, state: dict[str, Any],
                 [(t("manager.devices.add_mobile"),
                   lambda: _add_mobile(rerender, state.get("open_pane")))],
                 main=True)
-        with bar.bottom, panel.bar_end():
+        with bar.tally():
             count = ui.label(said()).classes("text-xs manager-label")
             show_selection = panel.selection_menu(
                 t("manager.devices.bulk_menu"), lambda: grid.selection(table),

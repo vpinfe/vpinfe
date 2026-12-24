@@ -330,6 +330,7 @@ class AStoredViewThatIsGone(unittest.TestCase):
         fields = ["name", "in_library"]
         columns = [{"field": field} for field in fields]
         with mock.patch.object(games, "ui"), mock.patch.object(games, "panel") as panel:
+            panel.menu_button.return_value = (mock.MagicMock(), mock.MagicMock())
             games.view_control(library, discovery.SCOPE, discovery.VIEWS, fields, columns,
                                bar=mock.MagicMock())
 

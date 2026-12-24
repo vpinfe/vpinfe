@@ -981,10 +981,11 @@ answers.
   furthest - it is the only control here that loses nothing by being narrower. The view
   picker follows, and never below the width where a view name stops being readable.
   Nothing else shrinks.
-- **Two menus, two glyphs.** `tune` is everything about the view: its columns, its name,
-  its description, how it draws, and saving or deleting it. `more_vert` is what you can do
-  to the rows you have selected, and it appears only when some are. The same glyph for
-  both is how a reader learns that neither is worth reading.
+- **Two menus, told apart by place.** The view's `more_vert` sits right after the view's name and
+  holds what belongs to the view: its name and description, its thumbnail link, deleting it.
+  Columns, beside it in words, holds the column list and how a group of them is drawn. The
+  selection's `more_vert` is what you can do to the rows you have selected, and it appears
+  only when some are, beside the count.
 - **The count is what the selection's actions act on.** A row that a search, a filter or
   a view hides stays selected, because selecting across several searches is how a selection
   gets built, and the count says so: *5 selected, 2 hidden*. With none hidden it counts
@@ -996,17 +997,38 @@ answers.
   A choice about one view lives in that view's menu, which may carry a link to the former
   but never a copy. `panel.menu_link` draws that row: an item's look, because accent in a
   menu is the current value, and an address like any link.
-- **A list's main action has words, and there is one filled button.** Add, Reload
-  and Columns carry their words beside the icon on every list, so nobody guesses at a bare
-  `add` or `refresh`. Each list has one filled button, the verb that fills it, and it sits
-  beside the search box. The panel for ticked rows leads with two buttons, the first
-  filled; everything else is plain, and the rest goes under the three dots with Delete
-  last and red. The bar wraps before it hides a word, with one exception: when a panel
-  leaves the list narrower than 480 px, Columns and Reload show their icon alone and say
-  their words on hover, so the bar takes fewer rows.
+- **A list's main action has words, and there is one filled button.** Add and Columns
+  carry their words beside the icon, so nobody guesses at a bare `add`. Reload is an icon
+  that says its name on hover and to a screen reader. Each list has one filled button, the
+  verb that fills it, and it sits in the title row at the right. The panel for ticked rows
+  leads with two buttons, the first filled; everything else is plain, and the rest goes
+  under the three dots with Delete last and red. The bar wraps before it hides a word, with
+  one exception: when a panel leaves the list narrower than 560 px, or on a phone, Columns
+  shows its icon alone, so the bar takes fewer rows. When the view and its buttons plus the
+  search and Columns do not fit one row, the view and its buttons stay on the first row and the
+  search and Columns go to the second together, never Columns alone.
 - **A list names its filter.** A filter on a column shows as a chip with an x beside the
-  count, worded from the column (*No Playfield*), and the x shows everything again. Views
-  keep holding columns, never filters, so a filter does not mark the view modified.
+  count, worded from the column (*No Playfield*), and the x shows everything again. The
+  chip appears only when no visible column header already shows the filter: a hidden
+  column, a column scrolled off the side, a filter brought by a link or by Just Added, or a
+  narrow screen, except for a pinned column, which is always in reach. Which columns are in
+  view is read when the filter or the view changes, not as the grid scrolls, so the bar never
+  jumps as the grid moves sideways.
+- **A view is its columns, its sort and its filters.** While a change to any of them is
+  unsaved, one Save button and a Revert icon appear beside the picker; the bar never says
+  *modified*, since they are the sign. A person's own view shows **Save**, which updates it
+  at once and offers Undo. A built-in view, and Just Added, cannot be overwritten, so they
+  show **Save As…** in its place. Save As… asks for a name, and a name another view already
+  has asks *Replace “name”?* first. Revert is the icon that puts a changed value back, with
+  its word on hover, and offers Undo. They show on a phone and beside a panel as well.
+  Leaving a changed view discards the change and offers Undo. Search text is never part of a
+  view.
+- **A view's own settings sit in a ⋮ menu beside its name; Columns only chooses columns.**
+  The menu holds Name and Description…, Save As… (while the view has changed) and Delete
+  View (last, in red, offering Undo). A built-in view has none of those, so it draws no
+  button. Thumbnail Settings is a Manager-wide setting and lives only in Settings.
+- **A search or filter that matches nothing says so.** The list reads *Nothing matches*
+  with a Clear Filters link, which clears the search text and every filter.
 - **The Edit row is a third place that is an icon and a tooltip.** Above a file's viewer, one
   icon button for each tool that changes the file's content (rotate, later crop and trim),
   named by its tooltip. A press changes the view only, and the row then shows Not saved,
@@ -1021,7 +1043,7 @@ called Actions, which names the mechanism and says nothing about the subject.
 
 | It acts on | It goes |
 |---|---|
-| the whole grid | the bar above the grid: Add (filled) beside the search, Columns, the filter chip and count, Reload at the right, all in words; the selection's `more_vert` |
+| the whole grid | the page's title row: the count beside the title (and the selection's count, Edit and `more_vert` while rows are ticked), Reload as an icon, then Add (filled); the bar above the grid holds the view only: the picker, Save (Save As… on a built-in view) and the Revert icon while it has changed, the view's ⋮ menu, then search and Columns; filter chips on the line under it |
 | the panel's subject | the `more_vert` in the panel header, the same list as that row's menu in the grid |
 | a section | a strip closing the section, with no heading |
 | one row | an icon at the row's end, repeated in the row's menu |

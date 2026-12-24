@@ -60,7 +60,8 @@ TABLE_NAME_DRAWN = NAME_DRAWN.replace('col-id="name"', 'col-id="game"').replace(
     "getColumn('name')", "getColumn('game')")
 PICK = ("(() => { const i = [...document.querySelectorAll(%s)]"
         ".findIndex(el => el.innerText.trim() === %s); return i >= 0 ? i + 1 : 0; })()")
-PICKER = "document.querySelector('.manager-view-picker').innerText"
+REVERT_SHOWN = ("[...document.querySelectorAll('.manager-view-revert')]"
+                ".some(el => el.getClientRects().length > 0)")
 RESIZED_FLAG = ("(() => { window.__resized = false; " + API + ".addEventListener("
                 "'gridSizeChanged', () => { window.__resized = true; }); })()")
 # Unpins every column pinned left, as the grid does itself when it has no room for them,
@@ -195,11 +196,9 @@ class GridLayoutDrive(unittest.TestCase):
                     "[...document.querySelectorAll('.q-menu .q-checkbox')]"
                     ".findIndex(c => c.getAttribute('aria-checked') === 'false')")
                 await walk.act(lambda: browser.click(".q-menu .q-checkbox", nth=int(at)),
-                               mark=f"window.__picker = {PICKER}",
-                               until=f"{PICKER} !== window.__picker")
+                               until=REVERT_SHOWN)
 
             seen["column_on"] = await unchanged_by(turn_a_column_on)
-            seen["column_on_picker"] = await browser.evaluate(PICKER)
 
             await window(WIDE)
             await load("/manager?view=games")
@@ -265,9 +264,8 @@ class GridLayoutDrive(unittest.TestCase):
     def test_the_assets_page_writes_no_widths_on_a_load(self) -> None:
         self.assertTrue(self.seen["assets"])
 
-    def test_a_column_turned_on_marks_the_view_modified_and_writes_nothing(self) -> None:
+    def test_a_column_turned_on_marks_the_view_changed_and_writes_nothing(self) -> None:
         self.assertTrue(self.seen["column_on"])
-        self.assertIn("modified", self.seen["column_on_picker"])
 
     def test_a_narrow_window_unpins_on_screen_and_writes_nothing(self) -> None:
         self.assertIsNone(self.seen["narrow_on_screen"][SELECTION])

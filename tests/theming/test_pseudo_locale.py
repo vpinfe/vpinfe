@@ -106,7 +106,8 @@ def _machine_words(*paths: Path) -> set[str]:
     return {w.lower() for s in sources for w in re.findall(r"[A-Za-z]{4,}", s)}
 
 
-_PICKER = ("[...document.querySelectorAll('.q-btn')].filter(x => x.offsetParent)"
+_PICKER = ("[...document.querySelectorAll('.q-btn')].filter(x => x.offsetParent"
+           " && !x.classList.contains('manager-view-more'))"
            ".find(x => (x.innerText || '').includes('more_vert'))")
 _MENU_OPEN = "document.querySelector('.q-menu') !== null"
 

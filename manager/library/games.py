@@ -23,6 +23,7 @@ from common.media.media_specs import media_label_map
 from manager.kit import (
     art,
     busy,
+    confirm,
     deeplink,
     dropdown,
     game_tables,
@@ -37,6 +38,7 @@ from manager.kit import (
     table_features,
     tag_chips,
     thumbnails,
+    undo,
     verbs,
     views,
 )
@@ -53,7 +55,6 @@ from manager.library import (
 )
 from manager.overview import needs
 from manager.settings import folders, sections
-from manager.settings import settings as settings_page
 from manager.workbench import all_settings
 
 logger = logging.getLogger("vpinfe.manager.library.games")
@@ -493,14 +494,14 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
                 arriving[UPDATES_COLUMN] = {"values": [updates_label()]}
         wire_views, view_picker, showing, describe = view_control(
             library, SCOPE, presets, all_fields, columns, bar=bar,
-            arriving=arriving, art_in_lists=True,
+            arriving=arriving,
             opened=just_added_view(all_fields) if just is not None else None,
             open_on_it=bool(just_first))
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.games.search_games"))
             library_add.add_action(library, state, "games")
-        with bar.bottom, panel.bar_end():
+        with bar.tally():
             # The selection count sits with the total: it is the same fact - how much am I
             # looking at - and it costs no vertical space of its own.
             count = ui.label(t("manager.games.games", count=len(rows))) \
@@ -1454,12 +1455,12 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
 
         wire_views, view_picker, showing, describe = view_control(
             library, f"{SCOPE}.tables", presets, fields, table_columns, bar=bar,
-            annotate=annotate, arriving=arriving, art_in_lists=True)
+            annotate=annotate, arriving=arriving)
         describe()
         with bar.top, panel.bar_end():
             search = panel.search(t("manager.games.search_tables"))
             library_add.add_action(library, state, "tables")
-        with bar.bottom, panel.bar_end():
+        with bar.tally():
             count = ui.label(_tables_said(built, len(built))) \
                 .classes("text-xs manager-label")
             show_edit = panel.edit_selected("manager.games.edit_tables",
@@ -1731,7 +1732,6 @@ def view_control(library: Any, scope: str,
                  columns: list[dict[str, Any]], *, bar: Any,
                  annotate: Callable[[], None] | None = None,
                  arriving: dict[str, Any] | None = None,
-                 art_in_lists: bool = False,
                  opened: views.View | None = None,
                  left_opened: Callable[[], None] | None = None,
                  open_on_it: bool = True,
@@ -1748,10 +1748,11 @@ def view_control(library: Any, scope: str,
     `describe()` draws the view's own line - called last, so it takes the row's full
     width and falls to the foot of the bar.
 
+    A view holds its columns, sort and filters. While a change to any of them is unsaved,
+    Save (Save As on a built-in view) and Revert appear beside the picker.
+
     `arriving` is a filter model the address asked for. It stands in for the filters of
     the first view put on the grid, and each column it filters is shown.
-
-    `art_in_lists` is for a grid that lists games, tables or collections by name.
 
     `opened` is a view the page was sent to (`views.opened`): listed after the built-ins,
     showing first, and kept out of the user's own views until they save it. `left_opened`
@@ -1780,7 +1781,7 @@ def view_control(library: Any, scope: str,
         active = known[0].id
     held.update({"views": known, "active": active, "modified": False, "drawing": {},
                  "baseline": None, "over": None, "on_screen": None,
-                 "whole": None})
+                 "whole": None, "undo": None})
 
     top = bar.top
     with top:
@@ -1789,13 +1790,23 @@ def view_control(library: Any, scope: str,
             label=t("word.view"),
             describes={_view_name(v): (v.help or "") for v in known},
             look=dropdown.OUTLINED).classes("w-52 manager-view-picker")
-    # Inside the button, not beside it: a q-menu anchors to its parent, and as a
-    # sibling this one anchored to the toolbar row and opened 726px away.
-    with top:
+        save_button = panel.action(t("word.save"), icon=verbs.SAVE, hint=panel.NO_HINT)()
+        save_as_button = panel.action(t("manager.games.save_as"), icon=verbs.SAVE_AS,
+                                      hint=panel.NO_HINT)()
+        save_button.props("no-wrap").classes("shrink-0 manager-view-save")
+        save_as_button.props("no-wrap").classes("shrink-0 manager-view-save-as")
+        revert_button = ui.icon(verbs.REVERT).classes("manager-revert manager-view-revert") \
+            .props(f'role=button tabindex=0 aria-label="{t("word.revert")}"')
+        revert_button.tooltip(t("word.revert"))
+        more_button, more_menu = panel.menu_button(verbs.MORE, t("manager.games.view_options"))
+        more_button.classes("shrink-0 manager-view-more")
+        for control in (save_button, save_as_button, revert_button, more_button):
+            control.set_visibility(False)
         menu_button = ui.button(t("word.columns"), icon=verbs.TUNE) \
             .props("flat dense no-caps no-wrap size=sm") \
-            .classes("manager-view-menu manager-action") \
-            .tooltip(t("manager.games.view_menu"))
+            .classes("manager-view-menu manager-action")
+        # Inside the button, not beside it: a q-menu anchors to its parent, and as a
+        # sibling this one anchored to the toolbar row and opened 726px away.
         with menu_button:
             menu = ui.menu()
 
@@ -1848,15 +1859,25 @@ def view_control(library: Any, scope: str,
         return t("manager.games.chip_compare", column=column, sign=sign, value=plain) \
             if sign else column
 
-    def _show_filters(model: dict[str, Any], clear: Callable[[str], Any]) -> None:
+    anchored = {str(c["field"]) for c in columns if c.get("pinned") and c.get("field")}
+
+    def _show_filters(model: dict[str, Any], clear: Callable[[str], Any],
+                      seen: set[str]) -> None:
+        """One chip for each filter. A filter whose column is showing is already drawn in
+        its header, so its chip is hidden by the stylesheet except where headers are out
+        of reach - a phone, or a list squeezed beside the panel. A pinned column stays in
+        reach there too, so its chip is hidden everywhere."""
         box = said.get("chips")
         if box is None or box.is_deleted:
             return
         box.clear()
         with box:
             for field, one in model.items():
-                panel.filter_chip(_chip_said(field, one),
-                                  lambda f=field: clear(f), t("manager.games.chip_clear"))
+                chip = panel.filter_chip(_chip_said(field, one),
+                                         lambda f=field: clear(f), t("manager.games.chip_clear"))
+                if field in seen:
+                    chip.classes("manager-chip-anchored" if field in anchored
+                                 else "manager-chip-seen")
 
     def _show_purpose() -> None:
         box = said.get("box")
@@ -1935,6 +1956,26 @@ def view_control(library: Any, scope: str,
             shown = tuple(entry["colId"] for entry in state if not entry.get("hide"))
             return shown, tuple(state), model
 
+        async def _in_reach(fields: set[str]) -> set[str]:
+            """The columns among `fields` whose header is on screen now: a column
+            scrolled out of the grid's width draws its filter nowhere a person can see."""
+            if not fields:
+                return set()
+            try:
+                reached = await ui.run_javascript(
+                    f"(() => {{ const root = getElement({table.id}).$el;"
+                    " const box = root.querySelector('.ag-header-viewport');"
+                    " const edge = box ? box.getBoundingClientRect() : null;"
+                    " return [...root.querySelectorAll('.ag-header-cell[col-id]')]"
+                    ".filter(c => { const r = c.getBoundingClientRect();"
+                    " return !box || !box.contains(c) ||"
+                    " (r.left >= edge.left - 1 && r.right <= edge.right + 1); })"
+                    ".map(c => c.getAttribute('col-id')); })()", timeout=2.0)
+            except Exception:  # noqa: BLE001 - the chip is drawn when unsure
+                return set()
+            return fields & set(reached or [])
+
+        @on_page
         async def _refresh() -> None:
             try:
                 shown, sort, model = await _seen()
@@ -1947,22 +1988,26 @@ def view_control(library: Any, scope: str,
                              "leaving the view mark as it is")
                 return
             baseline = held["baseline"] or current()
-            # A filter the view does not hold is named by a chip beside the count, so it
-            # does not also mark the view modified.
             changed = views.differs(baseline, shown, sort,
                                     {f: one for f, one in model.items()
-                                     if f in (baseline.filters or {})}, held["drawing"])
-            # On the picker rather than beside it: the drift is a fact about the view
-            # that is selected, so it belongs to the control that names it.
-            picker.props(add="suffix=modified") if changed \
-                else picker.props(remove="suffix")
-            # Recorded, not pushed at controls. The menu is built when it opens, so it
-            # reads this - which is one fewer thing to keep in step than a set of
-            # buttons that show and hide themselves.
+                                     if f not in unfiltered}, held["drawing"])
             held["modified"] = changed
-            held_filters = (current().filters if held["over"] else baseline.filters) or {}
-            _show_filters({field: one for field, one in model.items()
-                           if held_filters.get(field) != one}, drop_filter)
+            # A built-in cannot be written to, and the opened view is not kept: both can
+            # only be saved as a new view.
+            view = current()
+            own = not view.builtin and view.id != views.OPENED
+            unsaved = changed or held["active"] == views.OPENED or bool(held["over"])
+            save_button.set_visibility(own and unsaved)
+            save_as_button.set_visibility(not own and unsaved)
+            revert_button.set_visibility(changed)
+            more_button.set_visibility(has_view_options())
+            # A filter a link or the opened view brought is named even over a showing
+            # column: nobody chose it from that header.
+            brought = held["over"] or (current().filters if held["active"] == views.OPENED
+                                       else {}) or {}
+            shown_columns = await _in_reach(set(shown) & set(model))
+            _show_filters(model, drop_filter,
+                          {f for f in model if f in shown_columns and f not in brought})
 
         async def drop_filter(field: str) -> None:
             model = await table.run_grid_method("getFilterModel") or {}
@@ -1976,34 +2021,86 @@ def view_control(library: Any, scope: str,
 
         @on_page
         async def pick(view_id: str) -> None:
+            leaving = None
+            if held["modified"] and held["undo"] is None:
+                try:
+                    leaving = {"view": held["active"], "over": held["over"],
+                               "drawing": dict(held["drawing"]),
+                               "name": _view_name(current()), "seen": await _seen()}
+                except TimeoutError:
+                    leaving = None
             held["active"] = view_id
             if view_id != views.OPENED and left_opened:
                 left_opened()
             await keep_views(view_id)
-            await apply(current())
+            coming_back, held["undo"] = held["undo"], None
+            await apply(current(), coming_back["over"] if coming_back else None)
+            if coming_back is not None:
+                await _put_back(coming_back)
+            elif leaving is not None:
+                undo.offer(t("manager.games.left_changes", name=leaving["name"]),
+                           lambda: _undo_leaving(leaving), warn=True)
+
+        async def _undo_leaving(leaving: dict[str, Any]) -> None:
+            """Go back to the view that was left, and to what had been done to it."""
+            if leaving["view"] not in {v.id for v in held["views"]}:
+                return
+            held["undo"] = leaving
+            picker.set_value(leaving["view"])
 
         @on_page
-        async def save(name: str, said: str = "") -> None:
+        async def revert() -> None:
+            """Put the view back as it was saved, keeping a way to take that back."""
+            try:
+                leaving = {"view": held["active"], "over": held["over"],
+                           "drawing": dict(held["drawing"]),
+                           "name": _view_name(current()), "seen": await _seen()}
+            except TimeoutError:
+                leaving = None
+            await apply(current(), held["over"])
+            if leaving is not None:
+                undo.offer(t("manager.games.left_changes", name=leaving["name"]),
+                           lambda: _undo_revert(leaving), warn=True)
+
+        @on_page
+        async def _undo_revert(leaving: dict[str, Any]) -> None:
+            await apply(current(), leaving["over"])
+            await _put_back(leaving)
+
+        async def _put_back(leaving: dict[str, Any]) -> None:
+            shown, state, model = leaving["seen"]
+            held["drawing"] = dict(leaving["drawing"])
+            table.run_grid_method("applyColumnState", {"state": list(state), "applyOrder": True})
+            table.run_grid_method("setFilterModel", model or None)
+            draw(list(shown))
+            await _refresh()
+
+        @on_page
+        async def save(name: str, said: str = "", over: str = "") -> None:
+            """Keep the grid as a view: over the view whose id is `over`, or else over the
+            user's own view that already bears the name, or else as a new one."""
             shown, sort, model = await _seen()
+            before = list(held["custom"])
+            leaving = {"view": held["active"], "over": held["over"],
+                       "drawing": dict(held["drawing"]),
+                       "seen": (shown, sort, model)}
             # What the grid was not given is carried from the view this one started from.
-            if held["whole"] is not None:
-                held_by_view = held["whole"].filters
-                model = {**{name: kept for name, kept in held_by_view.items()
-                            if name in unfiltered},
-                         **{f: one for f, one in model.items() if f in held_by_view}}
-            else:
-                model = {}
+            kept = {f: one for f, one in (held["whole"].filters if held["whole"] else {}).items()
+                    if f in unfiltered}
+            model = {**kept, **model}
             # Saving over a name replaces that view and keeps its id, so anything
             # keyed to it survives. A new name mints a new id - never a slug of the
             # name, or renaming would orphan the view's own geometry.
             wanted = name.strip()
             standing = next((v for v in held["custom"]
-                             if v.name.strip().lower() == wanted.lower()), None)
+                             if (v.id == over if over else
+                                 v.name.strip().lower() == wanted.lower())), None)
             view = views.View(id=standing.id if standing else views.mint_id(),
-                              name=wanted,
+                              name=standing.name if standing and not over else wanted,
                               builtin=False, columns=shown,
                               sort=tuple(e for e in sort if e.get("sort")),
-                              filters=model, help=said.strip(),
+                              filters=model,
+                              help=said.strip() or (standing.help if standing else ""),
                               drawn=dict(held["drawing"]))
             held["custom"] = [v for v in held["custom"] if v.id != view.id] + [view]
             if held["active"] == views.OPENED:
@@ -2014,10 +2111,30 @@ def view_control(library: Any, scope: str,
             held["active"] = view.id
             held["whole"], held["over"] = view, None
             held["baseline"] = views.without_filters(view, unfiltered)
+            # The picker is about to report the new view as picked; there is nothing
+            # unsaved left for that to drop.
+            held["modified"] = False
             await keep_views(view.id)
             _reoption(view.id)
             await _refresh()
-            ui.notify(t("manager.games.saved_view", name=(view.name)), type="positive")
+            said_saved = t("manager.games.saved_view", name=view.name)
+            if standing is not None and leaving["view"] != views.OPENED:
+                undo.offer(said_saved, lambda: _undo_save(before, leaving))
+            else:
+                ui.notify(said_saved, type="positive")
+
+        @on_page
+        async def _undo_save(before: list[Any], leaving: dict[str, Any]) -> None:
+            """Give the view back as it was, and put the grid back as it was left."""
+            held["custom"] = before
+            held["views"] = listing()
+            _reoption(held["active"])
+            if leaving["view"] != held["active"]:
+                await _undo_leaving(leaving)
+                return
+            await keep_views(held["active"])
+            await apply(current(), leaving["over"])
+            await _put_back(leaving)
 
         async def rename(name: str, said: str = "") -> None:
             """The view's words, changed without touching what it holds."""
@@ -2036,49 +2153,61 @@ def view_control(library: Any, scope: str,
             view = current()
             if view.builtin:
                 return
-            held["custom"] = [v for v in held["custom"] if v.id != view.id]
+            before = held["custom"]
+            held["custom"] = [v for v in before if v.id != view.id]
             held["views"] = listing()
             held["active"] = held["views"][0].id
             await keep_views(held["active"])
             _reoption(held["active"])
             await apply(current())
+            undo.offer(t("manager.games.deleted_view", name=view.name),
+                       lambda: _undo_delete(before, view.id))
+
+        @on_page
+        async def _undo_delete(before: list[Any], view_id: str) -> None:
+            held["custom"] = before
+            held["views"] = listing()
+            held["active"] = view_id
+            await keep_views(view_id)
+            _reoption(view_id)
+            await apply(current())
+
+        def has_view_options() -> bool:
+            """Whether the view's own menu has anything in it: a built-in view can neither
+            be renamed, deleted nor saved over."""
+            return not current().builtin
+
+        def fill_view_options() -> None:
+            """What belongs to the view rather than to its columns."""
+            view = current()
+            more_menu.clear()
+            with more_menu:
+                ui.menu_item(t("manager.games.rename_view"),
+                             lambda v=view: _ask_name(
+                                 rename, named=v.name, said=v.help,
+                                 title=t("manager.games.rename_title"))) \
+                    .classes("manager-menu-item")
+                if held["modified"] or held["over"]:
+                    ui.menu_item(t("manager.games.save_as"), ask_save_as) \
+                        .classes("manager-menu-item")
+                # Nothing to delete while the view has drifted: it would be the saved one
+                # that went, and the change with it.
+                else:
+                    ui.separator()
+                    ui.menu_item(t("manager.games.delete_view"), delete) \
+                        .classes("manager-menu-item manager-menu-danger")
 
         async def fill_menu() -> None:
-            """Everything about how this view looks, in one menu.
+            """The columns, and how each group of them is drawn.
 
             Built when it opens rather than kept in step: which columns are showing is
             the grid's to answer, and a checklist rebuilt from it cannot go stale.
             """
             column_state = await table.run_grid_method("getColumnState") or []
             hidden = {entry.get("colId") for entry in column_state if entry.get("hide")}
-            view = current()
             menu.clear()
             with menu:
-                ui.menu_item(t("manager.games.save"), lambda: _ask_name(
-                    save, named=view.name if view.id == views.OPENED else "")) \
-                    .classes("manager-menu-item")
-                # Only where they mean something: there is nothing to revert to until
-                # the screen has drifted, and nothing to delete unless it is the
-                # user's own view.
-                if held["modified"]:
-                    ui.menu_item(t("manager.games.revert"),
-                                 lambda: apply(current(), held["over"])) \
-                        .classes("manager-menu-item")
-                if not view.builtin:
-                    ui.menu_item(t("manager.games.rename_view"),
-                                 lambda v=view: _ask_name(
-                                     rename, named=v.name, said=v.help,
-                                     title=t("manager.games.rename_view"))) \
-                        .classes("manager-menu-item")
-                if not view.builtin and not held["modified"]:
-                    ui.menu_item(t("manager.games.delete_view"), delete) \
-                        .classes("manager-menu-item manager-menu-danger")
-                if art_in_lists:
-                    ui.separator()
-                    panel.menu_link(t("manager.games.thumbnails"),
-                                    to=settings_page.address_for("manager"))
                 drawings(hidden)
-                ui.separator()
                 # An explicit column: the menu lays its children out inline otherwise,
                 # so twenty checkboxes wrap into a paragraph rather than a list.
                 with ui.column().classes("gap-0 w-full py-1 items-stretch"):
@@ -2132,6 +2261,45 @@ def view_control(library: Any, scope: str,
             await _refresh()
 
         menu_button.on_click(fill_menu)
+        more_button.on_click(fill_view_options)
+
+        @on_page
+        async def save_in_place() -> None:
+            view = current()
+            await save(view.name, view.help, over=view.id)
+
+        def ask_save_as() -> None:
+            """Name a new view. A name another view already bears is asked about first, and
+            the opened view arrives named as it was, so Enter keeps it."""
+            view = current()
+
+            def taken(name: str) -> str:
+                other = next((v for v in held["custom"]
+                              if v.name.strip().lower() == name.strip().lower()
+                              and v.id != view.id), None)
+                return other.name if other else ""
+
+            def reserved(name: str) -> bool:
+                return any(v.builtin and v.name.strip().lower() == name.strip().lower()
+                           for v in held["views"])
+
+            _ask_name(save, named=view.name if view.id == views.OPENED else "",
+                      taken=taken, reserved=reserved)
+
+        @on_page
+        async def clear_narrowing() -> None:
+            """Show everything again: the filters on every column, and what is typed in the
+            search box above the grid."""
+            box = next((e for e in top.descendants() if isinstance(e, ui.input)), None)
+            if box is not None and box.value:
+                box.set_value(None)
+            table.run_grid_method("setFilterModel", None)
+
+        grid.on_narrowing_cleared(scope, clear_narrowing)
+        save_button.on_click(save_in_place)
+        save_as_button.on_click(ask_save_as)
+        revert_button.on("click", revert)
+        revert_button.on("keydown.enter", revert)
         picker.on_value_change(lambda event: pick(event.value))
         # The grid reports its own changes; the marker follows them rather than being
         # recomputed on a timer that would outlive the grid.
@@ -2150,8 +2318,13 @@ def _view_name(view: Any) -> str:
 
 
 def _ask_name(save: Callable[..., Any], *, named: str = "",
-              said: str = "", title: str = "") -> None:
-    """Name a view and say what it is for, in one place."""
+              said: str = "", title: str = "",
+              taken: Callable[[str], str] | None = None,
+              reserved: Callable[[str], bool] | None = None) -> None:
+    """Name a view and say what it is for, in one place. `taken` answers with the name of
+    the view that already bears a name, or an empty string, and that view is not replaced
+    until the question has been answered. `reserved` says a name belongs to a view that
+    cannot be replaced."""
     held: dict[str, Any] = {}
 
     def draw_name() -> None:
@@ -2166,6 +2339,15 @@ def _ask_name(save: Callable[..., Any], *, named: str = "",
         if not (name.value or "").strip():
             name.props["error"] = True
             name.props["error-message"] = t("said.needs_name")
+            return
+        if reserved and reserved(name.value):
+            name.props["error"] = True
+            name.props["error-message"] = t("manager.games.name_in_use")
+            return
+        clash = taken(name.value) if taken else ""
+        if clash and not await confirm.ask(
+                t("manager.games.replace_view", name=clash),
+                confirm=t("word.replace"), icon=verbs.REPLACE, danger=False):
             return
         box.close()
         await save(name.value, held["purpose"].value or "")

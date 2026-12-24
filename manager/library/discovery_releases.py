@@ -254,7 +254,7 @@ async def fill(
             bar = panel.grid_bar()
             wire_views, _picker, showing, describe = view_control(
                 library, SCOPE, VIEWS, fields, grid_columns, bar=bar,
-                art_in_lists=True, opened=opened,
+                opened=opened,
                 left_opened=lambda: discovery_ask.drop_opening(state, TAB))
             describe()
             with bar.bottom, panel.bar_end():

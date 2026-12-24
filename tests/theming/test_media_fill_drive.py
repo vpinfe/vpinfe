@@ -177,7 +177,7 @@ class MediaFillDrive(unittest.TestCase):
                 f"{json.dumps(t('manager.media.selected', picked=10, shown=10))})")
             before = await looking()
             await browser.evaluate(
-                "[...document.querySelectorAll('.manager-grid-bar .q-btn')]"
+                "[...document.querySelectorAll('.manager-grid-bar .q-btn:not(.manager-view-more)')]"
                 ".find(b => b.textContent.includes('more_vert'))"
                 ".setAttribute('data-drive', 'actions')")
             await browser.click("[data-drive=actions]")

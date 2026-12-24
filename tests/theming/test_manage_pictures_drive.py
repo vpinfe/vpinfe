@@ -166,7 +166,8 @@ class ManagePicturesDrive(unittest.TestCase):
             for one in unkept:
                 await browser.click(CHECKBOX % json.dumps(one))
             await browser.wait_for(f"{API}.getSelectedNodes().length === {len(unkept)}")
-            await press(".manager-grid-bar .q-btn", "more_vert", "selection")
+            await press(".manager-grid-bar .q-btn:not(.manager-view-more)", "more_vert",
+                        "selection")
             await press(".q-menu .manager-menu-item", t("word.delete"), "bulk-delete")
             question = t("manager.pictures.delete_question", count=len(unkept))
             seen["asked"] = await browser.wait_for(

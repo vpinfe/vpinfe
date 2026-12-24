@@ -71,7 +71,7 @@ class NewGameOpensDrive(unittest.TestCase):
             await walk.visit("/manager?view=tags")
             await browser.wait_for(API + ".getDisplayedRowCount() > 0")
             await browser.evaluate(
-                "[...document.querySelectorAll('.manager-grid-bar .q-btn')]"
+                "[...document.querySelectorAll('.manager-page-bar .q-btn')]"
                 ".find(b => b.innerText.trim().startsWith('add')).click()")
             await browser.wait_for("!!document.querySelector('.q-dialog input')")
             await browser.click(".q-dialog input")
@@ -99,7 +99,7 @@ class NewGameOpensDrive(unittest.TestCase):
             " if (this.type === 'file') { window.__asked = this; return; }"
             " return click.call(this); }; })()")
         await browser.evaluate(
-            "[...document.querySelectorAll('.manager-grid-bar .q-btn')]"
+            "[...document.querySelectorAll('.manager-page-bar .q-btn')]"
             ".find(b => b.innerText.trim().startsWith('add')).click()")
         await browser.wait_for("!!document.querySelector('.q-menu .q-item')")
         await browser.evaluate("document.querySelector('.q-menu .q-item').click()")
