@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from common.config.config_access import cfg_get
+from common.config.paths import THEMES_DIR
 from common.online import theme_service, theme_sources
 from common.online.theme_level import MIN_VERSION_KEY
 from common.online.themes import ThemeRegistry
@@ -115,6 +116,15 @@ def run(registry: ThemeRegistry) -> bool:
     for twin in merged:
         migration_ledger.record(TWINS[twin].ledger, get_version(), 1)
     return bool(updated or merged)
+
+
+def settled() -> bool:
+    """Whether the windows can open before the theme lists are read: the active theme is
+    installed in a 3.0 version, and no twin is left to fold in."""
+    if any(os.path.lexists(THEMES_DIR / name) for name in TWINS):
+        return False
+    active = _active_theme()
+    return bool(active) and _declares_minimum(THEMES_DIR / str(active))
 
 
 def _update_official(registry: ThemeRegistry) -> list[str]:
