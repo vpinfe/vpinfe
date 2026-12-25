@@ -40,6 +40,29 @@ def _buttons(within: ui.element) -> dict[str, ui.button]:
             if isinstance(one, ui.button) and not one.is_deleted}
 
 
+COLOR = {"kind": "theme_option", "section": "theme_options", "key": "color", "theme": "Neon",
+         "label": "Color", "waits_for": "reopen", "in_effect": "#22c7d6", "set": "#ff0000"}
+
+
+class UndoingAThemeOption(unittest.TestCase):
+
+    def test_it_is_written_back_to_its_theme_and_not_with_the_settings(self) -> None:
+        self.assertEqual(waiting.theme_undo_plan(_answer(COLOR, PORTS)),
+                         {"Neon": {"color": "#22c7d6"}})
+        self.assertEqual(waiting.undo_plan(_answer(COLOR, PORTS)),
+                         ({"network": {"http_port": 8001}}, []))
+
+
+class TheChipBesideAThemeOption(unittest.TestCase):
+
+    def test_only_the_set_theme_waits_for_its_own_option(self) -> None:
+        from manager.settings import settings
+        found = _answer(COLOR, PORTS)
+        self.assertIn("theme_options.color", settings.Waiting(Mock(), found, "Neon").entries)
+        self.assertNotIn("theme_options.color", settings.Waiting(Mock(), found, "Other").entries)
+        self.assertIn("network.http_port", settings.Waiting(Mock(), found, "Other").entries)
+
+
 class WhatTheLineAsksFor(unittest.TestCase):
 
     def test_a_restart_when_anything_waits_on_one(self) -> None:

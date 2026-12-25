@@ -185,3 +185,243 @@ describe("an open overlay owns every action", () => {
     assert.equal(vpin.overlayHandlers.nosuchoverlay, undefined);
   });
 });
+
+// The page inside a menu frame, as far as core reaches into it: a head to put the theme's
+// stylesheet in, and a body that holds classes and custom properties.
+function menuPage() {
+  const styles = {};
+  const classes = new Set();
+  const props = {};
+  const body = {
+    props,
+    classList: { add: (n) => classes.add(n), remove: (n) => classes.delete(n), contains: (n) => classes.has(n) },
+    style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } },
+  };
+  return {
+    body,
+    head: { appendChild: (node) => { styles[node.id] = node; } },
+    getElementById: (id) => styles[id] || null,
+    createElement: () => ({ id: "", textContent: "", remove() { delete styles[this.id]; } }),
+  };
+}
+
+// A core on a theme's page whose menus take the theme's stylesheet, and the pictures a
+// theme's plates would load.
+function themedMenus({ pathname = "/themes/neon/index.html", stylesheet = "/themes/neon/menus.css",
+                       pictures = {} } = {}) {
+  const { vpin, browser, context } = newCore({ windowName: "table", pathname });
+  const make = browser.document.createElement;
+  browser.document.createElement = (tag) => {
+    const node = make(tag);
+    if (tag === "iframe") node.contentDocument = menuPage();
+    return node;
+  };
+  const real = context.fetch;
+  context.fetch = async (url, ...rest) => (String(url).endsWith(".css")
+    ? { ok: true, text: async () => ".vpinfe-menu { --menu-text: red; }" }
+    : real(url, ...rest));
+  context.Image = class {
+    set src(value) {
+      const size = pictures[value];
+      queueMicrotask(() => (size ? Object.assign(this, { naturalWidth: size[0], naturalHeight: size[1] }) && this.onload?.()
+        : this.onerror?.()));
+    }
+  };
+  const answers = { get_menu_stylesheet: stylesheet };
+  vpin.callInternal = async (method) => answers[method];
+  const warnings = [];
+  context.console = { ...console, warn: (...args) => { if (String(args[0]).startsWith("[menu look]")) warnings.push(args.join(" ")); } };
+  const bodyOf = (frameId) => browser.document.getElementById(frameId).contentDocument.body;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  return { vpin, browser, answers, warnings, bodyOf, settle };
+}
+
+describe("a theme chooses the colors of VPinFE's menus", () => {
+  test("only the listed names get through, with one warning for the rest", async () => {
+    const { vpin, warnings, bodyOf } = themedMenus();
+    await vpin.toggleOverlay("menu");
+
+    vpin.setMenuLook({ "--menu-text": "#d7f3f6", "--menu-selected": "#22c7d6", "--px": "9", "--menu-bogus": "1", color: "red" });
+
+    const props = bodyOf("menu-frame").props;
+    assert.equal(props["--menu-text"], "#d7f3f6");
+    assert.equal(props["--menu-selected"], "#22c7d6");
+    assert.equal(props["--px"], undefined);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /--px, --menu-bogus, color/);
+  });
+
+  test("a second call replaces the first, and null takes it all back", async () => {
+    const { vpin, bodyOf } = themedMenus();
+    await vpin.toggleOverlay("menu");
+
+    vpin.setMenuLook({ "--menu-text": "#111111" });
+    vpin.setMenuLook({ "--menu-note": "#222222" });
+    assert.deepEqual(Object.keys(bodyOf("menu-frame").props), ["--menu-note"]);
+
+    vpin.setMenuLook(null);
+    assert.deepEqual(Object.keys(bodyOf("menu-frame").props), []);
+  });
+
+  test("it reaches a menu that is built later, as it opens", async () => {
+    const { vpin, bodyOf } = themedMenus();
+    vpin.setMenuLook({ "--menu-text": "#d7f3f6" });
+
+    await vpin.toggleOverlay("collectionMenu");
+
+    assert.equal(bodyOf("collection-menu-frame").props["--menu-text"], "#d7f3f6");
+  });
+
+  test("a relative picture is found from the theme's page, and a data address is left as it is", async () => {
+    const { vpin, bodyOf } = themedMenus();
+    await vpin.toggleOverlay("menu");
+
+    vpin.setMenuLook({ "--menu-frame": "url(art/frame.webp)", "--menu-button": "url(data:image/png;base64,AAAA)" });
+
+    const props = bodyOf("menu-frame").props;
+    assert.equal(props["--menu-frame"], "url(/themes/neon/art/frame.webp)");
+    assert.equal(props["--menu-button"], "url(data:image/png;base64,AAAA)");
+  });
+
+  test("VPinFE's Look ignores it, and so does a stylesheet of another theme", async () => {
+    for (const stylesheet of ["", "/themes/other/menus.css"]) {
+      const { vpin, bodyOf } = themedMenus({ stylesheet });
+      vpin.setMenuLook({ "--menu-text": "#d7f3f6" });
+
+      await vpin.toggleOverlay("menu");
+
+      assert.ok(!bodyOf("menu-frame").classList.contains("own"), `no look is taken from "${stylesheet}"`);
+      assert.deepEqual(Object.keys(bodyOf("menu-frame").props), []);
+    }
+  });
+
+  test("a plate is a picture over the word once it has loaded, and the word stays if it fails", async () => {
+    const { vpin, bodyOf, settle } = themedMenus({ pictures: { "/themes/neon/art/menu.webp": [420, 96] } });
+    await vpin.toggleOverlay("menu");
+
+    vpin.setMenuLook({ plates: { menu: "art/menu.webp", collectionMenu: "art/missing.webp", signIn: "x.webp" } });
+    await settle();
+
+    const body = bodyOf("menu-frame");
+    assert.ok(body.classList.contains("plated"));
+    assert.equal(body.props["--menu-plate"], 'url("/themes/neon/art/menu.webp")');
+    assert.equal(body.props["--menu-plate-w"], "420");
+    assert.equal(body.props["--menu-plate-h"], "96");
+
+    await vpin.toggleOverlay("collectionMenu");
+    await settle();
+    assert.ok(!bodyOf("collection-menu-frame").classList.contains("plated"), "a picture that does not load leaves the word");
+  });
+});
+
+describe("a theme draws the frame of VPinFE's menus", () => {
+  const places = { overlay: "menu", cabinet: false, width: 1080, height: 1920, panel: {}, plate: null, lines: [], view: {}, list: null };
+
+  test("a draw that returns true hides the page's own pictures, and closing the menu says so", async () => {
+    const { vpin, browser, bodyOf } = themedMenus();
+    const calls = [];
+    vpin.registerMenuFrame((given, layer) => { calls.push([given, layer]); return true; });
+    await vpin.toggleOverlay("menu");
+
+    assert.equal(vpin.drawMenuFrame("menu", places), true);
+    assert.ok(bodyOf("menu-frame").classList.contains("drawn"));
+    const layer = browser.document.getElementById("menu-frame-layer");
+    assert.equal(layer.style.display, "block");
+    assert.equal(calls[0][1], layer, "the theme draws in the layer core keeps");
+
+    await vpin.toggleOverlay("menu");
+    assert.equal(calls.at(-1)[0], null);
+    assert.ok(!bodyOf("menu-frame").classList.contains("drawn"));
+    assert.equal(layer.style.display, "none");
+  });
+
+  test("taking the drawing back, or replacing it, tells the function that drew", async () => {
+    for (const next of [null, () => true]) {
+      const { vpin, bodyOf } = themedMenus();
+      const told = [];
+      vpin.registerMenuFrame((given) => { told.push(given); return true; });
+      await vpin.toggleOverlay("menu");
+      vpin.drawMenuFrame("menu", places);
+      vpin.registerMenuFrame(next);
+
+      assert.equal(told.at(-1), null);
+      if (next === null) assert.ok(!bodyOf("menu-frame").classList.contains("drawn"));
+    }
+  });
+
+  test("anything but true, or an error, leaves the page with its own pictures", async () => {
+    for (const draw of [() => undefined, () => "yes", () => { throw new Error("no canvas"); }]) {
+      const { vpin, bodyOf, warnings } = themedMenus();
+      vpin.registerMenuFrame(draw);
+      await vpin.toggleOverlay("menu");
+
+      assert.equal(vpin.drawMenuFrame("menu", places), false);
+      assert.ok(!bodyOf("menu-frame").classList.contains("drawn"));
+      if (warnings.length) assert.match(warnings[0], /frame drawing failed/);
+    }
+  });
+
+  test("VPinFE's Look is never drawn over, and a menu that stops taking the theme's look is told", async () => {
+    const off = themedMenus({ stylesheet: "" });
+    let called = false;
+    off.vpin.registerMenuFrame(() => { called = true; return true; });
+    await off.vpin.toggleOverlay("menu");
+    assert.equal(off.vpin.drawMenuFrame("menu", places), false);
+    assert.equal(called, false);
+
+    const on = themedMenus();
+    const told = [];
+    on.vpin.registerMenuFrame((given) => { told.push(given); return true; });
+    await on.vpin.toggleOverlay("menu");
+    on.vpin.drawMenuFrame("menu", places);
+    on.answers.get_menu_stylesheet = "";
+    await on.vpin.toggleOverlay("menu");
+    await on.vpin.toggleOverlay("menu");
+    assert.equal(told.at(-1), null);
+    assert.ok(!on.bodyOf("menu-frame").classList.contains("drawn"));
+  });
+
+  test("the sign-in card's shade moves to the layer while the theme has drawn", async () => {
+    const { vpin, browser } = themedMenus();
+    vpin.registerMenuFrame(() => true);
+    vpin.isController = () => true;
+    vpin.frontendInputEnabled = true;
+    await vpin.handleEvent({ type: "SignInRequest", request: { id: "r1", address: "a", state: "waiting", code: "", expires_in: 600 } });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    vpin.drawMenuFrame("signIn", { ...places, overlay: "signIn" });
+
+    assert.ok(browser.document.getElementById("signin-frame-layer").classList.contains("shaded"));
+  });
+});
+
+describe("a theme hears that its settings changed", () => {
+  function themed(config) {
+    const { vpin } = themedMenus();
+    vpin.themeConfig = { accent: "#ff0000" };
+    vpin.call = async (method) => (method === "get_theme_config" ? config() : undefined);
+    const heard = [];
+    vpin.eventHandlers.ThemeOptionsChanged = [(message) => heard.push(message.theme)];
+    return { vpin, heard };
+  }
+
+  test("a change in its own settings replaces what it holds and reaches the theme", async () => {
+    const { vpin, heard } = themed(() => ({ accent: "#00ff00" }));
+
+    await vpin.handleEvent({ type: "ThemeOptionsChanged", theme: "neon" });
+
+    assert.equal(vpin.themeConfig.accent, "#00ff00");
+    assert.deepEqual(heard, ["neon"]);
+  });
+
+  test("the same answer, or a message for another theme, does nothing", async () => {
+    const same = themed(() => ({ accent: "#ff0000" }));
+    await same.vpin.handleEvent({ type: "ThemeOptionsChanged", theme: "neon" });
+    assert.deepEqual(same.heard, []);
+
+    const other = themed(() => ({ accent: "#00ff00" }));
+    await other.vpin.handleEvent({ type: "ThemeOptionsChanged", theme: "other" });
+    assert.deepEqual(other.heard, []);
+    assert.equal(other.vpin.themeConfig.accent, "#ff0000");
+  });
+});

@@ -251,6 +251,17 @@ def collection_screens_of_the_theme(theme_key: str, registry: ThemeRegistry | No
             "two_x": declared_contract(theme_dir) <= OLDEST_CONTRACT}
 
 
+APPLIES_NOW = "now"
+APPLIES_WINDOWS = "windows"
+
+
+def option_applies(schema: dict[str, Any], option: dict[str, Any]) -> str:
+    """`now` when the theme redraws from this option while it plays, else `windows`.
+    An option's own word wins over the one at the top of the file."""
+    said = str(option.get("applies") or schema.get("applies") or "").strip().lower()
+    return APPLIES_NOW if said == APPLIES_NOW else APPLIES_WINDOWS
+
+
 def _menu_look_option() -> dict[str, Any]:
     return {
         "key": theme_menus.LOOK_KEY,
@@ -258,6 +269,7 @@ def _menu_look_option() -> dict[str, Any]:
         "description": "",
         "type": "select",
         "default": theme_menus.THEME_LOOK,
+        "applies": APPLIES_NOW,
         "options": [
             {"label": t("manager.themes.menu_look.theme"), "value": theme_menus.THEME_LOOK},
             {"label": t("manager.themes.menu_look.vpinfe"), "value": theme_menus.VPINFE_LOOK},
@@ -266,7 +278,11 @@ def _menu_look_option() -> dict[str, Any]:
 
 
 def load_theme_option_schema(
-        theme_key: str, registry: ThemeRegistry | None = None) -> dict[str, Any] | None:
+        theme_key: str, registry: ThemeRegistry | None = None,
+        choices: bool = True) -> dict[str, Any] | None:
+    """The theme's options, normalized. `choices` False leaves a select whose list comes
+    from the library with no entries: the library is not scanned for a caller that reads
+    only keys, defaults and `applies`."""
     theme_dir = get_installed_theme_dir(theme_key, registry)
     if theme_dir is None:
         return None
@@ -291,7 +307,8 @@ def load_theme_option_schema(
         option["description"] = str(raw_option.get("description") or "").strip()
         option["type"] = option_type
         if option_type == "select":
-            dynamic = _dynamic_select_options(str(raw_option.get("source") or "").strip().lower())
+            dynamic = (_dynamic_select_options(str(raw_option.get("source") or "").strip().lower())
+                       if choices else None)
             option["options"] = (dynamic if dynamic is not None
                                  else _normalize_select_options(raw_option.get("options")))
         elif option_type == "color":
@@ -302,19 +319,24 @@ def load_theme_option_schema(
             and not any(one["key"] == theme_menus.LOOK_KEY for one in normalized_options):
         normalized_options.append(_menu_look_option())
 
+    for option in normalized_options:
+        option["applies"] = option_applies(schema, option)
+
     if not normalized_options:
         return None
 
     return {
         "title": str(schema.get("title") or "").strip(),
         "description": str(schema.get("description") or "").strip(),
+        "applies": str(schema.get("applies") or "").strip().lower(),
         "options": normalized_options,
     }
 
 
 def get_theme_option_values(
-        theme_key: str, registry: ThemeRegistry | None = None) -> dict[str, Any]:
-    schema = load_theme_option_schema(theme_key, registry)
+        theme_key: str, registry: ThemeRegistry | None = None,
+        choices: bool = True) -> dict[str, Any]:
+    schema = load_theme_option_schema(theme_key, registry, choices)
     if schema is None:
         return {}
 

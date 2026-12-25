@@ -16,6 +16,9 @@
     return node;
   }
 
+  // The overlay a kind of page is, by the name core knows it as.
+  const OVERLAY_OF = { main: 'menu', collection: 'collectionMenu', tutorial: 'tutorial', signin: 'signIn' };
+
   function create(root, opt) {
     const say = opt.t || ((key, english) => english);
     root.classList.add('vpinfe-menu');
@@ -119,6 +122,45 @@
     }
     m.moved = moved;
 
+    // Where the parts sit, for a theme that draws the frame itself. Numbers and flags only:
+    // nothing a player reads, and nothing of a sign-in, leaves this page.
+    const rect = (node) => {
+      const r = node.getBoundingClientRect();
+      const n = (v) => Math.round(v * 100) / 100;
+      return { x: n(r.left), y: n(r.top), width: n(r.width), height: n(r.height) };
+    };
+    function measure() {
+      const plate = $('vm-plate');
+      const view = $('vm-lines');
+      const list = root.querySelector('.list');
+      return {
+        overlay: OVERLAY_OF[opt.kind || 'main'], cabinet: cabinet(),
+        width: root.clientWidth, height: root.clientHeight,
+        panel: rect(panel),
+        plate: plate && plate.textContent ? rect(plate) : null,
+        lines: [...root.querySelectorAll('#vm-lines .line')].map((node) => Object.assign(rect(node), {
+          selected: node.classList.contains('on'),
+          dimmed: !!m.open && !node.classList.contains('open'),
+          open: node.classList.contains('open'),
+        })),
+        view: view ? rect(view) : rect(panel),
+        list: list ? rect(list) : null,
+      };
+    }
+    let framing = false;
+    function frame() {
+      if (framing) return;
+      framing = true;
+      Promise.resolve().then(() => {
+        framing = false;
+        if (!root.clientWidth) return;
+        const core = window.parent && window.parent.vpin;
+        if (!core || typeof core.drawMenuFrame !== 'function') return;
+        core.drawMenuFrame(OVERLAY_OF[opt.kind || 'main'], root.classList.contains('closed') ? null : measure());
+      });
+    }
+    m.frame = frame;
+
     function mark() {
       const spec = m.spec;
       const on = spec.stars ? +(m.at > 0) : m.at;
@@ -136,6 +178,7 @@
       if (note && spec.lines[m.at] && !spec.noteFixed) note.textContent = spec.lines[m.at].note || '';
       if (spec.stars) paintStars();
       if (opt.marked) opt.marked(m);
+      frame();
     }
 
     function paintStars() {
@@ -250,6 +293,7 @@
       }
       const ul = el('ul');
       ul.id = 'vm-lines';
+      ul.addEventListener('scroll', frame);
       spec.lines.forEach((l, i) => ul.append(line(l, i)));
       body.append(ul);
       if (spec.bar || spec.note || spec.lines.some((l) => 'note' in l)) {
@@ -273,6 +317,7 @@
       fit(ul || $('vm-lines'));
       shrink();
       place();
+      frame();
     };
 
     m.moveBy = function (d) {
@@ -336,10 +381,11 @@
         ? top - box.offsetHeight : below) + 'px';
       mark();
       paint(true);
+      frame();
     };
 
     m.mark = mark;
-    m.shutList = function () { if (m.open) { m.open.box.remove(); m.open = null; mark(); } };
+    m.shutList = function () { if (m.open) { m.open.box.remove(); m.open = null; mark(); frame(); } };
     m.setBar = function (percent) {
       const fill = $('vm-fill');
       if (fill) fill.style.width = percent + '%';
@@ -350,8 +396,13 @@
     };
     m.el = el;
     m.dress = dress;
-    m.hide = function () { root.classList.add('closed'); };
-    m.show = function () { root.classList.remove('closed'); };
+    m.hide = function () { root.classList.add('closed'); frame(); };
+    m.show = function () { root.classList.remove('closed'); frame(); };
+    // Core says the look changed: what is framed or drawn in art is read from the colors again.
+    window.addEventListener('message', (event) => {
+      if (!event.data || event.data.event !== 'menu_look' || root.classList.contains('closed') || !root.clientWidth) return;
+      if (m.spec.lines.length) m.relayout(); else frame();
+    });
 
     // The mouse. A corner button shows for three seconds after a real move and is never
     // beside a Close, Cancel or Ignore line, so each screen has one way out.

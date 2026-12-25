@@ -73,9 +73,20 @@ def undo_plan(answer: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[s
     for one in answer.get("waiting") or []:
         if one.get("kind") == settings_waiting.KIND_EXTENSION:
             extensions.append(str(one.get("key") or ""))
+        elif one.get("kind") == settings_waiting.KIND_THEME_OPTION:
+            continue
         else:
             values.setdefault(str(one["section"]), {})[str(one["key"])] = one.get("in_effect")
     return values, extensions
+
+
+def theme_undo_plan(answer: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Each theme's option values in effect, to write back, by the theme's folder."""
+    plan: dict[str, dict[str, Any]] = {}
+    for one in answer.get("waiting") or []:
+        if one.get("kind") == settings_waiting.KIND_THEME_OPTION:
+            plan.setdefault(str(one.get("theme") or ""), {})[str(one["key"])] = one.get("in_effect")
+    return plan
 
 
 def follow_script(port: int) -> str:
@@ -258,6 +269,8 @@ class Bar:
         try:
             if values:
                 await offload.io(self.library.put_config, values)
+            for theme, chosen in theme_undo_plan(self.answer).items():
+                await offload.io(self.library.save_theme_options, theme, chosen)
             for name in extensions:
                 await offload.io(ApiClient().set_extension_enabled, name, False)
         except Exception as exc:  # noqa: BLE001 - the reason belongs on the page

@@ -559,11 +559,18 @@ async def settings_section(context: dict[str, Any]) -> None:
             return False
         return True
 
+    try:
+        waiting = settings.Waiting(library, await offload.io(library.config_waiting),
+                                   theme["key"])
+    except Exception:  # noqa: BLE001 - a chip not drawn is not a failed page
+        waiting = settings.Waiting(library, theme=theme["key"])
+
     with ui.column().classes("gap-0 manager-form w-full"):
         entries: list[tuple[Any, Any]] = []
         if found.get("description"):
             entries.append(panel.intro(str(found["description"])))
-        panel.facts(ui, entries + _rows(options, wanted, keep, browse=library.folders))
+        panel.facts(ui, entries + _rows(options, wanted, keep, browse=library.folders,
+                                        waiting=waiting))
 
 
 @on_page
@@ -701,7 +708,8 @@ async def _uninstall(library: Library, themes: list[dict[str, Any]],
 
 def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
           keep: Callable[[], Any],
-          browse: Callable[..., dict] | None = None) -> list[tuple]:
+          browse: Callable[..., dict] | None = None,
+          waiting: settings.Waiting | None = None) -> list[tuple]:
     """The theme's options as settings rows, through the same grammar Settings uses.
 
     A theme's settings are settings. A control vocabulary of their own is a second
@@ -713,9 +721,13 @@ def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
     watch: dict[str, list[Callable[[], None]]] = {}
     for option in options:
         key = option["key"]
-        control = settings.control_for(_as_option(option, wanted, watch),
-                                       _shown(option, wanted),
-                                       _saver(option, wanted, keep), browse=browse)
+        waits = waiting is not None and option.get("applies") != theme_service.APPLIES_NOW
+        save = _saver(option, wanted, keep)
+        control = settings.control_for(
+            _as_option(option, wanted, watch), _shown(option, wanted),
+            waiting.after(save) if waiting is not None and waits else save, browse=browse)
+        if waiting is not None and waits:
+            control = waiting.beside(control, {"section": "theme_options", "key": key})
         rows.append((str(option.get("name") or key), control))
         if (named := getattr(control, "aside", None)) is not None:
             rows.append(named)

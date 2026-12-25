@@ -174,3 +174,11 @@ html:has(> body.vpinfe-menu), body.vpinfe-menu { margin: 0; height: 100%; overfl
 .vpinfe-menu.own #vm-back { left: calc(var(--w) * .03); }
 .vpinfe-menu.mouse .corner { opacity: 1; pointer-events: auto; }
 .vpinfe-menu.closed #vm-panel { display: none; }
+
+/* A theme that drew the frame and the buttons itself (vpin.registerMenuFrame) has them hidden here; an open list of choices keeps its own. */
+.vpinfe-menu.drawn #vm-back0, .vpinfe-menu.drawn #vm-frame, .vpinfe-menu.drawn .line::before, .vpinfe-menu.drawn .line::after { display: none; }
+.vpinfe-menu.drawn .line.on { background: none; }
+.vpinfe-menu.signin.drawn:not(.closed)::before { display: none; }
+
+/* A picture over the name of a menu (vpin.setMenuLook's plates); the word stays for a screen reader. */
+.vpinfe-menu.plated #vm-plate { height: calc(var(--menu-plate-h) * var(--px)); background: var(--menu-plate) center / calc(var(--menu-plate-w) * var(--px)) calc(var(--menu-plate-h) * var(--px)) no-repeat; color: transparent; text-shadow: none; overflow: hidden; }

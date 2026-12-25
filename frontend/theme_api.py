@@ -12,6 +12,7 @@ from common.config.config_access import ConfigSource, SettingsConfig
 from common.config.paths import THEMES_DIR
 from common.devices import serving
 from common.media import theme_menus
+from common.online import theme_service
 from common.security import accepted
 from common.settings import theme_options
 from frontend import theme_contract
@@ -33,6 +34,28 @@ def get_theme_name(config: ConfigSource) -> str:
         logger.warning("Theme %s is not accepted; playing %s instead", chosen,
                        accepted.default_theme())
     return accepted.default_theme()
+
+
+def active_folder(config: ConfigSource) -> str:
+    """The folder of the theme that is set, "" when it is not installed."""
+    theme_dir = resolve_theme_dir(get_theme_name(config))
+    return theme_dir.name if theme_dir else ""
+
+
+def option_state(config: ConfigSource) -> tuple[str, list[dict[str, Any]]] | None:
+    """The set theme's folder and each of its options as it stands: `key`, `label`, `value`
+    with the default filled in, and `applies`. None when it has no options."""
+    folder = active_folder(config)
+    if not folder:
+        return None
+    schema = theme_service.load_theme_option_schema(folder, choices=False)
+    if schema is None:
+        return None
+    values = theme_service.get_theme_option_values(folder, choices=False)
+    return folder, [
+        {"key": option["key"], "label": option["name"], "value": values.get(option["key"]),
+         "applies": theme_service.option_applies(schema, option)}
+        for option in schema["options"]]
 
 
 def resolve_theme_dir(theme_name: str) -> Path | None:

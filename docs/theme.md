@@ -468,6 +468,55 @@ When the theme ships a menu stylesheet, **Menu Look** appears among its settings
 Manager: **The Theme's Look** (the default) or **VPinFE's Look**. Choosing VPinFE's leaves the
 stylesheet unlinked.
 
+Both calls below act only on a menu that takes the theme's look, so a theme needs a menu
+stylesheet in its `config.json` for either of them, and with VPinFE's Look chosen neither does
+anything. Menus open in the first window, so they act there; calling them in another window is
+harmless.
+
+##### vpin.setMenuLook(look)
+
+Gives the menus colors the theme works out from its own settings. `look` is an object whose keys
+are the `--menu-*` names in the table above, spelled as there, and `plates`. A name that is not
+listed is left out, with one warning in the browser log. A second call replaces the first, and `null`
+takes it all back. It reaches a menu that is open at once, and every menu after it.
+
+```javascript
+vpin.setMenuLook({
+  "--menu-selected": config.color,
+  "--menu-frame": "url(art/frame.webp)",
+  plates: { menu: "art/menu-plate.webp" }
+});
+```
+
+A relative `url()` is found from the theme's own page; `data:` and `blob:` addresses work as
+they are. `plates` is a picture for the name at the top of a menu, by the overlay's name: `menu`,
+`collectionMenu` and `tutorial` (the sign-in card has none). The picture is laid over the word,
+centered where the word is, and its natural size counts in the pixels of the menu's frame picture.
+The word stays in the page for a screen reader and comes back if the picture does not load. A
+theme whose letters cannot write the word in the player's language hands over no picture;
+`vpin.t("frontend.mainmenu.plate")`, `frontend.collectionmenu.plate` and `frontend.tutorial.plate`
+give the word.
+
+##### vpin.registerMenuFrame(draw)
+
+Lets the theme draw the menu's frame and buttons itself. Core calls `draw(places, layer)`:
+
+- `layer` is an empty element under the menu's own page, as big as it, that turns, fades and
+  hides with the menu. Put a canvas in it once.
+- `places` holds, in CSS pixels of the layer before any turn, `overlay`, `cabinet`, `width`,
+  `height`, `panel`, `plate` (null when there is none), `lines` (each with `x`, `y`, `width`,
+  `height`, `selected`, `dimmed` and `open`), `view` (where the lines are seen, which scrolls) and
+  `list` (an open list of choices, else null). Each place is `{x, y, width, height}`.
+  It holds no word and nothing of a sign-in.
+
+Return `true` once you have drawn. Anything else, or an error, and the menu shows its own
+pictures. While you return `true` the menu hides its frame, buttons and lit line, and the page
+wears the class `drawn`; an open list of choices keeps its own. Core calls again whenever
+something moves or the list scrolls, and always before the menu is first seen, and calls
+`draw(null, layer)` when the menu closes or stops taking the theme's look. Animate between calls
+yourself. The sign-in card's dark shade moves into the layer while you have drawn, under your
+canvas.
+
 #### Optional HTML Elements
 
 | Element | Purpose |
@@ -865,6 +914,7 @@ Events are sent between windows via `receiveEvent()`. These are the built-in eve
 | `TableLaunching` | `table_id`, `loading_screen` | A game is about to launch. Frontend keyboard/gamepad routing is suspended until `TableLaunchComplete`; use this to fade out, stop audio, etc. `table_id` names the table being launched, and `loading_screen` carries what the person chose for the [Loading Screen](#loading-screen). |
 | `TableRunning` | — | The launched game has finished loading and is now running. Sent when the table writes "Startup done" to its log. |
 | `TableLaunchComplete` | — | The launched game has exited and frontend input routing is restored. Use this to fade back in, resume audio. |
+| `ThemeOptionsChanged` | `theme` | A person changed one of the theme's settings in the Manager while it plays. `theme` is the folder of the theme that is set. Core asks for the settings again, and the message reaches you only when something is different and `theme` is your own folder, with `vpin.themeConfig` already replaced. Redraw from it. Only a setting that is declared to follow changes (`"applies": "now"`, see [Configuration Schema](#configuration-schema-optionsjson)) shows at once; the Manager says the others wait for the windows to reopen. |
 | `PlayersChanged` | `state` | The roster changed - a player added, removed, or who is up. `state` is the same shape `vpin.players` holds, and core updates that property from it before your handler runs, so reading `vpin.players` again is enough; nothing needs to come from the message itself. |
 
 **What `TableIndexUpdate` carries.** Every one of these is on every index message — a step,
@@ -2411,6 +2461,23 @@ Notes:
   "source": "wheelsets",
   "default": ""
 }
+```
+
+#### When a setting takes effect
+
+A setting a person changes while the theme plays is read again by the theme only if it says so.
+Put `"applies": "now"` at the top of `options.json` for a theme that follows every one of its
+settings, or on one option for that option alone, which wins over the top. Left out, or
+`"windows"`, the setting waits for the windows to reopen, and the Manager says so beside it and
+in the bar with Restart Frontend and Undo. A theme that follows listens for
+[`ThemeOptionsChanged`](#event-types) and redraws; the Menu Look setting always follows.
+
+The message arrives for a change to any of the theme's settings, so a theme that mixes the two kinds redraws only from the settings marked `"applies": "now"`. Redrawing from a waiting setting too shows its new value on screen while the Manager still says a restart is needed.
+
+```json
+{"applies": "now", "options": [
+  {"key": "color", "name": "Color", "type": "color", "default": "#22c7d6"},
+  {"key": "wheel.scale", "name": "Wheel Scale", "type": "number", "default": 1, "applies": "windows"}]}
 ```
 
 #### A color option

@@ -1466,8 +1466,9 @@ class ConfigValues(ApiModel):
 
 
 class ConfigWaitingEntry(ApiModel):
-    """One change that is saved and not yet in effect. `kind` is `setting` or `extension`;
-    for an extension `key` is its name and `set` is that it is on."""
+    """One change that is saved and not yet in effect. `kind` is `setting`, `extension` or
+    `theme_option`; for an extension `key` is its name and `set` is that it is on, and for a
+    theme option `theme` is the theme's folder."""
 
     kind: str
     section: str
@@ -1477,6 +1478,7 @@ class ConfigWaitingEntry(ApiModel):
     waits_for: str
     in_effect: object
     set: object
+    theme: str = ""
 
 
 class ConfigWaiting(ApiModel):

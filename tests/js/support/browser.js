@@ -252,6 +252,7 @@ export function makeBrowser({ windowName = "table", search = null, pathname = "/
     // payload does not have. Keep it drivable.
     EventSource: FakeEventSource,
     URLSearchParams,
+    URL,
     // The catalog fetch carries a timeout signal.
     AbortSignal,
     Promise,

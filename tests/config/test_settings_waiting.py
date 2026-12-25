@@ -6,6 +6,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from common import events, extensions
@@ -133,6 +134,73 @@ class WaitingTests(_Base):
                 mock.patch.object(lifecycle, "unavailable",
                                   return_value="error.actions.frontend_off"):
             self.assertIs(settings_waiting.answer()["reopen"], False)
+
+
+class ThemeOptionTests(_Base):
+    """A theme that does not follow its settings while it plays makes them wait for a reopen."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.folder = "Neon"
+        self.options: list[dict[str, Any]] = [
+            {"key": "color", "label": "Color", "value": "#22c7d6", "applies": "windows"},
+            {"key": "glow", "label": "Glow", "value": 1, "applies": "now"}]
+        settings_waiting.install(lambda store: (), lambda store: self.windows, self._state)
+        settings_waiting.record_start(self.store)
+
+    def _state(self, _store: ConfigStore) -> tuple[str, list[dict]]:
+        return self.folder, [dict(one) for one in self.options]
+
+    def _entries(self) -> list[dict]:
+        return [one for one in settings_waiting.answer()["waiting"]
+                if one["kind"] == settings_waiting.KIND_THEME_OPTION]
+
+    def _change(self, key: str, value: object) -> None:
+        for one in self.options:
+            if one["key"] == key:
+                one["value"] = value
+        settings_waiting.refresh()
+
+    def test_a_theme_that_does_not_follow_waits_for_a_reopen(self) -> None:
+        settings_waiting.windows_opened(self.store)
+        self._change("color", "#ff0000")
+
+        [entry] = self._entries()
+        self.assertEqual(
+            (entry["key"], entry["theme"], entry["waits_for"], entry["in_effect"], entry["set"]),
+            ("color", "Neon", "reopen", "#22c7d6", "#ff0000"))
+
+    def test_an_option_the_theme_follows_never_waits(self) -> None:
+        settings_waiting.windows_opened(self.store)
+        self._change("glow", 5)
+
+        self.assertEqual(self._entries(), [])
+
+    def test_changing_it_back_clears_it(self) -> None:
+        settings_waiting.windows_opened(self.store)
+        self._change("color", "#ff0000")
+        self._change("color", "#22c7d6")
+
+        self.assertEqual(self._entries(), [])
+
+    def test_nothing_waits_while_no_window_is_open(self) -> None:
+        self._change("color", "#ff0000")
+
+        self.assertEqual(self._entries(), [])
+
+    def test_another_themes_options_do_not_count(self) -> None:
+        settings_waiting.windows_opened(self.store)
+        self.folder = "Other"
+        self._change("color", "#ff0000")
+
+        self.assertEqual(self._entries(), [])
+
+    def test_a_reopen_clears_it(self) -> None:
+        settings_waiting.windows_opened(self.store)
+        self._change("color", "#ff0000")
+        settings_waiting.windows_opened(self.store)
+
+        self.assertEqual(self._entries(), [])
 
 
 class ActiveThemeTests(_Base):

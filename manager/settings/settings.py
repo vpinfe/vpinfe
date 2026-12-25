@@ -567,8 +567,10 @@ class Waiting:
     can wait, so the chip appears when a change is made and clears when it is changed back.
     """
 
-    def __init__(self, source: Any, found: dict[str, Any] | None = None) -> None:
+    def __init__(self, source: Any, found: dict[str, Any] | None = None,
+                 theme: str | None = None) -> None:
         self.source = source
+        self.theme = theme
         self.entries: dict[str, str] = {}
         self.chips: dict[str, Any] = {}
         self.take(found or {})
@@ -576,7 +578,9 @@ class Waiting:
     def take(self, found: dict[str, Any]) -> None:
         self.entries = {f"{one['section']}.{one['key']}": str(one.get("waits_for") or "")
                         for one in found.get("waiting") or []
-                        if one.get("kind") == "setting"}
+                        if one.get("kind") == "setting"
+                        or (one.get("kind") == "theme_option"
+                            and one.get("theme") == self.theme)}
 
     def beside(self, draw: Callable[[], None], option: dict) -> Callable[[], None]:
         key = f"{option['section']}.{option['key']}"
