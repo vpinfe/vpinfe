@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import shutil
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -157,6 +158,21 @@ class UpdateTests(_Base):
     def setUp(self) -> None:
         super().setUp()
         self.themes.mkdir()
+
+    def test_the_windows_wait_only_for_a_theme_they_could_not_open(self) -> None:
+        with mock.patch.object(theme_upgrade, "THEMES_DIR", self.themes):
+            self.choose("Revolution")
+            self.assertFalse(theme_upgrade.settled(), "not installed")
+
+            _install(self.themes / "Revolution", "1.2.11")
+            self.assertFalse(theme_upgrade.settled(), "a 2.x build")
+
+            shutil.rmtree(self.themes / "Revolution")
+            _install(self.themes / "Revolution", "2.0.0", "3.0")
+            self.assertTrue(theme_upgrade.settled())
+
+            _install(self.themes / "Texal-Flyer", "1.0.0")
+            self.assertFalse(theme_upgrade.settled(), "a twin to fold in")
 
     def test_a_2x_build_of_an_official_theme_is_updated_in_place(self) -> None:
         _install(self.themes / "Revolution", "1.2.11")

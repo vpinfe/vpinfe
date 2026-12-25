@@ -12,6 +12,7 @@ import multiprocessing
 import os
 import platform
 import sys
+import threading
 
 from common.config.config_access import NetworkConfig
 
@@ -351,23 +352,39 @@ try:
 except Exception:
     logger.exception("Could not move theme options out of the installed packages")
 
-# Initialize theme registry and auto-install default themes
-try:
-    if theme_upgrade.move_stock_address():
-        config_store.reread()
-    theme_registry = ThemeRegistry()
-    theme_registry.load_registry()
-    theme_registry.load_theme_manifests(default_only=True, dates=False,
-                                        include=theme_upgrade.wanted(theme_registry))
-    if theme_upgrade.run(theme_registry):
-        config_store.reread()
-    theme_registry.auto_install_defaults()
-except requests.RequestException as exc:
-    unreachable(logger, "Theme registry initialization failed", exc)
-except ThemeRegistryError as exc:
-    logger.warning("Theme registry initialization failed: %s", exc)
-except Exception:
-    logger.exception("Theme registry initialization failed")
+def _update_themes() -> None:
+    """Read the theme lists, then install the default themes and their updates."""
+    try:
+        if theme_upgrade.move_stock_address():
+            config_store.reread()
+        theme_registry = ThemeRegistry()
+        theme_registry.load_registry()
+        theme_registry.load_theme_manifests(default_only=True, dates=False,
+                                            include=theme_upgrade.wanted(theme_registry))
+        if theme_upgrade.run(theme_registry):
+            config_store.reread()
+        theme_registry.auto_install_defaults()
+    except requests.RequestException as exc:
+        unreachable(logger, "Theme registry initialization failed", exc)
+    except ThemeRegistryError as exc:
+        logger.warning("Theme registry initialization failed: %s", exc)
+    except Exception:
+        logger.exception("Theme registry initialization failed")
+
+
+# How long the windows get to load the theme before an update may replace its files.
+THEME_UPDATE_DELAY_S = 15
+
+
+def _update_themes_later() -> None:
+    if not _shutdown_event.wait(THEME_UPDATE_DELAY_S):
+        _update_themes()
+
+
+# Before the windows only when they could not open without it.
+themes_can_wait = not install_setup.pending(config_store) and theme_upgrade.settled()
+if not themes_can_wait:
+    _update_themes()
 
 shutdown.exit_if_requested(logger)
 
@@ -547,6 +564,9 @@ ws_bridge.start()
 # A restart is the Manager's own Restart: the person already has it open.
 if not system_actions.was_restarted() and started_as == startup.MANAGER:
     runtime.open_manager_when_ready(network.http_port, logger)
+
+if themes_can_wait:
+    threading.Thread(target=_update_themes_later, name="theme-update", daemon=True).start()
 
 runtime.run_frontend_loop(
     headless,
