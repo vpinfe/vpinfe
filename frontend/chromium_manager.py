@@ -12,6 +12,7 @@ import functools
 import logging
 import os
 import platform
+import re
 import shlex
 import shutil
 import signal
@@ -33,6 +34,7 @@ from common.config.paths import bundled
 from common.devices import serving
 from common.host import bundled_libraries, display_service
 from common.runtime.log_setup import include_thirdparty_logs
+from common.values import fit_rect
 from frontend import theme_api, theme_windows
 
 logger = logging.getLogger("vpinfe.frontend.chromium_manager")
@@ -112,6 +114,21 @@ def notification_guard() -> list[str]:
 
 # The windows with a high-DPI override setting, by canonical name.
 OVERRIDE_SECTIONS = {"backglass": "windows.backglass", "scoreview": "windows.scoreview"}
+
+
+def opening_query(url: str, stored: Any, monitor: Any) -> str:
+    """What a Score View page's address gains for a Bezel Opening: the opening and the size
+    of the screen it is on, both in the units the Displays page lists that screen's size in,
+    so a page can scale one by the other. Nothing where no opening is set."""
+    parts = [one.strip() for one in str(stored or "").split(",")]
+    if len(parts) != 4 or not all(re.fullmatch(r"-?[0-9]+", one) for one in parts):
+        return ""
+    width, height = int(monitor.width), int(monitor.height)
+    if int(parts[2]) < 1 or int(parts[3]) < 1:
+        return ""
+    opening = ",".join(str(one) for one in fit_rect([int(one) for one in parts], width, height))
+    separator = "&" if "?" in url else "?"
+    return f"{separator}opening={opening}&screensize={width},{height}"
 
 
 def parse_additional_chromium_options(raw_options: str) -> list[str]:
@@ -698,6 +715,10 @@ class ChromiumManager:
                 separator = "&" if "?" in url else "?"
                 url += f"{separator}override={override_str}"
                 logger.debug("Override applied - Final URL: %s", url)
+
+            if theme_windows.canonical(window_name) == "scoreview":
+                url += opening_query(url, cfg_get(iniconfig, "windows.scoreview", "opening", ""),
+                                     monitor)
 
             # The other windows are up before the controller opens and takes focus.
             if window_name == self._controller:

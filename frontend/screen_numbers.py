@@ -141,15 +141,17 @@ def report(screen: Any, proc: Any, errors: IO[bytes], *, again: bool = False) ->
                      screen.number, said)
 
 
-def launch(manager: ChromiumManager, screen: Any, url: str) -> Opened:
-    """A window on `screen` showing `url`, opened with the options the frontend's are."""
+def launch(manager: ChromiumManager, screen: Any, url: str, *, keys: bool = False) -> Opened:
+    """A window on `screen` showing `url`, opened with the options the frontend's are.
+    `keys` is a window that reads the keyboard: the WebKit engine gives it only to a window
+    that is not muted."""
     config = paths.get_ini_config()
     settings = SettingsConfig.from_config(config)
     errors = tempfile.TemporaryFile()
     try:
         proc = manager.launch_window(
             f"screen{screen.number}",
-            url, screen, screen.number, mute_audio=True,
+            url, screen, screen.number, mute_audio=not keys,
             additional_options=settings.chrome_options,
             include_default_options=settings.default_chrome_options,
             exclude_options=cfg_get(config, "Settings", "chromeoptionsexclude", ""),
@@ -220,6 +222,20 @@ def focused(compositor: wlr.WlrAdapter | None) -> str | None:
     except (OSError, ValueError):
         logger.debug("Could not read which window has focus", exc_info=True)
         return None
+
+
+def take_focus(compositor: wlr.WlrAdapter | None, opened: Sequence[Opened]) -> None:
+    """Gives the first window in `opened` focus. Hyprland opens a window full screen on its own
+    rule, and `fill_output` leaves focus alone then, so a window that reads keys asks for it."""
+    if compositor is None or not opened:
+        return
+    view = _view_of(compositor, opened[0][1])
+    if view is None:
+        return
+    try:
+        compositor.focus_view(view)
+    except (OSError, ValueError):
+        logger.debug("Could not give the window focus", exc_info=True)
 
 
 def refocus(compositor: wlr.WlrAdapter | None, view: str | None) -> None:

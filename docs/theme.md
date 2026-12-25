@@ -1729,6 +1729,29 @@ if (override) {
 
 If `override` is present, themes that position or scale backglass or score view content based on window bounds should prefer those values over `window.innerWidth`, `window.innerHeight`, or other automatically detected measurements.
 
+For `scoreview`, VPinFE also passes the Bezel Opening when the person has set one, in Settings > Hardware > Displays:
+
+- `?opening=x,y,width,height`
+- `?screensize=width,height`
+
+`opening` is the part of the Score View screen the bezel shows, and `screensize` is that screen's size, both in the units Settings > Hardware > Displays lists the screen's size in: pixels on Windows and Linux, points on a Mac. They are never scaled by `devicePixelRatio`, so a theme works out where the opening is as a fraction of the screen:
+
+```javascript
+const params = new URLSearchParams(window.location.search);
+const opening = params.get('opening');
+const screenSize = params.get('screensize');
+if (opening && screenSize) {
+  const [x, y, width, height] = opening.split(',').map(Number);
+  const [screenWidth, screenHeight] = screenSize.split(',').map(Number);
+  const fraction = {
+    left: x / screenWidth, top: y / screenHeight,
+    width: width / screenWidth, height: height / screenHeight,
+  };
+}
+```
+
+Neither is passed when no opening is set, and `override` is a different thing: it tells a theme the window's real bounds, while `opening` says which part of the screen can be seen. A change to the opening shows when the screens are opened again.
+
 ##### Core Audio Helpers
 
 | Method | Args | Returns | Description |

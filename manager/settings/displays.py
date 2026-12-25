@@ -157,12 +157,29 @@ def waits_for_reopen(answer: Mapping[str, Any]) -> bool:
         one.get("waits_for") == settings_waiting.WAITS_REOPEN for one in turned)
 
 
+async def _outgrown(moved: Mapping[str, picture.Placement], held: Mapping[str, Any],
+                    here: Sequence[Screen],
+                    opening: Callable[[], Awaitable[str]] | None) -> str:
+    """The stored Bezel Opening, when Score View moves to a screen of another size."""
+    number = moved.get("scoreview")
+    if opening is None or not isinstance(number, int) or number == held.get("scoreview"):
+        return ""
+    old = next((one for one in here if one.number == held.get("scoreview")), None)
+    new = next((one for one in here if one.number == number), None)
+    if old is None or new is None or (old.width, old.height) == (new.width, new.height):
+        return ""
+    return (await opening()).strip()
+
+
 def rows(values: Mapping[str, Any], schema: Sequence[dict], monitors: Sequence[Any],
          names: Sequence[str], write: Write,
          refill: Callable[[], None], follow: Follow | None = None,
-         presets: Callable[[], Awaitable[Any]] | None = None) -> list[tuple[Any, Any]]:
+         presets: Callable[[], Awaitable[Any]] | None = None,
+         opening: Callable[[], Awaitable[str]] | None = None,
+         cleared: Callable[[str], Awaitable[None]] | None = None) -> list[tuple[Any, Any]]:
     """The picture as a heading and a row spanning the page. `follow` is told of each
-    change that was kept, and `presets` opens the preset dialog."""
+    change that was kept, `presets` opens the preset dialog, `opening` reads the Bezel
+    Opening as it is stored now, and `cleared` is told of one dropped with its move."""
     here = screens.numbered(monitors, names)
     held = placed(values, schema)
     turned = {"orientation": standing(values, schema).turn[0],
@@ -190,10 +207,19 @@ def rows(values: Mapping[str, Any], schema: Sequence[dict], monitors: Sequence[A
     async def move(moved: dict[str, picture.Placement]) -> bool:
         lost = any(isinstance(number, int) and not any(one.number == number for one in here)
                    for number in held.values())
+        # The Bezel Opening is listed only while Score View has a screen.
+        lost = lost or (isinstance(held.get("scoreview"), int)
+                        != isinstance(moved.get("scoreview", held.get("scoreview")), int))
         before = now()
         found = writes(moved, here, turned["rotation"])
+        dropped = await _outgrown(moved, held, here, opening)
+        if dropped:
+            found["windows.scoreview"]["opening"] = ""
+            lost = True
         if not await write(found):
             return False
+        if dropped and cleared is not None:
+            await cleared(dropped)
         held.update(moved)
         turned["orientation"] = found.get("windows.playfield", {}).get(
             "orientation", turned["orientation"])

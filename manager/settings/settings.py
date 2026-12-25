@@ -72,6 +72,7 @@ from manager.overview import needs
 from manager.security import security
 from manager.settings import (
     attract,
+    bezel_opening,
     binding_table,
     chrome_options,
     collection_screens,
@@ -220,6 +221,7 @@ EDITORS: dict[str, Callable[..., Callable[[], None]]] = {
     config_schema.EDITOR_CHROME_LEAVE_OUT: chrome_options.leave_out,
     config_schema.EDITOR_OPEN_LINKS: _open_links,
     config_schema.EDITOR_WINDOW_RECT: window_rect.editor,
+    config_schema.EDITOR_BEZEL_OPENING: bezel_opening.editor,
 }
 
 
@@ -2024,6 +2026,8 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
     # equal to its default is not stored.
     effective = {one["key"]: current.get(one["key"], one.get("default"))
                  for one in options}
+    if section == bezel_opening.SECTION:
+        effective["screen_id"] = current.get("screen_id")
     entries: list[tuple[Any, Any]] = []
     if not writable:
         entries.append(panel.intro(t("manager.settings.not_writable")))
@@ -2200,6 +2204,8 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
         recorder = next((one for one in linked if isinstance(one, recording.Recorder)), None) \
             if name == recording.SECTION else None
         options = recorder.visible(block["options"]) if recorder else block["options"]
+        options = bezel_opening.shown(name, options, values,
+                                      here=source is context.get("library"))
         rows = section_rows(source, name, options, values,
                             bool(block.get("writable")), refill, checks,
                             suggestions,
@@ -2525,11 +2531,19 @@ async def _draw_schema_page(library: Library, key: str, sections: tuple[str, ...
         def write(changes: dict[str, dict[str, Any]]) -> Any:
             return _write_many(library, changes)
 
+        async def read_opening() -> str:
+            now = await offload.io(library.config_values)
+            return str(displays.stored(now, schema, bezel_opening.SECTION, bezel_opening.KEY) or "")
+
+        async def cleared(was: str) -> None:
+            await bezel_opening.said_cleared(was, write, refill)
+
         monitors = offered.get(config_schema.SUGGEST_SCREENS, [])
         names = await offload.io(display_service.get_display_names)
         blocks.append((_section_label("windows.backglass"), [
             *displays.rows(values, schema, monitors, names, write, refill, follow=follow,
-                           presets=partial(presets.choose, None, refill)),
+                           presets=partial(presets.choose, None, refill),
+                           opening=read_opening, cleared=cleared),
             *await vpx_displays.apart_rows(library, displays.standing(values, schema),
                                            screens.numbered(monitors, names), refill),
             *placement_panel.rows(await run.io_bound(placement_panel.read, os.environ),

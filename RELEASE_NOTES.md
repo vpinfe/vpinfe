@@ -1,5 +1,10 @@
 ## VPinFE Release Notes
 
+### New in 3.3
+
+### What's New
+- **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
+
 ### New in 3.2.1
 
 ### Fixes

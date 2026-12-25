@@ -39,6 +39,7 @@ uses an old spelling both still load.
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
 | `override` | string (x, y, width, height, or empty) |  | Tells the theme the window's real position and size, and moves nothing |
+| `opening` | string (x, y, width, height, or empty) |  | The part of the Score View screen your bezel shows |
 
 ### `windows.topper`
 

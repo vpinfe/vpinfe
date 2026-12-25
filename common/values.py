@@ -9,6 +9,7 @@ boolean out of an ini file.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 _TRUE_VALUES = {"1", "true", "yes", "on"}
@@ -64,3 +65,12 @@ def quarter_turn(rotation: Any) -> int:
     except ValueError:
         return 0
     return turned if turned in QUARTERS else 0
+
+
+def fit_rect(rect: Sequence[int], width: int, height: int) -> list[int]:
+    """`x, y, width, height` held inside a screen `width` by `height`: at least 1 wide and
+    tall, and never past an edge."""
+    wide = min(max(1, int(rect[2])), max(1, width))
+    tall = min(max(1, int(rect[3])), max(1, height))
+    return [min(max(0, int(rect[0])), max(0, width - wide)),
+            min(max(0, int(rect[1])), max(0, height - tall)), wide, tall]

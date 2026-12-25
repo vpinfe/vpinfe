@@ -104,6 +104,30 @@ class LocalDevice:
 
         screen_card.close()
 
+    def show_opening_frame(self, screen: Any, rect: Any) -> None:
+        """Put the frame for the Bezel Opening on `screen` at `rect` (x, y, width, height) and
+        leave it there until `close_opening_frame`. Blocking while it is placed."""
+        from frontend import opening_card
+
+        opening_card.show(screen, rect)
+
+    def move_opening_frame(self, rect: Any) -> None:
+        from frontend import opening_card
+
+        opening_card.move(rect)
+
+    def opening_frame(self) -> dict[str, Any]:
+        """Where the frame is, whether it is still up and how it was left on the device,
+        which also says it is still wanted."""
+        from frontend import opening_card
+
+        return opening_card.state()
+
+    def close_opening_frame(self) -> None:
+        from frontend import opening_card
+
+        opening_card.close()
+
     def browser_path(self) -> str | None:
         """Which browser this device would open its windows with, or None."""
         try:

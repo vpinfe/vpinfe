@@ -276,9 +276,11 @@ EDITOR_CHROME_LEAVE_OUT = "chrome_leave_out"
 EDITOR_OPEN_LINKS = "open_links"
 # A window's place, `x, y, width, height`, as four boxes.
 EDITOR_WINDOW_RECT = "window_rect"
+# The part of a screen a bezel shows, set on the real screen with a frame the person moves.
+EDITOR_BEZEL_OPENING = "bezel_opening"
 EDITORS = (EDITOR_BINDING, EDITOR_MANAGER_APPEARANCE, EDITOR_FRONTEND_THEME, EDITOR_THUMBNAIL,
            EDITOR_CAPTURE_COMMAND, EDITOR_CAPTURE_KINDS, EDITOR_CHROME_LEAVE_OUT,
-           EDITOR_OPEN_LINKS, EDITOR_WINDOW_RECT)
+           EDITOR_OPEN_LINKS, EDITOR_WINDOW_RECT, EDITOR_BEZEL_OPENING)
 
 # What a folder setting's files are, for `ConfigOption.moves_with`.
 MOVES_BACKUPS = "backups"
@@ -386,6 +388,14 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="",
             legacy=(("Displays", "dmdwindowoverride"),),
             editor=EDITOR_WINDOW_RECT,
+        ),
+        ConfigOption(
+            "opening",
+            applies=APPLIES_WINDOWS,
+            type="string",
+            default="",
+            suggest=SUGGEST_SCREENS,
+            editor=EDITOR_BEZEL_OPENING,
         ),
     ),
     *in_section(

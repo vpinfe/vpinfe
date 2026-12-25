@@ -218,6 +218,19 @@ class PlacementTests(unittest.TestCase):
 
         self.compositor.focus_view.assert_not_called()
 
+    def test_a_window_that_reads_keys_is_given_focus_after_it_is_placed(self) -> None:
+        opened = [screen_numbers.launch(self.manager.return_value, ONE, "address", keys=True)]
+
+        screen_numbers.take_focus(self.compositor, opened)
+
+        self.compositor.focus_view.assert_called_once_with("view1")
+
+    def test_no_compositor_or_no_window_gives_no_focus(self) -> None:
+        screen_numbers.take_focus(None, [])
+        screen_numbers.take_focus(self.compositor, [])
+
+        self.compositor.focus_view.assert_not_called()
+
     def test_a_window_that_closes_while_placed_is_opened_again_and_placed(self) -> None:
         self.launch.side_effect = [_window(-6, pid=1), _window(pid=2), _window(pid=3)]
 

@@ -2002,12 +2002,45 @@ def named_number(value: Any, named: dict[str, str], on_pick: Callable[[Any], Any
     return draw
 
 
+# An up and a down button for a number box, which a touch screen has no arrows for. A press steps
+# once at once; held, it steps again after a pause and then faster, and what it has stepped is
+# sent every 100 ms and when it is let go, so a held press is not a message for each step. The
+# pointer is captured so letting go anywhere ends it, and the box keeps its focus.
+STEPPER_JS = """(e) => {
+  if (e.button) return;
+  e.preventDefault();
+  const button = e.currentTarget;
+  try { button.setPointerCapture(e.pointerId); } catch (_) {}
+  let pending = 1, gap = 160, held = true, timer = null, sender = null;
+  const flush = () => { if (pending) { emit({by: pending * __WAY__}); pending = 0; } };
+  const end = () => {
+    if (!held) return;
+    held = false;
+    clearTimeout(timer);
+    clearInterval(sender);
+    flush();
+  };
+  const repeat = () => {
+    if (!held) return;
+    pending += 1;
+    gap = Math.max(25, gap * 0.9);
+    timer = setTimeout(repeat, gap);
+  };
+  flush();
+  sender = setInterval(flush, 100);
+  timer = setTimeout(repeat, 400);
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    button.addEventListener(name, end);
+}"""
+
+
 def number(value: Any, on_change: Callable[[Any], Any], *,
            disabled: bool = False, whole: bool = True,
            low: Any = None, high: Any = None, step: Any = None,
            placeholder: str = "", unit: str = "", hint: str = "",
            on_control: Callable[[Any], Any] | None = None,
-           on_leave: bool = False, select_at: Any = None) -> Callable[[], None]:
+           on_leave: bool = False, select_at: Any = None,
+           stepper: bool = False) -> Callable[[], None]:
     """A number. Narrow, because a four-digit box in a full-width field says the value
     might be long.
 
@@ -2027,6 +2060,10 @@ def number(value: Any, on_change: Callable[[Any], Any], *,
 
     `on_control` is handed the control once it exists, for a caller that needs it back -
     the wizard's own first-field focus and per-field refusals among them.
+
+    `stepper` adds an up and a down button beside the box, one `step` a press and faster
+    while held, for a value that is nudged against something on screen. The box's own arrow
+    keys do the same for a keyboard, so the buttons are for a pointer or a finger only.
     """
     def draw() -> None:
         with ui.element("div").classes("manager-fact-edit"):
@@ -2060,6 +2097,31 @@ def number(value: Any, on_change: Callable[[Any], Any], *,
                 control.tooltip(hint)
             if on_control is not None:
                 on_control(control)
+            if stepper and not disabled:
+                async def stepped(event: Any) -> None:
+                    now = (control.value or 0) + int(event.args["by"]) * (step or 1)
+                    if low is not None:
+                        now = max(low, now)
+                    if high is not None:
+                        now = min(high, now)
+                    now = round(now) if whole else now
+                    if now == control.value:
+                        return
+                    control.set_value(now)
+                    if on_leave:
+                        held["was"] = now
+                        result = on_change(SimpleNamespace(value=now))
+                        if inspect.isawaitable(result):
+                            await result
+
+                with ui.element("div").classes("manager-stepper"):
+                    for icon, way, name in (
+                            ("keyboard_arrow_up", 1, "manager.stepper.increase"),
+                            ("keyboard_arrow_down", -1, "manager.stepper.decrease")):
+                        ui.button(icon=icon).props("flat dense round size=sm tabindex=-1 "
+                                                   "aria-hidden=true").tooltip(t(name)) \
+                            .on("pointerdown", stepped,
+                                js_handler=STEPPER_JS.replace("__WAY__", str(way)))
 
     return draw
 
