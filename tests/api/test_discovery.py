@@ -8,6 +8,7 @@ record that does not identify itself is not a peer.
 
 from __future__ import annotations
 
+import threading
 import unittest
 from types import SimpleNamespace
 from typing import Any
@@ -176,7 +177,32 @@ class ReadingAnAnnouncementTests(unittest.TestCase):
         mine._zeroconf.register_service.assert_not_called()
 
 
+def _said_everything() -> None:
+    discovery._worker.submit(lambda: None).result(timeout=5)
+
+
 class AnnouncingTests(unittest.TestCase):
+    def test_a_slow_network_holds_up_neither_the_start_nor_a_rename(self) -> None:
+        answered = threading.Event()
+        said: list[str] = []
+
+        def slow_start(*_args: object) -> None:
+            answered.wait(5)
+            said.append("start")
+
+        with patch.object(discovery._discovery, "start", side_effect=slow_start), \
+                patch.object(discovery._discovery, "refresh",
+                             side_effect=lambda _config: said.append("refresh")), \
+                patch.object(discovery._discovery, "stop",
+                             side_effect=lambda: said.append("stop")):
+            discovery.start(object())  # type: ignore[arg-type]
+            discovery.refresh(object())  # type: ignore[arg-type]
+            self.assertEqual(said, [])
+            answered.set()
+            discovery.stop()
+
+        self.assertEqual(said, ["start", "refresh", "stop"])
+
     def test_a_failure_with_no_text_still_names_its_type(self) -> None:
         class NoTextError(Exception):
             pass
@@ -184,6 +210,7 @@ class AnnouncingTests(unittest.TestCase):
         with patch.object(discovery._discovery, "start", side_effect=NoTextError()), \
                 self.assertLogs("vpinfe.common.devices.discovery", level="WARNING") as seen:
             discovery.start(object())  # type: ignore[arg-type]
+            _said_everything()
 
         self.assertTrue(seen.output[0].endswith("on the network: NoTextError()"), seen.output)
 

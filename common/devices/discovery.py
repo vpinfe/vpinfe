@@ -26,6 +26,7 @@ import os
 import socket
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -212,9 +213,13 @@ class _Discovery:
 
 _discovery = _Discovery()
 
+# Registering asks the network three times whether the name is free, which is over a second
+# nothing at startup needs to wait for. One worker, so what is said goes out in order.
+_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vpinfe-discovery")
+
 
 def start(config: ConfigStore, on_peer: Callable[[Peer], None] | None = None) -> None:
-    """Announce this install and start listening for the others.
+    """Announce this install and start listening for the others. Returns at once.
 
     `on_peer` is called once per install heard from, on a thread of its own. What to do
     with one is the caller's business, which is the whole point of announcing.
@@ -222,6 +227,10 @@ def start(config: ConfigStore, on_peer: Callable[[Peer], None] | None = None) ->
     if os.environ.get(OFF, "").strip():
         logger.info("%s is set; this install is not announcing itself", OFF)
         return
+    _worker.submit(_start, config, on_peer)
+
+
+def _start(config: ConfigStore, on_peer: Callable[[Peer], None] | None) -> None:
     try:
         _discovery.start(config, on_peer)
     except Exception as exc:  # noqa: BLE001 - discovery is not worth a failed startup
@@ -234,7 +243,12 @@ def peers() -> list[Peer]:
 
 
 def refresh(config: ConfigStore) -> None:
-    """Announce again, because what this install says about itself has changed."""
+    """Announce again, because what this install says about itself has changed. Returns at
+    once."""
+    _worker.submit(_refresh, config)
+
+
+def _refresh(config: ConfigStore) -> None:
     try:
         _discovery.refresh(config)
     except Exception as exc:  # noqa: BLE001 - a rename is not worth a failed write
@@ -242,7 +256,8 @@ def refresh(config: ConfigStore) -> None:
 
 
 def stop() -> None:
-    _discovery.stop()
+    """After whatever is still being said, so the goodbye is the last thing sent."""
+    _worker.submit(_discovery.stop).result()
 
 
 def _as_peer(info: Any) -> Peer | None:
