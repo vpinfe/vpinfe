@@ -55,6 +55,7 @@ from manager.frontend import theme_card, theme_sources
 from manager.kit import (
     appearance_picker,
     busy,
+    color_dots,
     confirm,
     deeplink,
     folder_picker,
@@ -425,8 +426,15 @@ def control_for(option: dict, value: Any, save: Callable[[Any], Any], *,
                             or {labels.get(one, one): said for one, said in helped.items()}
                             or None,
                             tags=option.get("tags") or None)
-    if kind == "color":
+    if kind == "color" and not option.get("dots"):
         return panel.swatch(str(value or ""), save, disabled=off)
+    if kind == "color":
+        draw, aside = color_dots.colors(
+            str(value or ""), option.get("dots") or [], save, key=str(option.get("key") or ""),
+            resolve=option.get("resolve"), watch=option.get("watch"), disabled=off)
+        # The line that names the color is a row of its own, so it goes with the control.
+        setattr(draw, "aside", aside)  # noqa: B010 - read by the page that lays the rows out
+        return draw
     blank = str(option.get("blank") or "")
     if kind in ("int", "number") and option.get("named"):
         return panel.named_number(value, option["named"], save, disabled=off,

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from typing import Any
 
 from nicegui import ui
@@ -16,6 +17,7 @@ from nicegui import ui
 from common.games.tag_registry import COLORS, derived_color
 from common.i18n import t
 from manager.kit import dropdown
+from manager.kit.dot_row import NameLine, dot_button
 
 BOX = "manager-tags"
 CHIP = "manager-tag"
@@ -51,28 +53,35 @@ def draw(tags: Sequence[str], looks: Mapping[str, Mapping[str, Any]]) -> None:
 def swatches(chosen: str, derived: str, on_pick: Callable[[str], Any]
              ) -> Callable[[str], None]:
     """Automatic, wearing `derived`, then every color; `chosen` is ringed, "" for
-    Automatic. The answer moves the ring to another color without drawing again."""
+    Automatic. The answer moves the ring to another color without drawing again. The
+    color's name is written under the row and follows the pointer."""
     buttons: dict[str, ui.button] = {}
+    held = {"color": chosen}
+    names = NameLine(lambda: _color_name(held["color"]))
     with ui.element("div").classes("manager-fact-edit manager-swatches"):
-        for color, said in (("", t("manager.tags.automatic")),
-                            *((one, t(f"manager.tags.color.{one}")) for one in COLORS)):
-            with ui.button(on_click=lambda _e=None, c=color: on_pick(c)) \
-                    .props("flat round dense") \
-                    .classes("manager-swatch"
-                             + (" manager-swatch--auto" if not color else "")
-                             + (" manager-swatch--on" if color == chosen else "")) \
-                    .tooltip(said) as button:
+        for color in ("", *COLORS):
+            button = dot_button(partial(on_pick, color), _color_name(color), names,
+                                classes=("manager-swatch--auto " if not color else "")
+                                + ("manager-swatch--on" if color == chosen else ""))
+            with button:
                 ui.element("span").classes(dot_class(color or derived))
             buttons[color] = button
+    names.draw()
 
     def ring(color: str) -> None:
+        held["color"] = color
         for one, button in buttons.items():
             if one == color:
                 button.classes("manager-swatch--on")
             else:
                 button.classes(remove="manager-swatch--on")
+        names.show()
 
     return ring
+
+
+def _color_name(color: str) -> str:
+    return t(f"manager.tags.color.{color}") if color else t("manager.tags.automatic")
 
 
 class Picker(dropdown.Select):

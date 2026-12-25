@@ -4294,6 +4294,18 @@ a.manager-tag:hover { background: var(--wash-hover); }
 .manager-swatch .manager-tag-dot { width: 14px; height: 14px; }
 .manager-swatch--auto.q-btn { border-style: dashed; border-color: var(--line); }
 .manager-swatch--on.q-btn { border-style: solid; border-color: var(--accent); }
+/* A theme's color setting: one line of dots. The edge lets white show on a white panel,
+   and the last dot is Custom, a rainbow ring around the last color mixed. */
+.manager-swatches.colors { gap: 2px; flex-wrap: nowrap; align-items: center; }
+.colors .manager-tag-dot { box-shadow: inset 0 0 0 1px var(--ink-3); }
+.colors .manager-tag-dot.any {
+  background: conic-gradient(#ff4438, #ffab2e, #ffe94a, #3fd66b, #22c7d6, #4a8dff,
+                             #a45cff, #ff4fa8, #ff4438);
+  display: grid; place-items: center;
+}
+.colors .manager-tag-dot.any i {
+  width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--surface-1);
+}
 /* A script or an ini is read from the top and the left, not centered like a picture. */
 .manager-slot-art--text { align-items: stretch; justify-content: flex-start; }
 .manager-file-text {

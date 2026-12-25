@@ -97,6 +97,15 @@ def _tooltipped_names(scope: ast.AST) -> set[str]:
     return names
 
 
+def _listened_names(scope: ast.AST) -> set[str]:
+    """Names handed to a `.listen(...)`: a dot that is called by name on the line under its
+    row, which stands in for a tooltip."""
+    return {arg.id for node in ast.walk(scope)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "listen"
+            for arg in node.args if isinstance(arg, ast.Name)}
+
+
 def _enclosing(node: ast.AST, parents: dict[ast.AST, ast.AST], tree: ast.Module) -> ast.AST:
     at = node
     while at in parents:
@@ -150,12 +159,14 @@ class TestEveryButtonSaysWhatPressingItDoes(unittest.TestCase):
                 if node.args:
                     continue
                 total += 1
-                kept = _tooltipped_names(_enclosing(node, parents, tree))
+                scope = _enclosing(node, parents, tree)
+                kept = _tooltipped_names(scope) | _listened_names(scope)
                 if "tooltip" in _chained(node, parents) or _bound_name(node, parents) in kept:
                     continue
                 offenders.append(f"{path.relative_to(REPO).as_posix()}:{node.lineno}")
         self.assertGreater(total, 8)
-        self.assertEqual(offenders, [], "an icon alone needs `.tooltip(...)` saying what it does")
+        self.assertEqual(offenders, [], "an icon alone needs `.tooltip(...)` or a name on the line "
+                                        "under its row")
 
 
 if __name__ == "__main__":

@@ -41,7 +41,12 @@ MASK = re.compile(r"(?:-webkit-)?mask(?:-image)?\s*:[^;]*;")
 # The same shape as a mask: a value that is not a design decision. A QR code is read by
 # a camera, which reads contrast and knows nothing about a palette, so its ground is
 # white in every mode and a token for it would be a token that can never differ.
-NOT_A_PALETTE = re.compile(r"\.manager-qr\s*\{[^}]*\}", re.DOTALL)
+#
+# The ring on a color setting's Custom dot is the same: it shows every hue, so a token for
+# each would never differ by mode.
+NOT_A_PALETTE = re.compile(
+    r"\.manager-qr\s*\{[^}]*\}"
+    r"|\.colors \.manager-tag-dot\.any\s*\{[^}]*\}", re.DOTALL)
 
 # AG Grid reads its own palette off these, so they are written for it rather than for
 # us: defined here, used by a stylesheet we do not ship.
