@@ -3567,7 +3567,8 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 }
 .manager-fact-label:has(+ .manager-fact-edit .q-field--with-bottom),
 .manager-fact-label:has(+ .manager-fact-edit.nicegui-column),
-.manager-fact-label:has(+ .manager-fact-wrapped) { align-self: start; }
+.manager-fact-label:has(+ .manager-fact-wrapped),
+.manager-fact-label:has(+ * .manager-opening-box) { align-self: start; }
 /* Sized to its text: a tooltip anchors to its parent, and a full-width label puts the
    bubble beside the word rather than under it. `max-width` keeps the truncation. */
 /* Under the page name, in the supporting voice: it is read once on arrival and never
@@ -3844,6 +3845,10 @@ input.manager-path-input { padding-right: 0.6ch; }
 /* A whole number, sized for one. In a full-width box the value reads as something that
    might be long, and a page of them is a column of mostly empty boxes. */
 .manager-edit-narrow { width: 96px; flex: 0 0 auto; }
+/* The up and down beside a number: a finger can hold them, so the page must not scroll,
+   select or open a menu under it. */
+.manager-stepper { display: flex; flex: none; }
+.manager-stepper .q-btn { touch-action: none; user-select: none; -webkit-touch-callout: none; }
 /* A count that runs to seven digits: six characters crop it, and a cropped value reads as
    broken. */
 .manager-fact-edit .manager-edit-long input[type="number"] { max-width: calc(9ch + 16px); }
@@ -4399,6 +4404,17 @@ a.manager-tag:hover { background: var(--wash-hover); }
 .manager-bgview-grip--s { bottom: 0; }
 .manager-bgview-grip--w { left: 0; }
 .manager-bgview-grip--e { right: 0; }
+/* The Bezel Opening's drawing of a screen, with the frame the person moves on it. */
+.manager-opening-box {
+  position: relative; width: min(100%, 480px); overflow: hidden;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--art-ground);
+}
+.manager-opening-stage { position: absolute; inset: 0; }
+.manager-opening-frame {
+  position: absolute; box-sizing: border-box; cursor: move; touch-action: none;
+  user-select: none; border: 2px solid var(--dmd-lit);
+  background: color-mix(in srgb, var(--dmd-lit) 12%, transparent);
+}
 .manager-bgview-auto {
   position: absolute; left: 4%; bottom: 4%; padding: 0 6px; border-radius: 999px;
   background: var(--dmd-label); color: var(--dmd-lit); font-size: var(--fs-caption);

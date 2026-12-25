@@ -22,6 +22,26 @@ class ChromiumManagerTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def test_the_score_view_address_carries_the_opening_and_the_screen_size(self) -> None:
+        screen = types.SimpleNamespace(width=1920, height=1080)
+        url = "http://127.0.0.1:8000/index.html?window=scoreview"
+        query = chromium_manager.opening_query(url, "0, 195, 1920, 480", screen)
+        self.assertEqual(parse_qs(urlsplit(url + query).query)["opening"], ["0,195,1920,480"])
+        self.assertEqual(parse_qs(urlsplit(url + query).query)["screensize"], ["1920,1080"])
+
+    def test_an_opening_past_the_screen_is_held_inside_it(self) -> None:
+        screen = types.SimpleNamespace(width=1920, height=1080)
+        query = chromium_manager.opening_query("http://x/", "1900, 1000, 500, 500", screen)
+        self.assertEqual(parse_qs(urlsplit("http://x/" + query).query)["opening"],
+                         ["1420,580,500,500"])
+
+    def test_no_opening_adds_nothing_to_the_address(self) -> None:
+        screen = types.SimpleNamespace(width=1920, height=1080)
+        for stored in ("", "0, 0, 100", "a, b, c, d", "0, 0, 0, 0", "0, 0, 5, -5",
+                       "0, 0, \u00b2, 4"):
+            self.assertEqual(chromium_manager.opening_query("http://x/?window=scoreview",
+                                                            stored, screen), "")
+
     def test_windows_get_chromium_path_prefers_bundled_when_present(self) -> None:
         bundled = r"C:\vpinfe\chromium\windows\chrome-win\chrome.exe"
 

@@ -206,6 +206,7 @@
     "screen_id": "0"
   },
   "windows.scoreview": {
+    "opening": "",
     "override": "",
     "screen_id": ""
   },

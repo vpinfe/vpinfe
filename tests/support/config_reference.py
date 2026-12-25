@@ -48,6 +48,8 @@ def _cell(text: str) -> str:
 def _type_of(entry) -> str:
     if entry.editor == config_schema.EDITOR_WINDOW_RECT:
         return f"{entry.type} (x, y, width, height, or empty)"
+    if entry.editor == config_schema.EDITOR_BEZEL_OPENING:
+        return f"{entry.type} (x, y, width, height, or empty)"
     if entry.choices:
         return f"{entry.type} ({', '.join(entry.choices)})"
     return entry.type

@@ -35,6 +35,33 @@ def _values(**windows: Any) -> dict[str, dict[str, Any]]:
     return {f"windows.{part}": settings for part, settings in windows.items()}
 
 
+class OutgrownOpeningTests(unittest.TestCase):
+    """Protects (a) a person's Bezel Opening is dropped only for a screen it was not measured on."""
+
+    @staticmethod
+    def _outgrown(moved: dict[str, Any], held: dict[str, Any], stored: str = "1, 2, 3, 4") -> str:
+        async def read() -> str:
+            return stored
+
+        return asyncio.run(displays._outgrown(moved, held, [FIRST, SECOND], read))
+
+    def test_a_screen_of_another_size_drops_it(self) -> None:
+        self.assertEqual(self._outgrown({"scoreview": 2}, {"scoreview": 1}), "1, 2, 3, 4")
+
+    def test_a_screen_of_the_same_size_keeps_it(self) -> None:
+        again = Screen(3, "", 2560, 1440, 0, 1440)
+        read = AsyncMock(return_value="1, 2, 3, 4")
+        moved = asyncio.run(displays._outgrown({"scoreview": 3}, {"scoreview": 1},
+                                               [FIRST, again], read))
+        self.assertEqual(moved, "")
+
+    def test_no_screen_or_no_reader_keeps_it(self) -> None:
+        self.assertEqual(self._outgrown({"scoreview": None}, {"scoreview": 1}), "")
+        self.assertEqual(self._outgrown({"scoreview": 2}, {"scoreview": 9}), "")
+        self.assertEqual(asyncio.run(displays._outgrown(
+            {"scoreview": 2}, {"scoreview": 1}, [FIRST, SECOND], None)), "")
+
+
 class StoredTests(unittest.TestCase):
     def test_what_is_stored_is_read(self) -> None:
         self.assertEqual(displays.stored(_values(backglass={"screen_id": 2}), SCHEMA,
@@ -111,7 +138,7 @@ class WithoutDrawnTests(unittest.TestCase):
                 for block in displays.without_drawn(self._blocks())}
 
         self.assertEqual(kept["windows.backglass"], ["override"])
-        self.assertEqual(kept["windows.scoreview"], ["override"])
+        self.assertEqual(kept["windows.scoreview"], ["override", "opening"])
 
     def test_a_section_with_nothing_left_is_dropped(self) -> None:
         left = [block["name"] for block in displays.without_drawn(self._blocks())]
