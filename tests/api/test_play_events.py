@@ -325,6 +325,11 @@ class SettingsChangedTests(unittest.TestCase):
                                             "behavior.mute_audio")],
             ["AudioMuteChanged", "AttractSettingsChanged"])
 
+    def test_a_theme_option_save_tells_the_windows_which_theme_it_is_for(self) -> None:
+        with mock.patch.object(play_events.theme_api, "active_folder", return_value="Neon"):
+            self.assertEqual(self._saved("theme_options"),
+                             [{"type": "ThemeOptionsChanged", "theme": "Neon"}])
+
     def test_a_setting_no_window_acts_on_sends_nothing(self) -> None:
         self.assertEqual(self._saved("behavior.confirm", "network.http_port"), [])
 

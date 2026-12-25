@@ -37,6 +37,7 @@ from frontend import (
     preview,
     showing,
     sign_in_prompt,
+    theme_api,
     webkit_manager,
 )
 from frontend.api import API
@@ -104,7 +105,7 @@ def register_window_apis(iniconfig: ConfigStore, ws_bridge: DeviceChannel,
 def create_api_instances(iniconfig: ConfigStore,
                          logger: logging.Logger) -> tuple[DeviceChannel, ChromiumManager]:
     _apply_theme_media_sets(iniconfig, logger)
-    settings_waiting.install(_own_windows, _served_windows)
+    settings_waiting.install(_own_windows, _served_windows, theme_api.option_state)
     settings_waiting.record_start(iniconfig)
     network = NetworkConfig.from_config(iniconfig)
     ws_bridge = DeviceChannel(port=network.ws_port)

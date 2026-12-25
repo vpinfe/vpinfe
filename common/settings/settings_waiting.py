@@ -29,11 +29,18 @@ WAITS_REOPEN = "reopen"
 
 KIND_SETTING = "setting"
 KIND_EXTENSION = "extension"
+KIND_THEME_OPTION = "theme_option"
+THEME_OPTIONS = "theme_options"
+APPLIES_NOW = "now"
 
 # The two things the frontend knows and common/ may not import: the windows the theme
 # adds to the three it always has, and the windows that get an API under these settings.
 OwnWindows = Callable[[ConfigStore], tuple[str, ...]]
 WindowSet = Callable[[ConfigStore], frozenset[str]]
+# The theme that is set, as (folder, options), each option a dict of `key`, `label`, `value`
+# and `applies`; None when it has none. The theme service is above this package, so it is
+# handed in.
+ThemeState = Callable[[ConfigStore], "tuple[str, list[dict[str, Any]]] | None"]
 
 _lock = threading.RLock()
 
@@ -46,19 +53,27 @@ def _no_window_set(store: ConfigStore) -> frozenset[str]:
     return frozenset()
 
 
+def _no_theme(store: ConfigStore) -> None:
+    return None
+
+
 _own_windows: OwnWindows = _no_windows
 _window_set: WindowSet = _no_window_set
+_theme_state: ThemeState = _no_theme
+_opened_theme: tuple[str, dict[str, Any]] | None = None
 _started: dict[str, Any] | None = None
 _started_windows: frozenset[str] = frozenset()
 _opened: dict[str, Any] | None = None
 _last: dict[str, Any] | None = None
 
 
-def install(own_windows: OwnWindows, window_set: WindowSet) -> None:
-    """Say how this process names its windows. Once, before `record_start`."""
-    global _own_windows, _window_set
+def install(own_windows: OwnWindows, window_set: WindowSet,
+            theme_state: ThemeState = _no_theme) -> None:
+    """Say how this process names its windows and reads the theme's options. Once, before
+    `record_start`."""
+    global _own_windows, _window_set, _theme_state
     with _lock:
-        _own_windows, _window_set = own_windows, window_set
+        _own_windows, _window_set, _theme_state = own_windows, window_set, theme_state
     for name in (events.SETTINGS_CHANGED, events.EXTENSION_SWITCHED):
         events.unsubscribe(name, _on_change)
         events.subscribe(name, _on_change)
@@ -79,25 +94,30 @@ def record_start(store: ConfigStore) -> None:
 
 def windows_opened(store: ConfigStore) -> None:
     """The windows are opening on these values."""
-    global _opened
+    global _opened, _opened_theme
     with _lock:
         _opened = _read(store, {config_schema.APPLIES_WINDOWS})
+        state = _theme_state(store)
+        _opened_theme = (state[0], {one["key"]: one["value"] for one in state[1]}) \
+            if state else None
     refresh()
 
 
 def windows_closed() -> None:
-    global _opened
+    global _opened, _opened_theme
     with _lock:
-        _opened = None
+        _opened, _opened_theme = None, None
     refresh()
 
 
 def forget() -> None:
     """Nothing has started and nothing is open. For a test."""
-    global _own_windows, _window_set, _started, _started_windows, _opened, _last
+    global _own_windows, _window_set, _theme_state, _started, _started_windows, _opened, _last
+    global _opened_theme
     with _lock:
-        _own_windows, _window_set = _no_windows, _no_window_set
+        _own_windows, _window_set, _theme_state = _no_windows, _no_window_set, _no_theme
         _started, _started_windows, _opened, _last = None, frozenset(), None, None
+        _opened_theme = None
 
 
 def answer() -> dict[str, Any]:
@@ -127,7 +147,7 @@ def answer() -> dict[str, Any]:
                     "kind": KIND_SETTING, "section": option.section, "key": option.key,
                     "label": option.label or option.key, "label_key": f"{option.keys}.label",
                     "waits_for": waits, "in_effect": was[key], "set": now})
-        waiting += _extensions()
+        waiting += _extensions() + _theme_options(store)
     return {"waiting": waiting,
             "reopen": (lifecycle.performable(lifecycle.FRONTEND, lifecycle.RESTART)
                        and not lifecycle.unavailable(lifecycle.FRONTEND, lifecycle.RESTART)),
@@ -149,6 +169,25 @@ def _read(store: ConfigStore, applies: set[str]) -> dict[str, Any]:
     return {f"{option.section}.{option.key}": store.value(option.section, option.key)
             for option in config_service.settable(_own_windows(store))
             if option.applies in applies}
+
+
+def _theme_options(store: ConfigStore) -> list[dict[str, Any]]:
+    """The set theme's options that differ from what the open windows read, for a theme
+    that does not follow them while it plays. Another theme's options never count: the
+    windows still show the one they opened with."""
+    with _lock:
+        opened = _opened_theme
+    state = _theme_state(store)
+    if opened is None or state is None or state[0] != opened[0]:
+        return []
+    folder, was = opened
+    return [{"kind": KIND_THEME_OPTION, "section": THEME_OPTIONS,
+             "key": one["key"], "theme": folder,
+             "label": one["label"], "label_key": "", "waits_for": WAITS_REOPEN,
+             "in_effect": was[one["key"]], "set": one["value"]}
+            for one in state[1]
+            if one["applies"] != APPLIES_NOW and one["key"] in was
+            and was[one["key"]] != one["value"]]
 
 
 def _extensions() -> list[dict[str, Any]]:

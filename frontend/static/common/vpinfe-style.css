@@ -37,6 +37,15 @@
   opacity: 1;
 }
 
+/* Under a menu's own page: the room a theme draws the menu's frame in. It turns, fades and hides with the overlay. */
+.vpinfe-menu-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.vpinfe-menu-layer.shaded { background: rgba(0, 0, 0, 0.72); }
+
 /* ---------------------------------------------------------------------------
    Core layout - opt in with `layout.enabled` in a theme's config.json.
 

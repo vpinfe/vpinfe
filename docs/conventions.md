@@ -335,6 +335,10 @@ for a restart reads as broken. Each setting declares `applies` in
   the windows to be reopened or VPinFE restarted. The server holds the answer
   (`GET /config/waiting`) and `manager/settings/settings.py` and `manager/settings/waiting.py` only draw it.
   Both clear when the value is changed back.
+- A theme's own settings say it the same way, in `options.json`: `"applies": "now"` at the top, or
+  on one option, means the theme redraws when it is saved (`ThemeOptionsChanged`); left out,
+  the setting is `windows`. The chip and the bar read it, and an option that follows shows
+  neither.
 - A `table` setting has no chip and no bar, so its label or description says when it runs
   (*When Any Table Starts*). A description of any other setting never states the moment.
 

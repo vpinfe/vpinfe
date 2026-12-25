@@ -22,7 +22,7 @@ from common.config.config_store import ConfigStore
 from common.games.game import GameRecord
 from common.host import launch_state
 from common.players import player_pictures
-from frontend import config_api
+from frontend import config_api, theme_api
 from frontend.last_game import save_last_launched
 
 if TYPE_CHECKING:
@@ -163,7 +163,8 @@ def on_settings_changed(*, keys: Sequence[str] = (), ini_config: ConfigStore | N
 
     The mute switch carries its value, because the window has nothing to ask. Attract mode
     and the collection screens send only that something changed: the window asks for the
-    whole set, so a change to one of its keys and a change to all of them are one case.
+    whole set, so a change to one of its keys and a change to all of them are one case. A
+    theme's options name the theme they were saved for.
     """
     store = ini_config or _ini_config
     if "behavior.mute_audio" in keys and store is not None:
@@ -173,6 +174,8 @@ def on_settings_changed(*, keys: Sequence[str] = (), ini_config: ConfigStore | N
         _broadcast({"type": "AttractSettingsChanged"})
     if any(key.startswith("presentation.collection_screens") for key in keys):
         _broadcast({"type": "CollectionScreensChanged"})
+    if "theme_options" in keys and store is not None:
+        _broadcast({"type": "ThemeOptionsChanged", "theme": theme_api.active_folder(store)})
 
 
 def _flush_game_changes() -> None:

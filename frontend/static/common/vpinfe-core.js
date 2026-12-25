@@ -916,6 +916,12 @@ class VPinFECore {
   #signInExpiry = null;
   #signInOpening = false;
 
+  // What a theme handed setMenuLook, the function it registered to draw the menus' frame,
+  // and the overlays that function is drawing now.
+  #menuLook = null;
+  #menuFrame = null;
+  #menuDrawn = new Set();
+
   // Keyed on the game's row as well as the URL: a reload hands out new rows, and a picture
   // replaced under the same URL is only fetched again if the node is built again.
   #mediaShown = new WeakMap();
@@ -1236,40 +1242,222 @@ class VPinFECore {
    * The sheet is read and written into the page rather than linked: a file named in a custom
    * property (`--menu-frame: url(art/frame.webp)`) is looked up from the sheet that uses the
    * property, which is core's, so every relative address is made whole here first.
+   *
+   * A stylesheet of another theme than the one this window shows counts as none: the answer
+   * is for the theme that is set, and a theme picked since waits for the next start.
    */
-  async #linkMenuLook(iframe) {
+  async #linkMenuLook(iframe, name) {
     try {
-      const href = await Promise.race([
+      let href = await Promise.race([
         this.callInternal("get_menu_stylesheet"),
         new Promise(resolve => setTimeout(resolve, 3000)),   // the menu opens either way
       ]);
       const doc = iframe.contentDocument;
       if (!doc || !doc.head) return;
       const old = doc.getElementById("theme-menu-look");
+      const mine = this.#themeFolder();
+      if (mine && typeof href === "string") {
+        const asked = href.match(/^\/themes\/([^/]+)\//);
+        if (!asked || decodeURIComponent(asked[1]) !== mine) href = "";
+      }
       if (!href || typeof href !== "string") {
         old?.remove();
         doc.body?.classList.remove("own");
+        this.#undrawMenu(name);
+        this.#paintMenuLook(doc, name);
         return;
       }
       const base = new URL(href, window.location.href);
       const response = await fetch(base, { cache: "no-store", signal: AbortSignal.timeout(5000) });
       if (!response.ok) return;
-      const whole = (ref) => {
-        if (/^(data:|[a-z][a-z0-9+.-]*:|\/|#)/i.test(ref)) return ref;
-        const at = new URL(ref, base);
-        return at.pathname + at.search + at.hash;
-      };
-      const text = (await response.text())
-        .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (_all, quote, ref) => `url(${quote}${whole(ref)}${quote})`)
-        .replace(/@import\s+(['"])([^'"]+)\1/g, (_all, quote, ref) => `@import ${quote}${whole(ref)}${quote}`);
+      const text = this.#wholeAddresses(await response.text(), base);
       const style = doc.createElement("style");
       style.id = "theme-menu-look";
       style.textContent = text;
       old?.remove();
       doc.head.appendChild(style);
       doc.body?.classList.add("own");
+      this.#paintMenuLook(doc, name);
     } catch (_e) {
       /* the menu keeps VPinFE's own look */
+    }
+  }
+
+  // The folder in this page's own address, or "" when the page is not a theme's.
+  #themeFolder() {
+    const theme = window.location.pathname.match(/^\/themes\/([^/]+)\//);
+    return theme ? decodeURIComponent(theme[1]) : "";
+  }
+
+  // A relative address made whole against `base`; one that is already whole stays as it is.
+  #wholeAddress(ref, base) {
+    if (/^(data:|[a-z][a-z0-9+.-]*:|\/|#)/i.test(ref)) return ref;
+    const at = new URL(ref, base);
+    return at.pathname + at.search + at.hash;
+  }
+
+  // Every relative `url()` and `@import` in a piece of CSS, made whole against `base`.
+  #wholeAddresses(css, base) {
+    return css
+      .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (_all, quote, ref) => `url(${quote}${this.#wholeAddress(ref, base)}${quote})`)
+      .replace(/@import\s+(['"])([^'"]+)\1/g, (_all, quote, ref) => `@import ${quote}${this.#wholeAddress(ref, base)}${quote}`);
+  }
+
+  /**
+   * Put the theme's own menu colors on a menu page, and take them off a page that no
+   * longer takes the theme's look. The names are the ones docs/theme.md lists; `plates`
+   * lays a picture over the word that names a menu.
+   */
+  #paintMenuLook(doc, name) {
+    const body = doc && doc.body;
+    if (!body || !body.style) return;
+    for (const key of VPinFECore.MENU_LOOK_NAMES) body.style.removeProperty(key);
+    for (const key of ["--menu-plate", "--menu-plate-w", "--menu-plate-h"]) body.style.removeProperty(key);
+    body.classList.remove("plated");
+    const look = this.#menuLook;
+    if (!look || !body.classList.contains("own")) return;
+    for (const [key, value] of Object.entries(look.values)) body.style.setProperty(key, value);
+    const picture = look.plates[name];
+    if (picture) {
+      const image = new Image();
+      image.onload = () => {
+        if (this.#menuLook !== look || !body.classList.contains("own")) return;
+        body.style.setProperty("--menu-plate", `url("${picture}")`);
+        body.style.setProperty("--menu-plate-w", String(image.naturalWidth || image.width));
+        body.style.setProperty("--menu-plate-h", String(image.naturalHeight || image.height));
+        body.classList.add("plated");
+        const frame = body.ownerDocument?.defaultView?.frameElement;
+        if (frame) this.#menuLookChanged(frame);
+      };
+      image.src = picture;
+    }
+  }
+
+  // The menus that are built, whichever are showing.
+  #menuFrames() {
+    const frames = [];
+    for (const [name, spec] of Object.entries(VPinFECore.OVERLAYS)) {
+      const iframe = document.getElementById(spec.frameId);
+      if (iframe) frames.push([name, iframe]);
+    }
+    return frames;
+  }
+
+  // Tell a menu page its look changed, so it measures again: whether it has a frame picture
+  // or art buttons is read from the colors it now has.
+  #menuLookChanged(iframe) {
+    if (iframe.contentWindow) iframe.contentWindow.postMessage({ event: "menu_look" }, "*");
+  }
+
+  /**
+   * Give VPinFE's menus the colors a theme chooses from its own settings.
+   *
+   * `look` holds names from the Menu Look list in docs/theme.md (`--menu-text` and the
+   * rest) and `plates`, a picture for each menu's name. A second call replaces the first,
+   * and null takes it all back. It reaches menus the theme's stylesheet already styles:
+   * with VPinFE's Look chosen, or no stylesheet named, it does nothing.
+   */
+  setMenuLook(look) {
+    if (look === null || look === undefined) {
+      this.#menuLook = null;
+    } else if (typeof look !== "object" || Array.isArray(look)) {
+      console.warn("[menu look] setMenuLook takes an object or null");
+      return;
+    } else {
+      const here = new URL(window.location.href);
+      const values = {};
+      const plates = {};
+      const left = [];
+      for (const [key, value] of Object.entries(look)) {
+        if (key === "plates") continue;
+        if (VPinFECore.MENU_LOOK_NAMES.includes(key) && ["string", "number"].includes(typeof value)) {
+          values[key] = this.#wholeAddresses(String(value), here);
+        } else {
+          left.push(key);
+        }
+      }
+      const given = look.plates && typeof look.plates === "object" ? look.plates : {};
+      for (const [key, address] of Object.entries(given)) {
+        if (VPinFECore.MENU_PLATES.includes(key) && typeof address === "string" && address) {
+          plates[key] = this.#wholeAddress(address, here);
+        } else {
+          left.push(`plates.${key}`);
+        }
+      }
+      if (left.length) console.warn(`[menu look] Left out: ${left.join(", ")}`);
+      this.#menuLook = { values, plates };
+    }
+    for (const [name, iframe] of this.#menuFrames()) {
+      this.#paintMenuLook(iframe.contentDocument, name);
+      this.#menuLookChanged(iframe);
+    }
+  }
+
+  /**
+   * Let a theme draw the frame and lines of VPinFE's menus itself.
+   *
+   * `draw(places, layer)` is called whenever the menu changes, with where the panel, the
+   * plate and each line sit in CSS pixels, and an empty element under the menu's own page
+   * to draw in. It returns true once it has drawn, and then the menu hides its own pictures.
+   * `draw(null, layer)` says the menu closed or stopped taking the theme's look. The places
+   * hold no words and nothing a player is shown to read.
+   */
+  registerMenuFrame(draw) {
+    const old = this.#menuFrame;
+    this.#menuFrame = typeof draw === "function" ? draw : null;
+    for (const name of [...this.#menuDrawn]) this.#undrawMenu(name, old);
+    for (const [, iframe] of this.#menuFrames()) this.#menuLookChanged(iframe);
+  }
+
+  /**
+   * A menu page's report of where its parts are. Core's own pages call it through
+   * `window.parent.vpin`; a theme does not. Returns whether the theme drew the frame.
+   */
+  drawMenuFrame(name, places) {
+    const spec = VPinFECore.OVERLAYS[name];
+    const iframe = spec && document.getElementById(spec.frameId);
+    const body = iframe && iframe.contentDocument && iframe.contentDocument.body;
+    const layer = spec && document.getElementById(`${spec.frameId}-layer`);
+    const draw = this.#menuFrame;
+    if (!places || !draw || !layer || !body || !body.classList.contains("own")) {
+      this.#undrawMenu(name);
+      return false;
+    }
+    let drew = false;
+    try {
+      drew = draw(places, layer) === true;
+    } catch (error) {
+      console.warn("[menu look] The theme's frame drawing failed", error);
+    }
+    if (!drew) {
+      this.#undrawMenu(name);
+      return false;
+    }
+    this.#menuDrawn.add(name);
+    layer.style.display = "block";
+    if (name === "signIn") layer.classList.add("shaded");
+    else layer.classList.remove("shaded");
+    body.classList.add("drawn");
+    return true;
+  }
+
+  // Take the theme's drawing off a menu and give the page its own pictures back.
+  #undrawMenu(name, draw = this.#menuFrame) {
+    const spec = VPinFECore.OVERLAYS[name];
+    if (!spec) return;
+    const layer = document.getElementById(`${spec.frameId}-layer`);
+    const iframe = document.getElementById(spec.frameId);
+    const body = iframe && iframe.contentDocument && iframe.contentDocument.body;
+    if (body) body.classList.remove("drawn");
+    if (layer) {
+      layer.style.display = "none";
+      layer.classList.remove("shaded");
+    }
+    if (!this.#menuDrawn.delete(name)) return;
+    try {
+      if (draw && layer) draw(null, layer);
+    } catch (error) {
+      console.warn("[menu look] The theme's frame drawing failed", error);
     }
   }
 
@@ -1984,6 +2172,12 @@ class VPinFECore {
       this.#readAttractSettings();
       return;
     }
+    if (message.type === "ThemeOptionsChanged") {
+      if (!await this.#readThemeOptions(message)) return;
+      // The theme hears it too, to redraw whatever it made from a setting.
+      await this.#runEventHandlers(message);
+      return;
+    }
     if (message.type === "CollectionScreensChanged") {
       this._collection.settings = null;
       if (this._collection.open) this.#readCollectionScreens();
@@ -2130,6 +2324,15 @@ class VPinFECore {
   }
 
 
+  // The names setMenuLook takes, as docs/theme.md lists them, and the menus that have a
+  // name to draw (the sign-in card has none).
+  static MENU_LOOK_NAMES = [
+    "--menu-frame", "--menu-background", "--menu-button", "--menu-button-selected", "--menu-font",
+    "--menu-heading-font", "--menu-text", "--menu-value", "--menu-note", "--menu-selected",
+    "--menu-selected-text", "--menu-list",
+  ];
+  static MENU_PLATES = ["menu", "collectionMenu", "tutorial"];
+
   // The three overlays differ in four things: which flag says they are up, which iframe
   // they own, what they load, and what they are told when opened. Everything else - the
   // fade class, creating the frame once, the wait for it to load so it does not flash,
@@ -2194,6 +2397,7 @@ class VPinFECore {
       this.overlay = null;
       this.resumeAttract(name);
       overlayRoot.classList.remove("active");          // fade out
+      this.#undrawMenu(name);
       if (iframe) {
         iframe.style.display = "none";                 // hide, never destroy
         if (iframe.contentWindow) {
@@ -2222,18 +2426,24 @@ class VPinFECore {
       iframe.setAttribute("allowTransparency", "true");
       iframe.style.display = "none";                   // start hidden to prevent a flash
       if (spec.size) [iframe.style.width, iframe.style.height] = spec.size;
+      // Where a theme draws the menu's frame, under the page that holds the words.
+      const layer = document.createElement("div");
+      layer.id = `${spec.frameId}-layer`;
+      layer.className = "vpinfe-menu-layer";
+      layer.style.display = "none";
+      overlayRoot.appendChild(layer);
       const loaded = new Promise(resolve => {
         iframe.addEventListener("load", resolve, { once: true });
         setTimeout(resolve, 5000);                     // a page that never finishes still opens
       });
       overlayRoot.appendChild(iframe);
       await loaded;   // a page whose script is fetched separately must hear overlay_open
-      await this.#linkMenuLook(iframe);
+      await this.#linkMenuLook(iframe, name);
       this.#listenForKeysIn(iframe);
       this.#applyWordsIn(iframe);
       if (this.overlay !== name) return;   // another press closed this one while it loaded
     } else {
-      this.#linkMenuLook(iframe);   // the person may have changed Menu Look since it was built
+      this.#linkMenuLook(iframe, name);   // the person may have changed Menu Look since it was built
     }
 
     iframe.style.display = "block";
@@ -3421,6 +3631,30 @@ class VPinFECore {
 
   // Also the answer to the Manager changing one. A run in progress goes on with the new
   // timings, keeping where it began; one that is no longer allowed ends as a press would.
+  /**
+   * The theme's settings changed in the Manager. Asks for them again and says whether
+   * anything is different; only the theme that is set answers, and a window still showing
+   * another theme, picked since, has nothing to learn from it.
+   */
+  async #readThemeOptions(message) {
+    const mine = this.#themeFolder();
+    if (!mine || message.theme !== mine) return false;
+    let fresh;
+    try {
+      fresh = await this.call("get_theme_config");
+    } catch (_e) {
+      return false;
+    }
+    if (!fresh || typeof fresh !== "object") return false;
+    if (JSON.stringify(fresh) === JSON.stringify(this.themeConfig)) return false;
+    this.themeConfig = fresh;
+    for (const [name, iframe] of this.#menuFrames()) {
+      await this.#linkMenuLook(iframe, name);
+      this.#menuLookChanged(iframe);
+    }
+    return true;
+  }
+
   async #readAttractSettings() {
     if (!this.isController()) return;
     try {
