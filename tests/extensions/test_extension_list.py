@@ -120,7 +120,7 @@ class InstallTests(Case):
 
     def test_an_archive_installs_without_its_tests_and_its_repository_files(self) -> None:
         archive = _archive(also=("tests/test_x.py", ".github/workflows/t.yml", ".idea/a",
-                                 "data/tests/keep.txt"))
+                                 ".gitignore", "data/tests/keep.txt"))
 
         target = extension_list.install(self.listed(), Client(archive=archive))
 

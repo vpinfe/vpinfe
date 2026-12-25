@@ -1,5 +1,10 @@
 ## VPinFE Release Notes
 
+### New in 3.2.1
+
+### Fixes
+- **Core** - Fixed VPinMediaDB, VPXMedia and Media Folders not starting on Linux and Windows in 3.2.0.
+
 ### New in 3.2
 
 ### Highlights
