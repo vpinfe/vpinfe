@@ -192,6 +192,9 @@ def _bootstrap_page(window: str) -> Response:
     <title>VPinFE {label}</title>
     <script src="/core/common/vpinfe-core.js"></script>
     <script>
+      // Core holds `ready` until a page takes events, to restore the last game. This page
+      // has none to take: the page it opens next restores it again.
+      window.receiveEvent = () => {{}};
       const vpin = new VPinFECore();
       vpin.init();
 
