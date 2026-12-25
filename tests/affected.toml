@@ -45,6 +45,11 @@ tests = [
 paths = ["scripts/mac_signing.py"]
 tests = ["tests/invariants/test_mac_signing_outcomes.py"]
 
+# The check that a finished release zip holds the extensions its build listed.
+[[area]]
+paths = ["scripts/check_release_zips.py"]
+tests = ["tests/extensions/test_check_release_zips.py"]
+
 # The list of test modules that predate the rule that a module says what it protects.
 [[area]]
 paths = ["tests/protects_baseline.txt"]

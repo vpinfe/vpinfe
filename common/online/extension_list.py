@@ -310,9 +310,15 @@ def unpack(data: BytesIO, into: Path, name: str) -> tuple[Path, str]:
     if manifest.name != name:
         raise ExtensionListError(t("error.extensions.names_another", name=name,
                                    other=manifest.name))
+    # Top-level dot names are the repository's own. One kept here is listed in a build's
+    # fingerprints but is dropped by the build's artifact upload, so the download would lack it.
     for one in root.iterdir():
-        if one.is_dir() and (one.name == "tests" or one.name.startswith(".")):
+        if not (one.name.startswith(".") or (one.is_dir() and one.name == "tests")):
+            continue
+        if one.is_dir() and not one.is_symlink():
             shutil.rmtree(one)
+        else:
+            one.unlink()
     return root, manifest.version
 
 

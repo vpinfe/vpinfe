@@ -506,6 +506,18 @@ jobs:
           path: release
           merge-multiple: true
 
+      # The extensions in each zip against the list the build made of them. A file lost
+      # between the build and the zip stops the release here, before anything is published.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Check the extensions in each zip
+        run: |
+          pip install -r requirements.txt
+          python scripts/check_release_zips.py release/vpinfe-${GITHUB_REF_NAME}-*.zip
+
       - name: Generate checksums.txt
         run: |
           cd release
