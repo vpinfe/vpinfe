@@ -796,7 +796,7 @@ A panel that shows facts uses the same control for the same kind of value, every
 | A list to pick from | a select |
 | A state the user cannot set | a chip |
 | Free text the user can set | a field, with a resting edge so it does not read as text |
-| A color the user can set | a swatch of it that opens a picker, its `#RRGGBB` on hover |
+| A color the user can set | a swatch of it that opens a picker, its `#RRGGBB` on hover; a theme's own color setting is a row of dots with Custom last and the color's name under the row |
 | A choice between a few named states | a segmented control with an edge (`panel.segmented`) |
 | A fact the user can only read | plain text in `panel.facts`, drawn as a row as tall as its words |
 

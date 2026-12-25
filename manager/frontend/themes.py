@@ -22,6 +22,7 @@ from nicegui import run, ui
 
 from common.failures import why
 from common.i18n import t
+from common.online import theme_service
 from common.security import accepted
 from manager.backups import backup_rows
 from manager.frontend import theme_card, theme_sources
@@ -709,11 +710,15 @@ def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
     *is*.
     """
     rows: list[tuple] = []
+    watch: dict[str, list[Callable[[], None]]] = {}
     for option in options:
         key = option["key"]
-        rows.append((str(option.get("name") or key),
-                     settings.control_for(_as_option(option), _shown(option, wanted),
-                                          _saver(option, wanted, keep), browse=browse)))
+        control = settings.control_for(_as_option(option, wanted, watch),
+                                       _shown(option, wanted),
+                                       _saver(option, wanted, keep), browse=browse)
+        rows.append((str(option.get("name") or key), control))
+        if (named := getattr(control, "aside", None)) is not None:
+            rows.append(named)
         said = " ".join(part for part in (str(option.get("description") or ""),
                                           _expected(option, _kind(option))) if part)
         rows.append(panel.note(said))
@@ -736,7 +741,8 @@ def _kind(option: dict[str, Any]) -> str:
     return str(option.get("type") or "text")
 
 
-def _as_option(option: dict[str, Any]) -> dict[str, Any]:
+def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
+               watch: dict[str, list[Callable[[], None]]] | None = None) -> dict[str, Any]:
     """A theme option in the shape the shared control dispatch reads.
 
     An unknown type becomes text rather than nothing: a theme declaring something this
@@ -752,6 +758,9 @@ def _as_option(option: dict[str, Any]) -> dict[str, Any]:
         return {"type": "choice", "choices": _choices(option)}
     if kind in ("textarea", "json"):
         return {"type": "text", "lines": 4}
+    if kind == "color":
+        return {"type": "color", "key": option["key"], "dots": option.get("options") or [],
+                "watch": watch, "resolve": lambda key: _color_of(wanted or {}, key)}
     return {"type": "text"}
 
 
@@ -777,6 +786,12 @@ def _saver(option: dict[str, Any], wanted: dict[str, Any],
     return save
 
 
+def _color_of(wanted: dict[str, Any], key: str) -> str:
+    """The color another setting holds now, for a dot that wears it."""
+    held = str(wanted.get(key) or "")
+    return held if theme_service.is_hex_color(held) else ""
+
+
 def _choices(option: dict[str, Any]) -> Any:
     found = option.get("options") or []
     if found and isinstance(found[0], dict):
@@ -797,7 +812,7 @@ def _expected(option: dict[str, Any], kind: str) -> str:
 
     No full stop: each of these is a fragment naming a shape, not a sentence about it.
     """
-    if kind == "boolean":
+    if kind in ("boolean", "color"):
         return ""
     if kind == "number":
         low, high = option.get("min"), option.get("max")

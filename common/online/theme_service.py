@@ -120,6 +120,42 @@ def _normalize_select_options(raw_options: Any) -> list[Any]:
     return normalized
 
 
+def _normalize_color_options(raw_options: Any) -> list[dict[str, Any]]:
+    """The dots a color setting offers: a name and a value each, and `same_as` where the
+    dot wears another setting's color. A value is a word the theme understands or a
+    #rrggbb; an empty one is dropped, because the Manager draws no control for it."""
+    normalized: list[dict[str, Any]] = []
+    for item in raw_options if isinstance(raw_options, list) else []:
+        if not isinstance(item, dict):
+            continue
+        value = str(item.get("value") or "").strip()
+        if not value:
+            continue
+        label = str(item.get("label") or "").strip() or value
+        one: dict[str, Any] = {"label": label, "value": value}
+        same_as = str(item.get("same_as") or "").strip()
+        if same_as:
+            one["same_as"] = same_as
+        normalized.append(one)
+    return normalized
+
+
+def _color_dots(raw_option: dict[str, Any]) -> list[dict[str, Any]]:
+    """The dots of a color setting. The theme's own default is always among them, and
+    first, called Default, when the theme does not list it."""
+    dots = _normalize_color_options(raw_option.get("options"))
+    default = str(raw_option.get("default") or "").strip()
+    if default and not any(one["value"].lower() == default.lower() for one in dots):
+        dots.insert(0, {"label": t("word.default"), "value": default})
+    return dots
+
+
+def is_hex_color(value: Any) -> bool:
+    text = str(value or "")
+    return (len(text) == 7 and text[0] == "#"
+            and all(c in "0123456789abcdefABCDEF" for c in text[1:]))
+
+
 def _dynamic_select_options(source: str) -> list[dict[str, Any]] | None:
     """Options a theme cannot know ahead of time, discovered from the library.
 
@@ -258,6 +294,8 @@ def load_theme_option_schema(
             dynamic = _dynamic_select_options(str(raw_option.get("source") or "").strip().lower())
             option["options"] = (dynamic if dynamic is not None
                                  else _normalize_select_options(raw_option.get("options")))
+        elif option_type == "color":
+            option["options"] = _color_dots(raw_option)
         normalized_options.append(option)
 
     if theme_menus.stylesheet(theme_dir, _read_json_object(theme_dir / "config.json")) \
@@ -333,6 +371,16 @@ def _coerce_theme_option_value(option: dict[str, Any], raw_value: Any) -> Any:
         if allowed_values and raw_value not in allowed_values:
             raise ValueError(t("error.themes.option_bad_choice", name=option["name"]))
         return raw_value
+
+    if option_type == "color":
+        if raw_value in ("", None):
+            return option.get("default") if "default" in option else ""
+        text = str(raw_value).strip()
+        if is_hex_color(text):
+            return text.lower()
+        if text not in [one["value"] for one in option.get("options", [])]:
+            raise ValueError(t("error.themes.option_bad_choice", name=option["name"]))
+        return text
 
     if raw_value is None:
         return option.get("default") if "default" in option else ""

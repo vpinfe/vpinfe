@@ -2342,9 +2342,13 @@ Full sample `options.json` for quick testing:
     {
       "key": "accentColor",
       "name": "Accent Color",
-      "description": "Hex color used for highlights.",
-      "type": "text",
-      "default": "#ffd84d"
+      "description": "Color used for highlights.",
+      "type": "color",
+      "default": "#ffd84d",
+      "options": [
+        {"label": "Gold", "value": "#ffd84d"},
+        {"label": "Blue", "value": "#4a8dff"}
+      ]
     },
     {
       "key": "audio.enabled",
@@ -2385,6 +2389,7 @@ Supported field types in `options.json`:
 - `number`
 - `boolean`
 - `select`
+- `color`
 - `json`
 
 Notes:
@@ -2407,6 +2412,32 @@ Notes:
   "default": ""
 }
 ```
+
+#### A color option
+
+A `color` option is a row of round dots, ending in **Custom**, which opens a color picker.
+The theme's `default` is always one of the dots, first unless `options` lists it. The person
+gets any color a picker can mix, so the theme gets either a listed `value` or a `#rrggbb`
+string, and nothing else.
+
+```json
+{"key": "color", "name": "Color", "type": "color", "default": "#22c7d6",
+ "options": [{"label": "Teal", "value": "#22c7d6"}, {"label": "Blue", "value": "#4a8dff"}]},
+{"key": "segments", "name": "Segment Color", "type": "color", "default": "theme",
+ "options": [{"label": "Same as Theme", "value": "theme", "same_as": "color"},
+             {"label": "Orange", "value": "#ff6a14"}]}
+```
+
+- `label` names the dot under the row. A mixed color is shown by its code.
+- A `default` that `options` does not list becomes the first dot, called **Default**. With no
+  `options` at all the row is Default and Custom.
+- A `value` that is not a `#rrggbb` is a word of the theme's own, such as `theme` above. It
+  must not be empty, and it is handed to the theme as written.
+- `same_as` names another `color` option. The dot wears that option's color, so it follows
+  it, and the person can read what it will look like. The theme still receives the word and
+  works the color out itself.
+- On a VPinFE that does not know `color`, the option shows as a text field holding the
+  default, and the theme gets what is typed there.
 
 ### Values Returned To Theme Code
 
