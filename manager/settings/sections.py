@@ -183,11 +183,13 @@ def _need_menu(menu: Any, need: needs.Need, fix: Callable[..., Any],
                       count=len(need.new)),
                     lambda: fix(need, need.new))
         panel.menu_entry(
-            t("manager.needs.skip_version") if need.key == needs.UPDATE
-            else t("manager.needs.dismiss"),
-            lambda: acts.dismiss(need), says=needs.comes_back(need.key, need))
+            need.skip_label or (t("manager.needs.skip_version") if need.key == needs.UPDATE
+                                else t("manager.needs.dismiss")),
+            lambda: acts.dismiss(need),
+            says="" if need.handled else needs.comes_back(need.key, need))
         panel.menu_entry(
-            t("manager.needs.stop_checking"), lambda: acts.stop(need.key, need.label),
+            t("manager.needs.stop_checking"),
+            lambda: acts.stop(need.key, need.label, need.handled),
             says=t("manager.needs.stop_checking.extension", name=need.source)
             if needs.is_extension(need.key) else "")
 
@@ -567,7 +569,7 @@ def overview(library: Library, registry: list[dict], discovery: dict,
         if state.get("view") == "overview":
             go("overview")
 
-    acts = set_aside.Acts(library, drawn_again)
+    acts = set_aside.Acts(library, drawn_again, state.get("recount_extensions"))
 
     def waiting() -> tuple[str, ...]:
         return tuple(one.id for one in approvals.instance().waiting())

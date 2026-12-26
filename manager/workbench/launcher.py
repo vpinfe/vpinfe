@@ -16,11 +16,13 @@ from common.config import path_state
 from common.failures import why
 from common.i18n import t
 from manager.backups import backup_rows
+from manager.extensions import ext_notices, ext_sections
 from manager.frontend import launchers as launchers_page
 from manager.kit import confirm, deeplink, game_tables, offload, panel, table_features, verbs
 from manager.kit.data import Library
 from manager.kit.on_page import on_page
 from manager.library import rom_acts
+from manager.overview import needs
 from manager.settings import commands as commands_help
 from manager.settings import settings as settings_page
 from manager.workbench import launcher_types
@@ -221,6 +223,35 @@ def _feature_chips(features: dict[str, Any]) -> None:
         for key, label in table_features.LABELS.items():
             state = table_features.state_of(features.get(key))
             ui.label(label).classes(f"manager-tier {state.chip}").tooltip(state.noun)
+
+
+async def _notice_rows(context: dict[str, Any]) -> list[tuple[Any, ...]]:
+    """What an extension says is waiting for this launcher, one row each, with a button that
+    opens the extension where it deals with it. Nothing where that cannot be read."""
+    try:
+        raised = await offload.io(context["library"].extension_needs)
+    except Exception:  # noqa: BLE001 - the panel stands without the extra rows
+        logger.debug("manager: could not read what extensions have for a launcher",
+                     exc_info=True)
+        return []
+    rows: list[tuple[Any, ...]] = []
+    launcher_id = str(context["launcher"]["launcher_id"])
+    for one in ext_notices.for_launcher(raised, launcher_id):
+        async def go(one: dict[str, Any] = one) -> None:
+            await context["state"]["open_on"](needs.Opens("extensions", keys={
+                "extension": str(one["extension"]),
+                "section": ext_sections.SECTION_PREFIX + str(one["to"])}))
+
+        def draw(one: dict[str, Any] = one, go: Callable[[], Any] = go) -> None:
+            with ui.row().classes("items-center gap-2"):
+                if value := str((one.get("launcher_values") or {}).get(launcher_id) or ""):
+                    ui.label(value)
+                panel.state(str(one["launcher_line"]), "warn")()
+                panel.action(str(one["launcher_button"]), go, icon=verbs.GO, inline=True,
+                             hint=panel.NO_HINT)()
+
+        rows.append((str(one.get("launcher_label") or one.get("display_name") or ""), draw))
+    return rows
 
 
 async def _launcher_details(context: dict[str, Any]) -> None:
@@ -425,6 +456,8 @@ async def _launcher_details(context: dict[str, Any]) -> None:
         if field.get("path") == "exe" and _program_state(launcher) == path_state.UNSET:
             entries.append((panel.ASIDE, lambda: panel.line(
                 t("manager.launchers.no_program"), classes="manager-help text-negative")))
+        if field.get("path") == "exe":
+            entries += await _notice_rows(context)
         if field["key"] == SETTINGS_FILE and awaiting_file(launcher):
             entries.append((panel.ASIDE, _file_state(launcher, field, make_file, playing)))
         if field.get("description"):

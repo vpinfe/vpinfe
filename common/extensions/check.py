@@ -110,7 +110,10 @@ def _report(record: Record, lines: list[str]) -> bool:
                      + (", works on Private games" if declared["private_ok"] else ""))
     for declared in record.declared_needs:
         lines.append(f"need       {declared['kind']} opens the {declared['opens']} "
-                     f"{declared['to']}, {declared['tone']}")
+                     f"{declared['to']}, {declared['tone']}"
+                     + (", counts on the Extensions entry" if declared.get("counts") else "")
+                     + (", shows on launcher panels" if declared.get("launcher") else "")
+                     + (", can be skipped and stopped" if declared.get("handled") else ""))
     answered = {one["key"]: one["url"] for one in record.links()}
     for declared in record.declared_links:
         where = f" in {declared['area']}" if declared["area"] else ""
@@ -322,6 +325,10 @@ def _missing(record: Record, ui: Any) -> list[tuple[str, str]]:
                   for one in ui.declared_sections if not one["title"])
     wanted.extend((f"need.{one['kind']}.label", "a need's label")
                   for one in record.declared_needs)
+    for one in record.declared_needs:
+        if one.get("launcher"):
+            wanted.extend((f"need.{one['kind']}.launcher.{word}", f"a launcher line's {word}")
+                          for word in ("label", "line", "button"))
     wanted.extend((f"link.{one['key']}.label", "a link's label")
                   for one in record.declared_links)
     wanted.extend((f"action.{one['key']}.label", "a dialog's label")

@@ -86,6 +86,16 @@ def router(name: str, running: Any) -> APIRouter:
     def put(path: str, summary: str) -> Callable[[Callable[..., Any]], Any]:
         return found.put(path, summary=summary, dependencies=[running, floor, answering])
 
+    # -- needs ---------------------------------------------------------------------
+
+    @post("/needs/{kind}/skip", "Skip what a need holds now, or bring it back")
+    def post_need_skip(request: Request, kind: str, body: models.ExtensionNeedSkip) -> dict:
+        return ask(serving.need_handled, kind, "skip", body.covered, body.on, changing(request))
+
+    @post("/needs/{kind}/stop", "Stop checking for a need, or start again")
+    def post_need_stop(request: Request, kind: str, body: models.ExtensionNeedStop) -> dict:
+        return ask(serving.need_handled, kind, "stop", [], body.on, changing(request))
+
     # -- settings ------------------------------------------------------------------
 
     @get("/settings", "The settings the extension declared, with their values")

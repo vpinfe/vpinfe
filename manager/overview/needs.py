@@ -125,6 +125,11 @@ class Need:
     # An ask's id, and the exact request it would let through, in one line.
     answer: str = ""
     detail: str = ""
+    # An extension's row whose skip and stop are the extension's own: its menu word for
+    # skipping and what that says about coming back.
+    handled: bool = False
+    skip_label: str = ""
+    skip_says: str = ""
 
     @property
     def count(self) -> int:
@@ -276,7 +281,10 @@ def extension_rows(raised: Any) -> list[Need]:
                         str(one.get("tone") or WARM), ext_lists.ICON, opens,
                         token=tuple(str(each) for each in one.get("covered") or ()),
                         source=str(one.get("display_name") or ""),
-                        total=int(one.get("count") or 0)))
+                        total=int(one.get("count") or 0),
+                        handled=bool(one.get("handled")),
+                        skip_label=str(one.get("skip") or ""),
+                        skip_says=str(one.get("skip_says") or "")))
     return out
 
 

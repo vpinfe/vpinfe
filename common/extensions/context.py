@@ -415,6 +415,7 @@ class ExtensionUI:
         self.declared_panel: dict = {}
         self.declared_needs: list[dict] = []
         self.needs_function: Callable[[], Any] | None = None
+        self.need_handlers: dict[str, dict[str, Callable[..., Any]]] = {}
         self.declared_links: list[dict] = []
         self.link_addresses: dict[str, str | Callable[[], Any]] = {}
         self.settings_declared: list[dict] = []
@@ -747,6 +748,18 @@ class ExtensionUI:
         tip, from the extension's catalog. A stopped extension raises none. A `setting` need
         that also has `need.<kind>.line` and `need.<kind>.button` shows on the extension's
         own page as a strip with that line and a button that opens the setting.
+
+        A kind may also say `"counts": True`, so what it holds adds to the number on the
+        Extensions entry in the menu and shows on the extension's own row, and
+        `"launcher": True`, so the answer may name `launchers`, the ids of the launchers it
+        is about, and each shows a line on its panel. The answer then also carries `names`,
+        what to list in the entry's tooltip. Either needs `skip(covered, on)` and
+        `stop(on)` on the kind: what Skip This Version, Dismiss and Stop Checking do on its
+        Overview row, called with `on` false to take it back. Nothing counts and nothing is
+        put on a launcher's panel for a kind that does not ask. The words are
+        `need.<kind>.chip` and `.names` (given `count` and `names`) and, for a launcher,
+        `.launcher.label`, `.launcher.line` and `.launcher.button`; `.skip` is the menu word
+        for skipping.
         """
         self._needs_ui("a need")
         if self.needs_function is not None:
@@ -772,8 +785,19 @@ class ExtensionUI:
             if tone not in NEED_TONES:
                 raise ContractError(f"{self._name} gives the need {name!r} the tone {tone!r}, "
                                     f"which is not one of {', '.join(NEED_TONES)}")
+            counts, launcher = bool(how.get("counts")), bool(how.get("launcher"))
+            handlers = {key: how[key] for key in ("skip", "stop") if key in how}
+            if any(not callable(one) for one in handlers.values()):
+                raise ContractError(f"{self._name} gives the need {name!r} a skip or stop "
+                                    "that is not a function")
+            if (counts or launcher) and len(handlers) != 2:
+                raise ContractError(f"{self._name} counts or shows the need {name!r} and "
+                                    "gives it no skip and stop, which Overview calls")
+            if handlers:
+                self.need_handlers[name] = handlers
             declared.append({"kind": name, "tone": tone, "opens": opened[0],
-                             "to": how[opened[0]].strip()})
+                             "to": how[opened[0]].strip(), "counts": counts,
+                             "launcher": launcher, "handled": bool(handlers)})
         self.declared_needs = declared
         self.needs_function = read
 

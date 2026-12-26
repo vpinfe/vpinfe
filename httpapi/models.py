@@ -2651,6 +2651,17 @@ class ExtensionSwitch(ApiModel):
     enabled: bool
 
 
+class ExtensionNeedSkip(ApiModel):
+    """A row of an extension's needs skipped (`on`) or brought back, by what it covered."""
+
+    covered: list[str] = Field(default_factory=list)
+    on: bool = True
+
+
+class ExtensionNeedStop(ApiModel):
+    on: bool = True
+
+
 class ExtensionRelease(ApiModel):
     trust: bool = False
     version: str = ""

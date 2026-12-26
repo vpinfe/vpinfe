@@ -8,7 +8,7 @@ the page, which draws from what the library holds after the write.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from nicegui import run, ui
 
@@ -26,9 +26,21 @@ class Acts:
     """The things done to a row from the page, bound to the library they write to and
     to what redraws Overview afterwards."""
 
-    def __init__(self, library: Library, redraw: Callable[[], None]) -> None:
+    def __init__(self, library: Library, redraw: Callable[[], None],
+                 recount: Callable[[], Awaitable[None]] | None = None) -> None:
         self.library = library
         self.redraw = redraw
+        self.recount = recount
+
+    async def _handled(self, key: str, which: str, covered: list[str], on: bool) -> None:
+        """Skip or stop a row whose extension keeps that for itself, which is what the
+        extension's own page and switches then say too. Nothing is recorded here: a row the
+        extension stops raising is not drawn, so there is nothing to set aside."""
+        extension, _, kind = key[len(needs.EXTENSION):].partition(":")
+        await run.io_bound(self.library.need_handled, extension, kind, which, covered, on)
+        self.redraw()
+        if self.recount is not None:
+            await self.recount()
 
     async def _record(self, key: str, ids: list[str]) -> None:
         await run.io_bound(self.library.set_dismissed, key, ids)
@@ -42,6 +54,9 @@ class Acts:
     @on_page
     async def dismiss(self, need: needs.Need) -> None:
         """Set `need` aside over everything it counts now."""
+        if need.handled:
+            await self._skipped(need)
+            return
         before = list(self.library.dismissed().get(need.key, ()))
         try:
             await self._record(need.key, list(need.covered))
@@ -55,18 +70,38 @@ class Acts:
                    caption=needs.comes_back(need.key, need))
 
     @on_page
-    async def stop(self, key: str, label: str = "") -> None:
-        """Stop checking `key`. `label` names it where `needs.name_of` cannot: a row an
-        extension raised."""
+    async def _skipped(self, need: needs.Need) -> None:
+        covered = list(need.covered)
         try:
-            await self._checking(key, False)
+            await self._handled(need.key, "skip", covered, True)
+        except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
+            logger.warning("manager: an extension was not told a row was skipped",
+                           exc_info=True)
+            ui.notify(t("manager.needs.could_not"), caption=why(exc), type="negative")
+            return
+        said = t("manager.needs.said_skipped") if need.skip_label \
+            else t("manager.needs.said_dismissed", label=need.label)
+        undo.offer(said, lambda: self._handled(need.key, "skip", covered, False),
+                   caption=need.skip_says or needs.comes_back(need.key, need))
+
+    @on_page
+    async def stop(self, key: str, label: str = "", handled: bool = False) -> None:
+        """Stop checking `key`. `label` names it where `needs.name_of` cannot: a row an
+        extension raised. `handled` is an extension that keeps its own switch for it."""
+        try:
+            if handled:
+                await self._handled(key, "stop", [], True)
+            else:
+                await self._checking(key, False)
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
             logger.warning("manager: a check was not stopped", exc_info=True)
             ui.notify(t("manager.needs.could_not"), caption=why(exc), type="negative")
             return
         undo.offer(t("manager.needs.said_stopped", label=label or needs.name_of(key)),
-                   lambda: self._checking(key, True),
-                   caption=t("manager.needs.said_stopped.caption"))
+                   (lambda: self._handled(key, "stop", [], False)) if handled
+                   else (lambda: self._checking(key, True)),
+                   caption=t("manager.needs.said_stopped.extension" if handled
+                             else "manager.needs.said_stopped.caption"))
 
     @on_page
     async def show_again(self, key: str, label: str = "") -> None:

@@ -855,6 +855,14 @@ class Library:
         """What the running extensions ask for now, read fresh."""
         return list(self._client.extension_needs().get("needs") or [])
 
+    def need_handled(self, extension: str, kind: str, which: str, covered: list[str],
+                     on: bool) -> None:
+        """Tell an extension a row it raised was skipped or stopped, or taken back. Off the
+        loop. What the page holds of the extensions' needs is dropped, so the next draw is
+        what the extension now answers."""
+        self._client.extension_need_handled(extension, kind, which, covered, on)
+        self.forget_watched()
+
     def update_extensions(self) -> dict:
         return self._client.update_extensions()
 
