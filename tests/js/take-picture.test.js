@@ -72,7 +72,13 @@ async function playing({ answers = {} } = {}) {
     await vpin.handleEvent({ type: "TableLaunching" });
     await ticks();
   };
-  return { vpin, browser, asked, reports, seen, played, press, remote, launch };
+  // The table is frozen, or let go, as core's play state says.
+  const freeze = async (paused = true) => {
+    browser.EventSource.instances.at(-1).emit("play.state_changed",
+      { state: { launching: true, paused, source: "frontend" } });
+    await ticks();
+  };
+  return { vpin, browser, asked, reports, seen, played, press, remote, launch, freeze };
 }
 
 describe("during play the page hears Take Picture and Back, and hands them to core", () => {
@@ -86,9 +92,10 @@ describe("during play the page hears Take Picture and Back, and hands them to co
     assert.deepEqual(seen, [], "a theme is not handed it");
   });
 
-  test("Back asks core to resume, and nothing else on its button acts", async () => {
-    const { asked, seen, press, launch } = await playing();
+  test("Back asks core to resume while the table is frozen, and nothing else on its button acts", async () => {
+    const { asked, seen, press, launch, freeze } = await playing();
     await launch();
+    await freeze();
 
     await press(1);
 
@@ -97,14 +104,49 @@ describe("during play the page hears Take Picture and Back, and hands them to co
   });
 
   test("a press from the Remote does the same", async () => {
-    const { asked, remote, launch } = await playing();
+    const { asked, remote, launch, freeze } = await playing();
     await launch();
+    await freeze();
 
     await remote("take_picture");
     await remote("next");
     await remote("back");
 
     assert.deepEqual(asked, ["take_picture", "resume_play"]);
+  });
+
+  test("Back is the table's own while it is not frozen, so core hears nothing", async () => {
+    const { asked, reports, press, remote, launch } = await playing();
+    await launch();
+
+    await press(1);
+    await remote("back");
+
+    assert.deepEqual(asked, []);
+    assert.deepEqual(reports, []);
+  });
+
+  test("Back stops being sent once the table is let go", async () => {
+    const { asked, press, launch, freeze } = await playing();
+    await launch();
+    await freeze();
+    await freeze(false);
+
+    await press(1);
+
+    assert.deepEqual(asked, []);
+  });
+
+  test("a frozen table that exits does not carry the freeze into the next game", async () => {
+    const { vpin, asked, press, launch, freeze } = await playing();
+    await launch();
+    await freeze();
+    await vpin.handleEvent({ type: "TableLaunchComplete" });
+    await launch();
+
+    await press(1);
+
+    assert.deepEqual(asked, []);
   });
 
   test("outside play Take Picture does nothing at all", async () => {
@@ -165,8 +207,9 @@ describe("what core answered is what is heard", () => {
 
 describe("a pad press during play is reported to core for extensions", () => {
   test("Take Picture and Back from the pad are reported by name", async () => {
-    const { press, launch, reports } = await playing();
+    const { press, launch, reports, freeze } = await playing();
     await launch();
+    await freeze();
 
     await press(0);
     await press(1);
