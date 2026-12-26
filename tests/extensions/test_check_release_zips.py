@@ -1,5 +1,6 @@
 """Protects: (d) a release zip that lost a file its build listed is caught before it is
-published, because every extension that file belongs to then refuses to start.
+published, because every extension, and the default theme, that file belongs to then fails
+to start.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import zipfile
 from pathlib import Path
 
 from common.extensions import contract, fingerprint
+from common.online import theme_bundled
 from tests.support.identity import IDENTITY
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_release_zips.py"
@@ -27,6 +29,7 @@ def _load():
 
 check_release_zips = _load()
 INSIDE = "vpinfe/_internal/extensions"
+INSIDE_THEMES = "vpinfe/_internal/bundled_themes"
 
 
 class Case(unittest.TestCase):
@@ -44,9 +47,14 @@ class Case(unittest.TestCase):
             (directory / "__init__.py").write_text("def register(ctx): pass\n", encoding="utf-8")
             (directory / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
         fingerprint.write_build_list(self.built)
+        self.themes = self.root / "themes"
+        (self.themes / "Revolution" / "img").mkdir(parents=True)
+        (self.themes / "Revolution" / "manifest.json").write_text("{}", encoding="utf-8")
+        (self.themes / "Revolution" / "img" / "back.png").write_bytes(b"png")
+        theme_bundled.write_list(self.themes, {"Revolution": "2.0.0"})
 
     def pack(self, *, leave_out: str = "", edited: dict[str, str] | None = None,
-             also: dict[str, str] | None = None) -> Path:
+             also: dict[str, str] | None = None, theme_leave_out: str = "") -> Path:
         path = self.root / "release.zip"
         edited = edited or {}
         with zipfile.ZipFile(path, "w") as archive:
@@ -58,6 +66,10 @@ class Case(unittest.TestCase):
                                      edited[name] if name in edited else one.read_bytes())
             for name, text in (also or {}).items():
                 archive.writestr(f"{INSIDE}/{name}", text)
+            for one in sorted(self.themes.rglob("*")):
+                name = one.relative_to(self.themes).as_posix()
+                if one.is_file() and name != theme_leave_out:
+                    archive.writestr(f"{INSIDE_THEMES}/{name}", one.read_bytes())
         return path
 
 
@@ -79,6 +91,16 @@ class CheckZipTests(Case):
         found = check_release_zips.check_zip(self.pack(edited={"vpxmedia/__init__.py": "x = 1\n"}))
 
         self.assertEqual(found, ["vpxmedia/__init__.py is different"])
+
+    def test_a_file_of_the_default_theme_the_zip_lost_is_named(self) -> None:
+        found = check_release_zips.check_zip(self.pack(theme_leave_out="Revolution/img/back.png"))
+
+        self.assertEqual(found, ["bundled_themes/Revolution/img/back.png is missing"])
+
+    def test_a_zip_with_no_theme_list_fails(self) -> None:
+        found = check_release_zips.check_zip(self.pack(theme_leave_out="files.json"))
+
+        self.assertEqual(found, ["there is no files.json in it"])
 
     def test_a_zip_with_only_a_disk_image_is_reported_as_not_checked(self) -> None:
         path = self.root / "mac.zip"

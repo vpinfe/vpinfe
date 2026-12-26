@@ -140,6 +140,11 @@ jobs:
       - name: Fetch the included extensions
         run: python scripts/fetch_extensions.py
 
+      # The default theme, so a first start works with no connection. The build fails rather
+      # than ship without it.
+      - name: Fetch the default theme
+        run: python scripts/fetch_default_theme.py
+
       - name: Create Chromium directories (Linux/macOS)
         if: runner.os != 'Windows'
         run: |
@@ -513,7 +518,7 @@ jobs:
         with:
           python-version: '3.14'
 
-      - name: Check the extensions in each zip
+      - name: Check the extensions and the default theme in each zip
         run: |
           pip install -r requirements.txt
           python scripts/check_release_zips.py release/vpinfe-${GITHUB_REF_NAME}-*.zip

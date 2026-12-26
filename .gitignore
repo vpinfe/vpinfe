@@ -71,6 +71,9 @@
 # time, the clone steps of the test workflow, the setup of a development tree).
 /extensions/
 
+# The default theme a build carries is fetched at build time (scripts/fetch_default_theme.py).
+/bundled_themes/
+
 # Declares the frontend test runner, beside the tests it runs. Named in full: a bare
 # package.json would un-ignore one anywhere in the tree.
 !tests/js/package.json

@@ -116,6 +116,7 @@ from common.host.libdmdutil_service import (
 from common.online import (  # noqa: F401
     extension_dependencies,
     pinmame_score_parser_updater,
+    theme_bundled,
     theme_seed,
     theme_upgrade,
 )
@@ -351,6 +352,12 @@ try:
 except Exception:
     logger.exception("Could not move theme options out of the installed packages")
 
+# Before anything reaches for the network, so a first start with no connection has a theme.
+try:
+    theme_bundled.place()
+except Exception:
+    logger.exception("Could not place the theme this release carries")
+
 try:
     theme_upgrade.apply_waiting(ThemeRegistry())
 except Exception:
@@ -380,7 +387,7 @@ def _update_themes(*, waits: bool = False) -> None:
 
 
 # Before the windows only when they could not open without it.
-themes_can_wait = not install_setup.pending(config_store) and theme_upgrade.settled()
+themes_can_wait = theme_upgrade.settled()
 if not themes_can_wait:
     _update_themes()
 

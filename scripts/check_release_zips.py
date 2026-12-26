@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Checking the release zips against the extension list each one carries. Run by CI before
+"""Checking the release zips against the file lists each one carries. Run by CI before
 anything is published, not by the app.
 
 Every build holds `extensions/fingerprints.json`, the files each included extension was
 made of when the build was packed. VPinFE refuses to run an extension whose files differ
 from that list, so a zip that lost a file on the way here would publish extensions that
-cannot start. A zip that holds only a disk image (the Mac builds) cannot be opened here and
-is reported as not checked.
+cannot start. The default theme has a list of its own, `bundled_themes/files.json`,
+checked the same way. A zip that holds only a disk image (the Mac builds) cannot be
+opened here and is reported as not checked.
 """
 
 from __future__ import annotations
@@ -22,13 +23,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from common.extensions import fingerprint  # noqa: E402
+from common.online import theme_bundled  # noqa: E402
 
 NOT_CHECKED = "holds a disk image"
 
 
 def check_zip(zip_path: Path) -> list[str]:
-    """What is wrong with the extensions in `zip_path`, one line each; empty when it
-    matches its list. `NOT_CHECKED` alone means there was nothing here to open."""
+    """What is wrong with the extensions and the default theme in `zip_path`, one line each;
+    empty when it matches its lists. `NOT_CHECKED` alone means there was nothing here to
+    open."""
     with zipfile.ZipFile(zip_path) as archive:
         members = [one for one in archive.infolist() if not one.is_dir()]
         lists = [one for one in members
@@ -38,17 +41,47 @@ def check_zip(zip_path: Path) -> list[str]:
             if any(one.filename.endswith(".dmg") for one in members):
                 return [NOT_CHECKED]
             return [f"there is no {fingerprint.BUILD_LIST} in it"]
-        folder = PurePosixPath(lists[0].filename).parent
         with tempfile.TemporaryDirectory(prefix="check-release-") as work:
-            unpacked = Path(work)
-            for one in members:
-                where = PurePosixPath(one.filename)
-                if folder not in where.parents or ".." in where.parts:
-                    continue
-                target = unpacked.joinpath(*where.relative_to(folder).parts)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(archive.read(one))
-            return _differences(unpacked)
+            unpacked = _unpack(archive, members, PurePosixPath(lists[0].filename).parent,
+                               Path(work) / "extensions")
+            problems = _differences(unpacked)
+            themes = [one for one in members
+                      if PurePosixPath(one.filename).name == theme_bundled.LIST_NAME
+                      and PurePosixPath(one.filename).parent.name == theme_bundled.FOLDER]
+            if not themes:
+                return [*problems, f"there is no {theme_bundled.LIST_NAME} in it"]
+            kept = _unpack(archive, members, PurePosixPath(themes[0].filename).parent,
+                           Path(work) / theme_bundled.FOLDER)
+            return [*problems, *_theme_differences(kept)]
+
+
+def _unpack(archive: zipfile.ZipFile, members: list[zipfile.ZipInfo], folder: PurePosixPath,
+            target: Path) -> Path:
+    """What `archive` holds under `folder`, written to `target`."""
+    for one in members:
+        where = PurePosixPath(one.filename)
+        if folder not in where.parents or ".." in where.parts:
+            continue
+        written = target.joinpath(*where.relative_to(folder).parts)
+        written.parent.mkdir(parents=True, exist_ok=True)
+        written.write_bytes(archive.read(one))
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def _theme_differences(unpacked: Path) -> list[str]:
+    held = theme_bundled.read_list(unpacked)
+    if not held:
+        return [f"{theme_bundled.LIST_NAME} names no theme"]
+    problems = []
+    for name, expected in held.items():
+        directory = unpacked / name
+        found = fingerprint.hash_files(directory) if directory.is_dir() else {}
+        for path in fingerprint.differences(expected, found):
+            state = ("missing" if path not in found
+                     else "not in the list" if path not in expected else "different")
+            problems.append(f"{theme_bundled.FOLDER}/{name}/{path} is {state}")
+    return problems
 
 
 def _differences(unpacked: Path) -> list[str]:
