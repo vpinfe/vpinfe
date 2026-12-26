@@ -4511,6 +4511,7 @@
   "manager.presets.apply": "Apply",
   "manager.presets.view_mode": "View Mode",
   "manager.presets.where_cabinet_mode": "Frontend › Presentation",
+  "manager.presets.where_playfield_media": "Library › Media",
   "manager.presets.where_default": "Visual Pinball, your default launcher",
   "manager.presets.where_this": "Visual Pinball, this launcher",
   "manager.presets.none_match": "Your settings match neither; pick one to see its changes",

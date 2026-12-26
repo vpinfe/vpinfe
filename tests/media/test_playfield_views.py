@@ -27,10 +27,17 @@ class PlayfieldViewTests(unittest.TestCase):
 
         self.assertEqual(_plays("fss", held), ("playfield_fss", None))
 
-    def test_desktop_falls_back_to_the_standard_playfield_and_not_to_fss(self) -> None:
-        self.assertEqual(_plays("desktop", {"playfield", "playfield_fss"}), ("playfield", None))
+    def test_desktop_falls_back_to_fss_and_then_the_standard_playfield(self) -> None:
+        self.assertEqual(_plays("desktop", {"playfield", "playfield_fss"}), ("playfield_fss", None))
         self.assertEqual(_plays("desktop", {"playfield_fss", "playfield_fss_video"}),
-                         (None, None))
+                         ("playfield_fss", "playfield_fss_video"))
+        self.assertEqual(_plays("desktop", {"playfield", "playfield_video"}),
+                         ("playfield", "playfield_video"))
+
+    def test_a_desktop_still_is_not_covered_by_a_later_views_video(self) -> None:
+        held = {"playfield_desktop", "playfield_fss_video", "playfield_video"}
+
+        self.assertEqual(_plays("desktop", held), ("playfield_desktop", None))
 
     def test_standard_falls_back_to_fss_when_it_has_nothing(self) -> None:
         self.assertEqual(_plays("table", {"playfield_fss"}), ("playfield_fss", None))

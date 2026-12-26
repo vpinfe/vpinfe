@@ -366,7 +366,7 @@ PLAYFIELD_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
     "table": (("playfield", "playfield_video"), ("playfield_fss", "playfield_fss_video")),
     "fss": (("playfield_fss", "playfield_fss_video"), ("playfield", "playfield_video")),
     "desktop": (("playfield_desktop", "playfield_desktop_video"),
-                ("playfield", "playfield_video")),
+                ("playfield_fss", "playfield_fss_video"), ("playfield", "playfield_video")),
 }
 
 

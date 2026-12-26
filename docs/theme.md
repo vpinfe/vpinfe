@@ -2064,11 +2064,12 @@ Twenty-four. `entry.media` lists the ones a game has a file for, using exactly t
 | `rule_sheet` | `rulesheet.pdf` | `(RuleSheet)` | |
 
 `wheel` falls back to `logo` when the game has no wheel of its own. What `playfield` and
-`playfield_video` answer with is the device's **Playfield Media** (Settings > Frontend >
-Presentation). Under *Standard* it is the standard playfield, then the Full Single Screen
+`playfield_video` answer with is the device's **Playfield Media** (Settings > Library >
+Media). Under *Standard* it is the standard playfield, then the Full Single Screen
 one. Under *Full Single Screen* it is the Full Single Screen video, then its image, and
 never the standard video over it, then the standard playfield. Under *Desktop* it is the
-Desktop playfield, then the standard one. Each kind is also served by its own name.
+Desktop playfield, then the Full Single Screen one, then the standard one. Each kind is
+also served by its own name.
 
 A video kind's file may be `.mp4` or `.webm`: `table.mp4` in the table is the default name,
 and `table.webm` fills the same kind. `/media/<table id>/<kind>` serves whichever is there.

@@ -160,9 +160,24 @@ class AnswerHowTests(_Fresh):
         client = self._answer(setup.Session(again=False), "desktop", Now(cabinet=False, view="0",
                                                                          launcher_id="vpx-1"))
 
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
+                                                   "media": {"playfield_variant": "desktop"}})
         client.write_launcher_config.assert_called_once_with(
             "vpx-1", {setup.presets.vpx.VIEW_MODE: "0"}, create=True)
+
+    def test_desktop_leaves_a_playfield_media_choice_other_than_standard_alone(self) -> None:
+        client = self._answer(setup.Session(again=False), "desktop",
+                              Now(cabinet=False, view="0", launcher_id="vpx-1", playfield="fss"))
+
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+
+    def test_cabinet_puts_a_desktop_playfield_media_back_to_standard(self) -> None:
+        client = self._answer(setup.Session(again=False), "cabinet",
+                              Now(cabinet=False, view="0", launcher_id="vpx-1",
+                                  playfield="desktop"))
+
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True},
+                                                   "media": {"playfield_variant": "table"}})
 
     def test_no_launcher_yet_still_writes_the_setting_and_leaves_the_view_mode_due(self) -> None:
         session = setup.Session(again=False)
@@ -227,11 +242,19 @@ class AnswerHowTests(_Fresh):
         client.write_launcher_config.assert_not_called()
         self.assertFalse(session.bgset_due)
 
+    def test_asked_again_and_answered_the_same_leaves_playfield_media_alone(self) -> None:
+        client = self._answer(setup.Session(again=True), "desktop",
+                              Now(cabinet=False, view="0", launcher_id="vpx-1",
+                                  playfield="table"))
+
+        client.put_config.assert_not_called()
+
     def test_asked_again_and_answered_differently_writes_what_differs(self) -> None:
         client = self._answer(setup.Session(again=True), "desktop",
                               Now(cabinet=True, view="1", launcher_id="vpx-1"))
 
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
+                                                   "media": {"playfield_variant": "desktop"}})
         client.write_launcher_config.assert_called_once_with(
             "vpx-1", {setup.presets.vpx.VIEW_MODE: "0"}, create=True)
 
@@ -239,7 +262,8 @@ class AnswerHowTests(_Fresh):
         client = self._answer(setup.Session(again=True), "desktop",
                               Now(cabinet=True, view="2", launcher_id="vpx-1"))
 
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
+                                                   "media": {"playfield_variant": "desktop"}})
         client.write_launcher_config.assert_not_called()
 
     def test_the_first_time_an_unchanged_answer_is_still_written(self) -> None:
