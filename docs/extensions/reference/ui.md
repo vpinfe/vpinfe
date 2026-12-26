@@ -308,8 +308,23 @@ still running, and switching it off in Settings stops all of it.  What a dismiss
 is stopped or its `read` fails, and is dropped once it answers without it.  A click on an
 `action` opens the dialog over no rows, and Overview is drawn again once it closes.
 
+A kind may also say `"counts": True`, so what it holds adds to the number on the Extensions
+entry in the side menu and shows as a chip on the extension's own row, and `"launcher": True`,
+so its answer may name `launchers`, the ids of the launchers it is about, and each launcher's
+panel shows a line with a button that opens the section the kind names.  Either way the kind
+also gives `"skip"` and `"stop"`, functions core calls from the row's menu: `skip(covered, on)`
+for Skip This Version or Dismiss and `stop(on)` for Stop Checking, each called with `on` false
+to take it back.  Core records nothing for such a row, so the extension is the one place that
+knows what was skipped or stopped.  An answer may carry `names`, a list of what the need is
+about, such as versions, which every word of the need is given as `names` beside `count`, and a
+launcher kind may carry `values`, a dictionary of the text to show beside that launcher's line,
+by launcher id.
+
 The words are `need.<kind>.label`, required, given `count` so it can have plural forms, and
-`need.<kind>.says`, in the extension's catalog.  A `read` that raises, or answers a kind that
+`need.<kind>.says`, in the extension's catalog.  A counted kind adds `need.<kind>.chip` (the
+chip on its row) and `need.<kind>.names` (its part of the tooltip); a launcher kind adds
+`need.<kind>.launcher.label`, `.launcher.line` and `.launcher.button`; `need.<kind>.skip` is
+the menu word for skipping, and `need.<kind>.skip.says` the line under the Undo.  A `read` that raises, or answers a kind that
 was not declared or a shape that is not a list of kinds with ids or a count, leaves out only
 this extension's rows, and Overview says that what extensions ask for could not be read.  The
 Manager reads every running extension's rows from `GET /api/v1/extensions/needs` (needs
@@ -318,7 +333,8 @@ Manager reads every running extension's rows from `GET /api/v1/extensions/needs`
 It raises `ContractError` without `ui:mount`, when called twice, for `kinds` that is empty or
 not a dict, for a kind that is empty or has a `:`, `/` or a space in it, for a kind that does
 not name exactly one of `list`, `section` and `action`, for a `tone` that is not one of the four,
-and for a `read` that is not a function.  The same check as for any declaration refuses a kind that
+for a `skip` or `stop` that is not a function, for a kind with `counts` or `launcher` and not
+both, and for a `read` that is not a function.  The same check as for any declaration refuses a kind that
 opens a list, section or action the extension never offers.  `--check-extension` says each kind and
 calls `read` once.
 

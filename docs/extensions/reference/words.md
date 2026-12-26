@@ -25,6 +25,8 @@ them.
 | `group.<subject>.act.<act>.label` | A button in the strip closing a group | The act's key |
 | `verb.<subject>.<key>.label`, `.tip`, `.confirm` | An entry in the Games or Tables menu: its label, its hover, the question a danger entry asks | The key; nothing; core's question |
 | `need.<kind>.label`, `need.<kind>.says` | A row asking for something on Overview: its line, given `count`, and the line under it | The extension's name; nothing |
+| `need.<kind>.chip`, `need.<kind>.names`, `need.<kind>.skip`, `need.<kind>.skip.says` | A counted need: its chip on the extension's row, its part of the menu tooltip, the menu word for skipping and the line under the Undo | The label; nothing |
+| `need.<kind>.launcher.label`, `.launcher.line`, `.launcher.button` | A need shown on a launcher's panel: the row's name, its line and its button | The extension's name; nothing; nothing |
 | `link.<key>.label`, `link.<key>.tip` | A link to the extension's own page: its text and its hover | The key; nothing |
 | `action.<key>.label`, `action.<key>.description` | An action, and the button above a list that adds with it | The key; nothing |
 | `action.<key>.result.<field>` | A count a run reports, beside the number | The field |

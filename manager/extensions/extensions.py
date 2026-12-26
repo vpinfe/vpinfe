@@ -17,7 +17,7 @@ from common.extensions import host
 from common.failures import why
 from common.i18n import t
 from common.security import accepted
-from manager.extensions import ext_mark, ext_page
+from manager.extensions import ext_mark, ext_notices, ext_page, ext_sections
 from manager.kit import (
     busy,
     confirm,
@@ -144,7 +144,19 @@ async def load(library: Library, *, check: bool = False
             except Exception:  # noqa: BLE001
                 logger.warning("manager: the kept extension list could not be read",
                                exc_info=True)
-    return entries_of(records, listing), listing
+    return await _noticed(library, entries_of(records, listing)), listing
+
+
+async def _noticed(library: Library, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each entry with what its extension says it has waiting, which is nothing where that
+    cannot be read: the rest of the page stands without it."""
+    try:
+        raised = await offload.io(library.extension_needs)
+    except Exception:  # noqa: BLE001 - the notice is an extra
+        logger.debug("manager: could not read what extensions count", exc_info=True)
+        return found
+    return [{**one, "notice": ext_notices.chips(raised, one["name"]),
+             "notice_need": ext_notices.opening(raised, one["name"])} for one in found]
 
 
 def shown(entry: dict[str, Any]) -> str:
@@ -235,7 +247,7 @@ def author_of(entry: dict[str, Any]) -> str:
 def _row(entry: dict[str, Any]) -> dict[str, Any]:
     listed = entry["listed"] or {}
     return {"id": entry["name"], "name": shown(entry), "picture": _picture(entry),
-            "said": description_of(entry),
+            "said": entry.get("notice") or description_of(entry),
             "status": status(entry), "trust": trust_state(entry),
             "version": version_of(entry), "updated": str(listed.get("updated") or ""),
             "repository": (ext_mark.source_shown(repository_of(entry))
@@ -455,6 +467,25 @@ def _asks(asked: list[dict[str, Any]], record: dict[str, Any] | None,
     return out
 
 
+def _notice_value(entry: dict[str, Any], state: dict[str, Any]) -> Callable[[], None]:
+    """What the extension has waiting, as a chip, with a button to where it deals with it."""
+    one = entry.get("notice_need") or {}
+
+    async def go() -> None:
+        await state["open_on"](needs.Opens("extensions", keys={
+            "extension": str(entry["name"]),
+            "section": ext_sections.SECTION_PREFIX + str(one.get("to") or "")}))
+
+    def draw() -> None:
+        with ui.row().classes("items-center gap-2"):
+            panel.state(str(entry["notice"]), "warn")()
+            if one.get("button"):
+                panel.action(str(one["button"]), go, icon=verbs.GO, inline=True,
+                             hint=panel.NO_HINT)()
+
+    return draw
+
+
 async def details(context: dict[str, Any]) -> None:
     entry = context["extension"]
     library = context["library"]
@@ -483,6 +514,9 @@ async def details(context: dict[str, Any]) -> None:
         entries: list[tuple[Any, ...]] = []
         entries += [(panel.FULL, one) for one in _findings(entry, library, again, refill)]
         entries += [(panel.FULL, one) for one in _asks(asked, record, context["state"])]
+        if entry.get("notice"):
+            entries.append((t("manager.extensions.notice"),
+                            _notice_value(entry, context["state"])))
         if record is not None:
             entries.append(ext_page.enabled_row(record, refill))
         entries.append((t("manager.extensions.updates"),

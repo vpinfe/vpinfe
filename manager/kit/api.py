@@ -346,6 +346,13 @@ class ApiClient:
     def update_extensions(self) -> dict:
         return self._post("/extensions/list/update", {}, _FETCH_TIMEOUT)
 
+    def extension_need_handled(self, extension: str, kind: str, which: str,
+                               covered: list[str], on: bool) -> dict:
+        """Tell an extension that one of its needs was skipped or stopped, or taken back."""
+        body = {"covered": covered, "on": on} if which == "skip" else {"on": on}
+        return self._post(f"/ext/{quote(extension, safe='')}/needs/{quote(kind, safe='')}/"
+                          f"{which}", body)
+
     def install_extension(self, name: str) -> dict:
         """Install, update or reinstall from the list. The list as it stands after."""
         return self._post(f"/extensions/{quote(name, safe='')}/install", {}, _FETCH_TIMEOUT)

@@ -695,16 +695,80 @@ def needs_read(record: Record) -> list[dict]:
         if count <= 0:
             continue
         found = declared[kind]
-        out.append({
+        names = ", ".join(_words(record, one, "names"))
+        label = said(record, f"need.{kind}.label", record.display_name, count=count,
+                     names=names)
+        row = {
             "extension": record.name, "display_name": record.display_name, "kind": kind,
-            "key": f"ext:{record.name}:{kind}",
-            "label": said(record, f"need.{kind}.label", record.display_name, count=count),
-            "says": said(record, f"need.{kind}.says", "", count=count),
-            "line": said(record, f"need.{kind}.line", "", count=count),
-            "button": said(record, f"need.{kind}.button", "", count=count),
+            "key": f"ext:{record.name}:{kind}", "label": label,
+            "says": said(record, f"need.{kind}.says", "", count=count, names=names),
+            "line": said(record, f"need.{kind}.line", "", count=count, names=names),
+            "button": said(record, f"need.{kind}.button", "", count=count, names=names),
             "tone": found["tone"], "opens": found["opens"], "to": found["to"],
-            "count": count, "covered": ids or token or [str(kind)]})
+            "count": count, "covered": ids or token or [str(kind)]}
+        if found.get("handled"):
+            row["handled"] = True
+            row["skip"] = said(record, f"need.{kind}.skip", "")
+            row["skip_says"] = said(record, f"need.{kind}.skip.says", "", count=count,
+                                    names=names)
+        if found.get("counts"):
+            row.update(_noticed(record, kind, count, label, names))
+        if found.get("launcher"):
+            row["launchers"] = list(dict.fromkeys(_words(record, one, "launchers")))
+            row["launcher_values"] = _values(record, one)
+            row["launcher_line"] = said(record, f"need.{kind}.launcher.line", "", count=count,
+                                        names=names)
+            row["launcher_label"] = said(record, f"need.{kind}.launcher.label",
+                                         record.display_name, count=count, names=names)
+            row["launcher_button"] = said(record, f"need.{kind}.launcher.button", "",
+                                          count=count, names=names)
+        out.append(row)
     return out
+
+
+def _words(record: Record, one: dict, field: str) -> list[str]:
+    given = one.get(field)
+    if given is None:
+        return []
+    if not isinstance(given, list):
+        raise ExtensionError(i18n.t("error.extensions.needs_shape", display=record.display_name))
+    return [str(each) for each in given if str(each).strip()]
+
+
+def _values(record: Record, one: dict) -> dict[str, str]:
+    """What the extension says beside the chip on each launcher it names: the version that
+    launcher has."""
+    given = one.get("values")
+    if given is None:
+        return {}
+    if not isinstance(given, dict):
+        raise ExtensionError(i18n.t("error.extensions.needs_shape", display=record.display_name))
+    return {str(key): str(value) for key, value in given.items()}
+
+
+def _noticed(record: Record, kind: str, count: int, label: str, names: str) -> dict:
+    """What a counted kind adds to the Extensions entry: the chip on the extension's row
+    and the line in the entry's tooltip."""
+    chip = said(record, f"need.{kind}.chip", label, count=count, names=names)
+    return {"counts": True, "chip": chip,
+            "names_line": said(record, f"need.{kind}.names", chip, count=count, names=names)}
+
+
+def need_handled(record: Record, kind: str, which: str, covered: Sequence[str],
+                 on: bool, need: Need | None = None) -> dict:
+    """Tell the extension that a row of its needs was skipped or stopped, or that the person
+    took that back. Only a kind that declared `skip` and `stop` has anything to tell."""
+    handler = _context(record).ui.need_handlers.get(kind, {}).get(which)
+    if handler is None:
+        raise NotFoundError(i18n.t("error.extensions.need_unhandled",
+                                   display=record.display_name, kind=kind))
+    _need(record, need, handler, reach.LIBRARY, f"need:{kind}")
+    at = f"need {kind} {which}"
+    if which == "skip":
+        called(record, at, handler, [str(one) for one in covered], bool(on))
+    else:
+        called(record, at, handler, bool(on))
+    return {}
 
 
 def needs_all(records: Sequence[Record]) -> dict:

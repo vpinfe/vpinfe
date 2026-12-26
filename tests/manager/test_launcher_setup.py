@@ -44,8 +44,10 @@ class Details:
                                     patch.object(run, "io_bound", new=self.put),
                                     patch.object(panel, "field"),
                                     patch.object(panel, "switch"),
-                                    patch.object(settings_page, "control_for")]
-        _, _, _, field, switch, _ = [one.start() for one in self._patches]
+                                    patch.object(settings_page, "control_for"),
+                                    patch.object(launcher, "_notice_rows",
+                                                 new=AsyncMock(return_value=[]))]
+        _, _, _, field, switch, _, _ = [one.start() for one in self._patches]
         await launcher._launcher_details(self.context)
         self.rename = field.call_args.args[1]
         self.default, self.enabled = switch.call_args_list[:2]
