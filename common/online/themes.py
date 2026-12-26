@@ -53,6 +53,9 @@ class ThemeRegistry:
         self.themes_index: dict[str, Any] = {}
         self.origins: dict[str, str] = {}
         self.themes: dict[str, Any] = {}
+        # Set for a read made while the frontend is up: an update to an installed theme is
+        # then downloaded to wait for `apply_waiting`.
+        self.waits = False
         # What each source said on the last read, by the address it is configured under.
         self.reports: dict[str, dict[str, Any]] = {}
 
@@ -397,7 +400,9 @@ class ThemeRegistry:
                 self.install_theme(key)
 
 
-    def install_theme(self, theme_key: str, force: bool = False) -> None:
+    def install_theme(self, theme_key: str, force: bool = False) -> bool:
+        """True when the theme's folder now holds the offered version because of this
+        call, False when nothing was due or the update is left waiting."""
         if theme_key not in self.themes:
             raise ThemeRegistryError(t("error.themes.not_offered", key=theme_key))
 
@@ -425,17 +430,79 @@ class ThemeRegistry:
         if not force and local_version:
             if not self._is_version_newer(remote_version, local_version):
                 logger.debug("%s already up to date (%s)", theme_key, local_version)
-                return
+                return False
 
-        logger.info("Installing %s v%s", theme_key, remote_version)
+        replaced = self._folder_version(theme_key)
+        waits = self.waits and replaced is not None
+        if waits and (self.store.waiting(theme_key) or {}).get("version") == str(remote_version):
+            return False
+
+        logger.info("%s %s v%s", "Downloading" if waits else "Installing", theme_key,
+                    remote_version)
 
         zip_url = self._build_zip_url(base_url, ref)
         zip_data = self._download_zip(zip_url)
+
+        if waits:
+            self.store.hold(theme_key, zip_data,
+                            {"version": str(remote_version), "replaces": str(replaced),
+                             "source": source,
+                             "needs": str(manifest.get(MIN_VERSION_KEY) or "")})
+            logger.info("%s v%s goes in at the next start", theme_key, remote_version)
+            return False
 
         self.store.install_zip(theme_key, base_url, zip_data)
         accepted.note_theme_installed(theme_key, source, stock=stock)
 
         logger.info("Installed %s", theme_key)
+        return True
+
+    def _folder_version(self, theme_key: str) -> str | None:
+        """The version in the folder an install of `theme_key` would replace, "" for one
+        that states none, None where there is no such folder."""
+        if not os.path.isdir(os.path.join(self.themes_dir, theme_key)):
+            return None
+        try:
+            with open(os.path.join(self.themes_dir, theme_key, "manifest.json"),
+                      encoding="utf-8") as handle:
+                return str(json.load(handle).get("version") or "")
+        except (OSError, ValueError, AttributeError):
+            return ""
+
+    def apply_waiting(self) -> list[str]:
+        """Install what an earlier run downloaded. Uses no network. An update is thrown
+        away when the theme has since been updated or removed, its source is no longer
+        configured or accepted, or it needs a newer VPinFE than this one. Returns the
+        themes it updated."""
+        applied: list[str] = []
+        keys = self.store.waiting_keys()
+        if not keys:
+            return applied
+        sources = self.sources or theme_sources.from_config(get_ini_config())
+        configured = {*sources.registries, *sources.repositories}
+        for key in keys:
+            record = self.store.waiting(key) or {}
+            source = str(record.get("source") or "")
+            stock = theme_sources.is_stock(source)
+            installed = self._folder_version(key)
+            if installed is None:  # a swap that was cut off leaves only the aside copy
+                installed = self._folder_version(key + ASIDE_SUFFIX)
+            if (source not in configured
+                    or record.get("replaces") != installed
+                    or not accepted.theme_accepted(key, source, stock=stock)
+                    or self._needs_newer({MIN_VERSION_KEY: record.get("needs")})):
+                logger.info("The downloaded update to %s no longer applies", key)
+                self.store.discard_waiting(key)
+                continue
+            try:
+                self.store.put_in(key)
+            except OSError as exc:
+                logger.warning("Could not put in the update to %s: %s", key, exc)
+                continue
+            accepted.note_theme_installed(key, source, stock=stock)
+            logger.info("Updated %s to v%s", key, record.get("version"))
+            applied.append(key)
+        return applied
 
 
     # =========================================================
