@@ -35,6 +35,7 @@ const EXPOSE = [
   "MEDIA_VIDEO_PATH_FIELDS",
   "VPINFE_RENAMED_MEMBERS",
   "INTERNAL_METHODS",
+  "probeFeatures",
 ];
 
 const SOURCE = readFileSync(CORE_PATH, "utf8")
