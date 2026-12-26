@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from common.games import score_parser
 from common.online import cache_stamps
 from tests.support.stamps import OwnStamps
 
@@ -128,3 +129,21 @@ class TestAskedOnceADay(OwnStamps):
         asked.assert_called_once()
         self.assertIsNone(result)
         self.assertEqual(cache_stamps.get("roms", "checked"), before)
+
+
+class TestArrivingLate(OwnStamps):
+    """The download runs beside the start, so the map can be asked for before it is there."""
+
+    def test_a_map_asked_for_before_it_arrived_is_read_once_it_has(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "roms.json"
+            roms = score_parser._Roms()
+            with mock.patch.object(score_parser, "get_roms_candidate_paths",
+                                   return_value=[path]):
+                self.assertIsNone(roms.get("foo"))
+                path.write_text(json.dumps({"foo": 1}), encoding="utf-8")
+                self.assertEqual(roms.get("foo"), 1)
+
+                path.write_text(json.dumps({"foo": 2}), encoding="utf-8")
+                roms.reread()
+                self.assertEqual(roms.get("foo"), 2)
