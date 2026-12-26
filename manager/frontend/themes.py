@@ -546,8 +546,7 @@ async def settings_section(context: dict[str, Any]) -> None:
         return
     options = list(found.get("options") or [])
     values = dict(found.get("values") or {})
-    wanted = {option["key"]: values.get(option["key"], option.get("default"))
-              for option in options}
+    wanted = {option["key"]: _stored(option, values) for option in options}
 
     @on_page
     async def keep() -> bool:
@@ -773,6 +772,35 @@ def _kind(option: dict[str, Any]) -> str:
     return str(option.get("type") or "text")
 
 
+def _as_slider(option: dict[str, Any]) -> bool:
+    """True when the option asks for a slider and gives a track to draw: both bounds and a
+    positive step."""
+    low, high = option.get("min"), option.get("max")
+    if option.get("control") != "slider":
+        return False
+    step = option.get("step", 1)
+    if isinstance(low, bool) or isinstance(high, bool) or isinstance(step, bool):
+        return False
+    if not (isinstance(low, int | float) and isinstance(high, int | float)
+            and isinstance(step, int | float)):
+        return False
+    return low < high and step > 0
+
+
+def _stored(option: dict[str, Any], values: dict[str, Any]) -> Any:
+    """What the settings page shows for an option: the saved value, or the default when
+    nothing is saved or a number option holds a value that is not a number."""
+    saved = values.get(option["key"], option.get("default"))
+    if _kind(option) != "number":
+        return saved
+    if saved is None or isinstance(saved, bool) or not isinstance(saved, int | float):
+        fallback = option.get("default")
+        if isinstance(fallback, bool) or not isinstance(fallback, int | float):
+            return None
+        return fallback
+    return saved
+
+
 def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
                watch: dict[str, list[Callable[[], None]]] | None = None) -> dict[str, Any]:
     """A theme option in the shape the shared control dispatch reads.
@@ -784,8 +812,14 @@ def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
     if kind == "boolean":
         return {"type": "bool"}
     if kind == "number":
-        return {"type": "number", "min": option.get("min"), "max": option.get("max"),
-                "step": option.get("step"), "range_beneath": True}
+        drawn = {"type": "number", "min": option.get("min"), "max": option.get("max"),
+                 "step": option.get("step"), "range_beneath": True}
+        if _as_slider(option):
+            ends = option.get("ends")
+            drawn.update(slider=True, label=str(option.get("name") or ""),
+                         default=option.get("default"),
+                         ends=[str(one) for one in ends[:2]] if isinstance(ends, list) else [])
+        return drawn
     if kind == "select":
         return {"type": "choice", "choices": _choices(option)}
     if kind in ("textarea", "json"):

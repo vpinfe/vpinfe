@@ -447,6 +447,12 @@ def control_for(option: dict, value: Any, save: Callable[[Any], Any], *,
             hint=_range_hint(option),
             placeholder=blank, on_control=refusal.attach if refusal else None,
             on_leave=refusal is not None, select_at=_default_number(option))
+    if kind == "number" and option.get("slider"):
+        return panel.slider(
+            value, lambda e: save(float(e.value)), disabled=off,
+            low=option["min"], high=option["max"], step=option.get("step") or 1,
+            unit=_unit_word(option), ends=option.get("ends") or (),
+            label=str(option.get("label") or ""), default=_default_number(option))
     if kind == "number":
         # Not `int`: a theme declares scale factors and opacities, and a control that
         # formats them as whole numbers shows a value that is not the one stored.

@@ -2465,6 +2465,30 @@ Notes:
 }
 ```
 
+#### A slider
+
+A `number` option with both `min` and `max` can ask for a slider instead of a typed box with
+`"control": "slider"`. The track runs from `min` to `max` in steps of `step` (1 if left out),
+with the current value beside it. The setting is saved once, when the person lets go of the
+handle or finishes a key press; an arrow key moves it one step. The theme gets a number, the
+same as from the box. A round arrow after the track puts the `default` back, and shows only
+while the value differs from it.
+
+`ends` names the two ends of the track, lowest first, and is shown as written under the track.
+A slider with `ends` shows no number, so name both ends in words that tell which way is more.
+Leave `ends` out for a track that shows its number beside it.
+
+```json
+{"key": "barCurve", "name": "Curve", "type": "number", "control": "slider",
+ "default": 0.4, "min": 0, "max": 1, "step": 0.05, "ends": ["Straight", "Deep"]}
+```
+
+Without both `min` and `max`, with `min` not below `max`, or with a `step` that is not a
+positive number, the option stays a typed box, and so does an older VPinFE that does not know
+`control`: give a `default` that makes sense in either. A saved value that is not
+a number, such as the on or off a switch of the same key once held, shows the `default`, for
+the typed box as well.
+
 #### When a setting takes effect
 
 A setting a person changes while the theme plays is read again by the theme only if it says so.

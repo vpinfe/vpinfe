@@ -2126,6 +2126,93 @@ def number(value: Any, on_change: Callable[[Any], Any], *,
     return draw
 
 
+def _step_places(step: Any) -> int:
+    """Decimal places a step of this size needs to be shown whole: 0.05 takes two."""
+    text = f"{float(step):.6f}".rstrip("0")
+    return len(text.split(".")[1]) if "." in text else 0
+
+
+def slider(value: Any, on_change: Callable[[Any], Any], *,
+           low: float, high: float, step: Any = 1, unit: str = "",
+           ends: Sequence[str] = (), label: str = "", default: Any = None,
+           disabled: bool = False,
+           on_control: Callable[[Any], Any] | None = None) -> Callable[[], None]:
+    """A number picked along a track, for a value that is judged by how it looks or sounds
+    and not by its digits.
+
+    `on_change` is called once, when the thumb is let go or a key press ends, with an
+    event whose `value` is the number, the shape `number` hands its callback.
+
+    `ends` names the two ends of the track, lowest first, and is drawn under it. A slider
+    with words shows no number; one without shows the number beside the track.
+    `default` is what Reset puts back; Reset is drawn after the track only while the value
+    differs from it. `label` is what a screen reader calls the track; the row's own name
+    is not near it.
+    """
+    numeric_default = (default if isinstance(default, int | float)
+                       and not isinstance(default, bool) else None)
+    places = max(_step_places(step), _step_places(low),
+                 _step_places(numeric_default) if numeric_default is not None else 0)
+    unit_space = "" if unit in ("%", "\u00b0") else " "
+    worded = len(ends) > 1
+    back_to = None
+    if numeric_default is not None:
+        back_to = round(min(max(float(numeric_default), low), high), places)
+
+    def shown(number: Any) -> str:
+        return f"{float(number):.{places}f}{unit_space}{unit}".strip()
+
+    def draw() -> None:
+        start = low if value in (None, "") else min(max(float(value), low), high)
+        written = [None if value in (None, "") else float(value)]
+        with ui.element("div").classes("manager-fact-edit manager-slider"):
+            with ui.element("div").classes("manager-slider-body"):
+                control = ui.slider(min=low, max=high, step=step, value=start) \
+                    .props("dense").classes("manager-slider-track")
+                if label:
+                    control.props["aria-label"] = label
+                if worded:
+                    with ui.element("div").classes("manager-slider-ends"):
+                        ui.label(ends[0])
+                        ui.label(ends[1])
+            if not worded:
+                ui.label().classes("manager-slider-value") \
+                    .bind_text_from(control, "value", backward=shown)
+            home = ui.element("div").classes("manager-slider-reset")
+
+            def show_reset() -> None:
+                home.clear()
+                if back_to is None or disabled or round(float(control.value), places) == back_to:
+                    return
+
+                async def back() -> None:
+                    control.value = back_to
+                    await released(SimpleNamespace(args=back_to))
+
+                with home:
+                    icon_action(t("word.reset"), back, icon=verbs.RESET,
+                                hint=t("manager.workbench.reset_to", value=shown(back_to)))()
+
+            async def released(event: Any) -> None:
+                number = round(min(max(float(event.args), low), high), places)
+                show_reset()
+                if number == written[0]:
+                    return
+                answer = on_change(SimpleNamespace(value=number))
+                if inspect.isawaitable(answer):
+                    await answer
+                written[0] = number
+
+            control.on("change", released)
+            show_reset()
+            if disabled:
+                control.disable()
+            if on_control is not None:
+                on_control(control)
+
+    return draw
+
+
 def choice(options: Sequence[tuple[str, str, str]], value: str | None,
            on_change: Callable[[Any], Any], *,
            on_control: Callable[[Any], Any] | None = None) -> Callable[[], None]:

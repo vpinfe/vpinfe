@@ -3827,6 +3827,20 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 /* A value the user may set. The read state and the edit state are one element, so the
    alignment cannot drift and nothing moves on the first click. */
 .manager-fact-edit { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* A slider's track takes what the row leaves, within reach of a mouse. Its two words sit
+   under the ends so every track lines up; without words the number sits beside it. Reset
+   follows the track, and its place is kept so the track does not move when it appears. */
+.manager-slider { gap: 12px; }
+.manager-slider-body { flex: 0 1 12rem; min-width: 6rem; display: flex; flex-direction: column; }
+.manager-slider-track { --q-primary: var(--accent); }
+.manager-slider-ends {
+  display: flex; justify-content: space-between; gap: 8px; margin-top: -2px;
+  color: var(--ink-3); font-size: var(--fs-caption); white-space: nowrap;
+}
+.manager-slider-value {
+  min-width: 3.5em; font-variant-numeric: tabular-nums; color: var(--ink-2);
+}
+.manager-slider-reset { min-width: 32px; display: flex; align-items: center; }
 /* A choice stacks its options over their sentences, and they read from the column's edge. */
 .manager-fact-edit.nicegui-column { align-items: flex-start; }
 
