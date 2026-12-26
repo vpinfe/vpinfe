@@ -25,6 +25,14 @@ _ASK_SECONDS = 5.0
 def folder_version(bin_path: str) -> str:
     """The `major.minor` of the Visual Pinball at `bin_path`, which is the name of the
     preferences folder that build reads. Empty where it cannot be read."""
+    found = _VERSION.match(version(bin_path))
+    return f"{found[1]}.{found[2]}" if found else ""
+
+
+def version(bin_path: str) -> str:
+    """The version the Visual Pinball at `bin_path` gives itself, as far as the platform
+    says it: three parts from a Mac bundle or a Linux build, four from a Windows file's
+    version resource. Empty where it cannot be read."""
     named = str(bin_path or "").strip()
     if not named:
         return ""
@@ -39,8 +47,7 @@ def folder_version(bin_path: str) -> str:
         said = _file_version(str(path))
     else:
         said = _announced_version(str(path), stamp)
-    found = _VERSION.match(said)
-    return f"{found[1]}.{found[2]}" if found else ""
+    return said if _VERSION.match(said) else ""
 
 
 def _bundle_version(path: Path) -> str:

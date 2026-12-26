@@ -791,6 +791,8 @@ SAYS = {
     "net:outbound": ("manager.ext_page.area_internet", "manager.ext_page.does_internet"),
     "proc:spawn": ("manager.ext_page.area_programs", "manager.ext_page.does_programs"),
     "hardware:usb": ("manager.ext_page.area_usb", "manager.ext_page.does_usb"),
+    "launchers:read": ("manager.ext_page.area_programs", "manager.ext_page.does_launchers_read"),
+    "launchers:write": ("manager.ext_page.area_programs", "manager.ext_page.does_launchers_write"),
     "os:updates": ("manager.ext_page.area_device", "manager.ext_page.does_updates"),
     "fs:read": ("manager.ext_page.area_files", "manager.ext_page.does_files_read"),
     "fs:write": ("manager.ext_page.area_files", "manager.ext_page.does_files_write"),

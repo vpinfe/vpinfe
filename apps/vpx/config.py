@@ -327,6 +327,11 @@ def own_file(bin_path: str = "") -> Path | None:
     Visual Pinball looks in the folder of its own version, which the program at `bin_path`
     says. Where that cannot be read, the newest folder holding a file stands in for it.
     """
+    return next(iter(own_files(bin_path)), None)
+
+
+def own_files(bin_path: str = "") -> list[Path]:
+    """Every settings file there is in the places `own_file` looks, in the order it looks."""
     base, old = _machine_folders()
     own = launcher_folder(bin_path)
     found = [folder / SETTINGS_FILE for folder in ([own] if own else _version_folders(base))]
@@ -334,7 +339,7 @@ def own_file(bin_path: str = "") -> Path | None:
     if exe.name and not any(part.lower().endswith(".app") for part in exe.parts):
         found.append(exe.parent / SETTINGS_FILE)
     found += [folder / SETTINGS_FILE for folder in (base, old) if folder is not None]
-    return next((one for one in found if one.is_file()), None)
+    return list(dict.fromkeys(one for one in found if one.is_file()))
 
 
 def own_log() -> Path | None:

@@ -74,6 +74,9 @@ BASELINE: dict[str, int] = {
     "common/games/info_file.py": 7,
     "common/games/info_maintenance.py": 1,
     "common/games/launchers.py": 1,
+    # The calls an extension makes on a Visual Pinball launcher; the import of the app that
+    # reads its program is the one line.
+    "common/games/launcher_installs.py": 1,
     "common/games/library_discovery.py": 1,
     "common/games/library_enrichment.py": 2,
     "common/games/library_ops.py": 1,

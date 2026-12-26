@@ -26,6 +26,7 @@ from common.i18n import t
 from . import reach
 from .contract import ContractError
 from .hardware import HARDWARE
+from .launchers import LAUNCHERS
 from .library_collections import COLLECTIONS
 from .offered import Offered
 
@@ -71,6 +72,7 @@ def withdraw_all() -> None:
     _OFFERED.clear()
     COLLECTIONS.clear()
     HARDWARE.clear()
+    LAUNCHERS.clear()
 
 
 class ExtensionGames(Offered):
