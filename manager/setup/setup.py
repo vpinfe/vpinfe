@@ -166,8 +166,8 @@ async def _answer_how(session: Session, values: dict[str, Any]) -> None:
         if first:
             await run.io_bound(presets.write, pick.cabinet,
                                presets.CABINET_VIEW if pick.cabinet else presets.DESKTOP_VIEW,
-                               launcher)
-        elif presets.changes(now, pick):
+                               launcher, presets.playfield_after(now, pick))
+        elif presets.matching(now) is not pick and presets.changes(now, pick):
             await run.io_bound(presets.apply, now, pick)
     except presets.ViewModeError:
         logger.warning("Could not write the View Mode of the default launcher", exc_info=True)

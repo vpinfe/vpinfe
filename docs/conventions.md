@@ -1487,6 +1487,9 @@ There are two, Cabinet and Desktop. Any View Mode other than Cabinet counts as D
 matches Desktop and is left as it is. The dialog lists only the settings that would change; Apply says so with Undo, which
 puts back what Apply changed. From Displays or Setup the View Mode is the default launcher's; from a launcher's page it is
 that launcher's.
+Playfield Media follows them at its two ends: Desktop moves Standard to Desktop and Cabinet moves Desktop back to Standard,
+and a Full Single Screen choice is never touched. It is listed with the other changes and undone with them, and it never
+decides which preset matches. Setup asked again leaves it alone when the answer is the preset already held.
 
 Window placement is a set of rows, `manager/settings/placement_panel.py`, that a page mounts under the
 screens picture: Displays does today and the Screens step of Setup can. The rows write

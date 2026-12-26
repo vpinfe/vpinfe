@@ -3,6 +3,10 @@
 A preset sets VPinFE's Cabinet Mode and the View Mode of one Visual Pinball launcher, the
 default launcher where no launcher is named. Any View Mode other than Cabinet counts as
 Desktop, so a launcher on Desktop, Never FSS matches Desktop and is left as it is.
+
+Playfield Media follows too, but only between its two ends: Standard becomes Desktop under
+Desktop, and Desktop goes back to Standard under Cabinet. A Full Single Screen choice is
+never touched, and Playfield Media never decides which preset matches.
 """
 
 from __future__ import annotations
@@ -33,6 +37,9 @@ PROGRAM = "vpx"
 DESKTOP_VIEW = "0"
 CAB_MODE = "cab_mode"
 VIEW_MODE = "view_mode"
+PLAYFIELD_MEDIA = "playfield_media"
+STANDARD = "table"
+DESKTOP_MEDIA = "desktop"
 
 
 @dataclass(frozen=True)
@@ -62,6 +69,7 @@ class Now:
     cabinet: bool
     view: str | None = None
     launcher_id: str | None = None
+    playfield: str = STANDARD
 
     @property
     def view_cabinet(self) -> bool | None:
@@ -92,6 +100,17 @@ def cab_name(on: bool) -> str:
     return t("word.on" if on else "word.off")
 
 
+def playfield_after(now: Now, preset: Preset) -> str | None:
+    """What Playfield Media becomes under `preset`, or None where it stays as it is."""
+    if preset.cabinet:
+        return STANDARD if now.playfield == DESKTOP_MEDIA else None
+    return DESKTOP_MEDIA if now.playfield == STANDARD else None
+
+
+def playfield_name(value: str) -> str:
+    return t(f"config.media.playfield_variant.choice.{value}")
+
+
 def changes(now: Now, preset: Preset) -> list[Change]:
     found = []
     if now.cabinet != preset.cabinet:
@@ -99,6 +118,8 @@ def changes(now: Now, preset: Preset) -> list[Change]:
     if now.view_cabinet is not None and now.view_cabinet != preset.cabinet:
         found.append(Change(VIEW_MODE, view_name(now.view),
                             view_name(CABINET_VIEW if preset.cabinet else DESKTOP_VIEW)))
+    if (after := playfield_after(now, preset)) is not None:
+        found.append(Change(PLAYFIELD_MEDIA, playfield_name(now.playfield), playfield_name(after)))
     return found
 
 
@@ -111,24 +132,32 @@ def launcher_for_default() -> str | None:
 def read(launcher_id: str | None) -> Now:
     """The settings now. Blocking. Raises where the launcher's settings cannot be read."""
     client = ApiClient()
-    cabinet = displays.cabinet(client.config_values(), client.config_schema())
+    values, schema = client.config_values(), client.config_schema()
+    cabinet = displays.cabinet(values, schema)
+    playfield = str(displays.stored(values, schema, "media", "playfield_variant")
+                    or STANDARD).strip().lower()
     if launcher_id is None:
-        return Now(cabinet)
+        return Now(cabinet, playfield=playfield)
     held = client.launcher_config(launcher_id).get("values") or {}
     return Now(cabinet, str((held.get(vpx.VIEW_MODE) or {}).get("value") or DESKTOP_VIEW),
-               launcher_id)
+               launcher_id, playfield)
 
 
 class ViewModeError(Exception):
     """Cabinet Mode was written and the launcher's View Mode was not."""
 
 
-def write(cabinet: bool, view: str | None, launcher_id: str | None) -> None:
-    """Cabinet Mode, and the View Mode where one is given and there is a launcher. Blocking.
-    A failed Cabinet Mode write raises as it is; a failed View Mode write after it raises
-    `ViewModeError`, so the caller knows Cabinet Mode has already changed."""
+def write(cabinet: bool, view: str | None, launcher_id: str | None,
+          playfield: str | None = None) -> None:
+    """Cabinet Mode, Playfield Media where one is given, and the View Mode where one is given
+    and there is a launcher. Blocking. A failed Cabinet Mode or Playfield Media write raises
+    as it is; a failed View Mode write after it raises `ViewModeError`, so the caller knows
+    they have already changed."""
     client = ApiClient()
-    client.put_config({"presentation": {"cab_mode": cabinet}})
+    held: dict[str, Any] = {"presentation": {"cab_mode": cabinet}}
+    if playfield is not None:
+        held["media"] = {"playfield_variant": playfield}
+    client.put_config(held)
     if view is not None and launcher_id is not None:
         try:
             client.write_launcher_config(launcher_id, {vpx.VIEW_MODE: view}, create=True)
@@ -141,29 +170,33 @@ def apply(now: Now, preset: Preset) -> None:
     view = None
     if now.view_cabinet is not None and now.view_cabinet != preset.cabinet:
         view = CABINET_VIEW if preset.cabinet else DESKTOP_VIEW
-    write(preset.cabinet, view, now.launcher_id)
+    write(preset.cabinet, view, now.launcher_id, playfield_after(now, preset))
 
 
 def restore(before: Now, preset: Preset) -> None:
     """Puts back what `apply` changed, from what was there before it."""
     view = before.view if before.view_cabinet not in (None, preset.cabinet) else None
-    write(before.cabinet, view, before.launcher_id)
+    changed = playfield_after(before, preset) is not None
+    write(before.cabinet, view, before.launcher_id, before.playfield if changed else None)
 
 
 def _where(change: Change, this_launcher: bool) -> str:
     if change.key == CAB_MODE:
         return t("manager.presets.where_cabinet_mode")
+    if change.key == PLAYFIELD_MEDIA:
+        return t("manager.presets.where_playfield_media")
     return t("manager.presets.where_this" if this_launcher else "manager.presets.where_default")
 
 
 def _label(change: Change) -> str:
-    return t("config.presentation.cab_mode.label" if change.key == CAB_MODE
-             else "manager.presets.view_mode")
+    return t({CAB_MODE: "config.presentation.cab_mode.label",
+              PLAYFIELD_MEDIA: "config.media.playfield_variant.label"}.get(
+                  change.key, "manager.presets.view_mode"))
 
 
 def _notes(found: list[Change]) -> str:
     said = []
-    if any(one.key == CAB_MODE for one in found):
+    if any(one.key in (CAB_MODE, PLAYFIELD_MEDIA) for one in found):
         said.append(t("manager.presets.reopen"))
     if any(one.key == VIEW_MODE for one in found):
         said.append(t("manager.presets.next_table"))
@@ -223,7 +256,7 @@ async def choose(launcher_id: str | None, refill: Callable[[], Any]) -> None:
 
     with group:
         for preset in PRESETS:
-            rows[preset.key] = _choice(preset, preset is matching(now),
+            rows[preset.key] = _choice(preset, preset is matching(now) and not changes(now, preset),
                                        partial(choose_one, preset))
     draw()
     pick = await box
@@ -272,7 +305,8 @@ async def _apply(now: Now, preset: Preset, refill: Callable[[], Any]) -> None:
     except ViewModeError as exc:
         # Cabinet Mode has changed and the View Mode has not: put it back rather than leave
         # the two apart.
-        await run.io_bound(write, now.cabinet, None, None)
+        was = now.playfield if playfield_after(now, preset) is not None else None
+        await run.io_bound(write, now.cabinet, None, None, was)
         refill()
         ui.notify(t("said.save_failed"), caption=why(exc.__cause__ or exc), type="negative")
         return

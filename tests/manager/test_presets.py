@@ -49,13 +49,42 @@ class ChangesTests(unittest.TestCase):
         self.assertEqual(presets.changes(Now(True, "1", "l"), presets.CABINET), [])
 
     def test_a_launcher_on_desktop_never_fss_is_not_asked_to_change(self) -> None:
-        self.assertEqual([one.key for one in presets.changes(Now(True, "2", "l"),
+        self.assertEqual([one.key for one in presets.changes(Now(True, "2", "l", "desktop"),
                                                              presets.DESKTOP)],
                          [presets.CAB_MODE])
 
     def test_with_no_launcher_there_is_no_view_mode_row(self) -> None:
         self.assertEqual([one.key for one in presets.changes(Now(False), presets.CABINET)],
                          [presets.CAB_MODE])
+
+
+class PlayfieldMediaTests(unittest.TestCase):
+    def test_desktop_moves_standard_to_desktop_and_cabinet_moves_it_back(self) -> None:
+        self.assertEqual(presets.playfield_after(Now(True, "1", "l", "table"), presets.DESKTOP),
+                         "desktop")
+        self.assertEqual(presets.playfield_after(Now(False, "0", "l", "desktop"),
+                                                 presets.CABINET), "table")
+
+    def test_a_choice_that_is_neither_end_is_left_alone(self) -> None:
+        for preset in presets.PRESETS:
+            self.assertIsNone(presets.playfield_after(Now(True, "1", "l", "fss"), preset))
+
+    def test_nothing_changes_where_it_already_fits(self) -> None:
+        self.assertIsNone(presets.playfield_after(Now(False, "0", "l", "desktop"),
+                                                  presets.DESKTOP))
+        self.assertIsNone(presets.playfield_after(Now(True, "1", "l", "table"),
+                                                  presets.CABINET))
+
+    def test_the_change_is_listed_with_the_other_two(self) -> None:
+        found = presets.changes(Now(True, "1", "l", "table"), presets.DESKTOP)
+
+        self.assertEqual([one.key for one in found],
+                         [presets.CAB_MODE, presets.VIEW_MODE, presets.PLAYFIELD_MEDIA])
+        self.assertEqual((found[-1].before, found[-1].after), ("Standard", "Desktop"))
+
+    def test_it_never_decides_which_preset_matches(self) -> None:
+        self.assertIs(presets.matching(Now(False, "0", "l", "table")), presets.DESKTOP)
+        self.assertIs(presets.matching(Now(True, "1", "l", "desktop")), presets.CABINET)
 
 
 class WritingTests(unittest.TestCase):
@@ -69,7 +98,7 @@ class WritingTests(unittest.TestCase):
     def test_apply_writes_the_view_mode_only_where_it_differs(self) -> None:
         client = self._client()
 
-        presets.apply(Now(True, "2", "vpx-1"), presets.DESKTOP)
+        presets.apply(Now(True, "2", "vpx-1", "desktop"), presets.DESKTOP)
 
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
         client.write_launcher_config.assert_not_called()
@@ -82,6 +111,57 @@ class WritingTests(unittest.TestCase):
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": True}})
         client.write_launcher_config.assert_called_once_with(
             "vpx-1", {vpx.VIEW_MODE: "1"}, create=True)
+
+    def test_apply_writes_playfield_media_with_cabinet_mode_in_one_patch(self) -> None:
+        client = self._client()
+
+        presets.apply(Now(True, "2", "vpx-1", "table"), presets.DESKTOP)
+
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
+                                                   "media": {"playfield_variant": "desktop"}})
+
+    def test_apply_leaves_a_full_single_screen_choice_alone(self) -> None:
+        client = self._client()
+
+        presets.apply(Now(True, "2", "vpx-1", "fss"), presets.DESKTOP)
+
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+
+    def test_apply_for_cabinet_puts_a_desktop_playfield_back_to_standard(self) -> None:
+        client = self._client()
+
+        presets.apply(Now(False, "0", "vpx-1", "desktop"), presets.CABINET)
+
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True},
+                                                   "media": {"playfield_variant": "table"}})
+
+    def test_undo_puts_back_the_playfield_media_that_was_there(self) -> None:
+        client = self._client()
+
+        presets.restore(Now(True, "2", "vpx-1", "table"), presets.DESKTOP)
+
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True},
+                                                   "media": {"playfield_variant": "table"}})
+
+    def test_undo_does_not_write_a_playfield_media_apply_never_changed(self) -> None:
+        client = self._client()
+
+        presets.restore(Now(True, "2", "vpx-1", "fss"), presets.DESKTOP)
+
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True}})
+
+    def test_read_holds_the_playfield_media_stored_or_its_default(self) -> None:
+        client = self._client()
+        client.config_values.return_value = {"media": {"playfield_variant": "Desktop"}}
+        client.config_schema.return_value = {}
+
+        self.assertEqual(presets.read(None).playfield, "desktop")
+
+        client.config_values.return_value = {}
+        client.config_schema.return_value = [{"name": "media", "options": [
+            {"key": "playfield_variant", "default": "table"}]}]
+
+        self.assertEqual(presets.read(None).playfield, "table")
 
     def test_a_view_mode_that_cannot_be_written_says_cabinet_mode_already_changed(self) -> None:
         client = self._client()
@@ -122,7 +202,7 @@ class WritingTests(unittest.TestCase):
     def test_undo_puts_back_the_view_mode_that_was_there(self) -> None:
         client = self._client()
 
-        presets.restore(Now(True, "2", "vpx-1"), presets.DESKTOP)
+        presets.restore(Now(True, "2", "vpx-1", "desktop"), presets.DESKTOP)
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": True}})
         client.write_launcher_config.assert_not_called()
 
