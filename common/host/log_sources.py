@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from common.host import vpx_log
 from common.runtime import log_setup
@@ -49,15 +50,25 @@ def visual_pinball() -> str:
     return next((one.name for one in available() if one.record is not None), "")
 
 
-def read(source: str, limit: int, level: str = "", contains: str = "") -> dict:
-    """What the Logs page shows for `source`: its records, where the file is, and what
-    else could be read."""
+def read(source: str, limit: int, level: str = "", contains: str = "", *,
+         floor: str = "", before: int | None = None, after: int | None = None,
+         around: int | None = None, stamp: str = "") -> dict:
+    """What the Logs page shows for `source`: a slice of its records, where the file is,
+    and what else could be read. `files` names each VPinFE log by when it began, which a
+    poll that only wants the newest lines leaves out."""
     listed = available()
     chosen = (next((one for one in listed if one.name == source), None) if source
               else resolve(""))
-    records = (log_setup.read_records(chosen.path, limit, level, contains, chosen.record)
-               if chosen else [])
-    return {"count": len(records), "records": records,
-            "path": str(chosen.path) if chosen else "",
-            "sources": [one.name for one in listed if one.record is None],
-            "visual_pinball": next((one.name for one in listed if one.record), "")}
+    window: dict[str, Any] = (
+        log_setup.read_window(chosen.path, chosen.record, limit=limit, level=level,
+                              floor=floor, contains=contains, before=before,
+                              after=after, around=around, stamp=stamp)
+        if chosen else {"records": [], "matched": 0, "total": 0})
+    found = {"count": len(window["records"]), "path": str(chosen.path) if chosen else "",
+             "sources": [one.name for one in listed if one.record is None],
+             "visual_pinball": next((one.name for one in listed if one.record), ""),
+             **window}
+    if after is None or window.get("reset"):
+        found["files"] = [{"name": one.name, "started": log_setup.first_time(one.path)}
+                          for one in listed if one.record is None]
+    return found

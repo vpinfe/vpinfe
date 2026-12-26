@@ -2131,11 +2131,13 @@ class ApiClient:
                                        "reason": reason or "asked from the Manager"})
 
     def logs(self, limit: int = 200, level: str = "", contains: str = "",
-             source: str = "") -> dict:
+             source: str = "", **place: object) -> dict:
         """Recent records from this install's own log, oldest first, with the list of
-        files it could have come from."""
+        files it could have come from. `place` is any of `floor`, `before`, `after`,
+        `around` and `stamp`, which are left out of the address when empty."""
         query = urlencode({"limit": limit, "level": level, "contains": contains,
-                           "source": source})
+                           "source": source,
+                           **{k: v for k, v in place.items() if v not in ("", None)}})
         return self._get(f"/logs?{query}")
 
     def log_file(self, source: str = "") -> bytes:

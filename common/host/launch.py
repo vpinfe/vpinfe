@@ -70,9 +70,13 @@ from common.host.vpx_log import delete_vpinball_log_on_start_if_configured
 from common.i18n import t
 from common.launcher_path import resolve_launcher_path
 from common.players import players
+from common.runtime import log_setup
 from common.timestamps import utc_now_iso
 
 logger = logging.getLogger("vpinfe.common.host.launch")
+# What the Logs page reads these two lines by, in place of their words.
+_launched_log = logging.getLogger(log_setup.LAUNCHED_LOGGER)
+_not_started_log = logging.getLogger(log_setup.NOT_STARTED_LOGGER)
 
 
 @dataclass
@@ -736,7 +740,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
                         "game_id": game_identity.game_id(game), "source": source,
                         "up": [player.as_payload() for player in up],
                         "private": is_private(game)}
-            logger.info("Launching: %s", command_line.readable(cmd))
+            _launched_log.info("Launching: %s", command_line.readable(cmd))
             # Made before the program starts, so the end of each file it names is the end
             # before anything this launch writes.
             logs = _log_files_of(launcher, binary)
@@ -806,6 +810,11 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
                         logger.warning("No line in the app's log files said the table was "
                                        "running (looked for %r) in %d seconds", marker,
                                        time.time() - started_at)
+            if not capturing and not heard.running and not launch_state.was_stopped():
+                app = apps.get(getattr(launcher, "app", "")) or apps.default_app()
+                _not_started_log.error(
+                    "%s did not start: %s closed after %ds (exit %s)", game.game_dir_name,
+                    apps.app_name(app.id), time.time() - started_at, process.returncode)
             if drawn is not None:
                 drawn.exit_code = process.returncode
             around.values["exit_code"] = str(process.returncode)

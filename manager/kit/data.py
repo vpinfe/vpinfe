@@ -1266,9 +1266,9 @@ class Library:
         return self._client.discard_proposals()
 
     def logs(self, limit: int = 200, level: str = "", contains: str = "",
-             source: str = "") -> dict:
+             source: str = "", **place: object) -> dict:
         """Never cached, obviously: the whole question is what has happened since."""
-        return self._client.logs(limit, level, contains, source)
+        return self._client.logs(limit, level, contains, source, **place)
 
     def log_file(self, source: str = "") -> bytes:
         return self._client.log_file(source)

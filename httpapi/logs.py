@@ -24,22 +24,29 @@ logger = logging.getLogger("vpinfe.httpapi.logs")
 
 router = APIRouter(prefix="/logs", tags=["logs"])
 
-# Enough to see what led to something without handing over the whole file. A reader that
-# wants more of it has the path.
-MAX_RECORDS = 1000
+# A digest of a busy log reads this many records at once; a reader that wants more of it
+# has the path.
+MAX_RECORDS = 5000
 
 
 @router.get("", summary="Recent log records from this install",
             dependencies=[requires(scopes.SYSTEM_READ)])
 def get_log(limit: int = Query(200, ge=1, le=MAX_RECORDS),
             level: str = "", contains: str = "",
-            source: str = "") -> models.LogRecords:
-    """The tail, oldest first, optionally filtered by level or by text.
+            source: str = "", floor: str = "",
+            before: int | None = Query(None, ge=0), after: int | None = Query(None, ge=0),
+            around: int | None = Query(None, ge=0), stamp: str = "") -> models.LogRecords:
+    """The newest matches, oldest first, optionally filtered by level or by text.
 
-    `source` is a name resolved against the files this install reads, never a path.
+    Search and level cover the whole file. `level` is one level exactly; `floor` is that
+    level and everything worse. `source` is a name resolved against the files this
+    install reads, never a path. `before`, `around` and `after` take the `offset` of a
+    record: the matches ahead of it, a slice with it in the middle, and what has been
+    written since, with `cursor` and `stamp` of the last answer.
     """
     return models.LogRecords.model_validate(
-        log_sources.read(source, limit, level, contains))
+        log_sources.read(source, limit, level, contains, floor=floor, before=before,
+                         after=after, around=around, stamp=stamp))
 
 
 @router.get("/file", summary="One of this install's log files, whole",

@@ -102,6 +102,72 @@ class ReadingTheLogTests(unittest.TestCase):
         self.assertEqual([r["message"] for r in found],
                          ["line 7", "line 8", "line 9"])
 
+    def _window(self, **place: object) -> dict:
+        written = log_setup.log_file()
+        assert written is not None
+        return log_setup.read_window(written, **place)  # type: ignore[arg-type]
+
+    def test_a_floor_keeps_that_level_and_everything_worse(self) -> None:
+        self.log.info("fine")
+        self.log.warning("odd")
+        self.log.error("broken")
+
+        window = self._window(floor="WARNING")
+
+        self.assertEqual([r["level"] for r in window["records"]], ["WARNING", "ERROR"])
+        self.assertEqual((window["matched"], window["total"]), (2, 3))
+
+    def test_a_find_reaches_past_the_slice_that_was_asked_for(self) -> None:
+        self.log.info("a needle")
+        for number in range(30):
+            self.log.info("filler %d", number)
+
+        window = self._window(limit=5, contains="needle")
+
+        self.assertEqual([r["message"] for r in window["records"]], ["a needle"])
+
+    def test_earlier_records_come_back_from_the_offset_they_are_asked_ahead_of(self) -> None:
+        for number in range(10):
+            self.log.info("line %d", number)
+        newest = self._window(limit=3)
+
+        earlier = self._window(limit=3, before=newest["records"][0]["offset"])
+
+        self.assertEqual([r["message"] for r in earlier["records"]],
+                         ["line 4", "line 5", "line 6"])
+        self.assertTrue(earlier["more_before"])
+
+    def test_following_from_the_cursor_returns_only_what_was_written_since(self) -> None:
+        self.log.info("one")
+        first = self._window()
+        self.log.info("two")
+
+        window = self._window(after=first["cursor"], stamp=first["stamp"])
+
+        self.assertEqual([r["message"] for r in window["records"]], ["one", "two"])
+        self.assertFalse(window["reset"])
+
+    def test_a_file_that_is_no_longer_the_one_followed_starts_the_read_again(self) -> None:
+        self.log.info("one")
+        first = self._window()
+
+        window = self._window(after=first["cursor"], stamp="another file")
+
+        self.assertTrue(window["reset"])
+        self.assertEqual([r["message"] for r in window["records"]], ["one"])
+
+    def test_a_slice_around_an_entry_holds_it_with_what_came_either_side(self) -> None:
+        for number in range(20):
+            self.log.info("line %d", number)
+        middle = self._window(limit=20)["records"][10]["offset"]
+
+        window = self._window(limit=5, around=middle)
+
+        messages = [r["message"] for r in window["records"]]
+        self.assertIn("line 10", messages)
+        self.assertIn("line 9", messages)
+        self.assertIn("line 11", messages)
+
 
 @unittest.skipIf(TestClient is None, "starlette test client unavailable")
 class LogRouteTests(TempTree):
@@ -116,8 +182,8 @@ class LogRouteTests(TempTree):
         self.assertEqual(body["count"], len(body["records"]))
 
     def test_a_limit_past_what_it_will_serve_is_refused(self) -> None:
-        """A cap, so nobody pulls a 2MB file through a settings panel."""
-        answer = self.client.get(f"/logs?limit={log_setup.TAIL_BYTES}")
+        """A cap on what one answer carries."""
+        answer = self.client.get("/logs?limit=1000000")
 
         self.assertEqual(answer.status_code, 422)
 

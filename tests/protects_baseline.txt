@@ -463,7 +463,6 @@ tests/invariants/test_wizard_field_types_are_one_list.py
 tests/invariants/test_workbench_writes.py
 tests/invariants/test_year_is_never_a_float.py
 tests/js/test_frontend_suite.py
-tests/manager/test_a_bar_with_a_menu_open_is_left_alone.py
 tests/manager/test_a_browse_field_holds_one_size.py
 tests/manager/test_a_chosen_chip_leaves_the_list.py
 tests/manager/test_a_closed_dialog_is_not_drawn_into.py
@@ -742,7 +741,6 @@ tests/manager/test_tables_block.py
 tests/manager/test_tag_chips.py
 tests/manager/test_take_picture_row.py
 tests/manager/test_text_editor.py
-tests/manager/test_the_logs_source_select.py
 tests/manager/test_theme_sources_block.py
 tests/manager/test_theme_window_screens.py
 tests/manager/test_themes_page.py
