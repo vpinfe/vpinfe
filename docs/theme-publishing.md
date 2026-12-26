@@ -20,6 +20,8 @@ When VPinFE starts, and when the Themes page refreshes, it:
 4. Builds the available theme list shown in the Themes page
 5. Installs the themes the VPinFE Theme List marks `default_install: true`
 
+A release carries a copy of the default theme. When `frontend_themes` has no copy of it, VPinFE places the carried one before any step above, so a first start works with no connection; the steps above then bring a newer version. A copy already in `frontend_themes` is never replaced by the carried one. The build fetches it with [`scripts/fetch_default_theme.py`](../scripts/fetch_default_theme.py), and the release check refuses a zip that lacks it.
+
 When a user installs or updates a theme, VPinFE downloads the theme repository as a ZIP, extracts it into the `frontend_themes` folder of the VPinFE config directory, and renames the extracted folder to the theme's key.
 
 ## The theme list

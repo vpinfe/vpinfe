@@ -50,6 +50,11 @@ tests = ["tests/invariants/test_mac_signing_outcomes.py"]
 paths = ["scripts/check_release_zips.py"]
 tests = ["tests/extensions/test_check_release_zips.py"]
 
+# The default theme a release carries: its fetch at build time and its placing at start.
+[[area]]
+paths = ["scripts/fetch_default_theme.py", "common/online/theme_bundled.py"]
+tests = ["tests/theming/test_fetch_default_theme.py", "tests/theming/test_theme_bundled.py"]
+
 # The list of test modules that predate the rule that a module says what it protects.
 [[area]]
 paths = ["tests/protects_baseline.txt"]

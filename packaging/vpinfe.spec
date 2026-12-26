@@ -68,6 +68,8 @@ datas = [(str(REPO_ROOT / root), root) for root in DATA_ROOTS]
 # Only the extensions the build includes, whatever else sits under extensions/.
 datas += [(str(REPO_ROOT / "extensions" / name), f"extensions/{name}")
           for name in fingerprint.INCLUDED]
+# The default theme, fetched by scripts/fetch_default_theme.py with the list of its files.
+datas.append((str(REPO_ROOT / "bundled_themes"), "bundled_themes"))
 # The running release's notes, which the What's new page reads beside the archived ones.
 datas.append((str(REPO_ROOT / "RELEASE_NOTES.md"), "."))
 
