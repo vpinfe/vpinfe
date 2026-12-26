@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import sys
+import threading
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -247,10 +248,22 @@ class _Roms(dict[str, Any]):
 
     _read = False
 
+    _lock = threading.Lock()
+
     def _ready(self) -> None:
-        if not self._read:
+        with self._lock:
+            if self._read:
+                return
+            try:
+                super().update(load_roms())
+            except FileNotFoundError:
+                return  # still downloading: empty for now, and asked for again
             self._read = True
-            super().update(load_roms())
+
+    def reread(self) -> None:
+        """Read the file again at the next lookup."""
+        with self._lock:
+            self._read = False
 
     def __getitem__(self, key: str) -> Any:
         self._ready()
@@ -1571,7 +1584,7 @@ def _lookup_case_insensitive(mapping: dict, key: str) -> str | None:
         return key
 
     lowered_key = key.lower()
-    for existing_key in mapping:
+    for existing_key in list(mapping):  # a reread adds keys on another thread
         if existing_key.lower() == lowered_key:
             return existing_key
 

@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+
+import requests
 
 from common import timestamps
 from common.atomic_write import staged_for
@@ -97,6 +101,26 @@ def _release_fingerprint(release_payload: dict, asset: dict) -> str:
 
 def _stamp() -> None:
     cache_stamps.put(STAMPS, checked=timestamps.utc_now_iso())
+
+
+def update_in_background(downloaded: Callable[[], None]) -> None:
+    """Start the daily check on a thread of its own, calling `downloaded` after a new
+    file is in place; a failure is only logged."""
+    threading.Thread(target=_update, args=(downloaded,), name="roms-update",
+                     daemon=True).start()
+
+
+def _update(downloaded: Callable[[], None]) -> None:
+    try:
+        result = ensure_latest_roms_json()
+        logger.info("roms.json status=%s path=%s",
+                    result.get("status"), result.get("path"))
+        if result.get("status") == "downloaded":
+            downloaded()
+    except requests.RequestException as exc:
+        http_client.unreachable(logger, "Could not update roms.json", exc)
+    except Exception:
+        logger.exception("Failed to update roms.json")
 
 
 def ensure_latest_roms_json() -> dict:

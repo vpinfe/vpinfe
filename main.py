@@ -102,14 +102,23 @@ from common.devices import (
     serving,
     startup,
 )
-from common.games import launcher_migration, launchers, library_folders  # noqa: F401
+from common.games import (  # noqa: F401
+    launcher_migration,
+    launchers,
+    library_folders,
+    score_parser,
+)
 from common.host import display_service, system_actions, this_machine
 from common.host.dof_service import start_dof_service_if_enabled, stop_dof_service
 from common.host.libdmdutil_service import (
     stop_libdmdutil_service,
 )
-from common.online import extension_dependencies, theme_seed, theme_upgrade  # noqa: F401
-from common.online.pinmame_score_parser_updater import ensure_latest_roms_json
+from common.online import (  # noqa: F401
+    extension_dependencies,
+    pinmame_score_parser_updater,
+    theme_seed,
+    theme_upgrade,
+)
 from common.online.theme_registry_client import ThemeRegistryError
 from common.online.themes import ThemeRegistry
 from common.release import migration_ledger, whats_new
@@ -165,17 +174,7 @@ whats_new.note_start(config_store, get_version())
 # the step boundaries, so nothing gets killed halfway through writing.
 shutdown.watch_during_startup()
 
-try:
-    roms_update_result = ensure_latest_roms_json()
-    logger.info(
-        "pinmame-score-parser roms.json status=%s path=%s",
-        roms_update_result.get("status"),
-        roms_update_result.get("path"),
-    )
-except requests.RequestException as exc:
-    unreachable(logger, "Could not update pinmame-score-parser roms.json at startup", exc)
-except Exception:
-    logger.exception("Failed to update pinmame-score-parser roms.json at startup")
+pinmame_score_parser_updater.update_in_background(score_parser.roms.reread)
 
 shutdown.exit_if_requested(logger)
 
