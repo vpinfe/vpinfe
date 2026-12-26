@@ -1027,6 +1027,7 @@ class VPinFECore {
     this.gamepadEnabled = true;
     this.frontendInputEnabled = true;
     this._launchInputSuppressedByLifecycle = false;
+    this._tablePaused = false;
 
     // What core is doing on the theme's behalf, seeded from CAPABILITIES so the
     // default is stated in one place.
@@ -3573,6 +3574,7 @@ class VPinFECore {
       if (this.isController()) this.#closeCollectionWheel();
     } else if (message.type === "TableLaunchComplete" || message.type === "RemoteLaunchComplete") {
       this._launchInputSuppressedByLifecycle = false;
+      this._tablePaused = false;
       this.#setFrontendInputEnabled(true);
       this.resumeAttract("launch");
     } else {
@@ -4358,10 +4360,16 @@ class VPinFECore {
     this.callInternal("report_input_action", action).catch(() => {});
   }
 
+  // Back while a table runs is the table's own button unless the table is frozen, so it
+  // is sent to core only then. Take Picture is always core's.
+  #answersInPlay(action) {
+    return PLAY_ACTIONS.has(action) && (action !== "back" || !!this._tablePaused);
+  }
+
   // Take Picture and Back while a table runs, from a gamepad or any other producer; the
   // page's own keys are the table's then. What happened decides the tone.
   async #inPlay(action) {
-    if (!this._launchInputSuppressedByLifecycle || !PLAY_ACTIONS.has(action)) return;
+    if (!this._launchInputSuppressedByLifecycle || !this.#answersInPlay(action)) return;
     let answer = null;
     try {
       answer = await this.callInternal(
@@ -4751,7 +4759,8 @@ class VPinFECore {
       if (window.__vpinfeHostReadsPads) return;
       // The table has the keys, so core hears these presses from nobody else.
       for (const action of presses) {
-        if (PLAY_ACTIONS.has(action)) this.#announce(action);
+        if (!this.#answersInPlay(action)) continue;
+        this.#announce(action);
         this.#inPlay(action);
       }
       return;
@@ -5025,6 +5034,7 @@ class VPinFECore {
     source.addEventListener("play.state_changed", (message) => {
       reportedOffline = false;
       const state = JSON.parse(message.data).state || {};
+      this._tablePaused = !!state.launching && !!state.paused;
 
       // Our own launches arrive as TableLaunching over the bridge. Acting on them
       // here as well would raise the remote overlay on a launch from the wheel.

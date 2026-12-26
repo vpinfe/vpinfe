@@ -58,3 +58,11 @@ class RemoteWheelLaunchTests(TempTree):
 
         self.assertFalse(result["success"])
         launch_game.assert_not_called()
+
+    def test_a_launch_while_a_table_is_already_running_is_refused(self) -> None:
+        with patch("frontend.api.launch_state.current") as state:
+            state.return_value.launching = True
+            result, launch_game = self._launch()
+
+        self.assertFalse(result["success"])
+        launch_game.assert_not_called()

@@ -18,7 +18,7 @@ import json
 import logging
 import socket
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -39,6 +39,11 @@ logger = logging.getLogger("vpinfe.frontend.device_channel")
 # written with - so "::1" matches "http://[::1]:8000" and "[::1]" would match nothing.
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
+# Calls that do not return until something ends - `launch_table` holds until the table
+# exits. They run apart from the rest, or every call a window makes during a game waits
+# for the exit, its queue fills, and `websockets` stops answering pings.
+LONG_CALLS = frozenset({"launch_table"})
+
 
 class DeviceChannel:
     """The WebSocket server a device's windows connect to."""
@@ -55,6 +60,7 @@ class DeviceChannel:
         self._server: websockets.Server | None = None
         self._stop_event = threading.Event()
         self._windows_changed: Callable[[int], None] | None = None
+        self._calls: set[asyncio.Task[None]] = set()
 
     def register_api(self, window_name: str, api_instance: API) -> None:
         """Register an API instance for a window name."""
@@ -124,6 +130,11 @@ class DeviceChannel:
             await asyncio.sleep(0.5)
         self._server.close()
         await self._server.wait_closed()
+        # A call still running was not closed with its connection.
+        calls = list(self._calls)
+        for call in calls:
+            call.cancel()
+        await asyncio.gather(*calls, return_exceptions=True)
 
     def _origin_allowed(self, origin: str | None) -> bool:
         """Whether a handshake's Origin may open a channel that can power off the machine.
@@ -191,18 +202,29 @@ class DeviceChannel:
         self._connections[window_name] = websocket
         self._report_windows()
 
+        # One window's calls run in the order it made them, except the long ones, which
+        # run in their own line. The read loop never waits on either.
+        lines = {"short": asyncio.Lock(), "long": asyncio.Lock()}
+        shorts: list[asyncio.Task[None]] = []
         try:
             async for raw_message in websocket:
                 try:
                     data = json.loads(raw_message)
-                    await self._dispatch(window_name, websocket, data)
                 except json.JSONDecodeError:
                     await websocket.send(json.dumps({
                         'type': 'error',
                         'message': 'Invalid JSON'
                     }))
-                except Exception:
-                    logger.exception("Error handling message from '%s'", window_name)
+                    continue
+                method = data.get('method') if isinstance(data, dict) else None
+                if isinstance(method, str) and method in LONG_CALLS:
+                    # It starts once every call made before it has answered.
+                    ahead = [call for call in shorts if not call.done()]
+                    self._start_call(lines["long"], window_name, websocket, data, ahead)
+                else:
+                    shorts = [call for call in shorts if not call.done()]
+                    shorts.append(self._start_call(lines["short"], window_name,
+                                                   websocket, data))
         except websockets.exceptions.ConnectionClosed as exc:
             logger.info(
                 "Window '%s' disconnected (code=%s, reason=%s)",
@@ -214,6 +236,27 @@ class DeviceChannel:
             if self._connections.get(window_name) is websocket:
                 del self._connections[window_name]
                 self._report_windows()
+
+    def _start_call(self, line: asyncio.Lock, window_name: str,
+                    websocket: ServerConnection, data: Any,
+                    ahead: Sequence[asyncio.Task[None]] = ()) -> asyncio.Task[None]:
+        """Run one message on its own task, behind whatever is ahead of it in `line`."""
+        task = asyncio.ensure_future(
+            self._in_line(line, window_name, websocket, data, ahead))
+        self._calls.add(task)
+        task.add_done_callback(self._calls.discard)
+        return task
+
+    async def _in_line(self, line: asyncio.Lock, window_name: str,
+                       websocket: ServerConnection, data: Any,
+                       ahead: Sequence[asyncio.Task[None]]) -> None:
+        if ahead:
+            await asyncio.gather(*ahead, return_exceptions=True)
+        async with line:
+            try:
+                await self._dispatch(window_name, websocket, data)
+            except Exception:
+                logger.exception("Error handling message from '%s'", window_name)
 
     async def _dispatch(self, window_name: str, websocket: ServerConnection,
                         data: dict[str, Any]) -> None:
