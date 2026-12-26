@@ -1,4 +1,8 @@
-"""The plugins an installed Visual Pinball has, as each one's `plugin.cfg` names it."""
+"""The plugins an installed Visual Pinball has, as each one's `plugin.cfg` names it.
+
+The program loads them from two places: its own folder, then `plugins` in the settings
+folder of its version. With one id in both, the program's copy is the one it loads.
+"""
 
 from __future__ import annotations
 
@@ -27,17 +31,25 @@ def folder(bin_path: str) -> Path | None:
     return program.parent / "plugins"
 
 
-def installed(bin_path: str) -> dict[str, Plugin] | None:
-    """Every plugin in the program's folder, by id, or None where there is no folder to
-    read. A folder whose `plugin.cfg` names no id is not a plugin to the program."""
+def installed(bin_path: str, settings_folder: Path | None = None) -> dict[str, Plugin] | None:
+    """Every plugin the program loads, by id, or None where there is no program folder to
+    read. A folder whose `plugin.cfg` names no id is not a plugin to the program.
+
+    The settings folder's plugins count only where the program's own folder was read: a
+    program that cannot be listed may hold plugins this would not show, so a part of the
+    list is never given for the whole."""
     where = _plugins_folder(bin_path)
     if where is None:
         return None
     found: dict[str, Plugin] = {}
-    for manifest in sorted(where.glob("*/plugin.cfg")):
-        one = _read(manifest)
-        if one is not None:
-            found.setdefault(one.id, one)
+    added = settings_folder / "plugins" if settings_folder is not None else None
+    for place in (where, added):
+        if place is None:
+            continue
+        for manifest in sorted(place.glob("*/plugin.cfg")):
+            one = _read(manifest)
+            if one is not None:
+                found.setdefault(one.id, one)
     return found
 
 
@@ -58,12 +70,13 @@ def _resolved(bin_path: str) -> str:
         return given
 
 
-def present(bin_path: str, *, predates_plugins: bool = False) -> frozenset[str] | None:
+def present(bin_path: str, settings_folder: Path | None = None, *,
+            predates_plugins: bool = False) -> frozenset[str] | None:
     """The ids of the plugins the program loads, or None where they cannot be read. A
     program with no plugins folder has none only when its build is known to predate
     plugins; otherwise the folder may be somewhere this path does not lead to, as with a
     wrapper script."""
-    found = installed(bin_path)
+    found = installed(bin_path, settings_folder)
     if found is not None:
         return frozenset(found)
     program = Path(str(bin_path or "").strip())
