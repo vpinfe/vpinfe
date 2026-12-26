@@ -464,12 +464,13 @@ Style these, and nothing else, to stay safe across updates:
 | `#vm-lines .line` | A line you can pick. `.on` marks the lit one, `.open` one whose choices are showing, `.apart` a line set off from the rest. |
 | `.line b`, `#vm-note` | A line's current value on a list of rows, and the short note under the lines. |
 
-When the theme ships a menu stylesheet, **Menu Look** appears among its settings in the
-Manager: **The Theme's Look** (the default) or **VPinFE's Look**. Choosing VPinFE's leaves the
-stylesheet unlinked.
+When the theme ships a menu stylesheet, a **Look** setting appears under **Menus** in its
+settings in the Manager: the theme's own name (the default) or **VPinFE**. Choosing VPinFE leaves the
+stylesheet unlinked. A theme that declares an option with the key `menus.look` and the
+values `theme` and `vpinfe` names and places it itself.
 
 Both calls below act only on a menu that takes the theme's look, so a theme needs a menu
-stylesheet in its `config.json` for either of them, and with VPinFE's Look chosen neither does
+stylesheet in its `config.json` for either of them, and with VPinFE chosen for the menus neither does
 anything. Menus open in the first window, so they act there; calling them in another window is
 harmless.
 
@@ -2447,6 +2448,7 @@ Notes:
 - `key` is required and identifies the value returned through `get_theme_config()`. Dot notation such as `audio.enabled` creates nested objects in the returned config.
 - `name` is the display label shown in the Manager. If omitted, the `key` is shown.
 - `description` is shown as help text in the dialog.
+- `group` names the heading the option is listed under in the Manager, such as `"Look"` or `"Sound"`. Options with no group come first, with no heading, then each group in the order its first option is declared; inside a group the options keep their order. An older VPinFE ignores it and lists them in one run.
 - `default` is what the option is until a person changes it. Their choice is kept in their own settings and is never written back into this file.
 - `value` is the older spelling of `default`, from when this file also held the chosen values. It is still read as the default when `default` is absent.
 - `select` options may be simple scalar values or `{label, value}` objects.
@@ -2470,7 +2472,7 @@ Put `"applies": "now"` at the top of `options.json` for a theme that follows eve
 settings, or on one option for that option alone, which wins over the top. Left out, or
 `"windows"`, the setting waits for the windows to reopen, and the Manager says so beside it and
 in the bar with Restart Frontend and Undo. A theme that follows listens for
-[`ThemeOptionsChanged`](#event-types) and redraws; the Menu Look setting always follows.
+[`ThemeOptionsChanged`](#event-types) and redraws; the setting for the menus' look always follows.
 
 The message arrives for a change to any of the theme's settings, so a theme that mixes the two kinds redraws only from the settings marked `"applies": "now"`. Redrawing from a waiting setting too shows its new value on screen while the Manager still says a restart is needed.
 

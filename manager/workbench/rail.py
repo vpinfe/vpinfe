@@ -286,7 +286,7 @@ SECTIONS: tuple[Section, ...] = (
             subjects=frozenset({"theme"}), titled=True),
     Section("theme_settings", lambda _: t("manager.themes.settings"),
             themes_page.settings_section, subjects=frozenset({"theme"}),
-            shown=lambda context: bool(context["theme"].get("configurable")), titled=True),
+            shown=lambda context: bool(context["theme"].get("configurable"))),
     Section("extension_details", lambda _: t("manager.workbench.details"),
             extensions_page.details, subjects=frozenset({"extension"}), titled=True),
     Section("extension_settings", lambda _: t("manager.extensions.settings"),

@@ -262,16 +262,17 @@ def option_applies(schema: dict[str, Any], option: dict[str, Any]) -> str:
     return APPLIES_NOW if said == APPLIES_NOW else APPLIES_WINDOWS
 
 
-def _menu_look_option() -> dict[str, Any]:
+def _menu_look_option(theme_name: str) -> dict[str, Any]:
     return {
         "key": theme_menus.LOOK_KEY,
         "name": t("manager.themes.menu_look"),
         "description": "",
+        "group": t("manager.themes.menu_group"),
         "type": "select",
         "default": theme_menus.THEME_LOOK,
         "applies": APPLIES_NOW,
         "options": [
-            {"label": t("manager.themes.menu_look.theme"), "value": theme_menus.THEME_LOOK},
+            {"label": theme_name, "value": theme_menus.THEME_LOOK},
             {"label": t("manager.themes.menu_look.vpinfe"), "value": theme_menus.VPINFE_LOOK},
         ],
     }
@@ -305,6 +306,7 @@ def load_theme_option_schema(
         named = raw_option.get("name") or raw_option.get("label") or key
         option["name"] = str(named).strip() or key
         option["description"] = str(raw_option.get("description") or "").strip()
+        option["group"] = str(raw_option.get("group") or "").strip()
         option["type"] = option_type
         if option_type == "select":
             dynamic = (_dynamic_select_options(str(raw_option.get("source") or "").strip().lower())
@@ -317,7 +319,9 @@ def load_theme_option_schema(
 
     if theme_menus.stylesheet(theme_dir, _read_json_object(theme_dir / "config.json")) \
             and not any(one["key"] == theme_menus.LOOK_KEY for one in normalized_options):
-        normalized_options.append(_menu_look_option())
+        manifest = _read_json_object(theme_dir / "manifest.json") or {}
+        shown = str(manifest.get("name") or "").strip()
+        normalized_options.append(_menu_look_option(shown or theme_dir.name))
 
     for option in normalized_options:
         option["applies"] = option_applies(schema, option)
