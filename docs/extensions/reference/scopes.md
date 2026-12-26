@@ -63,6 +63,7 @@ extension with "Asks for scopes that do not exist".
 | `input:read` | Hear the named input actions people press, as `input.action` events: Take Picture, Back, select and the rest.  Never key or button codes |
 | `devices:read`, `devices:write` | Read, change devices |
 | `hardware:read` | List the USB, serial and display devices attached to this device, through `ctx.hardware`.  Not `devices:*`, which are other VPinFE installs |
+| `launchers:read`, `launchers:write` | Read each Visual Pinball launcher, its program, plugins and settings files, through `ctx.launchers`; turn a plugin on or off and point a launcher at another program.  Not `config:*`, which is VPinFE's own settings |
 | `preferences:read`, `preferences:write` | Read, change preferences |
 | `instance:read` | Read the install's identity and the list of extensions |
 | `players:read`, `players:write` | Read, change players.  `ctx.players.roster` and the calls beside it need `players:read` |

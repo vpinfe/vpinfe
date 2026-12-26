@@ -14,6 +14,7 @@ and the rest of the model rests on that.
 | `ctx.os` | What an operating system's helper does for it, one fixed method at a time |
 | `ctx.system` | Restart VPinFE, reboot or power off this device |
 | `ctx.hardware` | The USB, serial and display devices attached to this device |
+| `ctx.launchers` | The Visual Pinball launchers: what each runs, its plugins and settings, and changing them |
 | `ctx.ui` | What it offers a person: settings, lists, actions, an account, what it holds |
 | `ctx.players` | Who plays here, and the accounts it holds for them |
 | `ctx.entries` | Something added to every entry a theme is handed |
@@ -609,3 +610,55 @@ ctx.backups.contribute(list_copies, restore_copy, delete_copy)
 
 Core keeps no files for the extension, and Back Up Now and Clean up leave its copies alone.  They
 are withdrawn when the extension stops.  Anything that is not a function raises `ContractError`.
+
+## `ctx.launchers`
+
+The Visual Pinball launchers on this install, and two changes to them.  Reading needs
+`launchers:read` in the manifest's `scopes`; the changes need `launchers:write`.  A launcher of
+another app is not listed and cannot be changed.
+
+| name | scope | does |
+|---|---|---|
+| `visual_pinball()` | `launchers:read` | Every Visual Pinball launcher, as the dict below |
+| `set_plugin(launcher_id, plugin_id, on)` | `launchers:write` | Turns one plugin of the launcher's program on (`on=True`) or off, and answers the launcher as `visual_pinball()` gives it |
+| `set_program(launcher_id, path)` | `launchers:write` | Points the launcher at the program at `path`, keeping everything else it holds, and answers the launcher |
+
+Each launcher is a dict of:
+
+| key | holds |
+|---|---|
+| `launcher_id`, `name`, `enabled` | The launcher's id, the name a person gave it, and whether it is switched on |
+| `default` | Whether this is the launcher that plays a table with none chosen |
+| `running` | Whether a table is running.  One running table holds every launcher, the same on each, because a program saves its settings when it exits |
+| `program` | The path the launcher runs, `""` where it has none |
+| `file_name` | The program's file name, such as `VPinballX_BGFX64.exe`, or the app's name on macOS |
+| `found` | Whether anything is at `program` |
+| `version` | The version the program gives itself: `10.9.0` from a macOS app or a Linux build, four parts such as `10.9.0.1` from a Windows file.  `""` where it cannot be read |
+| `build` | `[Version] VPinball` from the settings file, such as `10909999`, which tells release candidates of one version apart.  `""` where the file has none |
+| `architecture` | What the program's file is built for, read from its header: `x64`, `x86`, `arm64`, `arm`, or `universal` for a macOS file with more than one.  `""` where the file is not one of those |
+| `settings_folder` | The folder Visual Pinball keeps its settings in for this version, whether or not it exists yet |
+| `settings_file` | The settings file this launcher uses, `""` where there is no file at it |
+| `settings_files` | Every settings file there is in the places this Visual Pinball looks, in the order it looks |
+| `plugins_folder` | Where the program loads its own plugins from |
+| `plugins` | A list of `{"id", "name", "on"}` for each plugin the program loads, from its own folder and from `plugins` in the settings folder.  `on` is `None` where the file does not say and the build does not decide.  `None` instead of a list where the program's plugins cannot be read |
+
+Which kind of build a program is, such as the standard one or a Legacy one, is not a field:
+nothing in the program says it that every kind agrees on.  `file_name` and `architecture` are what
+core can read, and an extension that installed the build knows which it chose.
+
+`set_plugin` writes `Plugin.<id>.Enable` into the launcher's settings file in place, the way the
+Manager does, and leaves every other setting of the plugin where it is.  It does not turn a rival
+plugin off: B2S, B2S Pro and B2S Legacy exclude each other, and choosing between them is the
+extension's.  Both changes raise `RefusedError` while a table is running, and
+`set_plugin` for a plugin the program does not load, `set_program` for a path that is not a program file (a macOS `.app` counts).
+
+```python
+for one in ctx.launchers.visual_pinball():
+    if one["architecture"] == "x64" and not one["running"]:
+        ctx.launchers.set_plugin(one["launcher_id"], "B2S", True)
+```
+
+### `ctx.launchers.reaches`
+
+`ctx.launchers.reaches() -> tuple[str, ...]`.  The names above this extension may call, which is
+none without `launchers:read` or `launchers:write`.

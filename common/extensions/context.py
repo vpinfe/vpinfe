@@ -26,6 +26,7 @@ from .contract import why as worded
 from .fields import FieldError, settings_fields, ticked
 from .games import GAMES_READ, ExtensionGames
 from .hardware import ExtensionHardware
+from .launchers import ExtensionLaunchers
 from .library_collections import ExtensionCollections
 from .media_layouts import ExtensionMediaLayouts
 from .pictures import is_openable
@@ -1860,6 +1861,7 @@ class ExtensionContext:
         self.collections = ExtensionCollections(manifest.name, manifest.scopes)
         self.system = ExtensionSystem(manifest.name, manifest.scopes)
         self.hardware = ExtensionHardware(manifest.name, manifest.scopes)
+        self.launchers = ExtensionLaunchers(manifest.name, manifest.scopes)
         self.apps = ExtensionApps(manifest.name, manifest.scopes, directory)
         # Which program this is, for an extension that has to say so to somebody else.
         # Through the context rather than an import: the one module an extension may

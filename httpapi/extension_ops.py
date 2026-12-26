@@ -24,6 +24,7 @@ from typing import Any
 from common.config.paths import get_ini_config
 from common.extensions.games import offer
 from common.extensions.hardware import offer_hardware
+from common.extensions.launchers import offer_launcher
 from common.extensions.library_collections import offer_collection
 from common.games import (
     auto_match,
@@ -31,6 +32,7 @@ from common.games import (
     game_lens,
     game_ops,
     game_service,
+    launcher_installs,
     launcher_ops,
     library_folder_ops,
     library_vps_state,
@@ -184,6 +186,16 @@ HARDWARE_READS: dict[str, Callable[..., Any]] = {
 }
 
 
+LAUNCHER_READS: dict[str, Callable[..., Any]] = {
+    "visual_pinball": launcher_installs.visual_pinball,
+}
+
+LAUNCHER_WRITES: dict[str, Callable[..., Any]] = {
+    "set_plugin": launcher_installs.set_plugin,
+    "set_program": launcher_installs.set_program,
+}
+
+
 def offer_all() -> None:
     """Hand the whole table to the extension host. Once, before anything loads."""
     for name, run in READS.items():
@@ -202,3 +214,7 @@ def offer_all() -> None:
         offer_collection(name, scopes.COLLECTIONS_WRITE, run)
     for name, run in HARDWARE_READS.items():
         offer_hardware(name, scopes.HARDWARE_READ, run)
+    for name, run in LAUNCHER_READS.items():
+        offer_launcher(name, scopes.LAUNCHERS_READ, run)
+    for name, run in LAUNCHER_WRITES.items():
+        offer_launcher(name, scopes.LAUNCHERS_WRITE, run)

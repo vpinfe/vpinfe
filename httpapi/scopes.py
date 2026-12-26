@@ -56,6 +56,11 @@ DEVICES_WRITE = "devices:write"
 # VPinFE installs.
 HARDWARE_READ = "hardware:read"
 
+# The Visual Pinball launchers: what each runs and where its settings are, then turning a plugin
+# on or off and changing which program it runs. Not config:*, which is VPinFE's own settings.
+LAUNCHERS_READ = "launchers:read"
+LAUNCHERS_WRITE = "launchers:write"
+
 # How a user arranged a UI, kept on the install that holds the library so it follows
 # them between machines. Not
 # config:* - a column layout is not the same permission as reading where VPX lives.
@@ -112,7 +117,7 @@ CORE = frozenset({
     CONFIG_READ, CONFIG_WRITE,
     SYSTEM_READ, SYSTEM_ADMIN,
     EVENTS_SUBSCRIBE, JOBS_READ, INPUT_ACT, INPUT_READ,
-    DEVICES_READ, DEVICES_WRITE, HARDWARE_READ,
+    DEVICES_READ, DEVICES_WRITE, HARDWARE_READ, LAUNCHERS_READ, LAUNCHERS_WRITE,
     PREFERENCES_READ, PREFERENCES_WRITE,
     PLAYERS_READ, PLAYERS_WRITE,
     APPS_PROVIDE,
