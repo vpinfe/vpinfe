@@ -8,7 +8,9 @@ it and speaks to it on stdin, one JSON line each: `{"play": <pid>}` when a table
 
 The window is borderless, covers its screen at level 25 (one above the menu bar) and never
 makes a Space. It hides the menu bar and Dock while its app is in front, and does nothing
-that outlives it. It ends when stdin closes, on SIGTERM and when the page closes.
+that outlives it. It ends when stdin closes, on SIGTERM, on Command-Q and when the page closes.
+Command-Q is read by a key monitor before the page sees it, so it works while the page is
+black, unconnected or stuck.
 
 Only the functions above `run` are importable off a Mac.
 """
@@ -42,6 +44,11 @@ SIGNAL_BEAT = 0.25
 PAD_PUSH_EVERY = 0.008
 
 MESSAGE_HANDLER = "vpinfe"
+
+# NSEventModifierFlagCommand and NSEventModifierFlagDeviceIndependentFlagsMask, the numbers
+# AppKit gives them, so the key rule below is the same off a Mac.
+COMMAND_FLAG = 1 << 20
+MODIFIER_MASK = 0xFFFF0000
 
 # `window.close()` only works in WebKit for a window a script opened; the screen card closes
 # itself this way, so it asks the helper instead.
@@ -168,6 +175,11 @@ def appkit_frame(frame: Rect, primary_top: float) -> Rect:
     return Rect(frame.x, primary_top - frame.y - frame.height, frame.width, frame.height)
 
 
+def is_quit_key(modifiers: int, characters: str) -> bool:
+    """Whether a key press is Command-Q, with no other modifier held."""
+    return modifiers & MODIFIER_MASK == COMMAND_FLAG and characters.lower() == "q"
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     """The helper's arguments. Unknown ones are left alone: `-AppleLanguages (xx)` is read
     by the system from the process's own arguments, not by this."""
@@ -275,6 +287,11 @@ def run(argv: Sequence[str] | None = None) -> int:
             self.window.setHidesOnDeactivate_(False)
             self.window.setTitle_("VPinFE " + args.name)
             self.window.setLevel_(FRONT_LEVEL)
+
+            # A page's WKWebView takes Command keys as key equivalents ahead of the window,
+            # so only a monitor sees Command-Q while the page is stuck.
+            self.quit_monitor = AppKit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_(
+                AppKit.NSEventMaskKeyDown, self.read_key)
 
             self.delegate = Delegate.alloc().init()
             self.delegate.host = self
@@ -468,6 +485,13 @@ def run(argv: Sequence[str] | None = None) -> int:
                 self.play(int(order["play"]))
             elif order.get("back"):
                 self.bring_back("the table has exited")
+
+        def read_key(self, event: Any) -> Any:
+            if is_quit_key(int(event.modifierFlags()),
+                           str(event.charactersIgnoringModifiers() or "")):
+                self.quit("Command-Q")
+                return None
+            return event
 
         def quit(self, why: str) -> None:
             if self.stop_requested:
