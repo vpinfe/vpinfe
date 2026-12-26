@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="where the extensions go")
     args = parser.parse_args(argv)
     try:
-        versions = fetch_included(ThemeRegistryClient(), args.list_url, Path(args.outdir))
+        versions = fetch_included(ThemeRegistryClient.for_build(), args.list_url, Path(args.outdir))
     except (FetchError, extension_list.ExtensionListError, ThemeRegistryError) as exc:
         print(f"fetch_extensions: {exc}", file=sys.stderr)
         return 1

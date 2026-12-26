@@ -91,7 +91,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="where the theme goes")
     args = parser.parse_args(argv)
     try:
-        name, version = fetch_default(ThemeRegistryClient(), args.list_url, Path(args.outdir))
+        name, version = fetch_default(ThemeRegistryClient.for_build(), args.list_url,
+                                      Path(args.outdir))
     except (FetchError, ThemeRegistryError, zipfile.BadZipFile) as exc:
         print(f"fetch_default_theme: {exc}", file=sys.stderr)
         return 1
