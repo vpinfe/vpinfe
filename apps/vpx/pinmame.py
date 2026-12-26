@@ -21,12 +21,12 @@ STANDALONE_KEY = "Standalone.PinMAMEPath"
 PATH_KEYS = (PLUGIN_KEY, STANDALONE_KEY)
 
 
-def keys_for(bin_path: str) -> tuple[str, ...]:
+def keys_for(bin_path: str, settings_folder: Path | None = None) -> tuple[str, ...]:
     """The settings this program reads PinMAME's folder from: the plugin's where it has
     the plugin, Standalone's off Windows where it does not, both where the plugins cannot
     be listed. Windows without the plugin has none a file can set: VPinMAME keeps its
     folders in the registry and VPinFE leaves them be."""
-    found = plugins.installed(bin_path)
+    found = plugins.installed(bin_path, settings_folder)
     if found is not None and "PinMAME" in found:
         return (PLUGIN_KEY,)
     if sys.platform == "win32":
@@ -36,11 +36,11 @@ def keys_for(bin_path: str) -> tuple[str, ...]:
     return (PLUGIN_KEY, STANDALONE_KEY)
 
 
-def read_by(held: vini.Ini, bin_path: str) -> str:
+def read_by(held: vini.Ini, bin_path: str, settings_folder: Path | None = None) -> str:
     """The folder this program reads PinMAME's files from when a game has none of its own:
     its PinMAME Path, else the `~/.pinmame` it falls back to off Windows. "" where there
     is none VPinFE can see."""
-    for key in keys_for(bin_path):
+    for key in keys_for(bin_path, settings_folder):
         if named := (held.value(key) or "").strip():
             return named
     fallback = Path.home() / ".pinmame"

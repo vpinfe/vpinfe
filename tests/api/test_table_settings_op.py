@@ -11,6 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import httpapi
+from apps.vpx import plugins
 from common import service_errors
 from common.games import launcher_ops, launchers
 from tests.support.launchers_api import put_launcher
@@ -53,7 +54,8 @@ class TableSettingsTests(unittest.TestCase):
         self.assertTrue((self.folder / "Taxi.ini").is_file())
 
     def test_the_program_is_reported_by_launcher_and_by_table(self) -> None:
-        with patch("apps.vpx.config.plugins.present", return_value=frozenset({"Nixie", "B2S"})):
+        found = {name: plugins.Plugin(name) for name in ("Nixie", "B2S")}
+        with patch("apps.vpx.config.plugins.installed", return_value=found):
             by_launcher = launcher_ops.program_of("l1")
             by_table = launcher_ops.table_program("t1")
             in_config = launcher_ops.app_config("l1")["program"]

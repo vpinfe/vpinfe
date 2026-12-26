@@ -704,6 +704,81 @@ class InstalledPluginTests(_Case):
         self.assertEqual({h.label for h in groups[areas.PLUGINS].curated}, {""})
 
 
+class SettingsFolderPluginTests(_Case):
+    """Plugins the program loads from the plugins folder of its version's settings."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.app_ini.write_text("[Version]\nVPinball = 10900001\n")
+        self.preferences = self.root / "VPinballX"
+        for target, value in (("apps.vpx.config._machine_folders",
+                               (self.preferences, None)),
+                              ("apps.vpx.program.folder_version", "10.9")):
+            patcher = mock.patch(target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.bundle = self.root / "VPinballX_BGFX.app" / "Contents"
+        self.settings["bin_path"] = str(self.bundle / "MacOS" / "VPinballX_BGFX")
+
+    def _plugin(self, folder: Path, plugin: str, name: str = "") -> None:
+        (folder / plugin.lower()).mkdir(parents=True, exist_ok=True)
+        (folder / plugin.lower() / "plugin.cfg").write_text(
+            f'[configuration]\nid = "{plugin}"\nname = "{name or plugin}"\n')
+
+    def _in_program(self, plugin: str, name: str = "") -> None:
+        self._plugin(self.bundle / "PlugIns", plugin, name)
+
+    def _in_settings(self, plugin: str, name: str = "") -> None:
+        self._plugin(self.preferences / "10.9" / "plugins", plugin, name)
+
+    def test_a_plugin_added_to_the_settings_folder_is_one_the_program_has(self) -> None:
+        self._in_program("B2S")
+        self._in_settings("Kiki")
+
+        self.assertEqual(self.config.program(self.settings).plugins, {"B2S", "Kiki"})
+
+    def test_the_programs_own_copy_of_a_plugin_is_the_one_listed(self) -> None:
+        self._in_program("Serum", "Built In")
+        self._in_settings("Serum", "Added")
+        self.app_ini.write_text("[Plugin.Serum]\nEnable =\n")
+        groups = {g.key: g for g in self.config.groups(self.settings)}
+
+        self.assertEqual([h.label for h in groups[areas.PLUGINS].curated], ["Built In"])
+
+    def test_only_the_folder_of_the_programs_own_version_is_read(self) -> None:
+        self._in_program("B2S")
+        self._plugin(self.preferences / "10.8" / "plugins", "Kiki")
+
+        self.assertEqual(self.config.program(self.settings).plugins, {"B2S"})
+
+    def test_a_program_that_cannot_be_listed_is_not_given_a_part_of_the_list(self) -> None:
+        self._in_settings("Kiki")
+
+        self.assertIsNone(self.config.program(self.settings).plugins)
+
+    def test_an_added_plugin_does_not_change_what_the_programs_own_prove_of_its_build(self) -> None:
+        self.app_ini.write_text("[Version]\nVPinball = 10816000\n")
+        self._in_program("Nixie")
+        before = self.config.program(self.settings)
+
+        self._in_settings("B2SLegacy")
+        after = self.config.program(self.settings)
+
+        self.assertEqual((before.build, before.defaults["Plugin.B2S.Enable"]), (6293, "1"))
+        self.assertEqual((after.build, after.defaults), (before.build, before.defaults))
+
+    def test_b2s_legacy_added_to_the_settings_folder_leaves_nothing_behind(self) -> None:
+        self.app_ini.write_text("[Plugin.B2SLegacy]\nB2SHideGrill = 1\n\n"
+                                "[Version]\nVPinball = 10900001\n")
+        self._in_program("B2S")
+        self.assertEqual([one.key for one in self.config.left_behind(self.settings)],
+                         ["Plugin.B2SLegacy.B2SHideGrill"])
+
+        self._in_settings("B2SLegacy")
+
+        self.assertEqual(self.config.left_behind(self.settings), ())
+
+
 class ByProgramTests(_Case):
     """What the plugins folder and the Rev in the ini say a program does, and what shows."""
 

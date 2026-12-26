@@ -8,14 +8,15 @@ from typing import Any
 
 from common.apps.contract import SCOPE_LAUNCHER
 
-from .config import VPXConfig, read_file, settings_file
+from .config import VPXConfig, launcher_folder, read_file, settings_file
 from .pinmame import SETTING, keys_for
 
 
 class VPXPrepare:
     def before_launch(self, settings: Mapping[str, Any]) -> None:
         folder = str(settings.get(SETTING) or "").strip()
-        keys = keys_for(str(settings.get("bin_path") or ""))
+        bin_path = str(settings.get("bin_path") or "")
+        keys = keys_for(bin_path, launcher_folder(bin_path))
         path = settings_file(settings)
         if not keys or path is None or not path.is_file():
             return

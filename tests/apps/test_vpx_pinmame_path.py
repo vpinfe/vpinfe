@@ -40,6 +40,16 @@ class KeysTests(unittest.TestCase):
                 bin_path = _program(self.root / system, "PinMAME")
                 self.assertEqual(pinmame.keys_for(bin_path), (PLUGIN_KEY,))
 
+    def test_the_plugin_added_to_the_settings_folder_counts(self) -> None:
+        bin_path = _program(self.root)
+        added = self.root / "settings"
+        (added / "plugins" / "pinmame").mkdir(parents=True)
+        (added / "plugins" / "pinmame" / "plugin.cfg").write_text(
+            '[configuration]\nid = "PinMAME"\n', encoding="utf-8")
+        with mock.patch.object(pinmame.sys, "platform", "linux"):
+            self.assertEqual(pinmame.keys_for(bin_path), (STANDALONE_KEY,))
+            self.assertEqual(pinmame.keys_for(bin_path, added), (PLUGIN_KEY,))
+
     def test_one_without_it_reads_standalone_off_windows_and_nothing_on_it(self) -> None:
         bin_path = _program(self.root)
         with mock.patch.object(pinmame.sys, "platform", "linux"):

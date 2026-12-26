@@ -298,6 +298,17 @@ def launcher_folder(bin_path: str = "") -> Path | None:
     return base / named if base is not None and named else None
 
 
+def _installed_plugins(bin_path: str) -> dict[str, plugins.Plugin] | None:
+    return plugins.installed(bin_path, launcher_folder(bin_path))
+
+
+def _shipped_with(bin_path: str) -> frozenset[str] | None:
+    """The plugins in the program's own folder alone: what its build proves, which an add-on
+    in the settings folder does not."""
+    found = plugins.installed(bin_path)
+    return None if found is None else frozenset(found)
+
+
 def preferences_folder(bin_path: str = "") -> Path | None:
     """The version folder Visual Pinball reads and writes: the one of the program at
     `bin_path`, else the newest one there is, else the newest release's. None where the
@@ -631,18 +642,15 @@ def _registered(one: vini.Setting) -> vini.Setting:
                    kind=vini.KIND_CHOICE if said.choices else one.kind)
 
 
-def _rev(app: vini.Ini, installed: Mapping[str, plugins.Plugin] | None) -> int | None:
+def _rev(app: vini.Ini, bin_path: str) -> int | None:
     """The Rev of the build the settings are for: the one the ini records, as far as the
-    plugins the program has agree with it."""
-    return build.settled_rev(build.rev_of(app.value(BUILD_KEY)),
-                             None if installed is None else frozenset(installed))
+    plugins the program ships with agree with it."""
+    return build.settled_rev(build.rev_of(app.value(BUILD_KEY)), _shipped_with(bin_path))
 
 
-def _defaults(rev: int | None, present: frozenset[str] | None,
-              bin_path: str) -> dict[str, str]:
+def _defaults(rev: int | None, bin_path: str) -> dict[str, str]:
     """What each Enable the build decides holds while the ini leaves it out, by key. A
     Windows build is the program's `.exe`, whatever host runs it."""
-    rev = build.settled_rev(rev, present)
     windows = bin_path.strip().lower().endswith(".exe")
     return {f"Plugin.{plugin}.Enable": said for plugin in build.DEFAULTED
             if (said := build.enable_default(plugin, rev, windows)) is not None}
@@ -734,10 +742,9 @@ class VPXConfig:
         appears without this file changing, in the rest if no area names it.
         """
         schema = read_file(settings_file(settings))
-        installed = plugins.installed(str(settings.get("bin_path") or ""))
-        rev = _rev(schema, installed)
-        defaults = _defaults(rev, None if installed is None else frozenset(installed),
-                             str(settings.get("bin_path") or ""))
+        installed = _installed_plugins(str(settings.get("bin_path") or ""))
+        rev = _rev(schema, str(settings.get("bin_path") or ""))
+        defaults = _defaults(rev, str(settings.get("bin_path") or ""))
         by_area: dict[str, list[Field]] = {}
         for one in (*(_by_build(_registered(one), defaults)
                       for one in schema.settings.values()),
@@ -764,9 +771,10 @@ class VPXConfig:
         log switch."""
         bin_path = str(settings.get("bin_path") or "")
         said = read_file(settings_file(settings)).value(BUILD_KEY)
-        present = plugins.present(bin_path, predates_plugins=build.predates_plugins(said))
-        rev = build.settled_rev(build.rev_of(said), present)
-        return Program(present, _defaults(rev, present, bin_path), rev,
+        present = plugins.present(bin_path, launcher_folder(bin_path),
+                                  predates_plugins=build.predates_plugins(said))
+        rev = build.settled_rev(build.rev_of(said), _shipped_with(bin_path))
+        return Program(present, _defaults(rev, bin_path), rev,
                        dmd_in_file=rev is not None
                        and not build.declares("Plugin.B2S.BackglassDMDX", rev),
                        log_switch=build.log_switch(said),
@@ -946,8 +954,9 @@ class VPXConfig:
     def pinmame_folder(self, settings: Mapping[str, Any]) -> str:
         """The folder this launcher's program reads PinMAME's files from, or "" where VPinFE
         cannot see one."""
-        return pinmame_read_by(read_file(settings_file(settings)),
-                               str(settings.get("bin_path") or ""))
+        bin_path = str(settings.get("bin_path") or "")
+        return pinmame_read_by(read_file(settings_file(settings)), bin_path,
+                               launcher_folder(bin_path))
 
     def files(self, settings: Mapping[str, Any]) -> dict[str, str]:
         """The files this launcher's settings live in.
@@ -1119,10 +1128,9 @@ class VPXConfig:
         program does: the file's own value, else the application's."""
         mine, theirs = read_file(leaving), read_file(staying)
         app = read_file(settings_file(settings))
-        installed = plugins.installed(str(settings.get("bin_path") or ""))
-        rev = _rev(app, installed)
-        defaults = _defaults(rev, None if installed is None else frozenset(installed),
-                             str(settings.get("bin_path") or ""))
+        installed = _installed_plugins(str(settings.get("bin_path") or ""))
+        rev = _rev(app, str(settings.get("bin_path") or ""))
+        defaults = _defaults(rev, str(settings.get("bin_path") or ""))
 
         def said(held: vini.Ini, key: str) -> str | None:
             own = held.value(key)
@@ -1158,10 +1166,9 @@ class VPXConfig:
             return {}
         mine, theirs = read_file(own), read_file(game)
         app = read_file(settings_file(settings))
-        installed = plugins.installed(str(settings.get("bin_path") or ""))
-        rev = _rev(app, installed)
-        defaults = _defaults(rev, None if installed is None else frozenset(installed),
-                             str(settings.get("bin_path") or ""))
+        installed = _installed_plugins(str(settings.get("bin_path") or ""))
+        rev = _rev(app, str(settings.get("bin_path") or ""))
+        defaults = _defaults(rev, str(settings.get("bin_path") or ""))
         return {key: value for key in sorted(theirs.settings)
                 if (value := theirs.value(key)) is not None and mine.value(key) is None
                 and _offered(key) and build.declares(key, rev, _present(key, installed))
