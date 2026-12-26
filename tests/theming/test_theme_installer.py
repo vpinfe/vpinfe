@@ -79,7 +79,7 @@ class ThemeInstallStoreTests(unittest.TestCase):
                              "not the one being installed")
 
     def test_the_promoted_folder_is_the_one_this_extraction_created(self) -> None:
-        """Found by diffing the directory - the name match is what went wrong."""
+        """Taken from what the archive unpacked - the name match is what went wrong."""
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             _theme(root, "Reference-leftover", marker="older, unrelated")
@@ -104,6 +104,39 @@ class ThemeInstallStoreTests(unittest.TestCase):
             self.assertTrue(restored.exists(), "a failed install must not lose the theme")
             self.assertEqual(restored.read_text(encoding="utf-8"),
                              "still here afterwards")
+
+    def test_closing_while_it_unpacks_leaves_the_installed_theme_in_place(self) -> None:
+        """An interrupt stands for the app closing: nothing gets to put a folder back."""
+        unpack = zipfile.ZipFile.extractall
+
+        def closed_partway(archive: zipfile.ZipFile, path: str) -> None:
+            unpack(archive, path)
+            self.assertEqual((root / "Reference" / "marker.txt")
+                             .read_text(encoding="utf-8"), "on screen")
+            raise KeyboardInterrupt
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _theme(root, "Reference", marker="on screen")
+            store = ThemeInstallStore(str(root))
+
+            with mock.patch.object(zipfile.ZipFile, "extractall", closed_partway), \
+                    self.assertRaises(KeyboardInterrupt):
+                store.install_zip("Reference", BASE_URL, _archive())
+
+            self.assertEqual(sorted(one.name for one in root.iterdir()), ["Reference"])
+            self.assertEqual(store.installed_version("Reference", BASE_URL), "1.0.0")
+
+    def test_what_a_closed_install_left_is_cleared_by_the_next(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _theme(root / ".installing-Reference", "Reference-old")
+            store = ThemeInstallStore(str(root))
+
+            store.install_zip("Reference", BASE_URL, _archive())
+
+            self.assertEqual(sorted(one.name for one in root.iterdir()), ["Reference"])
+            self.assertEqual(store.installed_version("Reference"), "2.0.0")
 
     def test_a_set_aside_folder_is_not_mistaken_for_the_install(self) -> None:
         """It shares the theme's name, so the prefix match would claim it."""

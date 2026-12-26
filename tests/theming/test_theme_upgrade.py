@@ -77,6 +77,8 @@ class _Base(TempTree):
                                   lambda: ConfigStore(self.config_file)),
                 mock.patch.object(theme_service, "VPINFE_INI_PATH", self.config_file),
                 mock.patch.object(themes, "CONFIG_DIR", self.root),
+                mock.patch.object(themes, "get_ini_config",
+                                  lambda: ConfigStore(self.config_file)),
                 mock.patch.object(themes, "get_version", return_value=RUNNING),
                 mock.patch.object(theme_upgrade, "get_version", return_value=RUNNING)):
             patcher.start()
@@ -375,6 +377,105 @@ class ConvertedInstallTests(_Base):
         self.assertEqual(self.version_of("Revolution"), "2.0.0")
         self.assertEqual(sorted(p.name for p in self.themes.iterdir()),
                          sorted(["Revolution", f"Revolution{ASIDE_SUFFIX}", "slider"]))
+
+
+class WaitingUpdateTests(_Base):
+    """An update downloaded while the frontend is up goes in at the next start."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.themes.mkdir()
+        _install(self.themes / "Revolution", "2.0.0", "3.0")
+        self.choose("Revolution")
+
+    def download(self, version: str = "2.1.0") -> themes.ThemeRegistry:
+        registry = self.registry(("Revolution", version))
+        registry.waits = True
+        registry.install_theme("Revolution")
+        return registry
+
+    def next_start(self) -> None:
+        theme_upgrade.apply_waiting(themes.ThemeRegistry())
+
+    def test_the_theme_on_screen_is_not_touched_until_the_next_start(self) -> None:
+        before = _snapshot(self.themes / "Revolution")
+
+        self.download()
+
+        self.assertEqual(_snapshot(self.themes / "Revolution"), before)
+        self.next_start()
+        self.assertEqual(self.version_of("Revolution"), "2.1.0")
+        self.assertEqual(self.version_of(f"Revolution{ASIDE_SUFFIX}"), "2.0.0")
+        self.assertEqual(themes.ThemeRegistry().store.waiting_keys(), [])
+
+    def test_a_waiting_update_is_not_downloaded_again(self) -> None:
+        registry = self.download()
+        registry._download_zip = mock.Mock()  # type: ignore[method-assign]
+
+        registry.install_theme("Revolution")
+
+        registry._download_zip.assert_not_called()
+
+    def test_a_theme_that_is_not_installed_goes_in_at_once(self) -> None:
+        shutil.rmtree(self.themes / "Revolution")
+
+        self.download()
+
+        self.assertEqual(self.version_of("Revolution"), "2.1.0")
+
+    def test_an_update_made_by_the_person_since_wins(self) -> None:
+        self.download()
+        shutil.rmtree(self.themes / "Revolution")
+        _install(self.themes / "Revolution", "2.2.0", "3.0")
+
+        self.next_start()
+
+        self.assertEqual(self.version_of("Revolution"), "2.2.0")
+        self.assertEqual(themes.ThemeRegistry().store.waiting_keys(), [])
+
+    def test_the_update_button_clears_what_was_waiting(self) -> None:
+        self.download()
+
+        theme_service.install_theme(self.registry(("Revolution", "2.1.0")), "Revolution")
+
+        self.assertEqual(self.version_of("Revolution"), "2.1.0")
+        self.assertEqual(themes.ThemeRegistry().store.waiting_keys(), [])
+
+    def test_a_swap_cut_off_halfway_is_finished(self) -> None:
+        self.download()
+        (self.themes / "Revolution").rename(self.themes / f"Revolution{ASIDE_SUFFIX}")
+
+        self.next_start()
+
+        self.assertEqual(self.version_of("Revolution"), "2.1.0")
+
+    def test_a_2x_upgrade_is_recorded_when_it_goes_in(self) -> None:
+        shutil.rmtree(self.themes / "Revolution")
+        _install(self.themes / "Revolution", "1.2.11")
+        registry = self.registry(("Revolution", "2.0.0"))
+        registry.waits = True
+
+        self.assertFalse(theme_upgrade.run(registry))
+        self.ledger.assert_not_called()
+        self.next_start()
+
+        self.ledger.assert_called_once_with(theme_upgrade.UPDATED, RUNNING, 1)
+
+    def test_a_removed_theme_stays_removed(self) -> None:
+        self.download()
+        shutil.rmtree(self.themes / "Revolution")
+
+        self.next_start()
+
+        self.assertFalse((self.themes / "Revolution").exists())
+
+    def test_a_source_no_longer_listed_puts_nothing_in(self) -> None:
+        self.download()
+        config_service.set_values({"themes": {"registries": ["https://example.test/mine.json"]}})
+
+        self.next_start()
+
+        self.assertEqual(self.version_of("Revolution"), "2.0.0")
 
 
 class StockAddressTests(_Base):

@@ -118,6 +118,17 @@ def run(registry: ThemeRegistry) -> bool:
     return bool(updated or merged)
 
 
+def apply_waiting(registry: ThemeRegistry) -> None:
+    """Put in the downloaded updates, recording those that replaced a 2.x build."""
+    themes_dir = Path(registry.themes_dir)
+    old = {key for key in registry.store.waiting_keys()
+           if not _declares_minimum(themes_dir / key)}
+    upgraded = [key for key in registry.apply_waiting()
+                if key in old and _declares_minimum(themes_dir / key)]
+    if upgraded:
+        migration_ledger.record(UPDATED, get_version(), len(upgraded))
+
+
 def settled() -> bool:
     """Whether the windows can open before the theme lists are read: the active theme is
     installed in a 3.0 version, and no twin is left to fold in."""
@@ -142,12 +153,13 @@ def _update_official(registry: ThemeRegistry) -> list[str]:
         if not offered or newer_version(FIRST_3X_VERSION, offered):
             continue
         try:
-            registry.install_theme(key, force=True)
+            installed = registry.install_theme(key, force=True)
         except Exception as exc:  # noqa: BLE001 - offline or a bad download: retried next start
             logger.warning("Could not upgrade %s to its 3.0 version: %s", key, exc)
             continue
-        logger.info("Upgraded %s to its 3.0 version", key)
-        updated.append(key)
+        if installed:
+            logger.info("Upgraded %s to its 3.0 version", key)
+            updated.append(key)
     return updated
 
 
