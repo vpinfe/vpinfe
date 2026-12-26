@@ -88,6 +88,8 @@ class Vpx:
     """What Setup knows of Visual Pinball: the launcher it writes, what is found, and the
     program the answers so far have chosen."""
     launcher: Launcher | None = None
+    # Every launcher the install holds, read again when Setup has to make one.
+    held: list[Launcher] = field(default_factory=list)
     finds: list[Find] = field(default_factory=list)
     # The launcher's program setting as stored. `chosen` is the program answered, which is
     # "" until it is, and stays "" while "Not installed yet" is the answer.
@@ -100,9 +102,11 @@ class Vpx:
 
 def gather() -> Vpx:
     """Blocking."""
-    launcher = launcher_model.default_launcher("vpx")
+    held = launcher_model.get_launcher_store().launchers()
+    launcher = launcher_model.default_for("vpx", held)
     stored = str(launcher.settings.get("bin_path") or "").strip() if launcher else ""
-    return Vpx(launcher=launcher, finds=vpx_find.finds(), stored=stored, chosen=stored)
+    return Vpx(launcher=launcher, held=held, finds=vpx_find.finds(), stored=stored,
+               chosen=stored)
 
 
 def expects_program(vpx: Vpx | None) -> bool:
@@ -244,15 +248,22 @@ def _program_chosen(vpx: Vpx, values: dict[str, Any]) -> str:
 
 def _launcher_body(vpx: Vpx, path: str) -> tuple[str, dict[str, Any]]:
     """The whole launcher with its program set: `put` replaces a launcher, so everything
-    else it holds goes back as it was. Where the install has no Visual Pinball launcher,
-    one is made."""
+    else it holds goes back as it was. Where none is switched on, a switched-off one with
+    nothing set is switched on and used, and otherwise one is made under a name no
+    launcher has: a launcher with anything set in it is never written over."""
     if vpx.launcher is not None:
         body = vpx.launcher.as_dict()
         settings = {**body["settings"], "bin_path": path}
         return vpx.launcher.launcher_id, {**body, "settings": settings}
+    bare = next((one for one in vpx.held
+                 if one.app == "vpx" and not any(one.settings.values())), None)
+    if bare is not None:
+        return bare.launcher_id, {**bare.as_dict(), "enabled": True,
+                                  "settings": {**bare.settings, "bin_path": path}}
     return launcher_model.mint_launcher_id(), {
-        "app": "vpx", "display_name": "Visual Pinball X", "enabled": True,
-        "settings": {"bin_path": path}}
+        "app": "vpx", "enabled": True, "settings": {"bin_path": path},
+        "display_name": launcher_model.free_name(
+            "Visual Pinball X", [one.display_name for one in vpx.held])}
 
 
 def _read(client: ApiClient, launcher_id: str) -> dict[str, Any]:
@@ -305,6 +316,8 @@ async def answer_program(vpx: Vpx, values: dict[str, Any], *, cabinet: bool,
     client = ApiClient()
     first_setup = not (vpx.stored and _same(path, vpx.stored))
     if first_setup:
+        if vpx.launcher is None:
+            vpx.held = await offload.io(launcher_model.get_launcher_store().launchers)
         launcher_id, body = _launcher_body(vpx, path)
         await offload.io(client.put_launcher, launcher_id, body)
         vpx.launcher = Launcher.from_dict({**body, "launcher_id": launcher_id})
