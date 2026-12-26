@@ -12,7 +12,7 @@ from unittest import mock
 
 from nicegui import ui
 
-from common.games.launchers import Launcher
+from common.games.launchers import Launcher, LauncherStore
 from manager.settings import vpx_find
 from manager.settings.vpx_find import Find
 from manager.setup import setup, setup_vpx
@@ -163,6 +163,7 @@ class AnswerProgramTests(unittest.TestCase):
                 windows: dict[str, str] | None = None) -> mock.Mock:
         client = _client(held)
         with mock.patch.object(setup_vpx, "ApiClient", return_value=client), \
+             mock.patch.object(setup_vpx.launcher_model, "get_launcher_store"), \
              mock.patch.object(setup_vpx.presentation, "first_setup_windows",
                                return_value=windows or {}):
             _ran(setup_vpx.answer_program(vpx, values, cabinet=cabinet))
@@ -252,6 +253,41 @@ class AnswerProgramTests(unittest.TestCase):
         self.assertEqual("vpx", body["app"])
         self.assertEqual(NEW, body["settings"]["bin_path"])
         self.assertIsNotNone(vpx.launcher)
+
+    def _stored_after(self, held: list[Launcher]) -> list[Launcher]:
+        """What a real launcher store holds once Setup has answered with only `held` on
+        it, none of them switched on."""
+        with tempfile.TemporaryDirectory() as folder:
+            store = LauncherStore(folder)
+            store.save(held, {})
+            vpx = setup_vpx.Vpx(held=store.launchers(), finds=[_one(NEW)])
+            launcher_id, body = setup_vpx._launcher_body(vpx, NEW)
+            made = Launcher.from_dict({**body, "launcher_id": launcher_id})
+            assert made is not None
+            store.put(made)
+            return store.launchers()
+
+    def test_a_switched_off_launcher_with_nothing_set_is_switched_on_and_used(self) -> None:
+        bare = Launcher(launcher_id="vpx-2", app="vpx", display_name="Visual Pinball X",
+                        enabled=False)
+
+        (kept,) = self._stored_after([bare])
+
+        self.assertEqual(("vpx-2", "Visual Pinball X", True, NEW),
+                         (kept.launcher_id, kept.display_name, kept.enabled,
+                          kept.settings["bin_path"]))
+
+    def test_a_switched_off_launcher_with_a_program_is_left_as_it_is_and_another_is_made(
+            self) -> None:
+        mine = Launcher(launcher_id="vpx-2", app="vpx", display_name="Visual Pinball X",
+                        enabled=False, settings={"bin_path": OLD, "args": "-minimized"})
+
+        kept, made = self._stored_after([mine])
+
+        self.assertEqual((OLD, "-minimized", False),
+                         (kept.settings["bin_path"], kept.settings["args"], kept.enabled))
+        self.assertEqual(("Visual Pinball X 2", True, NEW),
+                         (made.display_name, made.enabled, made.settings["bin_path"]))
 
     def test_the_program_already_named_is_not_put_again(self) -> None:
         vpx = setup_vpx.Vpx(launcher=LAUNCHER, finds=[_one(OLD)], stored=OLD, chosen=OLD)
