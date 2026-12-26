@@ -16,7 +16,7 @@ from typing import Any, cast
 from unittest import mock
 
 from common.devices import browser_engine
-from frontend import play_events, webkit_manager
+from frontend import play_events, webkit_host, webkit_manager
 from frontend.chromium_manager import ChromiumManager
 
 SCREEN = SimpleNamespace(x=1920, y=-30, width=1080, height=1920.0)
@@ -176,6 +176,24 @@ class LaunchHookTests(unittest.TestCase):
                 mock.patch.object(play_events.sys, "platform", "darwin"), \
                 self.assertLogs("vpinfe.frontend.play_events", "ERROR"):
             play_events.on_launched(pid=1)
+
+
+class CloseTests(unittest.TestCase):
+    def test_command_q_is_the_quit_key_and_nothing_else_is(self) -> None:
+        command, shift, option = 1 << 20, 1 << 17, 1 << 19
+        self.assertTrue(webkit_host.is_quit_key(command, "q"))
+        self.assertTrue(webkit_host.is_quit_key(command | 0x100, "Q"))
+        self.assertFalse(webkit_host.is_quit_key(0, "q"))
+        self.assertFalse(webkit_host.is_quit_key(command | shift, "q"))
+        self.assertFalse(webkit_host.is_quit_key(command | option, "q"))
+        self.assertFalse(webkit_host.is_quit_key(command, "w"))
+
+    def test_a_helper_that_ends_closes_the_windows_even_while_a_page_is_connected(self) -> None:
+        manager = webkit_manager.WebKitManager()
+        with mock.patch.object(ChromiumManager, "watch") as watch:
+            manager.watch(lambda _name: True, on_lost=print)
+
+        watch.assert_called_once_with(None, print)
 
 
 if __name__ == "__main__":

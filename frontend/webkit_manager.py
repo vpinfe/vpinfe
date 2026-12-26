@@ -12,6 +12,7 @@ import logging
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from typing import IO, Any
 
 from common import i18n
@@ -72,6 +73,12 @@ class WebKitManager(ChromiumManager):
         with self._lock:
             self._processes.append((window_name, proc, "", monitor))
         return proc
+
+    def watch(self, is_window_connected: Callable[[str], bool] | None = None,
+              on_lost: Callable[[], None] | None = None) -> None:
+        """Never asks the channel: a helper that ends has closed its window, even while
+        another page holds that window's connection."""
+        super().watch(None, on_lost)
 
     def _tell(self, order: dict[str, Any], *, controller_last: bool = False) -> None:
         """One order to every helper that is up."""
