@@ -92,7 +92,8 @@ class ReadingVisualPinballsLog(_Logs):
     def test_a_record_has_its_time_level_function_and_message(self) -> None:
         records = log_sources.read("vpinball.log", 10)["records"]
 
-        self.assertEqual(records[0], {
+        first = {k: v for k, v in records[0].items() if k != "offset"}
+        self.assertEqual(first, {
             "when": "2026-10-02 15:20:32", "level": "INFO",
             "logger": "VPApp::InitInstance@326", "message": "Starting"})
 

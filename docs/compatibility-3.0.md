@@ -428,6 +428,13 @@ process or the device down answers before it goes, the same order `POST /update`
 Closing a table goes through the play route's own handler, which checks first, so asking
 to close one when none is running says so. Covered by `tests/api/test_actions.py` and
 `tests/api/test_logs.py`.
+`GET /api/v1/logs` also takes `floor` (that level and worse), `before`, `after` and `around`
+(byte offsets, for paging, following and jumping to an entry) and `stamp` (which file the
+offset belongs to). Each record carries its `offset`; the answer adds `matched`, `total`,
+`cursor`, `stamp`, `more_before`, `more`, `reset`, `partial`, `started`, `last_launch` and
+`files`, and `limit` is capped at 5000 (it was 1000). A search and a level now cover the
+whole file rather than its newest part. A caller that sends none of the new parameters gets
+the same records as before.
 
 **PAR-89 — An install announces itself on the local network.** 3.0 registers an mDNS
 service, `_vpinfe._tcp.local.`, carrying its id, name, features, version and `scheme`

@@ -71,6 +71,9 @@ _pause: Callable[[], bool] | None = None
 # What presses one of the running table's controls, and what it offers; None for a launch
 # whose app declares none and for a recording.
 _controls: RunningControls | None = None
+# `stop()` closed the table, as against it ending or failing by itself. Read by the
+# launching thread before `clear()`.
+_stopped = False
 _paused_changed = threading.Condition()
 # The person pressed pause through VPinFE, and the table has not yet resumed.
 _pause_asked = False
@@ -144,10 +147,18 @@ def clear() -> LaunchState:
 def attach(process: subprocess.Popen, pause: Callable[[], bool] | None = None) -> None:
     """Hold the launched table's process, and what presses its pause key where it has
     one. Released by `clear()`."""
-    global _process, _pause
+    global _process, _pause, _stopped
     with _lock:
         _process = process
         _pause = pause
+        _stopped = False
+
+
+def was_stopped() -> bool:
+    """Whether `stop()` closed the table that is held, which is a table somebody ended
+    rather than one that failed."""
+    with _lock:
+        return _stopped
 
 
 def set_paused(paused: bool) -> LaunchState:
@@ -216,6 +227,9 @@ def stop(timeout: float = 5.0) -> bool:
         return False
 
     logger.info("Closing the running table")
+    global _stopped
+    with _lock:
+        _stopped = True
     process.terminate()
     try:
         process.wait(timeout=timeout)

@@ -20,8 +20,10 @@ from manager.kit import (
     confirm,
     game_tables,
     grid,
+    log_entries,
     offload,
     panel,
+    remembered,
     renderers,
     states,
     thumbnails,
@@ -65,23 +67,6 @@ WHY_NOT = {
 # How many records to ask for. Enough to see what led to something without handing over
 # a 2MB file to a panel; the path is on the page for anyone who wants the rest.
 LOG_LIMIT = 200
-
-# What each level is worth noticing. Only the two that mean something went wrong get a
-# hue - a column where every row is lit says nothing about any of them.
-# Read by the Logs page too, so one install's log and another's are colored the same.
-LOG_LEVELS = {
-    "ERROR": "manager-log-bad",
-    "CRITICAL": "manager-log-bad",
-    "WARNING": "manager-log-warn",
-}
-
-
-def level_class(level: str) -> str:
-    # The digest colors a whole line and takes LOG_LEVELS directly, where INFO is not
-    # set apart from DEBUG.
-    return LOG_LEVELS.get(level) or ("manager-log-info" if level == "INFO"
-                                     else "manager-log-plain")
-
 
 # What a device's menu can offer, in the order it is drawn. The windows' actions lead,
 # being the ones met most often. The two that take the whole machine down are last, which
@@ -1573,15 +1558,34 @@ async def log_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
     return [(panel.FULL, lambda: _log_lines(records, str(found.get("path") or "")))]
 
 
+# Retried over a few frames: the rows arrive in a message of their own, after the panel's
+# first layout.
+_LOG_TO_NEWEST = """
+(() => {
+  const log = document.getElementById('c%d');
+  let frames = 0;
+  const go = () => {
+    if (!log || !log.isConnected) return;
+    for (let el = log.parentElement; el; el = el.parentElement) {
+      const y = getComputedStyle(el).overflowY;
+      if (y === 'auto' || y === 'scroll') { el.scrollTop = el.scrollHeight; break; }
+    }
+    if (++frames < 10) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+})()
+"""
+
+
 def _log_lines(records: list[dict[str, Any]], path: str) -> None:
-    """Newest last, the way a log reads and the way `tail` shows one."""
-    with ui.column().classes("w-full gap-0 manager-log"):
-        for record in records:
-            with ui.row().classes("items-baseline gap-2 w-full no-wrap manager-log-row"):
-                ui.label(str(record.get("when") or "")).classes("manager-log-when")
-                level = str(record.get("level") or "")
-                ui.label(level).classes("manager-log-level " + level_class(level))
-                ui.label(str(record.get("logger") or "")).classes("manager-log-source")
-            ui.label(str(record.get("message") or "")).classes("manager-log-message")
+    """Newest last, the way a log reads and the way `tail` shows one, drawn as the Logs
+    page draws it in whichever of its two layouts was last chosen there."""
+    comfortable = remembered.get("logs.view", log_entries.COMPACT) == log_entries.COMFORTABLE
+    layout = log_entries.COMFORTABLE if comfortable else log_entries.COMPACT
+    shown = ui.html(log_entries.entries(records, comfortable=comfortable), sanitize=False,
+                    tag="div") \
+        .classes(f"w-full manager-log manager-log--{layout}") \
+        .style(f"--sw: {log_entries.source_width(records)}ch")
+    ui.run_javascript(_LOG_TO_NEWEST % shown.id)
     if path:
         panel.path_text(path, classes="manager-log-path")

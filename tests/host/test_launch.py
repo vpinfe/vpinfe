@@ -27,6 +27,7 @@ from common.games.library_folders import Location, LocationStore
 from common.games.score_parser import ParsedEntry
 from common.host import commands, launch, launch_state, peripherals, table_commands
 from common.players import players
+from common.runtime import log_setup
 
 
 class _FakePopen:
@@ -241,6 +242,26 @@ class LifecycleTests(LaunchTests):
         self._run(popen=lambda cmd, **k: _FakePopen(["some other output\n"]))
 
         self.assertEqual(seen, ["table.launching", "table.exited"])
+
+    def test_a_game_that_never_starts_says_so_under_the_name_the_logs_page_reads(self) -> None:
+        """Protects: (c) the Logs page offers Visual Pinball's log on this line by the
+        logger's name, so a rename of either one silently drops the link."""
+        with self.assertLogs(log_setup.NOT_STARTED_LOGGER, level="ERROR") as logged:
+            self._run(popen=lambda cmd, **k: _FakePopen(["some other output\n"],
+                                                        returncode=3))
+
+        self.assertIn("did not start", logged.output[0])
+        self.assertIn("exit 3", logged.output[0])
+
+    def test_a_game_that_started_does_not(self) -> None:
+        def watching(pid, *, on_window, **_kw):
+            on_window()
+            return mock.Mock()
+
+        with mock.patch.object(launch.front, "watch_launch", side_effect=watching), \
+                mock.patch.object(launch.front, "finish"), \
+                self.assertNoLogs(log_setup.NOT_STARTED_LOGGER, level="ERROR"):
+            self._run(popen=lambda cmd, **k: _FakePopen(["Startup done\n"]))
 
     def test_exited_still_fires_when_the_launch_blows_up(self) -> None:
         """Whoever heard launching has to hear exited, or the frontend never gets
@@ -1126,7 +1147,8 @@ class FallbackTests(LaunchTests):
                                return_value=store), \
                 self.assertLogs("vpinfe.common.host.launch", "WARNING") as logged:
             launch.check_launchable(game, cast(Any, types.SimpleNamespace(config={})))
-            self._run(game=game, _launcher_for=launch._launcher_for,
+            self._run(popen=lambda cmd, **k: _FakePopen(["Startup done\n"]),
+                      game=game, _launcher_for=launch._launcher_for,
                       _binary_of=launch._binary_of)
 
         self.assertEqual(len(logged.output), 1)

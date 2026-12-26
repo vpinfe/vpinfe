@@ -39,7 +39,7 @@ AREAS: dict[str, tuple[str, ...]] = {
             "need_keys",
             "play_facts", "clipboard", "wizard_lists", "place", "leftover_ids",
             "order_notice", "link_tab", "ghost_timers", "together", "states",
-            "script_failed", "scroll"),
+            "script_failed", "scroll", "log_entries"),
     "library": ("games", "collections", "collection_adds", "collection_rules", "discovery",
                 "discovery_get", "discovery_ext", "discovery_ask", "discovery_home",
                 "discovery_marks", "discovery_marks_grid", "discovery_releases",

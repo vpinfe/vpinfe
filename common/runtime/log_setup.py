@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import logging.handlers
-import os
 import re
 import sys
 from pathlib import Path
@@ -293,9 +293,18 @@ def locate_for_reading(log_dir: Path) -> None:
 # to the record above it rather than being a line in its own right.
 _RECORD = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (\w+) \[([^\]]*)\] (.*)$")
 
-# How far back to read. A rotated log is 2MB and nobody reads it whole through a UI; a
-# tail is what the question "what just happened" actually wants.
-TAIL_BYTES = 512 * 1024
+# A log rotates at 2MB, so this is only reached by a file somebody else keeps growing.
+# Past it the newest part is read and the answer says it was cut.
+MAX_READ_BYTES = 32 * 1024 * 1024
+
+# What the log page reads out of a record without matching its English. A launch line,
+# and the line saying a table never came up, are written under these names.
+LAUNCH_LOGGER = "vpinfe.common.host.launch"
+LAUNCHED_LOGGER = LAUNCH_LOGGER + ".started"
+NOT_STARTED_LOGGER = LAUNCH_LOGGER + ".failed"
+
+# A level at or above the floor shows. A level this does not know counts as INFO.
+LEVEL_RANK = {"DEBUG": 0, "INFO": 1, "WARNING": 2, "ERROR": 3, "CRITICAL": 3}
 
 # Another program's name for a level that has one of ours.
 _ALIASES = {"WARN": "WARNING"}
@@ -337,42 +346,188 @@ def read_log(limit: int = 200, level: str = "", contains: str = "",
 def read_records(path: Path, limit: int, level: str = "", contains: str = "",
                  record: re.Pattern[str] | None = None) -> list[dict]:
     """The most recent records of any file, oldest first. `path` is opened as given, so
-    only a caller that has already checked it against a list may pass one.
+    only a caller that has already checked it against a list may pass one."""
+    return read_window(path, record, limit=limit, level=level, contains=contains)["records"]
+
+
+# One parsed file per path, for the few files the page reads again every couple of
+# seconds. Keyed on what the file is now, so a write or a replacement misses.
+_PARSED: dict[str, tuple[tuple, list[dict], bool]] = {}
+_PARSED_KEPT = 4
+
+
+def _parse(data: bytes, base: int, start: re.Pattern[str]) -> list[dict]:
+    """Records of `data`, which begins at byte `base` of the file.
 
     Records rather than lines. A traceback is one thing that happened, and splitting it
     into fourteen rows both buries the message that caused it and makes a level filter
-    drop the half that carries the reason. `record` matches a record's first line with
-    four groups: when, level, source, message.
+    drop the half that carries the reason. `start` matches a record's first line with
+    four groups: when, level, source, message. Every record carries the byte offset it
+    starts at, which is how a later read says where to go on from.
     """
-    try:
-        with open(path, "rb") as handle:
-            handle.seek(0, os.SEEK_END)
-            handle.seek(max(0, handle.tell() - TAIL_BYTES))
-            text = handle.read().decode("utf-8", "replace").lstrip("\ufeff")
-    except OSError:
-        return []
-
-    start = record or _RECORD
     records: list[dict] = []
-    for line in text.splitlines():
+    position = 0
+    pieces = data.split(b"\n")
+    for index, raw in enumerate(pieces):
+        here = base + position
+        position += len(raw) + 1
+        if index == len(pieces) - 1 and not raw:
+            break
+        line = raw.decode("utf-8", "replace").rstrip("\r")
+        if here == 0:
+            line = line.lstrip("\ufeff")
         found = start.match(line)
         if found is None:
-            # Dropped rather than kept when it is the first thing in the window: it is
-            # the tail of a record whose head was cut off by the seek.
+            # Dropped rather than kept when it is the first thing read: it is the tail of
+            # a record whose head is before where this began.
             if records:
                 records[-1]["message"] += "\n" + line
             continue
         when, name, source, message = found.groups()
         records.append({"when": when, "level": _ALIASES.get(name, name),
-                        "logger": source, "message": message})
-
+                        "logger": source, "message": message, "offset": here})
     for one in records:
         one["message"] = one["message"].rstrip()
-    wanted = (level or "").strip().upper()
-    if wanted:
-        records = [r for r in records if r["level"] == wanted]
+    return records
+
+
+def _stamp(path: Path) -> str:
+    """What the file started with: its first line, which stays put as the file grows. A
+    file replaced by another one starts differently, which its size alone would not
+    show."""
+    try:
+        with open(path, "rb") as handle:
+            return hashlib.sha1(handle.read(256).split(b"\n", 1)[0]).hexdigest()[:12]
+    except OSError:
+        return ""
+
+
+def first_time(path: Path, record: re.Pattern[str] | None = None) -> str:
+    """When the file's first record was written, or "" for a file with none. Read from
+    its first few lines, so naming a rotated log by it costs no parse."""
+    start = record or _RECORD
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(4096).decode("utf-8", "replace").lstrip("\ufeff")
+    except OSError:
+        return ""
+    for line in head.splitlines():
+        found = start.match(line)
+        if found is not None:
+            return found.group(1)
+    return ""
+
+
+def _parsed(path: Path, start: re.Pattern[str]) -> tuple[list[dict], bool]:
+    """Every record of the file, and whether its beginning was cut off for size."""
+    try:
+        status = path.stat()
+        key = (status.st_size, status.st_mtime_ns, start.pattern)
+        kept = _PARSED.get(str(path))
+        if kept is not None and kept[0] == key:
+            return kept[1], kept[2]
+        with open(path, "rb") as handle:
+            cut = max(0, status.st_size - MAX_READ_BYTES)
+            handle.seek(cut)
+            data = handle.read()
+    except OSError:
+        return [], False
+    base = cut
+    if cut:
+        # Begin at the first whole line after the cut.
+        newline = data.find(b"\n")
+        data = data[newline + 1:] if newline >= 0 else b""
+        base = cut + newline + 1 if newline >= 0 else cut + len(data)
+    records = _parse(data, base, start)
+    _PARSED.pop(str(path), None)
+    _PARSED[str(path)] = (key, records, bool(cut))
+    while len(_PARSED) > _PARSED_KEPT:
+        _PARSED.pop(next(iter(_PARSED)))
+    return records, bool(cut)
+
+
+def _wanted(records: list[dict], level: str, floor: str, contains: str) -> list[dict]:
+    exact = (level or "").strip().upper()
+    exact = _ALIASES.get(exact, exact)
+    if exact:
+        records = [r for r in records if r["level"] == exact]
+    least = (floor or "").strip().upper()
+    if least:
+        rank = LEVEL_RANK.get(_ALIASES.get(least, least), 0)
+        records = [r for r in records
+                   if LEVEL_RANK.get(r["level"], LEVEL_RANK["INFO"]) >= rank]
     needle = (contains or "").strip().lower()
     if needle:
         records = [r for r in records
                    if needle in r["message"].lower() or needle in r["logger"].lower()]
-    return records[-max(1, int(limit)):]
+    return records
+
+
+def read_window(path: Path, record: re.Pattern[str] | None = None, *, limit: int = 200,
+                level: str = "", floor: str = "", contains: str = "",
+                before: int | None = None, after: int | None = None,
+                around: int | None = None, stamp: str = "") -> dict:
+    """A slice of one file's records, oldest first, with what the page needs to go on.
+
+    Search and level cover the whole file. Without a position the slice is the newest
+    `limit` matches; `before` is the newest ones ahead of that byte offset, `around` a
+    slice with that entry in the middle, and `after` what has been written from there
+    on, read without parsing the rest of the file.
+
+    `after` is the offset of the last record the caller has. That record may still have
+    been receiving lines, so it comes back again, whole. A file that is shorter than the
+    offset, or that no longer starts as `stamp` says, is a different file: the answer is
+    then the newest slice with `reset` set.
+    """
+    start = record or _RECORD
+    count = max(1, int(limit))
+    reset = False
+    if after is not None:
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = 0
+        if size < after or (stamp and stamp != _stamp(path)):
+            after, reset = None, True
+    if after is not None:
+        try:
+            with open(path, "rb") as handle:
+                handle.seek(after)
+                data = handle.read(MAX_READ_BYTES)
+        except OSError:
+            data, after, reset = b"", None, True
+    if after is not None:
+        fresh = _parse(data, after, start)
+        found = _wanted(fresh, level, floor, contains)
+        if len(found) <= count:
+            return {"records": found, "matched": len(found), "total": len(fresh),
+                    "cursor": fresh[-1]["offset"] if fresh else after,
+                    "stamp": stamp or _stamp(path), "more_before": False, "more": False,
+                    "reset": False, "partial": False, "started": "", "last_launch": -1}
+        after, reset = None, True
+
+    records, partial = _parsed(path, start)
+    found = _wanted(records, level, floor, contains)
+    matched = len(found)
+    if around is not None:
+        centre = next((i for i, r in enumerate(found) if r["offset"] >= around),
+                      max(0, len(found) - 1))
+        first = min(max(0, centre - count // 2), max(0, len(found) - count))
+        last = min(len(found), first + count)
+    else:
+        if before is not None:
+            found_before = [r for r in found if r["offset"] < before]
+            last = len(found_before)
+            found = found_before
+        else:
+            last = len(found)
+        first = max(0, last - count)
+    shown = found[first:last]
+    return {"records": shown, "matched": matched,
+            "total": len(records),
+            "cursor": records[-1]["offset"] if records else 0, "stamp": _stamp(path),
+            "more_before": first > 0,
+            "more": last < len(found), "reset": reset, "partial": partial,
+            "started": records[0]["when"] if records else "",
+            "last_launch": next((r["offset"] for r in reversed(records)
+                                 if r["logger"] == LAUNCHED_LOGGER), -1)}

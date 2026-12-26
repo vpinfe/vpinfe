@@ -89,8 +89,8 @@ _ONLY_ON = {"game": _PANEL, "table": _PANEL, "section": (*_PANEL, "extensions", 
 SUBJECTS = ("author", "maker", "theme")
 
 
-# The Logs page's views that have an address; the stream is the one with none.
-LOG_VIEWS = ("digest",)
+# The Logs page's views, each of which an address can name.
+LOG_VIEWS = ("compact", "comfortable", "digest")
 
 # An extension's list is a view of its own, named `community:<extension>:<list>`.
 COMMUNITY_PREFIX = "community:"

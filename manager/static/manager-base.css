@@ -1756,45 +1756,144 @@ body::before {
 .manager-tier--glyph { display: inline-flex; align-items: center; gap: 4px; }
 .manager-tier-glyph { font-size: 1.2em; }
 
-/* A log, read the way `tail` shows one: newest last, monospaced so timestamps and levels
-   line up down the column, and the message under its own header line rather than beside
-   it - a traceback is the case that matters and it has nowhere to go on one line. */
+/* Monospaced text: a textarea showing a value to copy, and the viewer below. */
 .manager-log {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
   line-height: 1.5;
 }
-.manager-log-row { padding-top: 6px; }
-.manager-log-when { color: var(--ink-3); flex: none; }
-/* Fixed width, so the source names beside them start at one place down the column. */
-.manager-log-level { flex: none; width: 62px; font-weight: 700; }
-.manager-log-plain { color: var(--ink-3); }
-/* A step above the timestamp, or the two read as one grey. */
-.manager-log-info { color: var(--ink-2); }
-.manager-log-warn { color: var(--warm); }
-.manager-log-bad { color: var(--danger); }
-/* Pulled toward the ink, as the panel header's hues are: a full accent on every row
+.manager-log-path { padding-top: 10px; }
+.manager-log-path .manager-path-end { color: var(--ink-3); font-size: var(--fs-caption); }
+
+/* The log viewer: one scrolling region the page fills with entries as HTML. Its entries
+   adapt to the width of the region, not the window, because the same entries sit in a
+   device's panel. */
+.manager-log-frame { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.manager-log-frame > .manager-busy { position: absolute; inset: 0; z-index: 2; }
+.manager-log--compact, .manager-log--comfortable, .manager-log--digest {
+  font-size: 12px; flex: 1 1 auto; min-height: 0; overflow: auto; outline: none;
+  container-type: inline-size; scrollbar-gutter: stable;
+}
+.manager-log-entry {
+  position: relative; padding: 1px 12px; color: var(--ink);
+  overflow-wrap: break-word; white-space: pre-wrap;
+}
+.manager-log-entry:hover, .manager-log-entry--tap { background: var(--wash-hover); }
+.manager-log-entry--ERROR { background: var(--danger-wash); }
+.manager-log-entry--lit { box-shadow: inset 3px 0 var(--accent); background: var(--accent-wash); }
+.manager-log-entry--lit.manager-log-entry--ERROR { background: var(--danger-wash); }
+.manager-log--compact .manager-log-entry {
+  display: grid; column-gap: 1.5ch;
+  grid-template-columns: 8ch 7ch var(--sw, 22ch) minmax(0, 1fr);
+}
+.manager-log--comfortable .manager-log-entry { padding-top: 5px; }
+.manager-log-h { display: flex; gap: 1.5ch; min-width: 0; white-space: nowrap; }
+.manager-log--comfortable .manager-log-m { padding-left: 4px; display: block; }
+.manager-log-t, .manager-log-entry--DEBUG .manager-log-l { color: var(--ink-3); }
+.manager-log-l { color: var(--ink-2); }
+.manager-log-entry--WARNING .manager-log-l { color: var(--warm); font-weight: 700; }
+.manager-log-entry--ERROR .manager-log-l { color: var(--danger); font-weight: 700; }
+/* Pulled toward the ink, as the panel header's hues are: a full accent on every entry
    would read as a link. */
-.manager-log-source {
+.manager-log-s {
   color: color-mix(in srgb, var(--accent) 65%, var(--ink-2));
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* The digest's two lines per group: what happened in the brightest ink, and where and
-   when under it, quiet, with the source's truncation. */
-.manager-log-text { color: var(--ink); }
-.manager-log-detail { color: var(--ink-3); min-width: 0; overflow: hidden;
-                      text-overflow: ellipsis; white-space: nowrap; }
-/* Wrapped and indented under its header. `pre-wrap` because a traceback's own leading
-   spaces are what make it readable, and collapsing them turns it into a paragraph. */
-.manager-log-message {
-  color: var(--ink);
-  white-space: pre-wrap;
-  word-break: break-word;
-  padding-left: 4px;
+.manager-log mark {
+  background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink);
+  border-radius: 3px;
 }
-/* Where the rest of it is. Quiet - it is a fact about the page rather than a record. */
-.manager-log-path { padding-top: 10px; }
-.manager-log-path .manager-path-end { color: var(--ink-3); font-size: var(--fs-caption); }
+.manager-log-day {
+  position: sticky; top: 0; z-index: 1; padding: 6px 12px 2px; font-weight: 700;
+  color: var(--ink-2); background: var(--surface-current, var(--surface-0));
+}
+/* Compact reads as a line of text where the region is too narrow for four columns. */
+@container (max-width: 560px) {
+  .manager-log--compact .manager-log-entry { display: block; }
+  .manager-log--compact .manager-log-entry > span { display: inline; margin-right: 1ch; }
+  .manager-log--compact .manager-log-s { display: inline-block; max-width: 18ch;
+                                         vertical-align: bottom; }
+}
+.manager-log--nowrap .manager-log-entry, .manager-log--nowrap .manager-log-m {
+  white-space: pre; overflow-wrap: normal;
+}
+.manager-log--nowrap .manager-log-entry { width: max-content; min-width: 100%; }
+
+/* What the pointer finds on one entry. A tap shows them on a screen with no hover. */
+.manager-log-acts {
+  display: none; position: absolute; top: 2px; right: 8px; gap: 2px; padding: 1px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px;
+  font-family: Roboto, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; white-space: nowrap;
+}
+.manager-log-entry--tap > .manager-log-acts { display: inline-flex; }
+@media (hover: hover) { .manager-log-entry:hover > .manager-log-acts { display: inline-flex; } }
+.manager-log-acts button, .manager-log-link {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; cursor: pointer;
+  background: none; border: 0; border-radius: 4px; color: var(--ink-2); font: inherit;
+  font-family: Roboto, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.manager-log-acts button:hover, .manager-log-link:hover { background: var(--wash-hover); color: var(--ink); }
+.manager-log-acts .q-icon { font-size: var(--icon-row); }
+@media (hover: none) { .manager-log-acts button { min-height: 32px; } }
+.manager-log-link { color: var(--accent); padding-left: 0; }
+
+.manager-log-empty { padding: 24px 12px; color: var(--ink-3); font-family: Roboto, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.manager-log-empty .manager-log-detail { margin-top: 4px; color: var(--ink-3); }
+.manager-log-empty .manager-log-link { display: block; margin-top: 8px; padding-left: 0; }
+.manager-log-later { padding: 8px 12px; }
+.manager-log-jump { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+                    z-index: 3; }
+
+/* The digest: a group per repeated entry, worst first. */
+.manager-log-group { border-bottom: 1px solid var(--line-soft); }
+.manager-log-group-head {
+  display: grid; width: 100%; align-items: baseline; column-gap: 1.5ch; padding: 3px 12px;
+  grid-template-columns: 5ch 7ch 8ch var(--sw, 22ch) minmax(0, 1fr) 20px;
+  background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.manager-log-group-head:hover { background: var(--wash-hover); }
+.manager-log-group--ERROR { background: var(--danger-wash); }
+.manager-log-group--WARNING .manager-log-l { color: var(--warm); font-weight: 700; }
+.manager-log-group--ERROR .manager-log-l { color: var(--danger); font-weight: 700; }
+.manager-log-n { text-align: right; color: var(--ink-2); }
+.manager-log-first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manager-log-group--open .manager-log-first { white-space: pre-wrap; overflow: visible; }
+.manager-log-group-more {
+  display: none; padding: 0 12px 8px calc(12px + 5ch + 7ch + 8ch + var(--sw, 22ch) + 4 * 1.5ch);
+}
+.manager-log-group--open .manager-log-group-more { display: block; }
+.manager-log-group-more .manager-log-m { white-space: pre-wrap; overflow-wrap: break-word; }
+.manager-log-span { margin: 4px 0 0; color: var(--ink-3); }
+.manager-log-links { display: flex; gap: 12px; margin-top: 4px; }
+.manager-log-group--dated .manager-log-group-head {
+  grid-template-columns: 5ch 7ch 22ch var(--sw, 22ch) minmax(0, 1fr) 20px;
+}
+.manager-log-group--dated .manager-log-group-more {
+  padding-left: calc(12px + 5ch + 7ch + 22ch + var(--sw, 22ch) + 4 * 1.5ch);
+}
+.manager-log-note { color: var(--ink-3); font-family: Roboto, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+@container (max-width: 560px) {
+  .manager-log--digest .manager-log-group-head { grid-template-columns: 5ch 7ch minmax(0, 1fr) 20px; }
+  .manager-log--digest .manager-log-t, .manager-log--digest .manager-log-s { display: none; }
+  .manager-log--digest .manager-log-group-more { padding-left: 12px; }
+}
+
+/* The toolbar. The view choice moves into the menu where there is no room for it. */
+.manager-log-source-select { width: 10rem; }
+.manager-log-source-select--dated { width: 16rem; }
+.manager-log-view-select { width: 9rem; }
+.manager-log-search { flex: 1 1 10rem; min-width: 7rem; }
+.manager-log-level-select { width: 12rem; }
+.manager-log-count { font-size: var(--fs-caption); color: var(--ink-3); white-space: nowrap; }
+.manager-log-mobile-only { display: none !important; }
+@media (max-width: 760px) {
+  .manager-log-desk-only { display: none !important; }
+  .manager-log-mobile-only { display: flex !important; }
+  .manager-log-source-select, .manager-log-level-select { width: auto; flex: 1 1 40%; }
+  .manager-log-search { order: -2; flex: 1 1 70%; }
+  .manager-log-more { order: -1; }
+  .manager-log-switches { flex: 1 1 100%; gap: 20px; }
+}
 
 /* A feature is switched on and something it needs is not there. Danger rather than the
    warm above: an update waiting is worth doing when you get to it, and this is already

@@ -344,6 +344,14 @@ class LogRecord(ApiModel):
     level: str
     logger_name: str = Field(alias="logger")
     message: str
+    # Where the record begins in its file. Names it for `before`, `after` and `around`.
+    offset: int = -1
+
+
+class LogFile(ApiModel):
+    name: str
+    # When its first record was written, as the log writes it; empty for a file with none.
+    started: str = ""
 
 
 class LogRecords(ApiModel):
@@ -358,6 +366,25 @@ class LogRecords(ApiModel):
     # Visual Pinball's log, by the name it is asked for with, when a launcher names where
     # it writes. Empty when none does.
     visual_pinball: str = ""
+    # Of the whole file, as against `count`, which is what this answer carries. An answer to
+    # `after` counts only what it read from there.
+    matched: int = 0
+    total: int = 0
+    # Where to go on from: the offset of the file's last record, and what the file began
+    # with, to pass back as `after` and `stamp`.
+    cursor: int = 0
+    stamp: str = ""
+    more_before: bool = False
+    more: bool = False
+    # The file was replaced, or too much came in, so this is the newest slice instead of
+    # what followed `after`.
+    reset: bool = False
+    # The file is larger than what is read; its oldest part is not here.
+    partial: bool = False
+    started: str = ""
+    # Offset of the last launch line, or -1 where there is none.
+    last_launch: int = -1
+    files: list[LogFile] = []
 
 
 class SupportOptions(ApiModel):

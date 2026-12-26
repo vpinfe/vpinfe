@@ -44,7 +44,8 @@ BUDGET = {
                           "being decided"),
     "all_settings.py": (1, "the changed-only tick in All Settings' filter bar, which asks "
                            "what to show rather than holds a value"),
-    "logs.py": (1, "the find box in the control bar above the viewport"),
+    "logs.py": (3, "the find box and the Wrap Lines and Follow switches in the control bar above "
+                   "the viewport: each carries its own label, which a fact row does not"),
     "jobs.py": (1, "the find box in the control bar above the grid"),
     "wizard_lists.py": (1, "the per-row tick in a checklist step, a choice over a list "
                            "like the import confirmation's"),
