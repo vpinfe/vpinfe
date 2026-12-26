@@ -648,20 +648,8 @@ async function probeFeatures() {
       renderer = "";
     }
   }
-  // An adapter that never came back in time is not tested, which is not the same as none.
-  let webgpu = false;
-  if (navigator.gpu) {
-    const timedOut = Symbol("timed out");
-    try {
-      const adapter = await Promise.race([
-        navigator.gpu.requestAdapter(),
-        new Promise((resolve) => setTimeout(() => resolve(timedOut), 2000)),
-      ]);
-      webgpu = adapter === timedOut ? null : adapter !== null;
-    } catch (e) {
-      webgpu = null;
-    }
-  }
+  // Stays a presence check: requesting an adapter can reset the GPU under a running theme.
+  const webgpu = navigator.gpu ? null : false;
   const decodes = {};
   for (const [id, contentType] of DECODE_TYPES) {
     try {
