@@ -567,6 +567,8 @@ async def settings_section(context: dict[str, Any]) -> None:
 
     with ui.column().classes("gap-0 manager-form w-full"):
         entries: list[tuple[Any, Any]] = []
+        if not any(option.get("group") for option in options):
+            entries.append((panel.HEADING, t("manager.themes.settings")))
         if found.get("description"):
             entries.append(panel.intro(str(found["description"])))
         panel.facts(ui, entries + _rows(options, wanted, keep, browse=library.folders,
@@ -719,20 +721,38 @@ def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
     """
     rows: list[tuple] = []
     watch: dict[str, list[Callable[[], None]]] = {}
+    for group, members in _grouped(options):
+        if group:
+            rows.append((panel.HEADING, group))
+        for option in members:
+            rows.extend(_option_rows(option, wanted, keep, browse, waiting, watch))
+    return rows
+
+
+def _grouped(options: list[dict[str, Any]]) -> list[tuple[str, list[dict[str, Any]]]]:
+    """Settings with no group first, then each group in the order its first setting is
+    declared; inside a group the settings keep the order they were declared in."""
+    found: dict[str, list[dict[str, Any]]] = {"": []}
     for option in options:
-        key = option["key"]
-        waits = waiting is not None and option.get("applies") != theme_service.APPLIES_NOW
-        save = _saver(option, wanted, keep)
-        control = settings.control_for(
-            _as_option(option, wanted, watch), _shown(option, wanted),
-            waiting.after(save) if waiting is not None and waits else save, browse=browse)
-        if waiting is not None and waits:
-            control = waiting.beside(control, {"section": "theme_options", "key": key})
-        rows.append((str(option.get("name") or key), control))
-        if (named := getattr(control, "aside", None)) is not None:
-            rows.append(named)
-        said = " ".join(part for part in (str(option.get("description") or ""),
-                                          _expected(option, _kind(option))) if part)
+        found.setdefault(str(option.get("group") or ""), []).append(option)
+    return list(found.items())
+
+
+def _option_rows(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[[], Any],
+                 browse: Callable[..., dict] | None, waiting: settings.Waiting | None,
+                 watch: dict[str, list[Callable[[], None]]]) -> list[tuple]:
+    key = option["key"]
+    waits = waiting is not None and option.get("applies") != theme_service.APPLIES_NOW
+    save = _saver(option, wanted, keep)
+    control = settings.control_for(
+        _as_option(option, wanted, watch), _shown(option, wanted),
+        waiting.after(save) if waiting is not None and waits else save, browse=browse)
+    if waiting is not None and waits:
+        control = waiting.beside(control, {"section": "theme_options", "key": key})
+    rows: list[tuple] = [(str(option.get("name") or key), control)]
+    if (named := getattr(control, "aside", None)) is not None:
+        rows.append(named)
+    if said := str(option.get("description") or ""):
         rows.append(panel.note(said))
     return rows
 
@@ -816,25 +836,3 @@ def _as_text(value: Any) -> str:
     if isinstance(value, (dict, list)):
         return json.dumps(value, indent=2)
     return "" if value is None else str(value)
-
-
-def _expected(option: dict[str, Any], kind: str) -> str:
-    """What a valid answer looks like. The Manager says this under every option and
-    it is the difference between a field and a guess.
-
-    No full stop: each of these is a fragment naming a shape, not a sentence about it.
-    """
-    if kind in ("boolean", "color"):
-        return ""
-    if kind == "number":
-        low, high = option.get("min"), option.get("max")
-        if low is not None and high is not None:
-            return t("manager.themes.type_range", low=(low), high=(high))
-        return t("manager.themes.expected_number")
-    if kind == "select":
-        return t("manager.themes.type_choice", count=len(option.get("options") or []))
-    if kind == "textarea":
-        return t("manager.themes.type_lines")
-    if kind == "json":
-        return t("manager.themes.type_json")
-    return t("manager.themes.expected_text")

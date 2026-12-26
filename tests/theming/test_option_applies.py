@@ -55,4 +55,4 @@ class OptionAppliesTests(unittest.TestCase):
         self.assertEqual(self._applies(_schema("sometime", {})), ["windows"])
 
     def test_menu_look_follows_a_change_at_once(self) -> None:
-        self.assertEqual(theme_service._menu_look_option()["applies"], "now")
+        self.assertEqual(theme_service._menu_look_option("Any")["applies"], "now")
