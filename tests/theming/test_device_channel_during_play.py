@@ -67,6 +67,12 @@ class DuringPlayTests(unittest.IsolatedAsyncioTestCase):
         return [json.loads(await asyncio.wait_for(self.socket.recv(), ANSWER_S))
                 for _ in range(count)]
 
+    async def _heard_by_the_api(self, what: Any) -> None:
+        async def present() -> None:
+            while what not in self.api.heard:
+                await asyncio.sleep(0.01)
+        await asyncio.wait_for(present(), ANSWER_S)
+
     async def test_calls_made_while_the_table_runs_are_answered_then(self) -> None:
         await self._call("launch", "launch_table", 0)
         for number in range(PRESSES):
@@ -85,6 +91,7 @@ class DuringPlayTests(unittest.IsolatedAsyncioTestCase):
         await self._call("after", "report_input_action", 1)
 
         await self._answers(2)
+        await self._heard_by_the_api("launch")
 
         self.assertLess(self.api.heard.index(0), self.api.heard.index("launch"))
 

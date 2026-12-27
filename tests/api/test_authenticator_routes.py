@@ -43,6 +43,7 @@ class AuthenticatorOverHttp(unittest.TestCase):
             self.addCleanup(patched.stop)
         self.clock = Clock()
         self.signer = sign_in.SignIn(root / "sessions.json", self.clock)
+        self.addCleanup(self.signer.wait_for_saves)
         self.held = authenticator.Authenticator(self.clock)
         self.addCleanup(sign_in.use, sign_in.instance())
         self.addCleanup(authenticator.use, authenticator.instance())
