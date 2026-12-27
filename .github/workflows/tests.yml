@@ -15,11 +15,22 @@ concurrency:
 jobs:
   test:
     timeout-minutes: 20
+    # Windows is the slowest, so it runs as two parts side by side. Each part is a
+    # different half of the modules, chosen from the checkout alone (`--part`).
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+          - os: windows-latest
+            part: 1
+            parts: 2
+          - os: windows-latest
+            part: 2
+            parts: 2
 
+    name: test (${{ matrix.os }}${{ matrix.part && format(', part {0} of {1}', matrix.part, matrix.parts) || '' }})
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -52,8 +63,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ steps.times.outputs.dir }}
-          key: module-times-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: module-times-${{ runner.os }}-
+          key: module-times-${{ runner.os }}-${{ matrix.part || 'all' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            module-times-${{ runner.os }}-${{ matrix.part || 'all' }}-
+            module-times-${{ runner.os }}-
 
       # The suite doesn't need the DOF/libdmdutil bundles or Chromium the build
       # job fetches, so this stays a fast check that runs on its own. The
@@ -61,12 +74,13 @@ jobs:
       # covered by tests/invariants, and they run on a developer machine and before a
       # release. VPINFE_BROWSER_TESTS=1 turns them on if a runner ever provides one.
       - name: Run tests
-        run: python -m tests -j 4
+        run: python -m tests -j 4 ${{ matrix.part && format('--part {0}/{1}', matrix.part, matrix.parts) || '' }}
 
       # vpinfe-core.js is the largest single piece of theme-facing code and had no
       # tests at all until these. Node's built-in runner, so there is nothing to
       # install: the repo has no JavaScript dependencies and should not gain any.
       - name: Set up Node
+        if: ${{ !matrix.part || matrix.part == 1 }}
         uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -74,6 +88,7 @@ jobs:
       # The manifest lives beside the tests, not at the repo root - node resolves
       # "type": "module" from the nearest package.json walking up from a test file.
       - name: Run frontend tests
+        if: ${{ !matrix.part || matrix.part == 1 }}
         run: npm test
         working-directory: tests/js
 

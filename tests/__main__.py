@@ -4,6 +4,7 @@
     python -m tests -j 4            four processes
     python -m tests -j 1            in this process, one module after another
     python -m tests tests/theming   only what is under a path
+    python -m tests --part 1/2      the first of two parts that together are the suite
 
 A whole run also takes the `tests` folder of every extension under `extensions/` that has one,
 and a path to such a folder runs just those.
@@ -25,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import unittest
 import warnings
 from collections.abc import Callable
@@ -46,6 +48,11 @@ DURATIONS = Path(user_cache_dir("vpinfe")) / "test-durations.json"
 # What a module with no recorded time weighs when the modules are shared out.
 UNTIMED_BROWSER_MODULE = 40.0
 UNTIMED_MODULE = 0.5
+
+# What `part` weighs a module that `part_weights.toml` does not list: the seconds an ordinary
+# module takes on a Windows runner. The file lists the slowest, in seconds on one.
+PART_WEIGHTS = PACKAGE / "part_weights.toml"
+UNLISTED_MODULE = 1.3
 _DRIVES_A_BROWSER = re.compile(
     r"^\s*(?:from|import)\s+tests\.support(?:\.(?:live_instance|browser_session)\b"
     r"|\s+import\b.*\b(?:live_instance|browser_session)\b)",
@@ -174,6 +181,31 @@ def plan(names: list[str], weighed: dict[str, float], processes: int) -> list[Sh
     for shard in shards:
         shard.modules.sort(key=order.__getitem__)
     return shards
+
+
+def part(names: list[str], number: int, count: int,
+         listed: dict[str, float] | None = None) -> list[str]:
+    """The modules in part `number` (from 1) of `count`, in the order given.
+
+    Divided by the checkout alone: a module weighs what `part_weights.toml` lists for it, or
+    `UNLISTED_MODULE`, and never what any machine recorded of it. Each machine has a record of
+    its own, and two records would divide differently and leave a module that no part runs.
+    """
+    if listed is None:
+        listed = read_part_weights()
+    weighed = {name: listed.get(name, UNLISTED_MODULE) for name in names}
+    loads = [0.0] * count
+    where = {}
+    for name in sorted(names, key=lambda name: (-weighed[name], name)):
+        lightest = loads.index(min(loads))
+        where[name] = lightest
+        loads[lightest] += weighed[name]
+    return [name for name in names if where[name] == number - 1]
+
+
+def read_part_weights(path: Path = PART_WEIGHTS) -> dict[str, float]:
+    return {name: float(seconds) for name, seconds
+            in tomllib.loads(path.read_text(encoding="utf-8")).items()}
 
 
 def shard_environment(base: dict[str, str], root: Path, number: int) -> dict[str, str]:
@@ -540,6 +572,13 @@ def _processes(text: str) -> int:
     return count
 
 
+def _part(text: str) -> tuple[int, int]:
+    number, _, count = text.partition("/")
+    if not (number.isdecimal() and count.isdecimal() and 1 <= int(number) <= int(count)):
+        raise argparse.ArgumentTypeError("needs N/M, with N from 1 to M, such as 1/2")
+    return int(number), int(count)
+
+
 def _tree_hash() -> str | None:
     try:
         return stamp.tree_hash(REPO)
@@ -564,6 +603,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release", action="store_true",
                         help="also run the modules that are left out of a whole run and "
                              "--affected because they are only needed before a release")
+    parser.add_argument("--part", type=_part, metavar="N/M",
+                        help="only part N of M, for running the suite on several machines: "
+                             "every module is in exactly one part")
     parser.add_argument("--overlap", action="store_true",
                         help="start a whole-suite run even though another is going")
     parser.add_argument("--shard", type=Path, help=argparse.SUPPRESS)
@@ -600,13 +642,17 @@ def main(argv: list[str] | None = None) -> int:
     if (args.affected or args.paths == [PACKAGE]) and not args.release:
         left_out = release_only(names)
         names = [name for name in names if name not in left_out]
+    if args.part:
+        everything = len(names)
+        names = part(names, *args.part)
+        _say(f"Part {args.part[0]} of {args.part[1]}: {len(names)} of {everything} modules.")
     processes = min(args.jobs, max(1, len(names)))
     refused = refusal(processes, tests.CALLER_CONFIG_DIR)
     if refused:
         _say(refused)
         return 2
 
-    whole = [path.resolve() for path in args.paths] == [PACKAGE]
+    whole = [path.resolve() for path in args.paths] == [PACKAGE] and not args.part
     if whole and not args.overlap:
         busy = wholesuite.take()
         if busy:

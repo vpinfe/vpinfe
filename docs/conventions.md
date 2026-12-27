@@ -2142,6 +2142,11 @@ process that does not pass keeps everything it printed, at the path the report n
 the run exits; a run that passes leaves nothing behind.
 `python -m unittest discover -t . -s tests` runs the same tests in one process; CI runs
 `python -m tests -j 4`, because one process takes more than the job's 20 minutes on a runner.
+`--part N/M` runs part N of M, so a machine can take a share of the suite: Windows runs
+as two parts side by side. The parts are chosen from the checkout alone, so every module is in
+exactly one, whatever each machine has recorded of the times. The slowest modules are
+weighed from `tests/part_weights.toml`, in seconds on a Windows runner, so one part is not left
+with most of them; a module added there only moves the balance, never what runs.
 `tests/invariants/test_parallel_runner.py` holds the runner to the single-process run.
 
 ### A test holds on Windows too
