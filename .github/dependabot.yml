@@ -16,8 +16,7 @@ updates:
     commit-message:
       prefix: "deps"
       prefix-development: "deps-dev"
-    # Split so a runtime bump never rides along with a dev one: auto-merge applies to
-    # requirements-dev.txt alone, and a mixed PR could not be judged by that rule.
+    # Split so a runtime bump never rides along with a dev one.
     groups:
       runtime:
         dependency-type: production

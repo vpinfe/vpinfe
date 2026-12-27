@@ -1,11 +1,26 @@
 name: Build VPinFE (Cross-Platform)
 
 on:
+  # A tag is never filtered by path, so a notes-only commit is still built when it is tagged.
   push:
     branches: [ master, vpinfe-2.0 ]
     tags: [ 'v*' ]
+    paths-ignore: [ RELEASE_NOTES.md ]
+  # Only a change to what goes into the build, and without a Mac. Whether app code packages
+  # is shown by the build of the merge.
   pull_request:
     branches: [ master, vpinfe-2.0 ]
+    paths:
+      - packaging/**
+      - requirements.txt
+      - requirements-build.txt
+      - scripts/**
+      - common/extensions/fingerprint.py
+      - common/online/extension_list.py
+      - common/online/theme_bundled.py
+      - common/online/theme_sources.py
+      - .github/workflows/build.yml
+      - .github/workflows/mac-signing.yml
   # Run the build by hand, on any branch, from the Actions tab. Nothing about the
   # packaging is exercised by the test suite - a wrong --add-data path is a missing
   # splash in a release artifact, not a red test - so being able to produce real
@@ -53,7 +68,8 @@ jobs:
         # Both Linux jobs are pinned to Ubuntu 24.04. PyInstaller bundles the build
         # machine's system libraries, so the glibc on the runner is the glibc a user
         # needs. ubuntu-latest moved to a newer release and took the x64 build with it.
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest, macos-latest]
+        # A pull request leaves the Mac out.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04","ubuntu-24.04-arm","windows-latest"]' || '["ubuntu-24.04","ubuntu-24.04-arm","windows-latest","macos-latest"]') }}
 
     runs-on: ${{ matrix.os }}
 
@@ -305,6 +321,13 @@ jobs:
           path: dist/
           retention-days: 30
 
+      - name: Check the zip of the full build (merge to master)
+        if: runner.os != 'macOS' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          python -c "import shutil; shutil.make_archive('check-full', 'zip', 'dist')"
+          python scripts/check_release_zips.py check-full.zip
+        shell: bash
+
       # The same spec, minus Chromium. One step for all three platforms.
       - name: Build slim app with PyInstaller
         env:
@@ -339,6 +362,13 @@ jobs:
           name: build-win-x64-slim
           path: dist/
           retention-days: 30
+
+      - name: Check the zip of the slim build (merge to master)
+        if: runner.os != 'macOS' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          python -c "import shutil; shutil.make_archive('check-slim', 'zip', 'dist')"
+          python scripts/check_release_zips.py check-slim.zip
+        shell: bash
 
 
       # Strip the quarantine and Finder attributes a runner leaves behind, sign, and wrap

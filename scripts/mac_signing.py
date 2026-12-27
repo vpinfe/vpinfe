@@ -43,6 +43,11 @@ INPUT_ARTIFACTS = "mac-sign-input-full,mac-sign-input-slim"
 WITHDRAWN_JOB = "signing-withdrawn"
 RETURNED = ("VPinFE-full.dmg", "VPinFE-slim.dmg", "result.json")
 
+# Said by a rejection when the signing run's job never got a Mac. scripts/rerun_when_no_mac.py
+# looks for it in the job's annotations to tell a retry from a real failure, and cannot import
+# this file, so a test holds the two copies equal.
+NO_MAC = "no Mac turned up for the signing run"
+
 # A refusal from the signing repo is its way of saying "not any more": the token was revoked
 # or expired, the repository or workflow is gone, or the dispatch no longer validates.
 REFUSED = frozenset({401, 403, 404, 410, 422})
@@ -165,6 +170,8 @@ def classify(request: Request, run: dict[str, Any], jobs: list[dict[str, Any]],
     """What a finished signing run came to. `releases` is the source repo's release list."""
     conclusion = run.get("conclusion")
     if conclusion != "success":
+        if _no_mac_turned_up(jobs):
+            return Outcome("rejected", f"{NO_MAC} (it ended with {conclusion})")
         return Outcome("rejected", f"the signing run ended with {conclusion}")
     if any(job.get("name") == WITHDRAWN_JOB and job.get("conclusion") == "success"
            for job in jobs):
@@ -182,6 +189,18 @@ def classify(request: Request, run: dict[str, Any], jobs: list[dict[str, Any]],
                        int(release["id"]))
     return Outcome("rejected", f"the signing run succeeded but left no draft named "
                                f"{request.draft_name}")
+
+
+def _no_mac_turned_up(jobs: list[dict[str, Any]]) -> bool:
+    """True when a job was given up on before it started (no steps, no runner) and no other
+    job really failed."""
+    never_started = [job for job in jobs
+                     if job.get("conclusion") in ("cancelled", "failure")
+                     and not job.get("steps") and not job.get("runner_name")]
+    really_failed = [job for job in jobs
+                     if job.get("conclusion") in ("cancelled", "failure")
+                     and (job.get("steps") or job.get("runner_name"))]
+    return bool(never_started) and not really_failed
 
 
 def request_signing(request: Request, signer: Gh | None, source: Gh,

@@ -45,6 +45,12 @@ tests = [
 paths = ["scripts/mac_signing.py"]
 tests = ["tests/invariants/test_mac_signing_outcomes.py"]
 
+# The re-run of a build that failed only because no Mac turned up. It is loaded by path, and
+# the invariants cover it.
+[[area]]
+paths = ["scripts/rerun_when_no_mac.py"]
+tests = ["tests/invariants/test_a_build_is_rerun_only_when_no_mac_came.py"]
+
 # The check that a finished release zip holds the extensions its build listed.
 [[area]]
 paths = ["scripts/check_release_zips.py"]

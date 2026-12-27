@@ -28,6 +28,7 @@ Signing runs for a pushed `v*` tag, and for a run started by hand with **sign_ma
 - **Signed.** The release carries the signed builds.
 - **Withdrawn.** Signing is switched off, or the signing repository cannot be reached or has withdrawn (the dispatch is refused, no run appears within 10 minutes, or the run reports it has no signing credentials). The release is published with the ad-hoc builds, a warning annotation and job summary say so, the release notes end with "Mac builds in this release are unsigned", and `manifest.json` says `"mac_signed": false`.
 - **Rejected.** The signing run failed, ran past 60 minutes, or returned something that does not check out. The request job fails and nothing is published. The artifacts handed over for signing stay, so that "Re-run failed jobs" can ask again. Rejection is never treated as a reason to fall back, because it means something is wrong that a person should look at.
+  One kind is asked again by itself: when GitHub gave up on the signing run because no Mac turned up, the workflow `retry-no-mac.yml` runs the failed jobs again, up to six attempts for a tag. Anything else, including a real failure beside a missing Mac, waits for a person.
 
 Every warning and failure message ends with how to disable signing.
 
