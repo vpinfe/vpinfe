@@ -16,6 +16,10 @@ from common.i18n import t
 
 SECTION = "backups"
 FOLDER = "folder"
+# Inside the folder, one more for each extension that keeps copies of its own. The name is
+# not `extensions`: the person may choose a Backups folder that already holds a folder of
+# that name, and a move would carry away what is in it.
+EXTENSIONS = "extension-copies"
 
 
 def chosen() -> str:

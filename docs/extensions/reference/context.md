@@ -574,12 +574,13 @@ none without `hardware:read`.
 ## `ctx.backups`
 
 Lists what the extension keeps of a program or a plugin it changed, in System > Backups next to
-every other copy VPinFE keeps, and hands Restore and Delete back to it.  Needs no scope.
+every other copy VPinFE keeps, and hands Restore and Delete back to it.  Needs no scope.  Keeping
+the files in the Backups folder needs `fs:write`.
 
 ### `ctx.backups.contribute`
 
-`ctx.backups.contribute(list, restore, delete)`.  Required: all three.  Calling it again
-replaces the earlier call.  An extension that cannot change the files it keeps does not call it.
+`ctx.backups.contribute(list, restore, delete, dialog="")`.  The three calls are required.  Calling
+it again replaces the earlier call.  An extension that cannot change the files it keeps does not call it.
 
 `list()` answers one dict for each copy:
 
@@ -604,12 +605,30 @@ what it replaced, which is how a person undoes a restore.  `delete(id)` removes 
 are asked only about an id `list()` has just given, and a restore is refused while a table is
 playing.  A call that raises is shown to the person as the reason it failed.
 
+`dialog` is the key of a `hidden` action the extension declares.  Restore on one of its copies
+then opens that action in place of calling `restore(id)`, with the copy's `id` as the only entry
+of `values["rows"]`, so the extension can ask what to do first and then put the copy back itself.
+With several copies chosen, each one opens it in turn.  Core does not check that a table is playing before it opens the action, so the action
+refuses itself.  A `dialog` the extension never declares
+raises `ContractError` once `register` returns.  `restore(id)` stays what a restore does where
+nothing can be asked, and it must work.
+
 ```python
-ctx.backups.contribute(list_copies, restore_copy, delete_copy)
+ctx.backups.contribute(list_copies, restore_copy, delete_copy, dialog="restore")
 ```
 
 Core keeps no files for the extension, and Back Up Now and Clean up leave its copies alone.  They
 are withdrawn when the extension stops.  Anything that is not a function raises `ContractError`.
+
+### `ctx.backups.folder`
+
+`ctx.backups.folder() -> Path`.  The folder for this extension's own copies: `extension-copies/<name>`
+inside the Backups folder the person chose, made if it does not exist.  Read it each time a copy
+is written, because the person can move the Backups folder, and core then carries every file under
+`extension-copies/` to the new one.  Keep a copy as plain files: a link is left behind, so a copy that
+needs links or a folder tree is one archive file.  Needs `fs:write`, or it raises `ContractError`;
+raises an error giving the reason when the Backups folder cannot be written to.  Core never reads or deletes
+what is in it: `list` and `delete` are the extension's.
 
 ## `ctx.launchers`
 

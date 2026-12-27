@@ -214,6 +214,20 @@ class MovingTests(BackupFolderCase):
         self.assertEqual(list(self.default.iterdir()), [])
         self.assertEqual(backup_folder.current(), bigger)
 
+    def test_the_files_an_extension_keeps_go_across_by_their_own_path(self) -> None:
+        kept = self.default / "extension-copies" / "ext" / "1.0" / "program.tar"
+        kept.parent.mkdir(parents=True)
+        kept.write_bytes(b"files")
+        bigger = self.root / "bigger"
+        bigger.mkdir()
+
+        result = self.run_begin(str(bigger))
+
+        self.assertEqual(result["moved"], 1)
+        self.assertEqual((bigger / "extension-copies" / "ext" / "1.0" / "program.tar").read_bytes(),
+                         b"files")
+        self.assertEqual(list(self.default.iterdir()), [])
+
     def test_a_backup_with_the_same_name_is_left_and_the_old_one_stays(self) -> None:
         first = self.take()
         bigger = self.root / "bigger"

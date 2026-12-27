@@ -1261,6 +1261,14 @@ def check_references(ui: ExtensionUI) -> None:
                                 f"never offers: {', '.join(unknown)}")
 
 
+def check_backups(ui: ExtensionUI, backups: ExtensionBackups) -> None:
+    """Refuse a restore that opens an action the extension never offers. Run once `register`
+    has returned, since the action may be declared after the copies are contributed."""
+    if backups.dialog and backups.dialog not in ui.action_objects:
+        raise ContractError(f"{ui._name} restores its copies with the action "
+                            f"{backups.dialog!r}, which it never offers")
+
+
 def check_play(ui: ExtensionUI, play: Iterable[str]) -> None:
     """Refuse a manifest whose `play` lists a surface the extension never put at Play. Run
     once `register` has returned, since a surface may be declared after the list is read."""
@@ -1410,12 +1418,30 @@ class ExtensionCatalogs:
 class ExtensionBackups:
     """The copies this extension keeps of what it changed, which Backups lists."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, files: ExtensionFiles | None = None) -> None:
         self._name = name
+        self._files = files
+        self.dialog = ""
+
+    def folder(self) -> Path:
+        """The folder this extension keeps its copies in, made, inside the Backups folder
+        the person chose. Read it each time you write a copy: the person may move Backups,
+        and core carries what is in the folder with it. Keep each copy as files, not links
+        or folders of links, since a move copies each file. Raises `ContractError` where the
+        manifest does not declare `fs:write`, and `BlockedError` where the folder cannot be
+        written to."""
+        if self._files is None or not self._files.may_write():
+            raise ContractError(f"{self._name} keeps copies in the Backups folder, which "
+                                "needs the fs:write capability its manifest does not declare")
+        from common.backups import folder as backup_folder
+
+        held = backup_folder.for_writing() / backup_folder.EXTENSIONS / self._name
+        held.mkdir(parents=True, exist_ok=True)
+        return held
 
     def contribute(self, list: Callable[[], Sequence[dict]],  # noqa: A002
                    restore: Callable[[str], object],
-                   delete: Callable[[str], None]) -> None:
+                   delete: Callable[[str], None], *, dialog: str = "") -> None:
         """Offer the copies, newest or oldest in any order, and the two things a person
         does with one. Contributing again replaces the earlier calls.
 
@@ -1429,13 +1455,19 @@ class ExtensionBackups:
         removes the copy. Core
         asks only about ids `list()` just gave, and never while a table is playing for a
         restore. A call that raises is shown to the person as the reason it failed.
+
+        `dialog` is the key of a hidden action of yours. Restore on one of your copies
+        opens it, over that copy's id as `rows`, in place of calling `restore(id)`, so you
+        can ask what to do first; the action puts the copy back itself. `restore(id)`
+        stays what a restore with no person to ask does.
         """
         from . import copies
 
         for each in (list, restore, delete):
             if not callable(each):
                 raise ContractError(f"{self._name} contributes copies with a call missing")
-        copies.register(self._name, list, restore, delete)  # type: ignore[arg-type]
+        self.dialog = str(dialog or "").strip()
+        copies.register(self._name, list, restore, delete, self.dialog)  # type: ignore[arg-type]
 
 
 class ExtensionSources:
@@ -1851,7 +1883,7 @@ class ExtensionContext:
         self.players = ExtensionPlayers(manifest.name, manifest.scopes, store, self.ui)
         self.entries = ExtensionEntries(manifest.name)
         self.catalogs = ExtensionCatalogs(manifest.name)
-        self.backups = ExtensionBackups(manifest.name)
+        self.backups = ExtensionBackups(manifest.name, self.files)
         self.sources = ExtensionSources(manifest.name, manifest.scopes,
                                         manifest.reaches, official, self.files)
         self.tokens = ExtensionTokens(manifest.name)

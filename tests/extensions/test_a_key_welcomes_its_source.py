@@ -97,6 +97,21 @@ class HeadersTests(unittest.TestCase):
             contract.get_response("https://example.test/x", headers={"Authorization": "Bearer k"})
         self.assertEqual(seen["headers"], {"Authorization": "Bearer k"})
 
+    def test_an_extension_can_ask_for_a_body_it_reads_a_piece_at_a_time(self) -> None:
+        seen: dict = {}
+
+        def get(url: str, **kwargs: object) -> requests.Response:
+            seen.update(kwargs)
+            response = requests.Response()
+            response.status_code = 200
+            return response
+
+        with patch("common.security.http_client.require_reachable"), \
+                patch("common.security.http_client.pinned_certificates.sending",
+                      lambda verb, url, trust: get):
+            contract.get_response("https://example.test/x", stream=True)
+        self.assertTrue(seen["stream"])
+
 
 if __name__ == "__main__":
     unittest.main()

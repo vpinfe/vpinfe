@@ -24,6 +24,7 @@ _WALK = "a walk: each toast answers the step just taken"
 KEPT: dict[tuple[str, str], str] = {
     ("manager/app_control.py", "_notice"): "one toast per open tab, each told once",
     ("manager/backups/backup_cleanup.py", "go"): _ONCE,
+    ("manager/backups/backups.py", "_restore_in_dialogs"): _ONCE,
     ("manager/backups/backups.py", "delete"): _ONCE,
     ("manager/backups/backups.py", "restore"): _ONCE,
     ("manager/backups/backups_move.py", "_report"): _POLLING,
