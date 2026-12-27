@@ -265,6 +265,7 @@ class ChromiumManagerTests(unittest.TestCase):
         self.assertEqual(len(features), 1)
         self.assertTrue(features[0].endswith(",HardwareMediaKeyHandling"))
         self.assertIn("CalculateNativeWindowOcclusion", features[0])
+        self.assertIn("Translate", features[0])
 
     def test_a_stray_quote_in_the_exclusions_does_not_stop_the_launch(self) -> None:
         """A typo in a text field cost the whole frontend. `chrome_options` was
