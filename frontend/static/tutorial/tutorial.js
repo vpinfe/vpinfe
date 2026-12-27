@@ -8,9 +8,15 @@ function t(key, english) {
 // A page read from across a room is bigger than one read at a desk.
 const ZOOM_CABINET = 1.45;
 const ZOOM_DESK = 1.1;
-const SCROLL_BAR = '::-webkit-scrollbar { width: .9em; } '
+const scrollBar = (thumb) => '::-webkit-scrollbar { width: .9em; } '
   + '::-webkit-scrollbar-track { background: #e5e7eb; } '
-  + '::-webkit-scrollbar-thumb { background: #d9a400; border-radius: 1em; }';
+  + `::-webkit-scrollbar-thumb { background: ${thumb}; border-radius: 1em; }`;
+
+// The primer's own gold, unless the theme gave the menus a color of its own.
+const thumbColor = () => {
+  const own = document.body.classList.contains('own');
+  return (own && getComputedStyle(document.body).getPropertyValue('--menu-selected').trim()) || '#d9a400';
+};
 
 const cabinetMode = () => !!(window.parent.vpin.layout && window.parent.vpin.layout.cabinet);
 
@@ -52,7 +58,7 @@ function dressThePage() {
     if (!doc || !doc.body) return;
     doc.body.style.zoom = cabinetMode() ? ZOOM_CABINET : ZOOM_DESK;
     const style = doc.createElement('style');
-    style.textContent = SCROLL_BAR;
+    style.textContent = scrollBar(thumbColor());
     (doc.head || doc.documentElement).append(style);
     // The keys are heard on this window, so a click inside the page hands focus back, and a
     // link in it goes nowhere: it would move the frame off a page that can be scrolled.

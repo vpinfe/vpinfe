@@ -458,7 +458,7 @@ Style these, and nothing else, to stay safe across updates:
 
 | Selector | What it is |
 |---|---|
-| `.vpinfe-menu` | The page's body. Custom properties set here reach everything below: `--menu-frame`, `--menu-background`, `--menu-button`, `--menu-button-selected`, `--menu-font`, `--menu-heading-font`, `--menu-text`, `--menu-value`, `--menu-note`, `--menu-selected`, `--menu-selected-text` and `--menu-list`. |
+| `.vpinfe-menu` | The page's body. Custom properties set here reach everything below: `--menu-frame`, `--menu-background`, `--menu-button`, `--menu-button-selected`, `--menu-font`, `--menu-heading-font`, `--menu-text`, `--menu-value`, `--menu-note`, `--menu-selected`, `--menu-selected-text` and `--menu-list`. `--menu-selected` also colors the scroll bar in the tutorial. |
 | `#vm-panel` | The framed panel holding a page of the menu. |
 | `#vm-title`, `#vm-plate` | The heading, and the small plate above it. |
 | `#vm-lines .line` | A line you can pick. `.on` marks the lit one, `.open` one whose choices are showing, `.apart` a line set off from the rest. |
