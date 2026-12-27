@@ -25,7 +25,7 @@ from common.i18n import t
 from common.online import theme_service
 from common.security import accepted
 from manager.backups import backup_rows
-from manager.frontend import theme_card, theme_sources
+from manager.frontend import theme_card, theme_shown, theme_sources
 from manager.kit import (
     art,
     busy,
@@ -564,6 +564,7 @@ async def settings_section(context: dict[str, Any]) -> None:
     except Exception:  # noqa: BLE001 - a chip not drawn is not a failed page
         waiting = settings.Waiting(library, theme=theme["key"])
 
+    shown = theme_shown.Shown(options, wanted)
     with ui.column().classes("gap-0 manager-form w-full"):
         entries: list[tuple[Any, Any]] = []
         if not any(option.get("group") for option in options):
@@ -571,7 +572,8 @@ async def settings_section(context: dict[str, Any]) -> None:
         if found.get("description"):
             entries.append(panel.intro(str(found["description"])))
         panel.facts(ui, entries + _rows(options, wanted, keep, browse=library.folders,
-                                        waiting=waiting))
+                                        waiting=waiting, shown=shown))
+        shown.reconcile()
 
 
 @on_page
@@ -710,7 +712,8 @@ async def _uninstall(library: Library, themes: list[dict[str, Any]],
 def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
           keep: Callable[[], Any],
           browse: Callable[..., dict] | None = None,
-          waiting: settings.Waiting | None = None) -> list[tuple]:
+          waiting: settings.Waiting | None = None,
+          shown: theme_shown.Shown | None = None) -> list[tuple]:
     """The theme's options as settings rows, through the same grammar Settings uses.
 
     A theme's settings are settings. A control vocabulary of their own is a second
@@ -720,11 +723,13 @@ def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
     """
     rows: list[tuple] = []
     watch: dict[str, list[Callable[[], None]]] = {}
+    shown = shown or theme_shown.Shown(options, wanted)
     for group, members in _grouped(options):
         if group:
-            rows.append((panel.HEADING, group))
+            rows.append(shown.wrap_heading(group, (panel.HEADING, group)))
         for option in members:
-            rows.extend(_option_rows(option, wanted, keep, browse, waiting, watch))
+            rows.extend(shown.wrap(option["key"], _option_rows(
+                option, wanted, keep, browse, waiting, watch, shown)))
     return rows
 
 
@@ -739,10 +744,11 @@ def _grouped(options: list[dict[str, Any]]) -> list[tuple[str, list[dict[str, An
 
 def _option_rows(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[[], Any],
                  browse: Callable[..., dict] | None, waiting: settings.Waiting | None,
-                 watch: dict[str, list[Callable[[], None]]]) -> list[tuple]:
+                 watch: dict[str, list[Callable[[], None]]],
+                 shown: theme_shown.Shown) -> list[tuple]:
     key = option["key"]
     waits = waiting is not None and option.get("applies") != theme_service.APPLIES_NOW
-    save = _saver(option, wanted, keep)
+    save = _saver(option, wanted, keep, shown)
     control = settings.control_for(
         _as_option(option, wanted, watch), _shown(option, wanted),
         waiting.after(save) if waiting is not None and waits else save, browse=browse)
@@ -830,10 +836,11 @@ def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
     return {"type": "text"}
 
 
-def _saver(option: dict[str, Any], wanted: dict[str, Any],
-           keep: Callable[[], Any]) -> Callable[[Any], Any]:
-    """Into the theme's values, and written. A json option is parsed first, and one that
-    does not parse is said and not written."""
+def _saver(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[[], Any],
+           shown: theme_shown.Shown) -> Callable[[Any], Any]:
+    """Into the theme's values, and written; the settings that follow this one are then
+    shown or hidden before the write is awaited. A json option is parsed first, and one
+    that does not parse is said and not written."""
     key = option["key"]
 
     async def save(value: Any) -> bool:
@@ -847,6 +854,7 @@ def _saver(option: dict[str, Any], wanted: dict[str, Any],
                 return False
         else:
             wanted[key] = value
+        shown.reconcile()
         return bool(await keep())
 
     return save

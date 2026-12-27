@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from manager.frontend import themes
+from manager.frontend import theme_shown, themes
 from manager.kit import panel
 from manager.settings import binding_table, settings
 
@@ -206,7 +206,8 @@ class WhatTheDialogHolds(unittest.TestCase):
     def test_json_is_parsed_before_it_is_written(self) -> None:
         wanted: dict = {"k": None}
         written, keep = self._keep(wanted)
-        save = themes._saver({"key": "k", "type": "json"}, wanted, keep)
+        save = themes._saver({"key": "k", "type": "json"}, wanted, keep,
+                             theme_shown.Shown([], wanted))
 
         self.assertTrue(self._run(save('{"a": 1}')))
         self.assertEqual(wanted["k"], {"a": 1})

@@ -3605,7 +3605,8 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 .manager-form--cols > div + div .manager-facts > .manager-fact-heading:first-child {
   border-top: 1px solid var(--line-soft); margin-top: 14px; padding-top: 12px;
 }
-.manager-full .manager-form--cols > div + div .manager-facts > .manager-fact-heading:first-child {
+.manager-full .manager-form--cols > div + div .manager-facts > .manager-fact-heading:first-child,
+.manager-facts > .manager-fact-group:first-child > .manager-fact-heading:first-child {
   border-top: none; margin-top: 0; padding-top: 0;
 }
 .manager-full .manager-form--cols {
