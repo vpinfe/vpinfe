@@ -332,6 +332,45 @@ class ReleaseOnlyTests(unittest.TestCase):
                       said.getvalue())
 
 
+class PartTests(unittest.TestCase):
+    def _asked(self, argv: list[str], recorded: dict[str, float]) -> list[str]:
+        asked: list[list[str]] = []
+        with mock.patch.object(runner, "run_modules",
+                               side_effect=lambda names, *_: asked.append(list(names))), \
+                mock.patch.object(runner.wholesuite, "take", return_value=None), \
+                mock.patch.object(runner.wholesuite, "release"), \
+                mock.patch.object(runner.wholesuite, "record") as logged, \
+                mock.patch.object(runner, "read_durations", return_value=recorded), \
+                mock.patch.object(runner, "write_durations"), \
+                redirect_stderr(io.StringIO()):
+            runner.main(["-j", "1", *argv])
+        self.assertEqual(not any("--part" in a for a in argv), logged.called)
+        return asked[0]
+
+    def test_the_parts_together_are_every_module_once_whatever_each_machine_recorded(self) -> None:
+        whole = self._asked([], {})
+        names = sorted(whole)
+        slow_first = {name: float(index) for index, name in enumerate(names)}
+        slow_last = {name: float(len(names) - index) for index, name in enumerate(names)}
+        for count in (2, 3):
+            for recorded in ({}, slow_first, slow_last):
+                found = [name for number in range(1, count + 1)
+                         for name in self._asked(["--part", f"{number}/{count}"], recorded)]
+                self.assertEqual(len(whole), len(found), (count, "a module twice"))
+                self.assertEqual(sorted(whole), sorted(found), (count, "a module in no part"))
+
+    def test_a_part_does_not_depend_on_what_else_was_found_or_in_what_order(self) -> None:
+        names = [f"tests.invariants.test_{letter}" for letter in "abcdef"]
+        first = runner.part(names, 1, 2)
+        self.assertEqual(first, [name for name in runner.part(names[::-1], 1, 2)][::-1])
+        self.assertEqual(sorted(names), sorted(first + runner.part(names, 2, 2)))
+
+    def test_a_part_is_asked_for_as_a_number_within_a_count(self) -> None:
+        for bad in ("0/2", "3/2", "1", "a/b", "1/", "/2", "-1/2"):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                runner.main(["--part", bad])
+
+
 class LeakGateTests(unittest.TestCase):
     def _root(self, tmp: str, *, number: int = 0) -> Path:
         root = Path(tmp)

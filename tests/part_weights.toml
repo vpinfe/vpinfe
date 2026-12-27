@@ -1,0 +1,21 @@
+# Seconds each of the slowest modules takes on a Windows runner, for `python -m tests --part`.
+# A module not listed weighs what `UNLISTED_MODULE` says. A name that is no longer a module is ignored.
+"tests.games.test_revert_3x" = 180
+"tests.invariants.test_actions_sit_with_their_subject" = 75
+"tests.extensions.test_guide" = 67
+"tests.manager.test_setup_page" = 60
+"extensions.library_importer.tests.test_adopt" = 60
+"extensions.library_importer.tests.test_folders" = 46
+"tests.api.test_launchers" = 41
+"tests.extensions.test_serving" = 36
+"extensions.library_importer.tests.test_wizard" = 33
+"tests.invariants.test_i18n_catalog" = 31
+"tests.extensions.test_accounts" = 29
+"tests.js.test_frontend_suite" = 28
+"tests.invariants.test_a_failure_leads_with_words" = 25
+"tests.invariants.test_manager_reads_off_the_loop" = 22
+"tests.manager.test_thumbnails_in_grids" = 22
+"tests.theming.test_chromium_manager" = 18
+"tests.extensions.test_online_sources" = 16
+"tests.invariants.test_no_private_doc_pointers" = 15
+"tests.invariants.test_no_cross_drive_path_calls" = 15
