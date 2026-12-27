@@ -157,11 +157,60 @@ describe("the controller window", () => {
     });
   }
 
-  test("leaves the table's own Loading Image as it was made", async () => {
+  test("turns the table's own Loading Image to fill the screen", async () => {
     const { vpin, screen } = await window_();
     vpin.layout = { cabinet: true, uprightRotation: 0, surface: "portrait" };
     await launch(vpin, "with-image", SCREEN({ mode: "image", rungs: [IMAGE, PLAYFIELD] }));
-    assert.equal(screen().children[0].listeners.load, undefined);
+    const [picture] = screen().children;
+    [picture.naturalWidth, picture.naturalHeight] = [1920, 1080];
+    picture.listeners.load[0]();
+    assert.equal(picture.style.transform, "rotate(90deg)");
+    assert.equal(picture.style.width, "100vh");
+  });
+
+  test("turns the table's own Loading Video once its size is known", async () => {
+    const { vpin, screen } = await window_();
+    vpin.layout = { cabinet: true, uprightRotation: 0, surface: "portrait" };
+    await launch(vpin, "with-video", SCREEN());
+    const [player] = screen().children;
+    [player.videoWidth, player.videoHeight] = [1920, 1080];
+    player.listeners.loadedmetadata[0]();
+    assert.equal(player.style.transform, "rotate(90deg)");
+  });
+
+  test("leaves a table's own file that already fits the screen", async () => {
+    const { vpin, screen } = await window_();
+    vpin.layout = { cabinet: true, uprightRotation: 0, surface: "portrait" };
+    await launch(vpin, "with-image", SCREEN({ mode: "image", rungs: [IMAGE, PLAYFIELD] }));
+    const [picture] = screen().children;
+    [picture.naturalWidth, picture.naturalHeight] = [1080, 1920];
+    picture.listeners.load[0]();
+    assert.equal(picture.style.transform, undefined);
+  });
+
+  test("leaves a table's own file alone on a landscape screen, whatever its shape", async () => {
+    const { vpin, screen } = await window_();
+    vpin.layout = { cabinet: true, uprightRotation: 0, surface: "landscape" };
+    await launch(vpin, "with-image", SCREEN({ mode: "image", rungs: [IMAGE, PLAYFIELD] }));
+    const [picture] = screen().children;
+    [picture.naturalWidth, picture.naturalHeight] = [1080, 1920];
+    picture.listeners.load[0]();
+    assert.equal(picture.style.transform, undefined);
+  });
+
+  test("a stated Playfield rotation turns the Playfield picture but not a table's own file", async () => {
+    const shown = async (table, rungs) => {
+      const { vpin, screen } = await window_();
+      vpin.layout = { cabinet: true, uprightRotation: 0, surface: "portrait" };
+      vpin.playfieldMediaRotation = "180";
+      await launch(vpin, table, SCREEN({ mode: "image", rungs }));
+      const [picture] = screen().children;
+      [picture.naturalWidth, picture.naturalHeight] = [1920, 1080];
+      picture.listeners.load[0]();
+      return picture.style.transform;
+    };
+    assert.equal(await shown("picture-only", [PLAYFIELD]), "rotate(180deg)");
+    assert.equal(await shown("with-image", [IMAGE, PLAYFIELD]), "rotate(90deg)");
   });
 
   test("Spinner shows only the spinner, and Off shows only the dim", async () => {

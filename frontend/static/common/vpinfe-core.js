@@ -2662,7 +2662,8 @@ class VPinFECore {
                                    : this.getImageURL(index, one.media);
       }
       const playfield = one.from === "table" && one.media === "playfield";
-      if (present(url)) rungs.push({ kind: one.kind, url, turn: !!one.turn, playfield });
+      const own = one.from === "table" && !playfield;
+      if (present(url)) rungs.push({ kind: one.kind, url, turn: !!one.turn, playfield, own });
     }
     return rungs;
   }
@@ -2687,7 +2688,7 @@ class VPinFECore {
     state.element?.remove();
     state.element = null;
     state.shown = null;
-    const { kind, url, turn, playfield } = rungs[0] || {};
+    const { kind, url, turn, playfield, own } = rungs[0] || {};
     if (!kind) {
       this.#applyLaunchIndicator("TableLaunching");
       return;
@@ -2706,6 +2707,11 @@ class VPinFECore {
     if (playfield) {
       node.addEventListener("load", () => this.#turnForCabinet(node, this.#playfieldTurn(node)),
                             { once: true });
+    }
+    if (own) {
+      const measured = kind === "video" ? "loadedmetadata" : "load";
+      node.addEventListener(measured, () => this.#turnForCabinet(
+        node, this.layout.surface === "portrait" ? this.#shapeTurn(node) : 0), { once: true });
     }
     node.addEventListener("error", () => {
       if (this._loadingScreen === state && state.element === screen) {
@@ -2734,8 +2740,7 @@ class VPinFECore {
   }
 
   // A file a theme's own screen shows is drawn for a landscape screen, so on a cabinet it
-  // turns the way the rest of core's overlays do. A Playfield picture also turns to fill the
-  // surface, by `turn`, as it does in a theme. A table's own loading files are left alone.
+  // turns the way the rest of core's overlays do.
   // Whether the device is a cabinet is context, not geometry: only the playfield's turn counts.
   #turnForCabinet(node, turn = 0) {
     const degrees = ((this.layout?.uprightRotation || 0) + turn) % 360;
@@ -4610,12 +4615,16 @@ class VPinFECore {
 
   // Degrees to turn a loaded playfield picture or video so it fills the surface.
   #playfieldTurn(element) {
-    const wide = (element.naturalWidth || element.videoWidth || 0)
-               > (element.naturalHeight || element.videoHeight || 0);
-    const fits = wide === (this.layout.surface === "landscape");
     // The setting arrives as a string, so it is coerced before it is compared.
     const stated = String(this.playfieldMediaRotation ?? "auto").trim().toLowerCase();
-    return stated === "auto" ? (fits ? 0 : 90) : Number(stated) || 0;
+    return stated === "auto" ? this.#shapeTurn(element) : Number(stated) || 0;
+  }
+
+  // Degrees to turn a loaded picture or video by its own shape alone, ignoring the setting.
+  #shapeTurn(element) {
+    const wide = (element.naturalWidth || element.videoWidth || 0)
+               > (element.naturalHeight || element.videoHeight || 0);
+    return wide === (this.layout.surface === "landscape") ? 0 : 90;
   }
 
   /** The window's own shape. Read before any transform, so it is the untouched box. */
