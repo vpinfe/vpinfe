@@ -209,6 +209,7 @@ READ_FOR = {
     # What these refuse is said to an extension's author, as the extension registers.
     "common/apps/__init__.py": NOT_ITS_REFUSALS,
     "common/extensions/catalogs.py": NOT_ITS_REFUSALS,
+    "common/extensions/copies.py": NOT_ITS_REFUSALS,
     "common/extensions/contributions.py": NOT_ITS_REFUSALS,
     "common/extensions/games.py": NOT_ITS_REFUSALS,
     "common/extensions/provided_apps.py": NOT_ITS_REFUSALS,

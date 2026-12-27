@@ -18,6 +18,7 @@ and the rest of the model rests on that.
 | `ctx.players` | Who plays here, and the accounts it holds for them |
 | `ctx.entries` | Something added to every entry a theme is handed |
 | `ctx.catalogs` | Where a game, a table or a file is somewhere else |
+| `ctx.backups` | The copies it keeps of what it changed, for Backups to list and restore |
 | `ctx.tokens` | A name a user may write into a command |
 | `ctx.games` | The library, and everything core offers by name |
 | `ctx.uploads` | Importing files, the way a drop does |
@@ -568,3 +569,43 @@ for one in ctx.hardware.devices("usb"):
 
 `ctx.hardware.reaches() -> tuple[str, ...]`.  The names above this extension may call, which is
 none without `hardware:read`.
+
+## `ctx.backups`
+
+Lists what the extension keeps of a program or a plugin it changed, in System > Backups next to
+every other copy VPinFE keeps, and hands Restore and Delete back to it.  Needs no scope.
+
+### `ctx.backups.contribute`
+
+`ctx.backups.contribute(list, restore, delete)`.  Required: all three.  Calling it again
+replaces the earlier call.  An extension that cannot change the files it keeps does not call it.
+
+`list()` answers one dict for each copy:
+
+| key | meaning |
+|---|---|
+| `id` | Yours, any text, unique in the list.  Core hands it back and never reads it |
+| `kind` | `program` or `plugin` |
+| `name` | What Backups calls the copy, its version included |
+| `taken` | When it was made, an ISO date and time; a time with no zone is UTC |
+| `size` | Bytes |
+| `reason` | `update`, `restore` or `yours`; left out, no reason is shown |
+| `note` | Optional, a line a person reads |
+| `subject` | What it is a copy of, as a `backups` fact of your panel names it; empty for one thing |
+| `kept` | How long you keep it, as a sentence in the person's language |
+
+A copy with a key not listed, a kind or reason not listed, a missing `id` or `name`, a size that
+is not a whole number of bytes, a time that is not one, or an `id` already listed is left out and
+logged.  A `list` that raises lists nothing.  Core asks it each time Backups is read.
+
+`restore(id)` puts the copy back.  It may answer an id, or a list of ids, of the copies it made of
+what it replaced, which is how a person undoes a restore.  `delete(id)` removes the copy.  Both
+are asked only about an id `list()` has just given, and a restore is refused while a table is
+playing.  A call that raises is shown to the person as the reason it failed.
+
+```python
+ctx.backups.contribute(list_copies, restore_copy, delete_copy)
+```
+
+Core keeps no files for the extension, and Back Up Now and Clean up leave its copies alone.  They
+are withdrawn when the extension stops.  Anything that is not a function raises `ContractError`.

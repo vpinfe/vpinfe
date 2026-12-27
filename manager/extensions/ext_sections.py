@@ -14,10 +14,13 @@ from urllib.parse import quote
 
 from nicegui import background_tasks, ui
 
+from common.backups.copies import SUBJECT_EXTENSION
 from common.extensions import host
 from common.extensions.context import IN_PANEL
+from common.extensions.pane import BACKUPS_FACT
 from common.failures import why
 from common.i18n import t
+from manager.backups import backup_rows
 from manager.extensions import ext_action, ext_cells, ext_lists, ext_page, ext_row
 from manager.kit import arrange, deeplink, link_tab, offload, panel, undo, verbs
 from manager.kit.api import ApiClient
@@ -101,6 +104,7 @@ async def _draw(one: dict[str, Any], context: dict[str, Any]) -> None:
     held = {**await ext_cells.prepared(context, [shown]), "route": route,
             "redraw": written, "again": None, "act": press, "record": record,
             "busy": bool(shown.get("busy"))}
+    held = await _with_backups(held, shown, name)
     with ui.column().classes("gap-0 manager-form w-full"):
         if shown.get("busy"):
             ui.timer(BUSY_READ_S, redraw_unless_typing_in(redraw), immediate=False)
@@ -114,6 +118,28 @@ async def _draw(one: dict[str, Any], context: dict[str, Any]) -> None:
             panel.facts(ui, entries)
         elif not (offered or filling or pressable):
             panel.facts(ui, [panel.note(t("manager.ext_sections.empty"))])
+
+
+def _playing(library: Any) -> bool:
+    try:
+        return bool((library.play_state() or {}).get("launching"))
+    except Exception:  # noqa: BLE001 - not knowing is not a reason to refuse to draw
+        return False
+
+
+async def _with_backups(held: dict[str, Any], shown: dict[str, Any],
+                        name: str) -> dict[str, Any]:
+    """`held` with the copies each Backups fact of the section lists, and whether a table is
+    playing, which a restore waits for. Read off the loop; `ext_row` only draws them."""
+    facts = [fact for part in (shown, *(shown.get("groups") or []))
+             for fact in part.get("facts") or [] if fact["kind"] == BACKUPS_FACT]
+    library = held.get("library")
+    if not facts or library is None:
+        return held
+    found = {str(fact["subject"]): await backup_rows.listed(
+        library, SUBJECT_EXTENSION, f"{name}:{fact['subject']}") for fact in facts}
+    return {**held, "backups": found,
+            "playing": await offload.io(_playing, library)}
 
 
 @on_page

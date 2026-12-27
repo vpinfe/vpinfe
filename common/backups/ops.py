@@ -16,6 +16,7 @@ from typing import Any
 
 from common import atomic_write, service_errors
 from common.config import path_state, paths
+from common.extensions import copies as extension_copies
 from common.failures import why
 from common.games import (
     asset_ops,
@@ -52,8 +53,10 @@ from .copies import (
     PLACE_VPX_2X,
     REASON_RESTORE,
     Copy,
+    make_extension_id,
     make_id,
     make_member_id,
+    read_extension_id,
     read_id,
     read_member_id,
 )
@@ -109,6 +112,8 @@ def restore(copy_id: str) -> Restored:
     one = _found(copy_id)
     if (member := read_member_id(copy_id)) is not None:
         return _restore_member(one, *member)
+    if (held := read_extension_id(copy_id)) is not None:
+        return _restore_extension(one, *held)
     place, path = read_id(copy_id) or ("", Path())
     if place == PLACE_ARCHIVE:
         return _restore_archive(one, path)
@@ -121,6 +126,31 @@ def restore(copy_id: str) -> Restored:
     if place in (PLACE_MEDIA, PLACE_ASSET, PLACE_TABLE):
         return _restore_file(one, place, path)
     return _restore_launcher(one, place, path)
+
+
+def _keeper_of(extension: str) -> extension_copies.Keeper:
+    keeper = extension_copies.keeper_of(extension)
+    if keeper is None:
+        raise service_errors.NotFoundError(t("error.backups.gone"))
+    return keeper
+
+
+def _restore_extension(one: Copy, extension: str, own: str) -> Restored:
+    """The extension puts its own copy back and says which of its copies hold what that
+    replaced; Undo is a restore of each."""
+    _while_nothing_plays()
+    keeper = _keeper_of(extension)
+    try:
+        replaced = keeper.restore(own)
+    except Exception as exc:  # noqa: BLE001 - whatever the extension says goes to the person
+        raise service_errors.RefusedError(why(exc)) from exc
+    if isinstance(replaced, str):
+        replaced = [replaced]
+    named = {each for each in (replaced if isinstance(replaced, (list, tuple, set)) else ())
+             if isinstance(each, str)}
+    return Restored(one, [found for own_id in sorted(named)
+                          if (found := places.extension_copy(
+                              make_extension_id(extension, own_id)))])
 
 
 def _restore_game(one: Copy, path: Path) -> Restored:
@@ -338,6 +368,12 @@ def delete(copy_id: str) -> Copy:
     one = _found(copy_id)
     if read_member_id(copy_id) is not None:
         raise service_errors.RefusedError(t("error.backups.member_kept"))
+    if (held := read_extension_id(copy_id)) is not None:
+        try:
+            _keeper_of(held[0]).delete(held[1])
+        except Exception as exc:  # noqa: BLE001 - whatever the extension says goes to the person
+            raise service_errors.RefusedError(why(exc)) from exc
+        return one
     place, path = read_id(copy_id) or ("", Path())
     members = places.archive_copies(path)[1:] if place == PLACE_ARCHIVE else []
     if place == PLACE_THEME:

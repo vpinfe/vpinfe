@@ -59,7 +59,7 @@ def members(rows: list[dict[str, Any]], months: dict[str, int],
     before = {group: months_before(now, months[group]) for group in AGED}
     found: dict[str, list[dict[str, Any]]] = {group: [] for group in GROUPS}
     for row in rows:
-        if row["within"]:
+        if row["within"] or row["subject_kind"] == kept_copies.SUBJECT_EXTENSION:
             continue
         if row["written_by"] == kept_copies.BY_2X:
             found[TWO_X].append(row)

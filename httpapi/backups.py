@@ -28,10 +28,10 @@ router = APIRouter(prefix="/backups", tags=["backups"])
 
 @router.get("", summary="Every copy VPinFE has kept",
             dependencies=[requires(scopes.CONFIG_READ)])
-def list_backups(subject_kind: Literal["game", "launcher", "theme", ""] = "",
+def list_backups(subject_kind: Literal["game", "launcher", "theme", "extension", ""] = "",
                  subject_id: str = "") -> dict[str, Any]:
     """The copies newest first, and the ids of those that go in when VPinFE next closes.
-    `subject_kind` and `subject_id` narrow it to one game, launcher or theme."""
+    `subject_kind` and `subject_id` narrow it to one game, launcher, theme or extension."""
     if bool(subject_kind) != bool(subject_id):
         raise HTTPException(422, "subject_kind and subject_id go together")
     return ops.listing(subject_kind, subject_id)
