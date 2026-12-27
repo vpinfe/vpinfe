@@ -108,6 +108,9 @@ class Copy:
     # How long it is kept, in the words of the extension that keeps it. Empty for every
     # other copy.
     kept: str = ""
+    # The key of the action an extension opens in place of an immediate restore. Empty for
+    # every other copy.
+    dialog: str = ""
 
     def as_dict(self) -> dict:
         return asdict(self)

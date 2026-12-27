@@ -530,7 +530,7 @@ def _extension_copy(one: extension_copies.Kept) -> Copy:
         id=make_extension_id(one.extension, one.id), subject_kind=SUBJECT_EXTENSION,
         subject_id=f"{one.extension}:{one.subject}", subject_name=one.name, kind=one.kind,
         file="", path="", taken=one.taken, written_by="", reason=one.reason, note=one.note,
-        size=one.size, gone=False, kept=one.kept)
+        size=one.size, gone=False, kept=one.kept, dialog=one.dialog)
 
 
 def _extension_copies() -> list[Copy]:

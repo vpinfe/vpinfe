@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -31,6 +31,7 @@ class Keeper:
     listed: Callable[[], list[dict]]
     restore: Callable[[str], Any]
     delete: Callable[[str], None]
+    dialog: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ class Kept:
     note: str
     subject: str
     kept: str
+    dialog: str = ""
 
 
 _lock = threading.RLock()
@@ -54,9 +56,9 @@ _keepers: dict[str, Keeper] = {}
 
 
 def register(extension: str, listed: Callable[[], list[dict]], restore: Callable[[str], Any],
-             delete: Callable[[str], None]) -> None:
+             delete: Callable[[str], None], dialog: str = "") -> None:
     with _lock:
-        _keepers[extension] = Keeper(extension, listed, restore, delete)
+        _keepers[extension] = Keeper(extension, listed, restore, delete, dialog)
     logger.info("%s keeps copies Backups can list", extension)
 
 
@@ -142,7 +144,7 @@ def listing(extension: str = "", subject: str | None = None) -> list[Kept]:
                 continue
             seen.add(one.id)
             if subject is None or one.subject == subject:
-                found.append(one)
+                found.append(replace(one, dialog=keeper.dialog))
     return found
 
 

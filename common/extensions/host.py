@@ -30,7 +30,14 @@ from common.values import newer_version, parse_version
 from . import catalogs, contributions, dependencies, reach
 from . import copies as kept_copies
 from . import fingerprint as fingerprints
-from .context import IN_PANEL, ExtensionApps, ExtensionContext, check_play, check_references
+from .context import (
+    IN_PANEL,
+    ExtensionApps,
+    ExtensionContext,
+    check_backups,
+    check_play,
+    check_references,
+)
 from .contract import (
     MANIFEST_NAME,
     ContractError,
@@ -815,6 +822,7 @@ class Registry:
             register(context)
             context.open = False
             check_references(context.ui)
+            check_backups(context.ui, context.backups)
             check_play(context.ui, manifest.play)
             record.declared_lists = list(context.ui.declared_lists)
             record.declared_links = list(context.ui.declared_links)

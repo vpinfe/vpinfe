@@ -1,9 +1,10 @@
 """Carrying the backups already taken into a new backups folder.
 
 A backup is a zip beside the others in the folder, or a copy of a game's file under `media/`,
-`assets/` or `tables/`. Both move as files, by the same path they have in the folder, and
-nothing else in the old folder is touched. A file whose name is taken in the new folder is
-left where it is: a backup is never replaced.
+`assets/` or `tables/`, or a file an extension keeps under `extension-copies/`. All of them move as
+files, by the same path they have in the folder, and nothing else in the old folder is
+touched. A file whose name is taken in the new folder is left where it is: a backup is never
+replaced.
 """
 
 from __future__ import annotations
@@ -62,6 +63,17 @@ def _files(folder: Path) -> Iterator[Path]:
             for found in sorted(kept.rglob("*")):
                 if kept_copies.is_copy(found) and found.is_file():
                     yield found.relative_to(folder)
+    if (held := folder / backup_folder.EXTENSIONS).is_dir():
+        for here, names, files in os.walk(held):
+            names[:] = sorted(name for name in names if not _is_link(Path(here, name)))
+            for name in sorted(files):
+                if not _is_link(found := Path(here, name)):
+                    yield found.relative_to(folder)
+
+
+def _is_link(path: Path) -> bool:
+    """A symbolic link or, on Windows, a junction: neither is carried, nor looked through."""
+    return path.is_symlink() or path.is_junction()
 
 
 def _answers(folder: Path) -> bool:
@@ -125,7 +137,7 @@ def _move_all(found: Plan, reporter: jobs.JobReporter,
         if job:
             job.add_item("file", relative.name)
         moved += 1
-    for area in AREAS:
+    for area in (*AREAS, backup_folder.EXTENSIONS):
         _prune(found.old / area)
     logger.info("Moved %s backup(s) from %s to %s, %s left, %s failed",
                 moved, found.old, found.new, len(left), len(failed))

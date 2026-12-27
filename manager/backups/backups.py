@@ -241,6 +241,7 @@ def rows(found: list[dict[str, Any]], *, parts: bool = False) -> list[dict[str, 
         "version": one.get("version") or "",
         "note": one.get("note") or "",
         "kept": one.get("kept") or "",
+        "dialog": one.get("dialog") or "",
         "size": int(one.get("size") or 0),
         "size_text": i18n.size(int(one.get("size") or 0)),
         "gone": bool(one.get("gone")),
@@ -504,6 +505,10 @@ def _waits_for_a_restart(row: dict[str, Any]) -> bool:
 async def restore(library: Library, rows_on: list[dict[str, Any]],
                    refresh: Callable[[], Awaitable[None]], *, check: bool = False) -> None:
     rows_on = [one for one in rows_on if not one["gone"]]
+    if asked := [one for one in rows_on if one.get("dialog")]:
+        rows_on = [one for one in rows_on if not one.get("dialog")]
+        if not await _restore_in_dialogs(library, asked, refresh):
+            return
     if not rows_on:
         return
     restarting = any(_waits_for_a_restart(one) for one in rows_on)
@@ -541,6 +546,32 @@ async def restore(library: Library, rows_on: list[dict[str, Any]],
         await _said_restored(library, rows_on, kept, skipped, refresh)
         return
     await refresh()
+
+
+@on_page
+async def _restore_in_dialogs(library: Library, asked: list[dict[str, Any]],
+                              refresh: Callable[[], Awaitable[None]]) -> bool:
+    """A copy whose extension asks first is put back by the extension's own dialog, one
+    copy at a time. The dialog does the restore; the page only follows it. False where the
+    person cancelled or a dialog could not open, which leaves the rest of the choice alone."""
+    import manager.extensions.ext_action as ext_action
+
+    for row in asked:
+        held = kept_copies.read_extension_id(str(row["id"]))
+        if held is None:
+            continue
+        extension, own = held
+        action = {"key": row["dialog"], "label": "", "base": f"/actions/{row['dialog']}"}
+        try:
+            opened = await ext_action.open_action(extension, action, rows=[own])
+        except Exception as exc:  # noqa: BLE001 - the reason belongs on the page
+            ui.notify(t("manager.backups.restore_failed"), caption=why(exc), type="negative")
+            return False
+        if not opened:
+            return False
+        await run.io_bound(library.restored_backups)
+        await refresh()
+    return True
 
 
 def _skipped_said(skipped: list[dict[str, str]]) -> str:

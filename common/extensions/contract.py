@@ -165,11 +165,13 @@ def get_json(url: str, *, timeout: int = 15, headers: dict[str, str] | None = No
     return http_client.get_json(url, timeout=timeout, headers=headers)
 
 
-def get_response(url: str, *, timeout: int = 15, headers: dict[str, str] | None = None) -> Any:
-    """`get_json`, returning the answer whatever its status."""
+def get_response(url: str, *, timeout: int = 15, headers: dict[str, str] | None = None,
+                 stream: bool = False) -> Any:
+    """`get_json`, returning the answer whatever its status. With `stream` the body is left
+    unread, for a file too large to hold: read it with `iter_content` and close the answer."""
     from common.security import http_client
 
-    return http_client.get_response(url, timeout=timeout, headers=headers)
+    return http_client.get_response(url, timeout=timeout, headers=headers, stream=stream)
 
 
 def post_response(url: str, payload: Any = None, *, timeout: int = 15,

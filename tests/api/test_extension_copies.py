@@ -13,9 +13,21 @@ from typing import Any, cast
 from common.backups import copies as backup_copies
 from common.backups import places as backup_places
 from common.extensions import copies
-from common.extensions.context import ContractError, ExtensionBackups
+from common.extensions.context import (
+    ContractError,
+    ExtensionBackups,
+    ExtensionFiles,
+    ExtensionUI,
+    check_backups,
+)
 from manager.backups import backup_cleanup
 from tests.api.test_backups import BackupsCase
+
+
+class _Dialog:
+    def ask(self, step: str = "") -> dict[str, Any]:
+        return {}
+
 
 COPY = {"id": "a", "kind": "program", "name": "Example 1.0", "taken": "2026-12-23T10:00:00Z",
         "size": 395, "subject": "main", "kept": "Until the next update"}
@@ -187,6 +199,34 @@ class Handing(Keeping):
 
 
 class Contract(Keeping):
+    def test_the_dialog_an_extension_names_rides_on_each_of_its_copies(self) -> None:
+        ExtensionBackups("ext").contribute(self.listed, self.restored, self.deleted,
+                                           dialog="restore")
+
+        one = next(one for one in self.listing() if one["subject_kind"] == "extension")
+
+        self.assertEqual("restore", one["dialog"])
+
+    def test_a_dialog_the_extension_never_offers_is_refused(self) -> None:
+        ui = ExtensionUI("ext", allowed=True)
+        backups = ExtensionBackups("ext")
+        backups.contribute(self.listed, self.restored, self.deleted, dialog="restore")
+        with self.assertRaises(ContractError):
+            check_backups(ui, backups)
+
+        ui.action("restore", _Dialog(), hidden=True)
+
+        check_backups(ui, backups)
+
+    def test_the_folder_is_inside_backups_and_needs_fs_write(self) -> None:
+        with self.assertRaises(ContractError):
+            ExtensionBackups("ext", ExtensionFiles("ext", True, False)).folder()
+
+        held = ExtensionBackups("ext", ExtensionFiles("ext", True, True)).folder()
+
+        self.assertEqual(self.config / "backups" / "extension-copies" / "ext", held)
+        self.assertTrue(held.is_dir())
+
     def test_it_wants_three_calls(self) -> None:
         with self.assertRaises(ContractError):
             ExtensionBackups("ext").contribute(self.listed, None, self.deleted)  # type: ignore[arg-type]
