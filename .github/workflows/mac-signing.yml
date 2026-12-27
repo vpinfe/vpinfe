@@ -55,6 +55,9 @@ jobs:
       outcome: ${{ steps.request.outputs.outcome }}
       reason: ${{ steps.request.outputs.reason }}
       draft_id: ${{ steps.request.outputs.draft_id }}
+      # What collect expects back. Read from here and not from its own attempt, because a
+      # re-run of collect alone is a later attempt than the request that made the draft.
+      request_id: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,7 +91,7 @@ jobs:
   collect:
     needs: request
     if: needs.request.outputs.outcome == 'signed'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     permissions:
       contents: write
@@ -121,7 +124,7 @@ jobs:
       # for it: what is accepted is what macOS itself accepts, signed by the team the result names.
       - name: Check what came back
         env:
-          EXPECT_REQUEST_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          EXPECT_REQUEST_ID: ${{ needs.request.outputs.request_id }}
           EXPECT_SHA: ${{ github.sha }}
         run: |
           fail() {

@@ -147,6 +147,27 @@ class OutcomeTests(unittest.TestCase):
 
         self.assertEqual(result.outcome, "rejected")
 
+    def test_a_job_that_never_got_a_machine_is_rejected_as_no_mac(self) -> None:
+        never = {"name": "sign", "conclusion": "cancelled", "steps": [], "runner_name": ""}
+        signer = self._signer(**{RUN: _run("cancelled"), JOBS: (200, {"jobs": [never]})})
+
+        result = _go(_request(), signer, Fake({RELEASES: (200, [])}))
+
+        self.assertEqual(result.outcome, "rejected")
+        self.assertIn(ms.NO_MAC, result.reason)
+
+    def test_a_job_that_started_and_failed_is_not_no_mac(self) -> None:
+        started = {"name": "sign", "conclusion": "failure", "runner_name": "GitHub Actions 5",
+                   "steps": [{"name": "Sign", "conclusion": "failure"}]}
+        never = {"name": "other", "conclusion": "cancelled", "steps": [], "runner_name": ""}
+        signer = self._signer(**{RUN: _run("failure"),
+                                 JOBS: (200, {"jobs": [started, never]})})
+
+        result = _go(_request(), signer, Fake({RELEASES: (200, [])}))
+
+        self.assertEqual(result.outcome, "rejected")
+        self.assertNotIn(ms.NO_MAC, result.reason)
+
     def test_a_success_with_no_draft_is_rejected(self) -> None:
         signer = self._signer(**{RUN: _run("success"), JOBS: (200, {"jobs": []})})
 

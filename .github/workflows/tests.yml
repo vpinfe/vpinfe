@@ -3,6 +3,7 @@ name: Tests
 on:
   push:
     branches: [ master, publish ]
+    paths-ignore: [ RELEASE_NOTES.md ]
   pull_request:
     branches: [ master ]
 
@@ -20,15 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-          - os: macos-latest
-          - os: windows-latest
-            part: 1
-            parts: 2
-          - os: windows-latest
-            part: 2
-            parts: 2
+        # A pull request leaves the Mac out; a push to master runs it.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest"},{"os":"windows-latest","part":1,"parts":2},{"os":"windows-latest","part":2,"parts":2}]' || '[{"os":"ubuntu-latest"},{"os":"macos-latest"},{"os":"windows-latest","part":1,"parts":2},{"os":"windows-latest","part":2,"parts":2}]') }}
 
     name: test (${{ matrix.os }}${{ matrix.part && format(', part {0} of {1}', matrix.part, matrix.parts) || '' }})
     runs-on: ${{ matrix.os }}
