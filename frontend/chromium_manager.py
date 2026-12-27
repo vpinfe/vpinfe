@@ -57,7 +57,7 @@ CHROMIUM_BASE_FLAGS = [
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
     "--disable-background-media-suspend",
-    "--disable-features=CalculateNativeWindowOcclusion,PreloadMediaEngagementData,MediaEngagementBypassAutoplayPolicies",
+    "--disable-features=CalculateNativeWindowOcclusion,PreloadMediaEngagementData,MediaEngagementBypassAutoplayPolicies,Translate",
     "--disable-hang-monitor",
     "--disable-ipc-flooding-protection",
     "--disable-gpu-process-crash-limit",
