@@ -16,6 +16,7 @@ from .accounts import scrubbed
 from .context import ID_KEYS, id_keys_of
 from .fields import PATH_KINDS, SETTINGS_TYPES, number_text, ticked
 from .pictures import is_openable
+from .places import PLACES, PlaceError, place_of
 
 ANSWER_KEYS = frozenset({"title", "under", "picture", "sections"})
 SECTION_KEYS = frozenset({"key", "label", "facts", "fields", "rows"})
@@ -35,7 +36,8 @@ GROUP_TITLED_KEYS = frozenset({"title", "facts", "fields", "rows"})
 OWN_FACT_KEYS = frozenset({"act", "lines", "subject", "of"})
 BUTTON_KEYS = frozenset({"key", "label", "icon"})
 ACTION_KEYS = frozenset({"key", "label", "description", "icon", "out", "url"})
-LINE_KEYS = frozenset({"kind", "text", "to", "job", "tier", "reason", "value", "act", "when"})
+LINE_KEYS = frozenset({"kind", "text", "to", "job", "place", "of", "tier", "reason", "value",
+                       "act", "when"})
 LINE_KINDS = ("link", "chip", "bar", "text")
 
 # The cell drawings of a list that a fact can use. A `game` or `table` fact is the id, drawn
@@ -134,6 +136,22 @@ def _action(one: Any) -> dict:
     return shaped_button
 
 
+def _place(found: dict, where: str) -> tuple[str, str]:
+    """The Manager place a line or an answer names, with the thing in it, or two empty
+    strings where it names none."""
+    place = _text(found, "place", where).strip()
+    of = _text(found, "of", where).strip()
+    if not place:
+        if of:
+            raise PaneError("error.extensions.pane_place_of", what=where)
+        return "", ""
+    try:
+        return place_of(place, of)
+    except PlaceError as refused:
+        raise PaneError(f"error.extensions.pane_place_{refused.code}", what=where, place=place,
+                        drawn=", ".join(PLACES)) from None
+
+
 def _line(one: Any, where: str) -> dict:
     """One line under a fact's value: a link, a chip with its reason, a bar, or a
     sentence."""
@@ -149,10 +167,11 @@ def _line(one: Any, where: str) -> dict:
                         drawn=", ".join(TIERS))
     to = _text(line, "to", f"{where} line")
     job = _text(line, "job", f"{where} line")
+    place, of = _place(line, f"{where} line")
     if kind == "link":
-        if bool(to) == bool(job) or (to and not is_openable(to)):
+        if [bool(to), bool(job), bool(place)].count(True) != 1 or (to and not is_openable(to)):
             raise PaneError("error.extensions.pane_line_link", what=f"{where} line")
-    elif to or job:
+    elif to or job or place:
         raise PaneError("error.extensions.pane_line_own", what=f"{where} line", kind=kind)
     if kind == "bar":
         value = _limit(line.get("value", 0), f"{where} line value")
@@ -164,7 +183,8 @@ def _line(one: Any, where: str) -> dict:
     if kind != "chip" and (tier or line.get("reason")):
         raise PaneError("error.extensions.pane_line_own", what=f"{where} line", kind=kind)
     return {"kind": kind, "text": _text(line, "text", f"{where} line"), "to": to, "job": job,
-            "tier": tier, "reason": _text(line, "reason", f"{where} line"), "value": value,
+            "place": place, "of": of, "tier": tier,
+            "reason": _text(line, "reason", f"{where} line"), "value": value,
             "when": _text(line, "when", f"{where} line"),
             "act": _button(line["act"], f"{where} line") if line.get("act") else None}
 
@@ -367,23 +387,26 @@ def own(answer: Any) -> dict | None:
     return section
 
 
-TOLD_KEYS = frozenset({"message", "caption", "url", "action", "setting", "then"})
+TOLD_KEYS = frozenset({"message", "caption", "url", "action", "setting", "place", "of",
+                       "then"})
 THEN_KEYS = frozenset({"label", "act"})
 
 
 def told(answer: Any) -> dict:
     """What a section's act answered: the message with its caption, an address to open, a
-    dialog to open, a setting of the extension to open its Settings at, and one button on
-    the message that does another act."""
+    dialog to open, a setting of the extension to open its Settings at, a place of the Manager
+    to open, and one button on the message that does another act."""
     found = _dict(answer, "the answer")
     _only(found, TOLD_KEYS, "the answer")
     url = _text(found, "url", "the answer")
     if url and not is_openable(url):
         raise PaneError("error.extensions.pane_link", what="the answer url")
+    place, of = _place(found, "the answer")
     out: dict[str, Any] = {"message": _text(found, "message", "the answer"),
            "caption": _text(found, "caption", "the answer"), "url": url,
            "action": _text(found, "action", "the answer"),
-           "setting": _text(found, "setting", "the answer"), "then": None}
+           "setting": _text(found, "setting", "the answer"), "place": place, "of": of,
+           "then": None}
     if found.get("then") is not None:
         then = _dict(found["then"], "the answer then")
         _only(then, THEN_KEYS, "the answer then")

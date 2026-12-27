@@ -21,7 +21,7 @@ from common.extensions.pane import BACKUPS_FACT
 from common.failures import why
 from common.i18n import t
 from manager.backups import backup_rows
-from manager.extensions import ext_action, ext_cells, ext_lists, ext_page, ext_row
+from manager.extensions import ext_action, ext_cells, ext_lists, ext_page, ext_places, ext_row
 from manager.kit import arrange, deeplink, link_tab, offload, panel, undo, verbs
 from manager.kit.api import ApiClient
 from manager.kit.on_page import on_page
@@ -170,6 +170,11 @@ async def _press(record: dict[str, Any], route: str, act: dict[str, Any],
         await opener(needs.Opens("extensions", keys={
             "extension": str(record.get("name") or ""), "section": ext_page.SETTINGS_RAIL,
             ext_page.FOCUS_FIELD: str(said["setting"])}))
+    if said.get("place") and opener is not None:
+        await opener(ext_places.opens(str(said["place"]), str(said.get("of") or "")))
+        if said.get("message"):
+            ui.notify(str(said["message"]), caption=str(said.get("caption") or "") or None)
+        return
     then = said.get("then")
     if said.get("message") and then:
         undo.act(str(said["message"]), str(then["label"]),
