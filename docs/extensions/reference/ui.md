@@ -138,6 +138,16 @@ on its row that is off while the section is busy, and `lines` drawn under its va
 `{"kind": "bar", "value"}` with `value` from 0 to 1, or `{"kind": "text", "text"}` for a
 sentence under the value, and any of them may carry an `act` of its own.
 
+A fact of the kind `backups` is the copies the extension keeps of one thing, drawn as the
+Backups row of a game or a launcher is: a count and when the newest was taken, opening those
+copies with Restore.  `subject` is the key the extension gave those copies in its
+[listing](context.md#ctxbackups), empty where it keeps them for the extension as a whole.  It
+takes no `value`, `act` or `lines`, and `label` defaults to Backups.  `of` names the thing the copies are of, as
+the dialog's title reads it (`Backups of "Visual Pinball 10.9"`); it defaults to the extension's name.  Restore is
+off while a table is playing.
+An extension that cannot change its files does not offer the fact.  No other pane draws it,
+and no other kind takes `subject`.
+
 `acts` maps an act's key to a function, or to `{"action": key}` for a dialog the extension
 declares.  A function answers nothing, a message, or `{"message", "caption", "url", "action",
 "then"}`: `message` is shown with `caption` under it, `url` is opened in a new tab, `action`

@@ -24,6 +24,7 @@ from manager.kit.data import Library
 from manager.kit.on_page import on_page
 
 SCOPE = "backups.subject"
+EXTENSION_SCOPE = "backups.extension"
 
 COLUMNS = [
     grid_module.identifier("taken", t("manager.backups.taken"), 190, pinned="left",
@@ -37,6 +38,20 @@ COLUMNS = [
                        help=grid_module.NO_HELP,
                        **{":valueFormatter": "params => (params.data || {}).size_text || ''"}),
 ]
+
+
+def _columns_for(subject_kind: str, built: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """An extension's copies each have a name of their own, such as a version, so the dialog
+    leads with it; the copies of one game or launcher are all of the one thing its title
+    names. A note column is there only when a copy has one."""
+    if subject_kind != kept_copies.SUBJECT_EXTENSION:
+        return COLUMNS
+    named = grid_module.column("name", t("manager.backups.name"), 190, flex=1,
+                               help=grid_module.NO_HELP)
+    note = grid_module.column("note", t("manager.backups.note"), 100,
+                              help=t("manager.backups.note.help"))
+    return [named, COLUMNS[0], COLUMNS[1], *([note] if any(one["note"] for one in built) else []),
+            COLUMNS[3]]
 
 
 class Unreadable(list):
@@ -169,7 +184,9 @@ async def open_for(library: Library, subject_kind: str, subject_id: str, name: s
     built = backups.rows(found, parts=True)
     by_id = {one["id"]: one for one in built}
     changed: list[bool] = []
-    seek = next((str(one["subject_name"]) for one in built if one.get("subject_name")), name)
+    seek = "" if subject_kind == kept_copies.SUBJECT_EXTENSION else next(
+        (str(one["subject_name"]) for one in built if one.get("subject_name")), name)
+    columns = _columns_for(subject_kind, built)
 
     with frame.opened(t("manager.backups.title", name=name),
                       size="large", tall=True) as box:
@@ -179,7 +196,8 @@ async def open_for(library: Library, subject_kind: str, subject_id: str, name: s
                         icon=verbs.GO)
         with ui.element("div").classes("w-full grow min-h-0 flex flex-col") as body:
             table: ui.aggrid = grid_module.build(
-                COLUMNS, built, SCOPE,
+                columns, built,
+                EXTENSION_SCOPE if subject_kind == kept_copies.SUBJECT_EXTENSION else SCOPE,
                 on_select_rows=lambda picked: go.set_enabled(bool(picked) and not hint),
                 on_context=lambda row_in: fill(row_in),
                 on_header_context=lambda col_id: header(col_id))
@@ -211,7 +229,7 @@ async def open_for(library: Library, subject_kind: str, subject_id: str, name: s
                             panel.for_selection(offered, len(on)))
 
         async def header(col_id: str | None) -> None:
-            await grid_module.header_menu(menu, table, COLUMNS, col_id)
+            await grid_module.header_menu(menu, table, columns, col_id)
 
         @on_page
         async def refresh() -> None:

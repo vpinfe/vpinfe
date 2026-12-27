@@ -79,5 +79,31 @@ class Facts(unittest.TestCase):
                 self.fact(kind="text", **own)
 
 
+class BackupsFact(unittest.TestCase):
+    def own(self, **more: Any) -> dict[str, Any]:
+        fact = {"label": "Backups", "kind": "backups", **more}
+        return pane.own({"facts": [fact]})["facts"][0]  # type: ignore[index]
+
+    def test_the_extensions_own_panel_may_hold_one(self) -> None:
+        self.assertEqual("main", self.own(subject="main")["subject"])
+
+    def test_a_list_pane_may_not(self) -> None:
+        with self.assertRaises(pane.PaneError):
+            pane.shaped(answer(facts=[{"label": "B", "kind": "backups"}]), "r")
+
+    def test_it_may_name_what_the_copies_are_of(self) -> None:
+        self.assertEqual("Visual Pinball", self.own(subject="main", of="Visual Pinball")["of"])
+        self.assertEqual("", self.own(subject="main")["of"])
+
+    def test_it_has_no_act_or_lines_of_its_own(self) -> None:
+        for more in ({"act": {"key": "k", "label": "L"}}, {"lines": [{"text": "t"}]}):
+            with self.assertRaises(pane.PaneError):
+                self.own(subject="main", **more)
+
+    def test_only_a_backups_fact_names_a_subject(self) -> None:
+        with self.assertRaises(pane.PaneError):
+            pane.own({"facts": [{"label": "L", "value": "v", "subject": "main"}]})
+
+
 if __name__ == "__main__":
     unittest.main()

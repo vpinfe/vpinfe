@@ -62,6 +62,8 @@ KIND_WORDS = {
     kept_copies.KIND_MEDIA: "manager.backups.kind.media",
     kept_copies.KIND_ASSET: "manager.backups.kind.asset",
     kept_copies.KIND_TABLE: "manager.backups.kind.table",
+    kept_copies.KIND_PROGRAM: "manager.backups.kind.program",
+    kept_copies.KIND_PLUGIN: "manager.backups.kind.plugin",
 }
 REASON_WORDS = {
     kept_copies.REASON_UPGRADE: "manager.backups.reason.upgrade",
@@ -194,6 +196,9 @@ VIEWS: dict[str, list[str] | views.Preset] = {
         [kept_copies.KIND_LAUNCHER], ("name", "taken", "reason", "size", "original", "note")),
     "manager.view.backups_themes": _by_kind(
         [kept_copies.KIND_THEME], ("name", "taken", "size", "original")),
+    "manager.view.backups_programs": _by_kind(
+        [kept_copies.KIND_PROGRAM, kept_copies.KIND_PLUGIN],
+        ("name", "kind", "taken", "reason", "size", "original")),
     "manager.view.backups_vpinfe": _by_kind(
         _OWN_RECORDS, ("kind", "taken", "reason", "size", "written_by")),
 }
@@ -235,6 +240,7 @@ def rows(found: list[dict[str, Any]], *, parts: bool = False) -> list[dict[str, 
         "within_id": str(one.get("within") or ""),
         "version": one.get("version") or "",
         "note": one.get("note") or "",
+        "kept": one.get("kept") or "",
         "size": int(one.get("size") or 0),
         "size_text": i18n.size(int(one.get("size") or 0)),
         "gone": bool(one.get("gone")),
@@ -439,8 +445,9 @@ def acts(library: Library, rows_on: list[dict[str, Any]],
         t("word.restore"),
         (lambda: restore(library, rows_on, refresh, check=check)) if present else None,
         hint="" if present else t("manager.backups.owner_gone"))]
-    entries.append(panel.Verb(t("word.copy_path"),
-                              draw=_copy_path(rows_on[0]["path"]), one=True))
+    if rows_on[0]["path"]:
+        entries.append(panel.Verb(t("word.copy_path"),
+                                  draw=_copy_path(rows_on[0]["path"]), one=True))
     if not any(one["within"] for one in rows_on):
         entries.append(panel.Verb(t("word.delete"), lambda: delete(library, rows_on, refresh),
                                   danger=True))
@@ -727,6 +734,8 @@ PARTS_SHOWN = 100
 
 def kept_said(row: dict[str, Any]) -> str:
     """How long VPinFE keeps this copy, from what the listing says about it."""
+    if row["kept"]:
+        return str(row["kept"])
     if row["subject_kind"] == kept_copies.SUBJECT_ARCHIVE:
         return t("manager.backups.kept.until_deleted")
     if row["kind"] == kept_copies.KIND_THEME:
@@ -809,17 +818,20 @@ async def details(context: dict[str, Any]) -> None:
             entries.append((t("manager.backups.name"), _subject(row)))
         entries.append((t("word.kind"),
                         t(KIND_WORDS.get(row["kind"], "manager.backups.kind.records"))))
-        if row["reason"] in REASON_LINES:
+        if row["reason"] in REASON_LINES and row["subject_kind"] != kept_copies.SUBJECT_EXTENSION:
             entries += [(t("manager.backups.reason"), t(REASON_WORDS[row["reason"]])),
                         panel.note(t(REASON_LINES[row["reason"]]))]
+        elif row["reason"] in REASON_WORDS:
+            entries.append((t("manager.backups.reason"), t(REASON_WORDS[row["reason"]])))
     if row["note"] and row["subject_kind"] != kept_copies.SUBJECT_ARCHIVE:
         entries.append((t("manager.backups.note"), row["note"]))
     entries.append((t("manager.backups.taken"), _taken(row)))
     if said := written_by_said(row):
         entries.append((t("manager.backups.written_by"), said))
-    entries += [(t("word.size"), i18n.size(row["size"])),
-                (t("word.file"), _file(row)),
-                (t("manager.backups.kept"), kept_said(row))]
+    entries.append((t("word.size"), i18n.size(row["size"])))
+    if row["path"]:
+        entries.append((t("word.file"), _file(row)))
+    entries.append((t("manager.backups.kept"), kept_said(row)))
     with ui.column().classes("gap-0 manager-form w-full min-w-0"):
         panel.facts(ui, entries)
 

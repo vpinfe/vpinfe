@@ -32,7 +32,7 @@ OWN_KEYS = GROUP_KEYS | {"groups", "busy", "actions"}
 GROUP_TITLED_KEYS = frozenset({"title", "facts", "fields", "rows"})
 # What a fact of such an entry may carry beyond a panel group's: a button on its row, and
 # lines under its value.
-OWN_FACT_KEYS = frozenset({"act", "lines"})
+OWN_FACT_KEYS = frozenset({"act", "lines", "subject", "of"})
 BUTTON_KEYS = frozenset({"key", "label", "icon"})
 ACTION_KEYS = frozenset({"key", "label", "description", "icon", "out", "url"})
 LINE_KEYS = frozenset({"kind", "text", "to", "job", "tier", "reason", "value", "act", "when"})
@@ -41,8 +41,11 @@ LINE_KINDS = ("link", "chip", "bar", "text")
 # The cell drawings of a list that a fact can use. A `game` or `table` fact is the id, drawn
 # as one row of the name control.
 FACT_KINDS = ("text", "number", "date", "ago", "state", "chips", "link", "picture", "game",
-              "table")
+              "table", "backups")
 LIBRARY_FACTS = ("game", "table")
+# A `backups` fact is the copies the extension keeps of one thing (`subject`, as its listing
+# names it), so it belongs to the extension's own panel and holds no value.
+BACKUPS_FACT = "backups"
 TIERS = ("on", "off", "unknown", "warn", "bad")
 
 
@@ -179,6 +182,12 @@ def _fact(one: Any, where: str, own: bool = False) -> dict:
                         drawn=", ".join(TIERS))
     if tier and kind != "state":
         raise PaneError("error.extensions.pane_looks", what=f"{where} fact", kind=kind)
+    if kind == BACKUPS_FACT and not own:
+        raise PaneError("error.extensions.pane_backups", what=f"{where} fact")
+    if kind == BACKUPS_FACT and (fact.get("act") or fact.get("lines")):
+        raise PaneError("error.extensions.pane_backups_alone", what=f"{where} fact")
+    if (fact.get("subject") is not None or fact.get("of") is not None) and kind != BACKUPS_FACT:
+        raise PaneError("error.extensions.pane_own", what=f"{where} fact")
     value = fact.get("value")
     if kind == "chips":
         value = [str(each) for each in _list(value, f"{where} fact value")]
@@ -202,6 +211,8 @@ def _fact(one: Any, where: str, own: bool = False) -> dict:
            "keys": keys if kind in LIBRARY_FACTS else "",
            "picture": _text(fact, "picture", f"{where} fact")}
     if own:
+        out["subject"] = _text(fact, "subject", f"{where} fact")
+        out["of"] = _text(fact, "of", f"{where} fact")
         out["act"] = _button(fact["act"], f"{where} fact") if fact.get("act") else None
         out["lines"] = [_line(each, f"{where} fact")
                         for each in _list(fact.get("lines"), f"{where} fact lines")]

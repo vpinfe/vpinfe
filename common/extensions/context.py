@@ -1382,6 +1382,37 @@ class ExtensionCatalogs:
             raise ContractError(str(exc)) from exc
 
 
+class ExtensionBackups:
+    """The copies this extension keeps of what it changed, which Backups lists."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    def contribute(self, list: Callable[[], Sequence[dict]],  # noqa: A002
+                   restore: Callable[[str], object],
+                   delete: Callable[[str], None]) -> None:
+        """Offer the copies, newest or oldest in any order, and the two things a person
+        does with one. Contributing again replaces the earlier calls.
+
+        `list()` answers one dict per copy: `id` (yours, any text), `kind` (`program` or
+        `plugin`), `name` (what Backups calls it, version included), `taken` (an ISO date
+        and time), `size` (bytes), and optionally `reason` (`update`, `restore` or
+        `yours`; left out, none is shown), `note`, `subject` (what it is a copy of, so a
+        panel can show only its own) and `kept` (how long you keep it, in a sentence).
+        `restore(id)` puts the copy back and may answer the id, or a list of ids, of the
+        copies it made of what it replaced, which is how a person undoes it. `delete(id)`
+        removes the copy. Core
+        asks only about ids `list()` just gave, and never while a table is playing for a
+        restore. A call that raises is shown to the person as the reason it failed.
+        """
+        from . import copies
+
+        for each in (list, restore, delete):
+            if not callable(each):
+                raise ContractError(f"{self._name} contributes copies with a call missing")
+        copies.register(self._name, list, restore, delete)  # type: ignore[arg-type]
+
+
 class ExtensionSources:
     """Online places a game's files can be had from, which core offers in Add and Replace."""
 
@@ -1795,6 +1826,7 @@ class ExtensionContext:
         self.players = ExtensionPlayers(manifest.name, manifest.scopes, store, self.ui)
         self.entries = ExtensionEntries(manifest.name)
         self.catalogs = ExtensionCatalogs(manifest.name)
+        self.backups = ExtensionBackups(manifest.name)
         self.sources = ExtensionSources(manifest.name, manifest.scopes,
                                         manifest.reaches, official, self.files)
         self.tokens = ExtensionTokens(manifest.name)

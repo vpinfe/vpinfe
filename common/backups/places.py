@@ -18,6 +18,7 @@ from pathlib import Path
 
 from common.config import path_state
 from common.config.paths import ASIDE_SUFFIX, CONFIG_DIR, STATE_DIR, get_themes_dir
+from common.extensions import copies as extension_copies
 from common.games import (
     game_repository,
     info_files,
@@ -88,6 +89,7 @@ from .copies import (
     REASON_UPGRADE,
     REASON_YOURS,
     SUBJECT_ARCHIVE,
+    SUBJECT_EXTENSION,
     SUBJECT_GAME,
     SUBJECT_LAUNCHER,
     SUBJECT_THEME,
@@ -96,8 +98,10 @@ from .copies import (
     Copy,
     games_named,
     iso_from_stamp,
+    make_extension_id,
     make_id,
     make_member_id,
+    read_extension_id,
     read_id,
     read_member_id,
     writer_of_info,
@@ -519,6 +523,34 @@ def member_copy(copy_id: str) -> Copy | None:
     return next((one for one in archive_copies(held[0]) if one.id == copy_id), None)
 
 
+# --- Extensions ------------------------------------------------------------------------
+
+def _extension_copy(one: extension_copies.Kept) -> Copy:
+    return Copy(
+        id=make_extension_id(one.extension, one.id), subject_kind=SUBJECT_EXTENSION,
+        subject_id=f"{one.extension}:{one.subject}", subject_name=one.name, kind=one.kind,
+        file="", path="", taken=one.taken, written_by="", reason=one.reason, note=one.note,
+        size=one.size, gone=False, kept=one.kept)
+
+
+def _extension_copies() -> list[Copy]:
+    return [_extension_copy(one) for one in extension_copies.listing()]
+
+
+def _extension_subject(subject_id: str) -> list[Copy]:
+    extension, _colon, subject = subject_id.partition(":")
+    return [_extension_copy(one) for one in extension_copies.listing(extension, subject)]
+
+
+def extension_copy(copy_id: str) -> Copy | None:
+    """The copy the extension's latest listing holds under this id."""
+    held = read_extension_id(copy_id)
+    if held is None:
+        return None
+    return next((_extension_copy(one) for one in extension_copies.listing(held[0])
+                 if one.id == held[1]), None)
+
+
 # --- All of it -------------------------------------------------------------------------
 
 def _ordered(found: list[Copy]) -> list[Copy]:
@@ -539,6 +571,8 @@ def _for_subject(subject_kind: str, subject_id: str) -> list[Copy]:
         own = _launcher_copies()
     elif subject_kind == SUBJECT_THEME:
         own = _theme_copies()
+    elif subject_kind == SUBJECT_EXTENSION:
+        own = _extension_subject(subject_id)
     else:
         return []
     return [one for one in [*own, *members]
@@ -550,7 +584,8 @@ def scan(subject_kind: str = "", subject_id: str = "") -> list[Copy]:
     if subject_kind:
         return _ordered(_for_subject(subject_kind, subject_id))
     return _ordered([*_all_game_copies(), *_record_copies(), *_launcher_copies(),
-                     *_theme_copies(), *_file_copies(), *_all_archive_copies()])
+                     *_theme_copies(), *_file_copies(), *_all_archive_copies(),
+                     *_extension_copies()])
 
 
 def find(copy_id: str) -> Copy | None:
@@ -558,6 +593,8 @@ def find(copy_id: str) -> Copy | None:
     id says, and only when that place holds a copy by that name."""
     if (member := member_copy(copy_id)) is not None:
         return member
+    if read_extension_id(copy_id) is not None:
+        return extension_copy(copy_id)
     held = read_id(copy_id)
     if held is None:
         return None

@@ -15,8 +15,11 @@ from urllib.parse import quote
 
 from nicegui import run, ui
 
+from common.backups.copies import SUBJECT_EXTENSION
+from common.extensions.pane import BACKUPS_FACT
 from common.failures import why
 from common.i18n import t
+from manager.backups import backup_rows
 from manager.extensions import ext_cells, ext_links, ext_lists, ext_page
 from manager.kit import offload, panel, when
 from manager.kit import verbs as glyphs
@@ -103,12 +106,30 @@ def _held(one: dict[str, Any], context: dict[str, Any],
 def _facts(entries: list[tuple[Any, ...]], one: dict[str, Any],
            context: dict[str, Any]) -> None:
     for fact in one.get("facts") or []:
+        if fact["kind"] == BACKUPS_FACT:
+            entries.append(_backups(fact, context))
+            continue
         value = _fact_value(fact, context)
         if fact.get("act"):
             value = _beside(value, fact["act"], context)
         entries.append((fact["label"], value))
         for line in fact.get("lines") or []:
             entries.append((panel.ASIDE, partial(_line, line, context)))
+
+
+def _backups(fact: dict[str, Any], context: dict[str, Any]) -> tuple[Any, ...]:
+    """The copies the extension keeps of one thing, as the summary row every Backups row is.
+    `context["backups"]` holds each subject's listing, read before drawing."""
+    found = (context.get("backups") or {}).get(str(fact["subject"]))
+    record = (context.get("extension") or {}).get("record") or {}
+    if found is None or not record:
+        return (fact["label"], "")
+    name = str(fact.get("of") or record.get("display_name") or record["name"])
+    summary = backup_rows.entry(
+        context["library"], SUBJECT_EXTENSION, f"{record['name']}:{fact['subject']}", name,
+        found, context["rebuild"], back_up_now=False,
+        hint=t("manager.backups.playing") if context.get("playing") else "")
+    return (fact["label"] or summary[0], *summary[1:])
 
 
 def _fields(entries: list[tuple[Any, ...]], one: dict[str, Any], client: ApiClient,

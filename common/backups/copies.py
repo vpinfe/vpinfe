@@ -19,6 +19,9 @@ SUBJECT_LAUNCHER = "launcher"
 SUBJECT_THEME = "theme"
 SUBJECT_VPINFE = "vpinfe"
 SUBJECT_ARCHIVE = "archive"
+# A copy an extension keeps. Its subject id is the extension, then a colon and what the
+# extension called the thing it is a copy of, which may be nothing.
+SUBJECT_EXTENSION = "extension"
 
 # What the records in the config folder are of.
 VPINFE_NAME = "VPinFE"
@@ -36,6 +39,8 @@ KIND_ARCHIVE = "backup"
 KIND_MEDIA = "media"
 KIND_ASSET = "asset"
 KIND_TABLE = "table"
+KIND_PROGRAM = "program"
+KIND_PLUGIN = "plugin"
 
 # Why it was taken.
 REASON_UPGRADE = "upgrade"
@@ -75,6 +80,7 @@ PLACE_MEDIA = "media"
 PLACE_ASSET = "asset"
 PLACE_TABLE = "table"
 PLACE_MEMBER = "member"
+PLACE_EXTENSION = "extension"
 
 
 @dataclass(frozen=True)
@@ -99,6 +105,9 @@ class Copy:
     # What the table was called when a table's file was copied, by version and authors.
     # Empty for every other copy.
     label: str = ""
+    # How long it is kept, in the words of the extension that keeps it. Empty for every
+    # other copy.
+    kept: str = ""
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -144,6 +153,19 @@ def read_member_id(copy_id: str) -> tuple[Path, str] | None:
     if parts is None or len(parts) != 3 or parts[0] != PLACE_MEMBER or not _is_clean(parts[1]):
         return None
     return Path(parts[1]), parts[2]
+
+
+def make_extension_id(extension: str, own: str) -> str:
+    raw = json.dumps([PLACE_EXTENSION, extension, own], separators=(",", ":"))
+    return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def read_extension_id(copy_id: str) -> tuple[str, str] | None:
+    """The extension and the id it gave its copy, or None for anything that is not one."""
+    parts = _parts(copy_id)
+    if parts is None or len(parts) != 3 or parts[0] != PLACE_EXTENSION:
+        return None
+    return parts[1], parts[2]
 
 
 def iso_from_stamp(stamp: str) -> str:

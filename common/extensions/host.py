@@ -28,6 +28,7 @@ from common.security import accepted
 from common.values import newer_version, parse_version
 
 from . import catalogs, contributions, dependencies, reach
+from . import copies as kept_copies
 from . import fingerprint as fingerprints
 from .context import IN_PANEL, ExtensionApps, ExtensionContext, check_play, check_references
 from .contract import (
@@ -1111,6 +1112,7 @@ def _withdraw(name: str, subscriptions: list[tuple[str, Any]], apps: ExtensionAp
         core_events.unsubscribe(event, handler)
     contributions.forget(name)
     catalogs.forget(name)
+    kept_copies.forget(name)
     sources.forget(name)
     tokens.forget(name)
     if apps is not None:
