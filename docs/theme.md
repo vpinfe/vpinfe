@@ -2489,6 +2489,36 @@ positive number, the option stays a typed box, and so does an older VPinFE that 
 a number, such as the on or off a switch of the same key once held, shows the `default`, for
 the typed box as well.
 
+#### Showing a setting only for some values of another
+
+A setting that does nothing while another setting holds a certain value can stay out of the
+way. Give it `shown`, naming the other setting by its `key` in `follows` and the values it is
+shown for in `for`:
+
+```json
+{"key": "font", "name": "Font", "type": "select", "default": "segments",
+ "options": [{"label": "Segments", "value": "segments"}, {"label": "Square", "value": "square"}]},
+{"key": "unlit", "name": "Unlit Segments", "type": "number", "control": "slider",
+ "default": 0.2, "min": 0, "max": 1, "step": 0.05,
+ "shown": {"follows": "font", "for": ["segments"]}}
+```
+
+While Font holds anything but `segments`, Unlit Segments is not drawn in the Manager. It
+appears and disappears the moment the other setting changes, with no reload. Whatever was
+saved for a hidden setting is kept, and your theme still receives it: `shown` decides only
+what the Manager draws, so read the value as you do for any other setting. A group heading is
+hidden only when every setting under it is.
+
+- `for` lists the values as they are saved: a `select`'s `value` (not its label), `true` or
+  `false` for a `boolean`, a number for a `number`. One value can be written without the
+  brackets.
+- A setting has one rule and it follows one other setting. The other setting is judged by its
+  value, and a setting whose followed setting is itself hidden is hidden too. Rules that
+  follow each other in a loop show every setting in it.
+- A rule that cannot be used shows the setting, so nobody loses access to one: `follows`
+  missing or naming no setting of the theme, naming the setting itself, or `for` empty.
+- An older VPinFE ignores `shown` and draws the setting always.
+
 #### When a setting takes effect
 
 A setting a person changes while the theme plays is read again by the theme only if it says so.
