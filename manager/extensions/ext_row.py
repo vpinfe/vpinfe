@@ -20,7 +20,7 @@ from common.extensions.pane import BACKUPS_FACT
 from common.failures import why
 from common.i18n import t
 from manager.backups import backup_rows
-from manager.extensions import ext_cells, ext_links, ext_lists, ext_page
+from manager.extensions import ext_cells, ext_links, ext_lists, ext_page, ext_places
 from manager.kit import offload, panel, when
 from manager.kit import verbs as glyphs
 from manager.kit.api import ApiClient
@@ -179,6 +179,10 @@ def _line(line: dict[str, Any], context: dict[str, Any]) -> None:
         elif line.get("job"):
             panel.link(text, to=f"/manager?view=jobs&job={quote(str(line['job']), safe='')}",
                        on_click=partial(_open_job, context, str(line["job"])))()
+        elif line.get("place"):
+            panel.link(text, to=ext_places.address(str(line["place"]), str(line.get("of") or "")),
+                       on_click=partial(_open_place, context, str(line["place"]),
+                                        str(line.get("of") or "")))()
         else:
             to = ext_lists.web(line.get("to"))
             if to:
@@ -189,6 +193,12 @@ def _line(line: dict[str, Any], context: dict[str, Any]) -> None:
             ui.label(when.ago(line["when"])).classes("manager-help")
         if line.get("act"):
             _button(line["act"], context)()
+
+
+async def _open_place(context: dict[str, Any], place: str, of: str) -> None:
+    opener = context["state"].get("open_on")
+    if opener is not None:
+        await opener(ext_places.opens(place, of))
 
 
 async def _open_job(context: dict[str, Any], job_id: str) -> None:

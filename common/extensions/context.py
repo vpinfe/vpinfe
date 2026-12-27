@@ -815,7 +815,7 @@ class ExtensionUI:
         while something it shows is changing, which has the section asked again every two
         seconds while it is open. A fact may carry `act` and `lines`. `act` is
         `{"key", "label", "icon"}`, a button on the row that is off while the section is busy;
-        `lines` are drawn under the value, each `{"kind": "link", "text", "to" or "job"}`,
+        `lines` are drawn under the value, each `{"kind": "link", "text", "to", "job" or "place"}`,
         `{"kind": "chip", "text", "tier", "reason"}` or `{"kind": "bar", "value"}` from 0
         to 1, and any may carry an `act` of its own, or a `when` stamp shown after it as how
         long ago. A fact of kind `ago` shows its stamp as how long ago it was. `actions`,
@@ -829,9 +829,10 @@ class ExtensionUI:
 
         `acts` maps an act's key to a function, or to `{"action": key}` for a dialog. A
         function answers nothing, a message, or `{"message", "caption", "url", "action",
-        "setting", "then"}`: `message` is shown with `caption` under it, `url` is opened in a
-        new tab, `action` opens that dialog, `setting` opens the extension's Settings at
-        that field, and `then` is `{"label", "act"}`, one button on the
+        "setting", "place", "of", "then"}`: `message` is shown with `caption` under it, `url`
+        is opened in a new tab, `action` opens that dialog, `setting` opens the extension's
+        Settings at that field, `place` opens a page of the Manager (`of` says which launcher
+        or job), and `then` is `{"label", "act"}`, one button on the
         message that does another of the section's acts; a message with that button is
         drawn as a warning, because something is still to do. The section is read again after.
 

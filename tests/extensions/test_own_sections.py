@@ -253,6 +253,20 @@ class Holding(Served):
 
         self.assertEqual(self.client.get(self.base).status_code, 400)
 
+    def test_a_link_line_may_name_a_place_of_the_manager_and_nothing_else_about_it(self) -> None:
+        def served(**line: Any) -> Any:
+            STATE["answer"] = {"facts": [{"label": "A", "value": "b", "lines": [
+                {"kind": "link", "text": "x", **line}]}]}
+            return self.client.get(self.base)
+
+        kept = self.ok(served(place="plugins", of="vpx1"))["section"]["facts"][0]["lines"][0]
+        self.assertEqual((kept["place"], kept["of"]), ("plugins", "vpx1"))
+        self.assertEqual(served(place="launchers").status_code, 200)
+        for refused in ({"place": "plugins"}, {"place": "backups", "of": "x"},
+                        {"place": "nowhere"}, {"of": "vpx1", "job": "j"},
+                        {"place": "jobs", "job": "j"}, {"place": "jobs", "to": "https://x.test"}):
+            self.assertEqual(served(**refused).status_code, 400, refused)
+
     def test_a_chip_look_on_a_bar_is_refused(self) -> None:
         STATE["answer"] = {"facts": [{"label": "A", "value": "b", "lines": [
             {"kind": "bar", "text": "x", "tier": "bad"}]}]}
@@ -336,6 +350,14 @@ class Acting(Served):
         STATE["said"] = {"setting": "api_key"}
 
         self.assertEqual(self.ok(self.act())["setting"], "api_key")
+
+    def test_an_act_can_name_a_place_of_the_manager_to_open(self) -> None:
+        STATE["said"] = {"place": "plugins", "of": "vpx1"}
+        answer = self.ok(self.act())
+        self.assertEqual((answer["place"], answer["of"]), ("plugins", "vpx1"))
+
+        STATE["said"] = {"place": "plugins"}
+        self.assertEqual(self.act().status_code, 400)
 
     def test_an_answer_with_a_button_and_no_message_is_refused(self) -> None:
         STATE["said"] = {"then": {"label": "Choose", "act": "other"}}

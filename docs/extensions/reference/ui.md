@@ -134,9 +134,17 @@ do is an action declared with `section=` this key: it is a line at the top of th
 title, and `busy`: true while something it shows is changing, which has core ask `read` again
 every two seconds while the entry is open.  A fact may carry `act`, `{"key", "label"}`, a button
 on its row that is off while the section is busy, and `lines` drawn under its value, each
-`{"kind": "link", "text", "to" or "job"}`, `{"kind": "chip", "text", "tier", "reason"}` or
+`{"kind": "link", "text", "to", "job" or "place"}`, `{"kind": "chip", "text", "tier", "reason"}` or
 `{"kind": "bar", "value"}` with `value` from 0 to 1, or `{"kind": "text", "text"}` for a
 sentence under the value, and any of them may carry an `act` of its own.
+
+A link line's `place` sends a person to a page of the Manager by name, and `of` says which
+one: `launchers` (a launcher's `launcher_id` in `of`, or none for the list), `plugins` (that
+launcher's Plugins section, `of` required), `backups` (no `of`) and `jobs` (a job's id in `of`, or none
+for the list).  An act may answer `{"place", "of"}` in the same words to open one when a
+button is pressed.  An extension names a place and never an address of the Manager, so a
+place that moves keeps working.  A place that is not one of these, an `of` where the place
+holds one thing, or none where it is needed, fails the answer.
 
 A fact of the kind `backups` is the copies the extension keeps of one thing, drawn as the
 Backups row of a game or a launcher is: a count and when the newest was taken, opening those
