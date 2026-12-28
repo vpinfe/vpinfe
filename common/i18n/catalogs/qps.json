@@ -157,6 +157,7 @@
   "capture.outcome.closed": "Ţĥè ţàƀŀè ŵàš çŀöšèđ ƀèƒöřè îţš řèçöřđîñĝ ƒîñîšĥèđ",
   "capture.outcome.exit_code": "Èñđèđ ŵîţĥ èẋîţ çöđè {code}",
   "capture.outcome.no_frames": "Ñö ƒřàɱèš ŵèřè řèçöřđèđ ƒřöɱ ţĥè {window} šçřèèñ",
+  "capture.outcome.not_turned": "Çöûŀđñ'ţ ƀè ţûřñèđ ţö Þŀàýƒîèŀđ Öřîèñţàţîöñ",
   "capture.outcome.not_written": "Çöûŀđñ'ţ ƀè ŵřîţţèñ",
   "capture.outcome.nothing_drawn": "Ţĥè ţàƀŀè šĥöŵš ñöţĥîñĝ öñ îţš {window} šçřèèñ",
   "capture.outcome.nothing_to_record": "Èṽèřý šŀöţ àšķèđ ƒöř àŀřèàđý ĥàš à ƒîŀè",

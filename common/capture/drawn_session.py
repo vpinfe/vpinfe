@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from common import service_errors
 from common.apps.contract import (
     DRAW_DONE,
     DRAW_FAILED,
@@ -19,15 +20,19 @@ from common.apps.contract import (
     Drawing,
 )
 from common.failures import why
+from common.games import media_rotate
+from common.games.media_files import SkipError
 from common.host import launch, launch_state
 from common.i18n import t
 
-from . import adapters, pipeline, settings
+from . import adapters, geometry, pipeline, settings
 from .session import (
     CLOSE_TIMEOUT,
     CLOSED,
     CLOSED_AT_CABINET,
     FAILED,
+    KINDS,
+    NOT_TURNED,
     NOT_WRITTEN,
     NOTHING_TO_RECORD,
     RECORDED,
@@ -51,6 +56,9 @@ FSS_SIZE = (1920, 1080)
 # Seconds between looks at whether the run was halted while the app draws.
 WATCH = 0.2
 
+# The folder in the work folder where a playfield turned to Playfield Orientation is made.
+TURNED = "turned"
+
 Hears = Callable[[str], DrawEvent | None]
 Progress = Callable[[int], None]
 
@@ -65,6 +73,16 @@ def fitted(size: tuple[int, int] | None, cap: int | None) -> tuple[int, int]:
     if cap and long > cap:
         wide, high = wide * cap / long, high * cap / long
     return max(2, int(wide) // 2 * 2), max(2, int(high) // 2 * 2)
+
+
+def drawn_way_up(size: tuple[int, int]) -> str | None:
+    """The way up of a cabinet playfield the app drew in a frame of this size: with its own
+    cabinet fit it lays a landscape frame out with the bottom at the right and a portrait
+    one upright. None where the frame says nothing, so the file is left as it is."""
+    wide, high = size
+    if not wide or not high or wide == high:
+        return None
+    return geometry.UPRIGHT if high > wide else geometry.BOTTOM_RIGHT
 
 
 class DrawnSession:
@@ -86,6 +104,7 @@ class DrawnSession:
         self.progress = progress
         self.result = Result(CLOSED)
         self.kinds = kinds_of(target.kinds, config)
+        self.ffmpeg = media_rotate.FfmpegOnce()
 
     def _size(self, window: str) -> tuple[int, int]:
         if self.target.view == VIEW_FSS and window == adapters.PLAYFIELD:
@@ -180,8 +199,34 @@ class DrawnSession:
                 self._fail(kind, said(NOTHING_DRAWN, window=window))
             elif not path.is_file() or not path.stat().st_size:
                 self._fail(kind, said(NOT_WRITTEN))
-            else:
-                made[kind] = path
+            elif kept := self._turned(kind, path, window):
+                made[kind] = kept
+
+    def _turned(self, kind: str, path: Path, window: str) -> Path | None:
+        """`path` the way up Playfield Orientation says, made beside it; `path` itself where
+        the file needs no turn. The drawn file stays until the turned one is whole, and a
+        playfield that cannot be turned is failed, so the library never gets one the wrong
+        way up. Only the cabinet view's playfield is turned: the Desktop and Full Single
+        Screen pictures are landscape and upright already."""
+        if window != adapters.PLAYFIELD or kind not in KINDS[adapters.PLAYFIELD]:
+            return path
+        drawn = drawn_way_up(self._size(window))
+        turn = geometry.restored(drawn, self.chosen.playfield_orientation) if drawn \
+            else geometry.NONE
+        if turn == geometry.NONE:
+            return path
+        staged = self.work / TURNED / path.name
+        try:
+            staged.parent.mkdir(exist_ok=True)
+            media_rotate.turn_file(path, staged, turn.ccw, self.ffmpeg)
+        except (OSError, SkipError, service_errors.ServiceError) as exc:
+            logger.warning("Recording: the %s could not be turned", kind, exc_info=True)
+            self._fail(kind, {"key": NOT_TURNED, "params": {}, "detail": why(exc)})
+            return None
+        if not staged.is_file() or not staged.stat().st_size:
+            self._fail(kind, said(NOT_TURNED))
+            return None
+        return staged
 
     def _fail(self, kind: str, reason: dict[str, Any]) -> None:
         self.result.failed.append({"kind": kind, "reason": reason})

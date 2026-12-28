@@ -157,8 +157,8 @@ Runtime state written by VPinFE, not shown as a setting.
 | `wait` | int | `30` | Wait |
 | `fps` | choice (30, 60) | `30` | Frame Rate |
 | `size` | choice (1920, screen) | `screen` | Size |
-| `video_codec` | choice (auto, h264, vp9) | `auto` | Video Format |
 | `playfield_orientation` | choice (bottom_right, bottom_left, upright) | `bottom_right` | Playfield Orientation |
+| `video_codec` | choice (auto, h264, vp9) | `auto` | Video Format |
 | `record_command` | string |  | Record Command |
 | `encode_command` | string |  | Turns each recording into the stored file |
 

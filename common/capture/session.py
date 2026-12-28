@@ -122,6 +122,7 @@ CLOSED_AT_CABINET = "capture.outcome.closed"
 NO_FRAMES = "capture.outcome.no_frames"
 SILENT = "capture.outcome.silent"
 NOT_WRITTEN = "capture.outcome.not_written"
+NOT_TURNED = "capture.outcome.not_turned"
 NOTHING_TO_RECORD = "capture.outcome.nothing_to_record"
 ONE_COLOR = "capture.outcome.one_color"
 
