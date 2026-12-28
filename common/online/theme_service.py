@@ -295,6 +295,69 @@ def _normalize_sections(raw: Any, options: list[dict[str, Any]]) -> list[dict[st
     return [{"name": name, "closed": closed} for name, closed in found.items()]
 
 
+PRESET_PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+def preset_picture_path(theme_dir: Path, named: Any) -> Path | None:
+    """The picture file a preset names, or None unless it is a picture inside the theme."""
+    name = str(named or "").strip()
+    if not name or name.startswith(("http", "/")) or "\\" in name or "\0" in name:
+        return None
+    root = theme_dir.resolve()
+    found = (root / name).resolve()
+    if not found.is_relative_to(root) or found.suffix.lower() not in PRESET_PICTURES:
+        return None
+    return found if found.is_file() else None
+
+
+def _normalize_presets(raw: Any, options: list[dict[str, Any]],
+                       theme_dir: Path) -> list[dict[str, Any]]:
+    """The presets a theme declares, each with an `id`, a `name`, the `values` it sets and
+    the `image` that pictures it, in the order the theme lists them. A value for a setting
+    the theme does not declare, or one the setting would refuse, is left out; a preset
+    with no name, a repeated id or no value left is dropped."""
+    declared = {str(one["key"]): one for one in options}
+    found: list[dict[str, Any]] = []
+    for one in raw if isinstance(raw, list) else []:
+        if not isinstance(one, dict):
+            continue
+        name = str(one.get("name") or "").strip()
+        ident = str(one.get("id") or name).strip()
+        if not name or not ident or any(held["id"] == ident for held in found):
+            continue
+        values: dict[str, Any] = {}
+        said = one.get("values")
+        for key, value in (said if isinstance(said, dict) else {}).items():
+            if key not in declared:
+                continue
+            try:
+                values[key] = _coerce_theme_option_value(declared[key], value)
+            except ValueError:
+                continue
+        if not values:
+            continue
+        picture = preset_picture_path(theme_dir, one.get("image"))
+        found.append({"id": ident, "name": name, "values": values,
+                      "image": str(one["image"]).strip() if picture else ""})
+    return found
+
+
+def _preset_groups(raw: Any, options: list[dict[str, Any]],
+                   presets: list[dict[str, Any]]) -> list[str]:
+    """The groups whose settings a preset the person saves keeps: the ones the theme lists
+    in `presetGroups`, else those holding a setting one of its own presets sets. A group
+    the theme does not have, and one inside a section, is left out."""
+    open_groups = {str(one["group"]) for one in options
+                   if one.get("group") and not one.get("section")}
+    if isinstance(raw, list):
+        wanted = [str(one).strip() for one in raw]
+    else:
+        named = {name for one in presets for name in one["values"]}
+        wanted = [str(one["group"]) for one in options
+                  if one.get("group") and one["key"] in named]
+    return [name for name in dict.fromkeys(wanted) if name in open_groups]
+
+
 def load_theme_option_schema(
         theme_key: str, registry: ThemeRegistry | None = None,
         choices: bool = True) -> dict[str, Any] | None:
@@ -347,12 +410,15 @@ def load_theme_option_schema(
     if not normalized_options:
         return None
 
+    presets = _normalize_presets(schema.get("presets"), normalized_options, theme_dir)
     return {
         "title": str(schema.get("title") or "").strip(),
         "description": str(schema.get("description") or "").strip(),
         "applies": str(schema.get("applies") or "").strip().lower(),
         "options": normalized_options,
         "sections": _normalize_sections(schema.get("sections"), normalized_options),
+        "presets": presets,
+        "presetGroups": _preset_groups(schema.get("presetGroups"), normalized_options, presets),
     }
 
 
@@ -442,8 +508,12 @@ def coerce_option_values(theme_folder: str, values: dict[str, Any]) -> dict[str,
     if schema is None:
         return dict(values)
     declared = {option["key"]: option for option in schema["options"]}
-    return {key: _coerce_theme_option_value(declared[key], raw_value)
-            for key, raw_value in values.items() if key in declared}
+    checked = {key: _coerce_theme_option_value(declared[key], raw_value)
+               for key, raw_value in values.items() if key in declared}
+    if isinstance(values.get(theme_options.PRESETS_KEY), dict):
+        checked[theme_options.PRESETS_KEY] = _checked_kept(
+            {str(key): one for key, one in declared.items()}, values[theme_options.PRESETS_KEY])
+    return checked
 
 
 def save_theme_option_values(
@@ -471,3 +541,53 @@ def save_theme_option_values(
             keep[key] = _coerce_theme_option_value(schema_options_by_key[key], raw_value)
 
     theme_options.save(folder, keep, preview=preview)
+
+
+def get_theme_presets(theme_key: str, registry: ThemeRegistry | None = None) -> dict[str, Any]:
+    """What the person kept beside the theme's own presets: `custom`, the values they had
+    before a preset replaced them (or None), and `saved`, the presets they made."""
+    return theme_options.presets(_folder_for(theme_key, registry))
+
+
+def _checked_values(options: dict[str, dict[str, Any]], raw: Any) -> dict[str, Any]:
+    """The values for settings the theme declares, each as that setting would keep it; a
+    value it would refuse is left out."""
+    values: dict[str, Any] = {}
+    for key, value in (raw if isinstance(raw, dict) else {}).items():
+        if key not in options:
+            continue
+        try:
+            values[key] = _coerce_theme_option_value(options[key], value)
+        except ValueError:
+            continue
+    return values
+
+
+def _checked_kept(options: dict[str, dict[str, Any]], kept: Any) -> dict[str, Any]:
+    """What a person kept for a theme, each value as its setting would keep it: `custom`,
+    or None, and `saved`, one entry for each name."""
+    kept = kept if isinstance(kept, dict) else {}
+    custom = _checked_values(options, kept.get("custom")) if kept.get("custom") else None
+    named: dict[str, dict[str, Any]] = {}
+    for one in kept.get("saved") or []:
+        if not isinstance(one, dict):
+            continue
+        name = str(one.get("name") or "").strip()
+        values = _checked_values(options, one.get("values"))
+        if name and values:
+            named.pop(name, None)
+            named[name] = values
+    return {"custom": custom or None,
+            "saved": [{"name": name, "values": values} for name, values in named.items()]}
+
+
+def save_theme_presets(theme_key: str, kept: dict[str, Any],
+                       registry: ThemeRegistry | None = None) -> dict[str, Any]:
+    """Replace what the person kept beside the theme's presets. A saved preset needs a
+    name and a value; one whose name repeats an earlier one in the list replaces it."""
+    schema = load_theme_option_schema(theme_key, registry)
+    if schema is None:
+        raise ValueError(t("error.themes.no_settings", key=theme_key))
+    options = {str(one["key"]): one for one in schema["options"]}
+    theme_options.save_presets(_folder_for(theme_key, registry), _checked_kept(options, kept))
+    return get_theme_presets(theme_key, registry)

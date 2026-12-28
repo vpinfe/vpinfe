@@ -148,7 +148,8 @@ class DrawnTests(unittest.TestCase):
             "options": [COLOR, CURVE], "values": {}, "sections": CLOSED}
         library.config_waiting.return_value = {}
         state: dict[str, Any] = {}
-        context = {"theme": {"key": "Reference"}, "library": library, "state": state}
+        context = {"theme": {"key": "Reference"}, "library": library, "state": state,
+                   "rebuild": mock.AsyncMock()}
 
         async def direct(callback: Any, *args: Any, **kwargs: Any) -> Any:
             return callback(*args, **kwargs)

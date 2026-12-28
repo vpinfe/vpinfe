@@ -1393,6 +1393,9 @@ class ApiClient:
             body["preview"] = True
         return dict(self._put(f"/themes/{key}/options", body) or {})
 
+    def save_theme_presets(self, key: str, kept: dict) -> dict:
+        return dict(self._put(f"/themes/{key}/presets", kept) or {})
+
     def about(self, refresh: bool = False) -> dict:
         """What this install and this machine are, grouped, with the text to paste.
 

@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from apps.vpx import screens as vpx
+from common import apps
 from manager.settings import presets
 from manager.settings.presets import Now
 
@@ -29,6 +30,9 @@ class MatchingTests(unittest.TestCase):
 
 
 class ViewNameTests(unittest.TestCase):
+    def setUp(self) -> None:
+        apps.all_apps()
+
     def test_each_view_mode_is_named_in_words_and_not_by_its_key(self) -> None:
         names = [presets.view_name(value) for value in ("0", "1", "2")]
 

@@ -22,10 +22,17 @@ from common.settings import config_service
 
 logger = logging.getLogger("vpinfe.common.settings.theme_options")
 
+# `load` leaves the kept presets out: the playing theme is handed every key it returns.
+PRESETS_KEY = config_service.PRESETS_KEY
+
+
+def _entry(folder: str) -> dict[str, Any]:
+    return config_service.theme_options().get(str(folder or "").strip(), {})
+
 
 def load(folder: str) -> dict[str, Any]:
     """The values the user set for this theme, or {} when they have set none."""
-    return config_service.theme_options().get(str(folder or "").strip(), {})
+    return {key: value for key, value in _entry(folder).items() if key != PRESETS_KEY}
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -116,4 +123,27 @@ def save(folder: str, values: dict[str, Any], *, preview: bool = False) -> None:
     name = str(folder or "").strip()
     if not name:
         raise ValueError(t("error.themes.folder_name_unusable", folder=folder))
-    config_service.put_theme_options({name: dict(values)}, preview=preview)
+    held = _entry(name).get(PRESETS_KEY)
+    config_service.put_theme_options(
+        {name: {**values, **({PRESETS_KEY: held} if held else {})}}, preview=preview)
+
+
+def presets(folder: str) -> dict[str, Any]:
+    """What the person kept for this theme: `custom`, the values they had before a preset
+    replaced them, or None, and `saved`, their own presets as `name` and `values`."""
+    held = _entry(folder).get(PRESETS_KEY)
+    held = held if isinstance(held, dict) else {}
+    custom = held.get("custom")
+    saved = [{"name": str(one["name"]), "values": dict(one["values"])}
+             for one in held.get("saved") or []
+             if isinstance(one, dict) and isinstance(one.get("name"), str)
+             and isinstance(one.get("values"), dict)]
+    return {"custom": dict(custom) if isinstance(custom, dict) else None, "saved": saved}
+
+
+def save_presets(folder: str, kept: dict[str, Any]) -> None:
+    """Replace what the person kept for this theme, leaving its values as they are."""
+    name = str(folder or "").strip()
+    if not name:
+        raise ValueError(t("error.themes.folder_name_unusable", folder=folder))
+    config_service.put_theme_options({name: {**load(name), PRESETS_KEY: dict(kept)}})

@@ -3381,6 +3381,9 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
   /* The target is the words and the mark, not the width of the pane. */
   width: max-content; max-width: 100%;
 }
+.manager-disclosure.manager-disclosure-section .q-expansion-item__container > .q-item {
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
 .manager-disclosure .q-item__section--main { flex: 0 0 auto; }
 .manager-disclosure .q-item__section--side {
   padding-left: 4px; padding-right: 0; min-width: 0; color: var(--accent);
@@ -5596,6 +5599,55 @@ svg.manager-cell-noart {
   text-align: center; }
 /* The same miniature in Setup's picture slot, where a choice's picture sits before its name. */
 .manager-wizard-appearance { display: flex; flex: none; }
+
+/* A theme's presets: one pictured tile each, wrapping like the appearance tiles. The chosen
+   one carries the same edge the active theme's card does. */
+.manager-presets {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px;
+  margin: 4px 12px 12px; min-width: 0;
+}
+.manager-presets-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 32px; margin: 8px 12px 0;
+}
+.manager-presets-head > .manager-fact-heading { margin: 0; padding: 0; border: 0; }
+.manager-preset-cell { position: relative; min-width: 0; display: flex; }
+.manager-preset-cell > .manager-preset { flex: 1 1 auto; }
+.manager-preset-more { position: absolute; top: 8px; right: 8px; background: var(--surface-1); }
+.manager-preset-frame { position: relative; }
+/* The enlarge button sits beside the tile, not in it, so pressing it never picks the preset.
+   Hover alone would leave touch and the keyboard without it. */
+.manager-preset-cell > .manager-preset-zoom { top: 12px; right: 12px; }
+.manager-preset-cell:hover > .manager-preset-zoom,
+.manager-preset-cell:focus-within > .manager-preset-zoom { opacity: 1; }
+@media (hover: none) { .manager-preset-cell > .manager-preset-zoom { opacity: 1; } }
+.manager-preset-swatch {
+  position: absolute; left: 6px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.manager-preset {
+  appearance: none; font: inherit; color: inherit; cursor: pointer; text-align: left;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 6px; border-radius: 8px;
+  background: var(--surface-1); border: 1px solid var(--line);
+}
+.manager-preset:hover { border-color: var(--accent); }
+.manager-preset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.manager-preset--on {
+  border-color: var(--positive-edge); box-shadow: 0 0 0 1px var(--positive-edge); cursor: default;
+}
+.manager-preset-frame {
+  aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-3);
+  font-size: var(--icon-slot);
+}
+.manager-preset-frame .q-img { width: 100%; height: 100%; }
+.manager-preset-name {
+  font-size: var(--fs-caption); color: var(--ink-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.manager-preset--on .manager-preset-name { color: var(--ink); }
 
 /* A rail long enough to need grouping says what a run of rows is about. `.manager-group`
    carries the treatment - this only puts it in the rail's column. */

@@ -8644,5 +8644,16 @@
   "manager.window_rect.width": "Width",
   "manager.window_rect.height": "Height",
   "manager.window_rect.incomplete": "Fill in all four, or clear them",
-  "manager.window_rect.too_small": "Width and Height must be 1 or more"
+  "manager.window_rect.too_small": "Width and Height must be 1 or more",
+  "manager.themes.presets": "Presets",
+  "manager.themes.preset_save": "Save as Preset",
+  "manager.themes.preset_rename": "Rename Preset",
+  "manager.themes.preset_custom": "Custom",
+  "manager.themes.preset_name_taken": "That name is already used",
+  "manager.themes.preset_replace": "Replace “{name}”?",
+  "manager.themes.preset_replace_detail": "It keeps the settings shown now.",
+  "manager.themes.preset_applied": "{name} applied",
+  "manager.themes.preset_custom_kept": "Kept your settings as Custom",
+  "manager.themes.preset_custom_replaced": "This replaced your earlier Custom",
+  "manager.themes.preset_deleted": "{name} deleted"
 }

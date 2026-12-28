@@ -8644,5 +8644,16 @@
   "manager.window_rect.width": "Ŵîđţĥ",
   "manager.window_rect.height": "Ĥèîĝĥţ",
   "manager.window_rect.incomplete": "Ƒîŀŀ îñ àŀŀ ƒöûř, öř çŀèàř ţĥèɱ",
-  "manager.window_rect.too_small": "Ŵîđţĥ àñđ Ĥèîĝĥţ ɱûšţ ƀè 1 öř ɱöřè"
+  "manager.window_rect.too_small": "Ŵîđţĥ àñđ Ĥèîĝĥţ ɱûšţ ƀè 1 öř ɱöřè",
+  "manager.themes.presets": "Þřèšèţš",
+  "manager.themes.preset_save": "Šàṽè àš Þřèšèţ",
+  "manager.themes.preset_rename": "Řèñàɱè Þřèšèţ",
+  "manager.themes.preset_custom": "Çûšţöɱ",
+  "manager.themes.preset_name_taken": "Ţĥàţ ñàɱè îš àŀřèàđý ûšèđ",
+  "manager.themes.preset_replace": "Řèþŀàçè “{name}”?",
+  "manager.themes.preset_replace_detail": "Îţ ķèèþš ţĥè šèţţîñĝš šĥöŵñ ñöŵ.",
+  "manager.themes.preset_applied": "{name} àþþŀîèđ",
+  "manager.themes.preset_custom_kept": "Ķèþţ ýöûř šèţţîñĝš àš Çûšţöɱ",
+  "manager.themes.preset_custom_replaced": "Ţĥîš řèþŀàçèđ ýöûř èàřŀîèř Çûšţöɱ",
+  "manager.themes.preset_deleted": "{name} đèŀèţèđ"
 }
