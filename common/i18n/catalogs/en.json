@@ -5277,6 +5277,8 @@
   "manager.setup.tables.found_none": "No tables in this folder",
   "manager.setup.tables.frontend": "In another frontend",
   "manager.setup.tables.frontend_help": "PinUP Popper, PinballX or PinballY",
+  "manager.setup.tables.frontend_missing": "Install Library Importer in System, then Extensions, to import from another frontend.",
+  "manager.setup.tables.frontend_off": "Library Importer isn't running. Check System, then Extensions.",
   "manager.setup.tables.have": {
     "one": "{count:n} game",
     "other": "{count:n} games"

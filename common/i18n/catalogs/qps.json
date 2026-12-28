@@ -5277,6 +5277,8 @@
   "manager.setup.tables.found_none": "Ñö ţàƀŀèš îñ ţĥîš ƒöŀđèř",
   "manager.setup.tables.frontend": "Îñ àñöţĥèř ƒřöñţèñđ",
   "manager.setup.tables.frontend_help": "ÞîñÛÞ Þöþþèř, ÞîñƀàŀŀẊ öř ÞîñƀàŀŀÝ",
+  "manager.setup.tables.frontend_missing": "Îñšţàŀŀ Ŀîƀřàřý Îɱþöřţèř îñ Šýšţèɱ, ţĥèñ Èẋţèñšîöñš, ţö îɱþöřţ ƒřöɱ àñöţĥèř ƒřöñţèñđ.",
+  "manager.setup.tables.frontend_off": "Ŀîƀřàřý Îɱþöřţèř îšñ'ţ řûññîñĝ. Çĥèçķ Šýšţèɱ, ţĥèñ Èẋţèñšîöñš.",
   "manager.setup.tables.have": {
     "one": "{count:n} ĝàɱè",
     "other": "{count:n} ĝàɱèš"

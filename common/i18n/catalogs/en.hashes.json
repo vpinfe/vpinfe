@@ -5760,6 +5760,8 @@
   "manager.setup.tables.found_none": "3a8d89897044",
   "manager.setup.tables.frontend": "d65f37fb81df",
   "manager.setup.tables.frontend_help": "ef295e56b451",
+  "manager.setup.tables.frontend_missing": "d91e2673d266",
+  "manager.setup.tables.frontend_off": "320baee40c0a",
   "manager.setup.tables.gate_hint": "3c595e817aff",
   "manager.setup.tables.have": "57f440506416",
   "manager.setup.tables.import": "e89af523f077",
