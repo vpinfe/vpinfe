@@ -491,6 +491,71 @@ describe("core rendering the window's media", () => {
   });
 });
 
+describe("a video that cannot play", () => {
+  // Row 0 has a playfield video and a playfield picture.
+  const failed = (node) => node.listeners.error.forEach((handler) => handler({ type: "error" }));
+
+  test("gives way to the same screen's picture", async () => {
+    const { vpin, stage } = await coreOn("playfield");
+    step(vpin);
+    const video = stage.children[0];
+    assert.equal(video.tag, "video");
+
+    failed(video);
+
+    assert.equal(stage.children.length, 1);
+    assert.equal(stage.children[0].tag, "img");
+    assert.match(stage.children[0].src, /table\.png/);
+  });
+
+  test("leaves the element empty when the game has no picture", async () => {
+    const { vpin, stage } = await coreOn("playfield");
+    vpin.tableData = [{ ...ROWS[0], TableImagePath: null }];
+    step(vpin);
+    const video = stage.children[0];
+    assert.equal(video.tag, "video");
+
+    failed(video);
+    step(vpin);
+
+    assert.deepEqual(stage.children, [], "empty, and not retried on the next draw");
+  });
+
+  test("named as a video kind, falls back to the picture of the same screen", async () => {
+    const payload = fixture("theme_payload.json").contract2;
+    const entries = payload.entries.map((entry) => ({ ...entry }));
+    entries[0].media = [...entries[0].media, "backglass_video"];
+    const { vpin, browser } = newCore({ windowName: "playfield" });
+    vpin.mediaSettleMs = 0;
+    vpin.call = (method) => Promise.resolve(method === "get_theme_contract" ? 2
+      : method === "get_tables" ? JSON.stringify({ ...payload, entries }) : BRIDGE_DEFAULTS[method]);
+    vpin.init();
+    await browser.WebSocket.instances.at(-1).onopen();
+    const stage = { children: [], getAttribute: () => "backglass_video",
+      replaceChildren(...kids) { this.children = kids; } };
+    browser.document._queryAll["[data-vpin-media]"] = [stage];
+    step(vpin);
+    const video = stage.children[0];
+    assert.equal(video.tag, "video");
+
+    failed(video);
+
+    assert.equal(stage.children[0].tag, "img");
+    assert.match(stage.children[0].src, /\/backglass$/);
+  });
+
+  test("is left to load when it is only slow", async () => {
+    const { vpin, stage } = await coreOn("playfield");
+    step(vpin);
+    const video = stage.children[0];
+
+    video.listeners.stalled?.forEach((handler) => handler({ type: "stalled" }));
+    video.listeners.waiting?.forEach((handler) => handler({ type: "waiting" }));
+
+    assert.equal(stage.children[0], video);
+  });
+});
+
 describe("playfield art drawn by core is turned to fit the surface", () => {
   const AFM = ROWS.findIndex((row) => row.tableDirName === "Attack from Mars (Bally 1995)");
   const MM = ROWS.findIndex((row) => row.tableDirName === "Medieval Madness (Williams 1997)");

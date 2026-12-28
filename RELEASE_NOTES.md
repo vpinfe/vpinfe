@@ -5,6 +5,9 @@
 ### What's New
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 
+### Fixes
+- **Frontend** - A video that cannot be played now shows that screen's picture instead of a black screen.
+
 ### New in 3.2.1
 
 ### Fixes
