@@ -1825,6 +1825,8 @@ Neither is passed when no opening is set, and `override` is a different thing: i
 |--------|------|---------|-------------|
 | `playTableAudio` | `indexOrUrl`, `retries=3` | — | Plays game audio using VPinFECore's centralized audio manager. Pass a game index (recommended) or URL string. |
 | `stopTableAudio` | `options={}` | — | Stops audio via centralized manager. Supports fade-out; pass `{ immediate: true }` for an immediate stop. |
+| `holdTableAudio` | `reason='theme'` | — | Keeps the game's audio silent while the theme plays something of its own, such as an intro. Holds are kept by reason; the audio starts again, on the game then selected, once every reason has called `releaseTableAudio`. |
+| `releaseTableAudio` | `reason='theme'` | — | Lets go of a hold made with `holdTableAudio`. |
 | `enableCoreAudio` | `enabled=true` | — | Enables or disables centralized audio handling for the current window. Core audio is on by default for a contract 2 theme and off for a contract 1 theme. |
 | `isCoreAudioEnabled` | — | `boolean` | Returns whether centralized audio handling is currently enabled. |
 | `setAudioOptions` | `options` | — | Sets runtime audio options. Supported keys: `maxVolume`/`max_volume`/`volume`, `fadeDuration`/`fade_duration_ms`/`fadeMs`, `loop`. |
@@ -1857,6 +1859,9 @@ Returns an HTTP URL for the game manufacturer's logo, or `null` if none is insta
 
 #### playTableAudio(indexOrUrl, retries=3)
 Plays game audio via VPinFECore's centralized audio manager. Normally you pass `currentGameIndex`; passing a URL string is also supported.
+
+#### holdTableAudio(reason) and releaseTableAudio(reason)
+A theme with an intro calls `holdTableAudio('intro')` before `init()` so the game's audio does not start under it, and `releaseTableAudio('intro')` when the intro ends or is skipped. A theme that never calls them hears the audio as before.
 
 #### stopTableAudio(options={})
 Stops centralized audio playback. Default behavior is fade-out, or pass `{ immediate: true }` for an immediate stop.
