@@ -17,7 +17,7 @@ from tests.support.live_instance import LiveInstance
 from tests.support.manager_walk import ManagerWalk
 
 SWITCH = ".manager-fact-switch"
-FRONTEND_SWITCH = 1
+FRONTEND_SWITCH = 2
 LABEL = "When VPinFE Starts"
 TAG = (
     "(() => { const label = [...document.querySelectorAll('.manager-fact-label')]"

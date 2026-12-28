@@ -101,7 +101,7 @@ async def offer(version: str, *, again: bool = False) -> Callable[[], None] | No
     """What a last page draws below its own content, or None where there is nothing to
     offer: a release that is not a beta, a page asked for again, or a setting that cannot
     be read. The page never waits on this failing."""
-    if again or not release_notes.is_prerelease(version):
+    if again or not release_notes.is_prerelease(version) or not app_updater.checking():
         return None
     try:
         return _draw(await offload.io(_read))

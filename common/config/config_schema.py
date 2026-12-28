@@ -1330,6 +1330,11 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             fixed_on_vpinos=True,
         ),
         ConfigOption(
+            "check_for_updates",
+            type="bool",
+            default="true",
+        ),
+        ConfigOption(
             "update_channel",
             type="choice",
             default="stable",

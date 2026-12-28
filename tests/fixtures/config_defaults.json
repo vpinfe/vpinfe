@@ -83,6 +83,7 @@
     "name": "",
     "setup_pending": "false",
     "start_with": "frontend",
+    "check_for_updates": "true",
     "update_channel": "stable"
   },
   "dof": {

@@ -329,6 +329,24 @@ class UpdateCheckTest(unittest.TestCase):
         self.assertTrue(self._context_of("v3.0.0-beta.1")["supported"])
         self.assertEqual(self._context_of("dev-local")["reason"], "non_release_build")
 
+    def test_with_checks_off_nothing_is_asked_offered_or_taken(self) -> None:
+        with mock.patch.object(app_updater, "checking", lambda: False):
+            context = self._context_of("v3.0.0")
+        self.install = {**INSTALL, "supported": False, "updates_off": True}
+
+        answer = app_updater.check_now(refresh=True)
+
+        self.assertTrue(context["updates_off"])
+        self.assertFalse(context["supported"])
+        self.assertTrue(context["triplet"])
+        self.assertEqual(self.asked, [])
+        self.assertFalse(answer["update_available"] or answer["update_supported"])
+        self.assertEqual(answer["support_reason"], app_updater.UPDATES_OFF)
+        with self.assertLogs("vpinfe.common.online.app_updater", "WARNING"), \
+                self.assertRaises(app_updater.UpdateError):
+            app_updater.prepare_update()
+        self.assertEqual(self.asked, [])
+
     def test_a_kept_answer_that_cannot_be_read_is_asked_again(self) -> None:
         self.path.parent.mkdir(parents=True)
         self.path.write_text("{not json", encoding="utf-8")
