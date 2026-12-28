@@ -157,6 +157,7 @@
   "capture.outcome.closed": "df3c1fd53fdc",
   "capture.outcome.exit_code": "f815d851686c",
   "capture.outcome.no_frames": "da6d036f2104",
+  "capture.outcome.not_turned": "6f233742008a",
   "capture.outcome.not_written": "6537095c5690",
   "capture.outcome.nothing_drawn": "e4568188817e",
   "capture.outcome.nothing_to_record": "ff70deb1389b",

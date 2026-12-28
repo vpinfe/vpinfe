@@ -41,8 +41,10 @@ right unless Playfield Orientation says otherwise.
 With **Record With** set to Visual Pinball (`capture.recorder = vpx`, on 10.9 build 7215
 or later), the app that plays the table draws each window itself, as the table plays on
 the device, and its files are kept as it wrote them: `.f4v` videos (H.264, sent as
-`video/mp4`) and `.webp` images, with no sound. Nothing is turned afterwards, so
-Playfield Orientation does not apply. A table whose launcher cannot do this is recorded
+`video/mp4`) and `.webp` images, with no sound. The cabinet playfield is the one file
+turned afterwards: Playfield Orientation decides which way up it is saved, whichever
+recorder made it, and a file already that way up is left as drawn. The Desktop and Full
+Single Screen playfields are landscape pictures and are never turned. A table whose launcher cannot do this is recorded
 by Screen Recording in the same run, and the run says how many were.
 
 Which screens are recorded, and whether each gives an image, a video or both, is the device's **What to Record** setting. Record Media starts from it, and a change made there holds for that run until it is saved as the device's defaults.

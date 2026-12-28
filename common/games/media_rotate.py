@@ -67,7 +67,7 @@ def start(targets: list[Target], turn: str, keep_copies: bool) -> jobs.Job:
 
 def _turn_all(targets: list[Target], ccw: int, folder: Path | None,
               reporter: JobReporter, job: jobs.Job | None = None) -> dict[str, Any]:
-    ffmpeg = _FfmpegOnce()
+    ffmpeg = FfmpegOnce()
     labels = {one.game_id: game_repository.labelled(one.game_id) for one in targets}
     if job:
         for game_id, label in labels.items():
@@ -117,15 +117,9 @@ def _turn_one(target: Target, ccw: int, folder: Path | None,
     game = game_lens.game_for_writing(target.game_id)
     game_dir = Path(str(game.full_path_game))
     source = inside(game_dir, target.path)
-    suffix = source.suffix.lower()
-    if suffix not in IMAGE_FAMILY and suffix not in VIDEO_FAMILY:
-        raise SkipError(t("error.media_rotate.not_media"))
     before = stamp(source)
     with atomic_write.staged_for(source) as staged:
-        if suffix in IMAGE_FAMILY:
-            _turn_image(source, staged, ccw)
-        else:
-            _turn_video(source, staged, ccw, ffmpeg())
+        turn_file(source, staged, ccw, ffmpeg)
         if stamp(source) != before:
             raise SkipError(t("error.media_rotate.changed"))
         if folder is not None:
@@ -133,6 +127,18 @@ def _turn_one(target: Target, ccw: int, folder: Path | None,
         shutil.copymode(source, staged)
     media_placement.record_origin(game_dir, source)
     return game_dir, int(folder is not None)
+
+
+def turn_file(source: Path, staged: Path, ccw: int, ffmpeg: Callable[[], Path]) -> None:
+    """`source` turned `ccw` degrees into `staged`, whichever of a picture or a video it is.
+    `source` is not touched; a file that cannot be turned raises `SkipError`."""
+    suffix = source.suffix.lower()
+    if suffix in IMAGE_FAMILY:
+        _turn_image(source, staged, ccw)
+    elif suffix in VIDEO_FAMILY:
+        _turn_video(source, staged, ccw, ffmpeg())
+    else:
+        raise SkipError(t("error.media_rotate.not_media"))
 
 
 def _turn_image(source: Path, staged: Path, ccw: int) -> None:
@@ -180,7 +186,7 @@ def _turn_video(source: Path, staged: Path, ccw: int, ffmpeg: Path) -> None:
         raise SkipError(t("error.media_rotate.video_timed_out")) from exc
 
 
-class _FfmpegOnce:
+class FfmpegOnce:
     """FFmpeg found at the first video and not looked for again, whether it was found or not."""
 
     def __init__(self) -> None:

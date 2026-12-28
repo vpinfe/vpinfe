@@ -41,6 +41,12 @@ NONE = Turn()
 # turned a quarter counter-clockwise.
 _STORED = {BOTTOM_RIGHT: Turn(ccw=90), BOTTOM_LEFT: Turn(ccw=270), UPRIGHT: NONE}
 
+def restored(drawn: str, chosen: str) -> Turn:
+    """The turn that takes a picture with the table `drawn` way up to one with it `chosen`
+    way up, both of `ORIENTATIONS`."""
+    return Turn(ccw=(_STORED[chosen].ccw - _STORED[drawn].ccw) % 360)
+
+
 # Wayland's output transforms, as sway's IPC names them and as `wl_output` numbers them.
 _SWAY = {"normal": NONE, "90": Turn(ccw=90), "180": Turn(ccw=180), "270": Turn(ccw=270),
          "flipped": Turn(True), "flipped-90": Turn(True, 90),
