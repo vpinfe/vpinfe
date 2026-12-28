@@ -3959,8 +3959,13 @@ input.manager-path-input { padding-right: 0.6ch; }
 /* A whole number, sized for one. In a full-width box the value reads as something that
    might be long, and a page of them is a column of mostly empty boxes. */
 .manager-edit-narrow { width: 96px; flex: 0 0 auto; }
-/* The up and down beside a number: a finger can hold them, so the page must not scroll,
-   select or open a menu under it. */
+/* A number with buttons beside it is stepped there only: the browser's own arrows inside
+   the box would be a second pair of the same thing. */
+.manager-edit-stepped input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.manager-edit-stepped input[type="number"]::-webkit-inner-spin-button,
+.manager-edit-stepped input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* The decrease and increase beside a number: a finger can hold them, so the page must not
+   scroll, select or open a menu under it. */
 .manager-stepper { display: flex; flex: none; }
 .manager-stepper .q-btn { touch-action: none; user-select: none; -webkit-touch-callout: none; }
 /* A count that runs to seven digits: six characters crop it, and a cropped value reads as
