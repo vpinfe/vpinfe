@@ -564,7 +564,8 @@ async def settings_section(context: dict[str, Any]) -> None:
     except Exception:  # noqa: BLE001 - a chip not drawn is not a failed page
         waiting = settings.Waiting(library, theme=theme["key"])
 
-    shown = theme_shown.Shown(options, wanted)
+    opened = context["state"].setdefault("theme_sections", {}).setdefault(theme["key"], {})
+    shown = theme_shown.Shown(options, wanted, found.get("sections") or [], opened)
     with ui.column().classes("gap-0 manager-form w-full"):
         entries: list[tuple[Any, Any]] = []
         if not any(option.get("group") for option in options):
@@ -724,13 +725,26 @@ def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
     rows: list[tuple] = []
     watch: dict[str, list[Callable[[], None]]] = {}
     shown = shown or theme_shown.Shown(options, wanted)
-    for group, members in _grouped(options):
-        if group:
-            rows.append(shown.wrap_heading(group, (panel.HEADING, group)))
-        for option in members:
-            rows.extend(shown.wrap(option["key"], _option_rows(
-                option, wanted, keep, browse, waiting, watch, shown)))
+    for section, inside in _sectioned(options, shown.order):
+        if section:
+            rows.append(shown.header(section))
+        for group, members in _grouped(inside):
+            if group:
+                rows.append(shown.wrap_heading(group, (panel.HEADING, group), section))
+            for option in members:
+                rows.extend(shown.wrap(option["key"], _option_rows(
+                    option, wanted, keep, browse, waiting, watch, shown)))
     return rows
+
+
+def _sectioned(options: list[dict[str, Any]],
+               order: list[str]) -> list[tuple[str, list[dict[str, Any]]]]:
+    """The settings in no section first, then each section in the order the theme lists
+    them. A section no setting names is not drawn."""
+    found: dict[str, list[dict[str, Any]]] = {"": [], **{name: [] for name in order}}
+    for option in options:
+        found.setdefault(str(option.get("section") or ""), []).append(option)
+    return [(name, members) for name, members in found.items() if members]
 
 
 def _grouped(options: list[dict[str, Any]]) -> list[tuple[str, list[dict[str, Any]]]]:

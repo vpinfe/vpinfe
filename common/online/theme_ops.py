@@ -597,10 +597,12 @@ def options(key: str) -> dict[str, Any]:
         raise service_errors.NotFoundError(t("error.themes.not_installed", key=(key)))
     schema = theme_service.load_theme_option_schema(key, registry)
     if not schema:
-        return {"key": key, "title": "", "description": "", "options": [], "values": {}}
+        return {"key": key, "title": "", "description": "", "options": [], "sections": [],
+                "values": {}}
     return {"key": key, "title": schema.get("title", ""),
             "description": schema.get("description", ""),
             "options": schema.get("options") or [],
+            "sections": schema.get("sections") or [],
             "values": theme_service.get_theme_option_values(key, registry)}
 
 

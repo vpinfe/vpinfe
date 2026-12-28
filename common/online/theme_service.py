@@ -278,6 +278,23 @@ def _menu_look_option(theme_name: str) -> dict[str, Any]:
     }
 
 
+def _normalize_sections(raw: Any, options: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The sections the options name, in the order the theme lists them, each with whether it
+    starts closed. A section an option names and the file does not list is open and comes
+    after the listed ones; a listed section no option names is left out."""
+    named = {str(one["section"]) for one in options if one.get("section")}
+    found: dict[str, bool] = {}
+    for one in raw if isinstance(raw, list) else []:
+        entry = one if isinstance(one, dict) else {"name": one}
+        name = str(entry.get("name") or "").strip()
+        if name in named:
+            found.setdefault(name, entry.get("closed") is True)
+    for option in options:
+        if option.get("section"):
+            found.setdefault(str(option["section"]), False)
+    return [{"name": name, "closed": closed} for name, closed in found.items()]
+
+
 def load_theme_option_schema(
         theme_key: str, registry: ThemeRegistry | None = None,
         choices: bool = True) -> dict[str, Any] | None:
@@ -307,6 +324,7 @@ def load_theme_option_schema(
         option["name"] = str(named).strip() or key
         option["description"] = str(raw_option.get("description") or "").strip()
         option["group"] = str(raw_option.get("group") or "").strip()
+        option["section"] = str(raw_option.get("section") or "").strip()
         option["type"] = option_type
         if option_type == "select":
             dynamic = (_dynamic_select_options(str(raw_option.get("source") or "").strip().lower())
@@ -334,6 +352,7 @@ def load_theme_option_schema(
         "description": str(schema.get("description") or "").strip(),
         "applies": str(schema.get("applies") or "").strip().lower(),
         "options": normalized_options,
+        "sections": _normalize_sections(schema.get("sections"), normalized_options),
     }
 
 
