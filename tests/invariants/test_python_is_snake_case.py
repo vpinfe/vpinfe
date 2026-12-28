@@ -47,6 +47,7 @@ BORROWED = {
     "canBecomeMainWindow",
     "userContentController_didReceiveScriptMessage_",
     "webViewWebContentProcessDidTerminate_",
+    "webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_",
     "webView_didFinishNavigation_",
 }
 

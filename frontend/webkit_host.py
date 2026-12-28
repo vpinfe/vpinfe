@@ -8,7 +8,13 @@ it and speaks to it on stdin, one JSON line each: `{"play": <pid>}` when a table
 
 The window is borderless, covers its screen at level 25 (one above the menu bar) and never
 makes a Space. It hides the menu bar and Dock while its app is in front, and does nothing
-that outlives it. It ends when stdin closes, on SIGTERM, on Command-Q and when the page closes.
+that outlives it. When a program that is not VPinFE or its table takes the front, the window
+drops to the normal level so that program's windows show, and goes back to 25 when VPinFE
+or its table is in front again. The helper that takes the keyboard is an ordinary app, so
+Command-Tab and the Dock lead back to it; the others have no Dock icon. A link a page opens
+in a new window goes to the system's browser.
+
+It ends when stdin closes, on SIGTERM, on Command-Q and when the page closes.
 Command-Q is read by a key monitor before the page sees it, so it works while the page is
 black, unconnected or stuck.
 
@@ -38,6 +44,9 @@ FOLLOW_EVERY = 0.1
 FOLLOW_FOR = 2.0
 # Activation is not finished when it is asked for, so the windows are ordered again.
 REORDER_AFTER = (0.15, 0.5)
+# A table's exit makes macOS activate some other app just after the frontend asked for the
+# front; for this long that is not a reason to step aside.
+SETTLE_FOR = 1.0
 # Python gets no turn while the run loop sleeps, so signals are looked at on this beat.
 SIGNAL_BEAT = 0.25
 # A stick sends a report for every step; the page gets the latest state this often.
@@ -222,6 +231,12 @@ def follow_step(table: Iterable[TableWindow], screen: Rect,
     return None
 
 
+def steps_aside(front_pid: int, ours: Iterable[int]) -> bool:
+    """Whether the frontend's windows give way to the app now in front: it is neither this
+    helper, nor another part of VPinFE, nor the table."""
+    return front_pid not in set(ours)
+
+
 def run(argv: Sequence[str] | None = None) -> int:
     """Open the window and serve it until it is told to stop."""
     args = parse_args(sys.argv[1:] if argv is None else argv)
@@ -258,10 +273,23 @@ def run(argv: Sequence[str] | None = None) -> int:
             logger.warning("the page's process ended; reloading")
             view.reload()
 
+        def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(
+                self, _view: Any, _configuration: Any, action: Any, _features: Any) -> Any:
+            # A link meant for a new window, such as the Manager in the menu, has no window
+            # here to open in, so the system's browser takes it.
+            url = action.request().URL()
+            if url is not None and str(url.scheme()) in ("http", "https"):
+                AppKit.NSWorkspace.sharedWorkspace().openURL_(url)
+            return None
+
     class Host:
         def __init__(self) -> None:
             self.app = AppKit.NSApplication.sharedApplication()
-            self.app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
+            # The window that takes the keyboard is an ordinary app, so Command-Tab and the
+            # Dock lead back to the frontend from another app; the rest have no Dock icon.
+            self.app.setActivationPolicy_(
+                AppKit.NSApplicationActivationPolicyAccessory if args.no_keyboard
+                else AppKit.NSApplicationActivationPolicyRegular)
             self.workspace = AppKit.NSWorkspace.sharedWorkspace()
             screens = AppKit.NSScreen.screens()
             primary = screens[0].frame()
@@ -271,6 +299,8 @@ def run(argv: Sequence[str] | None = None) -> int:
             self.screen = args.frame
             self.table_pid = 0
             self.lowered = False
+            self.away = False
+            self.settled_at = 0.0
             self.follow_until = 0.0
             self.follow_timer: Any = None
             self.stop_requested = False
@@ -314,6 +344,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             self.view.setAutoresizingMask_(AppKit.NSViewWidthSizable
                                            | AppKit.NSViewHeightSizable)
             self.view.setNavigationDelegate_(self.delegate)
+            self.view.setUIDelegate_(self.delegate)
             try:
                 # Black while loading, not white.
                 self.view.setValue_forKey_(False, "drawsBackground")
@@ -393,6 +424,8 @@ def run(argv: Sequence[str] | None = None) -> int:
                         FRONT_LEVEL)
 
         def bring_back(self, why: str) -> None:
+            self.away = False
+            self.settled_at = time.monotonic() + SETTLE_FOR
             if self.lowered:
                 self.window.setLevel_(FRONT_LEVEL)
                 self.lowered = False
@@ -413,10 +446,72 @@ def run(argv: Sequence[str] | None = None) -> int:
             self.window.makeKeyAndOrderFront_(None)
             self.window.makeFirstResponder_(self.view)
 
+        def ours(self) -> set[int]:
+            """This process, VPinFE that started it with its other windows, and the table."""
+            import psutil
+
+            found = {os.getpid()}
+            for pid in (os.getppid(), self.table_pid):
+                if not pid:
+                    continue
+                try:
+                    root = psutil.Process(pid)
+                    found.update(child.pid for child in root.children(recursive=True))
+                    found.add(root.pid)
+                except psutil.Error:
+                    continue
+            return found
+
+        def front_changed(self, pid: int) -> None:
+            """Another app took the front: the windows give way to it, and come back to the
+            front level when VPinFE or the table has it again."""
+            if steps_aside(pid, self.ours()):
+                if not self.away and time.monotonic() > self.settled_at:
+                    self.away = True
+                    self.window.setLevel_(NORMAL_LEVEL)
+                    self.window.orderBack_(None)
+                    logger.info("another app (pid %d) is in front; stepping aside", pid)
+                return
+            if self.away:
+                self.away = False
+                self.come_back()
+                logger.info("VPinFE or its table is in front again; back on top")
+            elif self.table_pid and not self.lowered:
+                self.go_under_table()
+            if self.table_pid:
+                self.follow_now()
+
+        def table_here(self) -> list[TableWindow]:
+            return [one for one in self.table_windows()
+                    if self.screen.contains_center_of(one.bounds)] if self.table_pid else []
+
+        def come_back(self) -> None:
+            """Back from level 0. With a table window on this screen the window stays down
+            and `follow_step` raises it just under that window once it is at the front
+            level; with none it goes straight up."""
+            if self.table_here():
+                self.lowered = True
+                return
+            self.lowered = False
+            self.window.setLevel_(FRONT_LEVEL)
+            self.window.orderFront_(None)
+
+        def go_under_table(self) -> None:
+            """Activating this window orders it to the front of its level, over a table
+            window that is also at the front level."""
+            here = self.table_here()
+            if here and min(one.layer for one in here) >= FRONT_LEVEL:
+                self.window.orderWindow_relativeTo_(
+                    AppKit.NSWindowBelow, min(here, key=lambda one: one.layer).number)
+
         def play(self, pid: int) -> None:
             self.table_pid = pid
             self.window.setIgnoresMouseEvents_(True)
             logger.info("a table is up (pid %d); clicks go through", pid)
+            if self.away:
+                front = AppKit.NSWorkspace.sharedWorkspace().frontmostApplication()
+                if front is not None:
+                    self.front_changed(int(front.processIdentifier()))
             self.follow_now()
 
         def table_windows(self) -> list[TableWindow]:
@@ -462,7 +557,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             self.follow_step_once()
 
         def follow_step_once(self) -> None:
-            if not self.table_pid:
+            if not self.table_pid or self.away:
                 return
             step = follow_step(self.table_windows(), self.screen, self.lowered)
             if step is None:
@@ -502,9 +597,9 @@ def run(argv: Sequence[str] | None = None) -> int:
 
     host = Host()
 
-    def activated(_self: Any, _note: Any) -> None:
-        if host.table_pid:
-            host.follow_now()
+    def activated(_self: Any, note: Any) -> None:
+        host.front_changed(
+            int(note.userInfo()[AppKit.NSWorkspaceApplicationKey].processIdentifier()))
 
     Delegate.activated_ = activated
 
