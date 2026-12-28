@@ -118,10 +118,12 @@ class DrawnSession:
 
     def _draw(self, drawing: Drawing) -> tuple[str, dict[str, str], dict[str, Any] | None]:
         """How the launch ended (`RECORDED`, `FAILED`, `CLOSED` where the app was ended
-        before it finished, or `STOPPED`), the files it wrote by window, and why it
-        failed."""
+        before it said it finished, or `STOPPED`), the files it wrote by window, and why it
+        failed. An app that finished and wrote none is `RECORDED` with no files, so each
+        window is said to have nothing drawn."""
         files: dict[str, str] = {}
         said_failed: list[str] = []
+        said_done: list[bool] = []
         finished = threading.Event()
         raised: list[BaseException] = []
 
@@ -131,6 +133,7 @@ class DrawnSession:
                 return
             if event.kind == DRAW_DONE:
                 files.update(event.files)
+                said_done.append(True)
             elif event.kind == DRAW_FAILED:
                 said_failed.append(event.message)
             elif event.kind == DRAW_PROGRESS and self.progress and event.total:
@@ -161,7 +164,7 @@ class DrawnSession:
             detail = t("capture.outcome.exit_code", code=drawn.exit_code)
         if detail is not None:
             return FAILED, {}, {"key": WOULD_NOT_START, "params": {}, "detail": detail}
-        return (RECORDED, files, None) if files else (CLOSED, {}, None)
+        return (RECORDED, files, None) if files or said_done else (CLOSED, {}, None)
 
     def _end(self, finished: threading.Event) -> None:
         """Ends the app, asking again until it is ending: a stop asked before the launch

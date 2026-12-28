@@ -113,6 +113,17 @@ class DrawnSessionTests(unittest.TestCase):
         self.assertEqual([(one["kind"], one["reason"]["key"]) for one in result.failed],
                          [("backglass_video", drawn_session.NOTHING_DRAWN)])
 
+    def test_an_app_that_finishes_with_every_window_empty_says_what_each_showed(self) -> None:
+        app = App(omits=("backglass", "scoreview"))
+
+        result = self.record(app, ("backglass", "scoreview"))
+
+        self.assertEqual(app.placed, [])
+        self.assertEqual(result.state, session.FAILED)
+        self.assertEqual([(one["kind"], one["reason"]["key"]) for one in result.failed],
+                         [("backglass", drawn_session.NOTHING_DRAWN),
+                          ("scoreview", drawn_session.NOTHING_DRAWN)])
+
     def test_an_empty_file_is_not_placed(self) -> None:
         app = App(writes={"playfield": b""})
 
