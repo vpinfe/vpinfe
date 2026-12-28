@@ -1636,6 +1636,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
             logger.debug("Could not probe a device: %s", exc)
 
         if not waiting:
+            if warm.pop("devices", None) is not None:
+                mark_findings()
             return
         # A count, not a version: the entry stands for every device, and which build each
         # one is going to is on its own page. The tooltip names them while it still can,
@@ -1647,6 +1649,8 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         mark_findings()
 
     ui.timer(0.1, _look_for_update, once=True)
+    state["look_again_for_update"] = lambda: background_tasks.create(
+        _look_for_update(), name="manager-look-for-update")
 
     update_count = update_count_module.Count(warm, lambda: mark_findings())
     state["update_count"] = update_count

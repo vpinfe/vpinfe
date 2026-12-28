@@ -14,6 +14,7 @@ from nicegui import background_tasks, run, ui
 from common.devices import device_client, device_registry, install_identity
 from common.host import action_ops, addresses
 from common.i18n import t
+from common.online import app_updater
 from common.runtime import lifecycle
 from manager.devices import browser_state, mobile_add, pairing, send_to_device
 from manager.kit import (
@@ -61,7 +62,8 @@ WHY_NOT = {
     "asset_not_attached_to_release": "manager.devices.why_not.release_incomplete",
     "macos_not_installed": "manager.devices.why_not.mac_not_installed",
     "macos_folder_not_writable": "manager.devices.why_not.mac_folder",
-    "unsupported_platform": "manager.devices.why_not.platform"
+    "unsupported_platform": "manager.devices.why_not.platform",
+    app_updater.UPDATES_OFF: "manager.devices.why_not.updates_off",
 }
 
 # How many records to ask for. Enough to see what led to something without handing over
@@ -592,13 +594,14 @@ async def _confirm_forget_all(library: Any, devices: list[dict[str, Any]],
 def _software_rows(device: dict[str, Any], is_local: bool, client: Any,
                    update: dict[str, Any] | None,
                    check: Callable[[], Any] | None = None,
-                   why: str = "") -> list[tuple[Any, Any]]:
+                   why: str = "", *, say_off: bool = True) -> list[tuple[Any, Any]]:
     """What this device is running, and whether it can take what is published.
 
     A device with no answer gets an unknown - one that announced itself before ports were
     recorded cannot be reached, and one that is not answering has not said. Either way
     "up to date" would be a guess wearing a fact. `check` is Check now; `why` is what
-    went wrong asking it.
+    went wrong asking it. A device with update checks off has neither Check now nor an
+    answer, and says so unless `say_off` is False, for a page that shows the switch itself.
     """
     rows: list[tuple[Any, Any]] = []
     if not update:
@@ -612,6 +615,11 @@ def _software_rows(device: dict[str, Any], is_local: bool, client: Any,
 
     current = str(update.get("current_version") or "unknown")
     checked = str(update.get("checked_at") or "")
+    if update.get("support_reason") == app_updater.UPDATES_OFF:
+        rows.append((t("word.version"), current))
+        if say_off:
+            rows.append(_why_not(update))
+        return rows
     if update.get("error"):
         rows.append((t("word.version"), panel.state(
             t("manager.devices.check_failed"), "unknown", beside=current,
@@ -1507,7 +1515,8 @@ async def version_rows(context: dict[str, Any]) -> list[tuple[Any, Any]]:
             update, why = None, _why(exc)
         context["update"] = update
     return _software_rows(device, is_local(context), client, update,
-                          _check_now(context, ask) if ask is not None else None, why)
+                          _check_now(context, ask) if ask is not None else None, why,
+                          say_off=not context.get("shows_check_switch"))
 
 
 def _check_now(context: dict[str, Any], ask: Callable[..., Any]) -> Callable[[], Any]:

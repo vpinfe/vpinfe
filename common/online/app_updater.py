@@ -19,7 +19,7 @@ import requests
 
 from common import service_errors, timestamps
 from common.atomic_write import STAGED_PREFIX, STAGED_SUFFIX, staged_for, write_atomic
-from common.config.config_access import cfg_get
+from common.config.config_access import cfg_bool, cfg_get
 from common.config.paths import (
     LOG_DIR,
     UPDATE_CHECK_PATH,
@@ -47,6 +47,8 @@ LATEST_RELEASE_URL = "https://api.github.com/repos/vpinfe/vpinfe/releases/latest
 RELEASES_URL = "https://api.github.com/repos/vpinfe/vpinfe/releases?per_page=10"
 STABLE, BETA = "stable", "beta"
 CHANNEL_SETTING = ("device", "update_channel")
+CHECK_SETTING = ("device", "check_for_updates")
+UPDATES_OFF = "updates_off"
 USER_AGENT = "VPinFE-Updater"
 CHECK_EVERY_SECONDS = 24 * 60 * 60
 RETRY_AFTER_FAILURE_SECONDS = 60 * 60
@@ -88,6 +90,12 @@ def _resolve_manifest_asset(manifest: dict, triplet: str | None) -> tuple[str | 
         if asset:
             return candidate, asset
     return None, None
+
+
+def checking() -> bool:
+    """Whether this install asks GitHub for updates at all. Off, nothing is requested and
+    nothing is offered or taken."""
+    return cfg_bool(get_ini_config(), *CHECK_SETTING, True)
 
 
 def channel() -> str:
@@ -244,6 +252,15 @@ def _mac_blocker(bundle: Path | None) -> str | None:
 
 
 def get_install_context() -> dict:
+    """What this install is and whether it can replace itself. With update checks off it
+    still says what it is, so the About page keeps its build type, and is never supported."""
+    context = _read_install_context()
+    if checking():
+        return context
+    return {**context, "supported": False, "updates_off": True}
+
+
+def _read_install_context() -> dict:
     version = get_version()
     system = platform.system()
     machine = platform.machine().lower()
@@ -366,7 +383,7 @@ def _blank(context: dict) -> dict:
         "current_version": context["current_version"],
         "latest_version": None,
         "update_supported": False,
-        "support_reason": context["reason"],
+        "support_reason": UPDATES_OFF if context.get("updates_off") else context["reason"],
         "triplet": context["triplet"],
         "asset_name": None,
         "checked_at": None,
@@ -679,6 +696,8 @@ def check_now(refresh: bool = False) -> dict:
     """
     try:
         context = get_install_context()
+        if context.get("updates_off"):
+            return _blank(context)
         followed = channel()
         with _checking:
             record = _saved()
