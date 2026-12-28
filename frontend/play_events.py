@@ -118,6 +118,24 @@ def on_exited(**_payload: Any) -> None:
             logger.exception("Could not give the frontend the keyboard back")
 
 
+def give_keyboard_back() -> bool:
+    """A window the frontend opened for a moment has closed: the controller window, the
+    one that reads the buttons, gets the keyboard again, on every system.
+
+    False where there is no frontend window to give it to or it could not be given.
+    """
+    if _browser is None:
+        return False
+    try:
+        if sys.platform == "darwin":
+            _browser.activate_all_mac()
+            return True
+        return bool(_browser.give_controller_keyboard())
+    except Exception:
+        logger.exception("Could not give the frontend the keyboard back")
+        return False
+
+
 def on_play_recorded(**_payload: Any) -> None:
     """Send the windows back for the payload, now that the session is in it.
 

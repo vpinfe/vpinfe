@@ -80,6 +80,40 @@ class PlayEventTests(unittest.TestCase):
 
         browser.give_controller_keyboard.assert_not_called()
 
+    def test_a_window_closing_gives_the_keyboard_back_on_every_system(self) -> None:
+        for system, method in (("win32", "give_controller_keyboard"),
+                               ("linux", "give_controller_keyboard"),
+                               ("darwin", "activate_all_mac")):
+            with self.subTest(system=system):
+                play_events.reset_for_tests()
+                browser = mock.Mock()
+                browser.give_controller_keyboard.return_value = True
+                with mock.patch.object(play_events, "save_last_launched"), \
+                        mock.patch.object(play_events.sys, "platform", system):
+                    play_events.register(self.bridge, browser, None)
+                    self.assertTrue(play_events.give_keyboard_back())
+
+                getattr(browser, method).assert_called_once_with()
+
+    def test_there_is_no_keyboard_to_give_back_without_a_frontend_window(self) -> None:
+        self.assertFalse(play_events.give_keyboard_back())
+
+        browser = mock.Mock()
+        browser.give_controller_keyboard.return_value = False
+        with mock.patch.object(play_events, "save_last_launched"), \
+                mock.patch.object(play_events.sys, "platform", "linux"):
+            play_events.register(self.bridge, browser, None)
+            self.assertFalse(play_events.give_keyboard_back())
+
+    def test_a_browser_that_cannot_give_it_back_is_a_log_line_and_a_no(self) -> None:
+        browser = mock.Mock()
+        browser.give_controller_keyboard.side_effect = OSError("no window manager")
+        with mock.patch.object(play_events, "save_last_launched"), \
+                mock.patch.object(play_events.sys, "platform", "linux"):
+            play_events.register(self.bridge, browser, None)
+            with self.assertLogs("vpinfe.frontend.play_events", level="ERROR"):
+                self.assertFalse(play_events.give_keyboard_back())
+
     def test_a_browser_that_cannot_hand_the_keyboard_back_does_not_stop_the_exit(self) -> None:
         browser = mock.Mock()
         browser.give_controller_keyboard.side_effect = OSError("no window manager")

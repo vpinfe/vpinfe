@@ -806,19 +806,20 @@ class ChromiumManager:
         """A table's process is up. Chromium's windows have nothing to do about it."""
 
     def give_controller_keyboard(self) -> bool:
-        """Windows: after the table has gone, give the controller window the keyboard when
-        some other window was next in line. Does nothing when the controller already has it."""
-        if sys.platform != "win32":
-            return False
+        """After the table has gone, or a window opened for a moment has closed, give the
+        controller window the keyboard when some other window was next in line. Does nothing
+        when the controller already has it, and returns False where the system has no
+        window backend."""
         from common.host import front
 
         backend = front.backend_for_this_system()
         if backend is None:
             return False
         pids = {
-            proc.pid: window_name
+            pid: window_name
             for window_name, proc, _, _ in self._processes
             if proc.poll() is None
+            for pid in (proc.pid, *self._get_descendant_pids(proc.pid))
         }
         controller = next((one for one in backend.windows()
                            if pids.get(one.pid) == self._controller), None)
@@ -829,7 +830,7 @@ class ChromiumManager:
             return True
         refusal = backend.hand_over(controller)
         if refusal:
-            logger.warning("Windows: the controller window was not given the keyboard: %s",
+            logger.warning("The controller window was not given the keyboard: %s",
                            refusal)
             return False
         return True
