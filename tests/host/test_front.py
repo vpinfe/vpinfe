@@ -379,6 +379,25 @@ class FrontTests(unittest.TestCase):
         self.assertIn("no window of the table appeared in 30 seconds", said)
         appeared.assert_not_called()
 
+    def test_a_playfield_titled_with_the_tables_name_is_the_table(self) -> None:
+        named = Window(5, GAME, "Example.vpx - Visual Pinball")
+        world = World(holder=KIOSK, windows=[named, BACKGLASS, KIOSK])
+
+        self._run(front.Watch(_Backend(world), GAME, titles=TITLES,
+                              is_playfield=lambda title: title.endswith(" - Visual Pinball"),
+                              clock=lambda: world.now, sleep=world.sleep, own_pid=OWN))
+
+        self.assertEqual(world.handed, [named])
+
+    def test_windows_of_the_table_with_no_playfield_among_them_are_said_so(self) -> None:
+        world = World(holder=KIOSK, windows=[BACKGLASS, KIOSK], end=60.0)
+
+        said = self._run(self._watch(world))
+
+        self.assertEqual(world.handed, [])
+        self.assertIn("the table has windows, but none is its playfield", said)
+        self.assertNotIn("no window of the table appeared", said)
+
     def test_a_window_that_comes_up_after_half_a_minute_still_gets_the_keyboard(self) -> None:
         world = World(holder=KIOSK, windows=[KIOSK], end=90.0)
         world.at(45.0, lambda: world.windows.append(PLAYFIELD))
