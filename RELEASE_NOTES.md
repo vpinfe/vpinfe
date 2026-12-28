@@ -6,15 +6,14 @@
 - **Manager** - Record Media on a Linux screen that Hyprland has turned a quarter no longer saves the playfield upside down.
 - **Core** - A table on Visual Pinball 10.9 whose playfield window is titled with the table's file name is now brought forward and given the keyboard like any other.
 - **Manager** - Playfield Orientation now applies when Record With is Visual Pinball, so a playfield it records is saved with the bottom at the right, or the way you chose, instead of however Visual Pinball drew it.
+- **Frontend** - A video that cannot be played now shows that screen's picture instead of a black screen.
+- **Manager** - Backups now lists the copies VPinFE keeps of a table's own file when the table is not named like its folder, so Clean Up can remove them.
 
 ### What's New
 - **Manager** - Play is now the word for starting a game wherever a person starts one, on buttons, messages and the Remote. A launcher's own panel and settings still say Launch.
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
+- **Manager** - New games now finish getting their media after VPinFE is closed or the connection drops partway. Games already left incomplete need Download Missing Media. (#316)
 - **Manager** - Check for Updates in Settings turns off the update check, for a VPinFE a package manager keeps up to date. With it off VPinFE does not look for a newer VPinFE and offers no update. (#302)
-
-### Fixes
-- **Frontend** - A video that cannot be played now shows that screen's picture instead of a black screen.
-- **Manager** - Backups now lists the copies VPinFE keeps of a table's own file when the table is not named like its folder, so Clean Up can remove them.
 
 ### New in 3.2.1
 

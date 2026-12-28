@@ -41,6 +41,10 @@ _pending: list[str] = []
 # The job that asked for each pending folder's fill, where one did.
 _askers: dict[str, str] = {}
 _running = False
+# Whether a game that is new has asked for the run in hand, which then says what it did even
+# where that is nothing; a run for games already half done says nothing when it finds none.
+_loud = False
+_run_job: jobs.Job | None = None
 
 
 def enabled() -> bool:
@@ -109,24 +113,34 @@ def _from_file(kind: str, game_id: str, name: str) -> bool:
     return True
 
 
-def _answers(*, quiet: bool = False) -> tuple[tuple[str, ...], list[str]]:
-    """The ids of the filling sources that answer now and the names of the enabled ones that
-    cannot be reached, asking each source once."""
+def _survey(*, quiet: bool = False) -> tuple[tuple[str, ...], list[str], bool]:
+    """The ids of the filling sources that answer now, the names of the enabled ones that
+    cannot be reached, and whether one of the filling sources is among them, asking each
+    source once."""
     from common.online import sources
 
     filling = set(sources.filling_ids())
     live: list[str] = []
     down: list[str] = []
+    filler_down = False
     for source in sources.catalogs(sources.enabled_ids()):
         state = source.status()
         if state == sources.READY and source.id in filling:
             live.append(source.id)
         elif state == sources.UNREACHABLE:
             down.append(source.name)
+            filler_down = filler_down or source.id in filling
             if not quiet:
                 logger.warning("%s could not be reached, so nothing is fetched from it "
                                "this time", source.name)
-    return tuple(live), down
+    return tuple(live), down, filler_down
+
+
+def _answers(*, quiet: bool = False) -> tuple[tuple[str, ...], list[str]]:
+    """The ids of the filling sources that answer now and the names of the enabled ones that
+    cannot be reached, asking each source once."""
+    live, down, _ = _survey(quiet=quiet)
+    return live, down
 
 
 def _reachable() -> tuple[str, ...]:
@@ -288,10 +302,60 @@ def _locked(games: list[Any]) -> dict[int, str]:
     return held
 
 
+# How a kind that was asked for and not placed is owed again.
+SILENT = "silent"      # nothing answered: the network, or a source, did not respond
+HELD = "held"          # a source said to wait, or its limit is spent
+ANSWERED = "answered"  # a site answered and the file still could not be had or saved
+LOOKUP = "lookup"      # a source that is up and has asks left failed to answer an ask
+
+# Games in a row nothing answered for, after which an automatic run stops and leaves the rest.
+SILENT_STOP = 3
+
+
+def _how_it_failed(exc: BaseException) -> str:
+    """Whether a failed fetch was for want of an answer. An HTTP error with a status is an
+    answer, and so is a file that arrived damaged or was not a file; a timeout, a refused or
+    dropped connection and an unknown host are not."""
+    from urllib.error import HTTPError
+
+    import requests
+
+    from common import failures
+    from common.security.http_client import DamagedDownloadError, HostQuietError
+
+    if isinstance(exc, HostQuietError):
+        return HELD
+    if isinstance(exc, (HTTPError, DamagedDownloadError, service_errors.NotAFileError)) or (
+            isinstance(exc, requests.RequestException)
+            and getattr(exc, "response", None) is not None):
+        return ANSWERED
+    return SILENT if failures.upstream(exc) else ANSWERED
+
+
+def _how_it_waits(waiting: Waiting) -> str | None:
+    """Why a slot is held for a source above the ones that answered: `SILENT` where that
+    source is down, `LOOKUP` where it is up with asks left and its ask failed, `HELD` where
+    its limit is spent or it said to wait, None where it needs setup, which no wait will
+    change."""
+    from common.online import source_limits, sources
+
+    source = sources.get(waiting.id)
+    if source is None:
+        return None
+    state = source.status()
+    if state == sources.UNREACHABLE:
+        return SILENT
+    if state != sources.READY:
+        return None
+    return HELD if source_limits.seconds_to_wait(
+        source.id, source.limits, automatic=True) else LOOKUP
+
+
 def _fill_games(targets: list[Target], live: tuple[str, ...],
                 reporter: JobReporter | None,
                 proceed: Callable[[], bool], job: jobs.Job | None = None,
-                caused: Mapping[str, str] | None = None, pace: str = "") -> dict[str, int]:
+                caused: Mapping[str, str] | None = None, pace: str = "",
+                automatic: bool = False, unreachable: bool = False) -> dict[str, int]:
     """Fetch each target's gaps. `filled` and `failed` count files; `unmatched` counts
     games with no VPS id, which nothing can be looked up for; `skipped` counts games whose
     folder cannot be written to. With no source reachable only the kinds a game's own
@@ -299,12 +363,21 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
 
     With a `job`, each game is a target and each game with a gap gets an item: done with the
     kinds added, skipped with the kinds no source had, or failed. `caused` is the job that
-    asked for a game's fill, by game id."""
+    asked for a game's fill, by game id.
+
+    `automatic` is the fill nobody asked for: each game's `media_owed` entry is cut down to
+    the kinds it still owes, and the run stops after `SILENT_STOP` games in a row that
+    nothing answered for. `unreachable` is whether a source that fills could not be reached,
+    which is why no kind of a game can be asked. A game the run does not reach, one whose
+    folder is locked and one whose gaps cannot be read keep their entry as it was."""
     counts = {"games": len(targets), "filled": 0, "unmatched": 0, "failed": 0, "skipped": 0}
     if not targets:
         return counts
     media = MediaConfig.from_config(get_ini_config())
     by_name = _asks_by_name(live)
+    from common.online import sources
+
+    any_by_name = unreachable and _asks_by_name(sources.filling_ids())
     locked = _locked([game for _, game, _ in targets])
     kinds = media_label_map()
     labels: dict[str, str] = {}
@@ -312,8 +385,15 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
         labels = {game_id: game_label(game) for game_id, game, _ in targets}
         for game_id, label in labels.items():
             job.add_target("game", label, id=game_id)
+    silent_games = 0
+    proved = False
+    stuck: list[tuple[str, str]] = []
     for index, (game_id, game, wanted) in enumerate(targets):
         if not proceed():
+            break
+        if automatic and silent_games >= SILENT_STOP:
+            logger.info("Art for new games: nothing answered for %s games in a row, so the "
+                        "rest wait for the next run", silent_games)
             break
         because = (caused or {}).get(game_id, "")
         if id(game) in locked:
@@ -331,20 +411,29 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
         counts["unmatched"] += bool(live and not vps_id)
         askable = bool(live) and (bool(vps_id) or by_name)
         reach = wanted if askable else wanted & set(_LOCAL)
+        dark = automatic and unreachable and not askable and bool(vps_id or any_by_name)
+        owed: set[str] = set()
+        heard: set[str] = set()
         added: list[str] = []
         nothing: list[str] = []
         waiting: dict[str, list[str]] = {}
         broke: list[Exception] = []
         try:
-            gaps = _gaps(game_id) if reach else []
+            gaps = _gaps(game_id) if reach or dark else []
         except Exception as exc:
             logger.exception("Getting art: could not read what %s has", name)
             if job:
                 job.add_item("game", labels[game_id], id=game_id, state=jobs.ITEM_FAILED,
                              error=jobs.failure_of(exc), caused_by=because)
             continue
-        for kind in gaps:
+        for at, kind in enumerate(gaps):
+            if automatic and not proceed():
+                owed.update(one for one in gaps[at:] if one in wanted)
+                break
             if kind not in reach:
+                if dark and kind in wanted:
+                    owed.add(kind)
+                    heard.add(SILENT)
                 continue
             word = kinds.get(kind, kind)
             try:
@@ -352,6 +441,9 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
                     added.append(word)
                     continue
                 if not askable:
+                    if dark:
+                        owed.add(kind)
+                        heard.add(SILENT)
                     continue
                 fetched = _fetch(game_id, kind, vps_id, _size(kind, media), game)
                 while isinstance(fetched, Waiting) and _pause(
@@ -359,17 +451,42 @@ def _fill_games(targets: list[Target], live: tuple[str, ...],
                     fetched = _fetch(game_id, kind, vps_id, _size(kind, media), game)
                 if isinstance(fetched, Waiting):
                     waiting.setdefault(fetched.source, []).append(word)
-                elif fetched:
+                    why = _how_it_waits(fetched)
+                    if why:
+                        owed.add(kind)
+                        heard.add(why)
+                    continue
+                heard.add(ANSWERED)
+                if fetched:
                     added.append(word)
                 elif fetched is False:
                     nothing.append(word)
             except Exception as exc:
                 counts["failed"] += 1
                 broke.append(exc)
+                owed.add(kind)
+                heard.add(_how_it_failed(exc))
                 logger.warning("Getting art: could not get %s for %s: %s", kind, name, exc)
         counts["filled"] += len(added)
+        if automatic:
+            from common.games import media_owed
+
+            media_owed.settle(game_id, str(game.full_path_game or ""), media_owed.Outcome(
+                frozenset(owed), any(_how_it_failed(one) == ANSWERED for one in broke)))
+            if ANSWERED in heard:
+                silent_games = 0
+                proved = True
+            elif heard & {SILENT, LOOKUP}:
+                silent_games += 1
+            if LOOKUP in heard:
+                stuck.append((game_id, str(game.full_path_game or "")))
         if job:
             _record(job, game_id, labels[game_id], added, nothing, waiting, broke, because)
+    if automatic and proved:
+        from common.games import media_owed
+
+        for game_id, folder in stuck:
+            media_owed.fail_today(game_id, folder)
     return counts
 
 
@@ -401,14 +518,26 @@ def _record(job: jobs.Job, game_id: str, label: str, added: list[str], nothing: 
 def _fill(folders: list[str], wanted: set[str], live: tuple[str, ...],
           reporter: JobReporter | None, proceed: Callable[[], bool],
           job: jobs.Job | None = None,
-          caused: Mapping[str, str] | None = None) -> dict[str, int]:
+          caused: Mapping[str, str] | None = None, automatic: bool = False,
+          unreachable: bool = False) -> dict[str, int]:
+    """`automatic` is for the fill nobody asked for: a game listed in `media_owed` as owing
+    only some kinds is filled for those alone."""
+    from common.games import media_owed
+
     games = _folders_to_games()
     found = [games.get(str(Path(folder).resolve())) for folder in folders]
     by_id = {game_id: (caused or {}).get(folder, "")
              for folder, one in zip(folders, found, strict=True) if one
              for game_id in (one[0],)}
-    return _fill_games([(game_id, game, wanted) for game_id, game in filter(None, found)],
-                       live, reporter, proceed, job, by_id)
+    only = {one.id: one.kinds for one in media_owed.entries() if one.id and one.kinds} \
+        if automatic else {}
+    targets = [(game_id, game, wanted & only[game_id] if game_id in only else wanted)
+               for game_id, game in filter(None, found)]
+    if automatic:
+        targets.sort(key=lambda one: media_owed.tried_at(one[0]))
+    return _fill_games(
+        targets,
+        live, reporter, proceed, job, by_id, automatic=automatic, unreachable=unreachable)
 
 
 def fill(folders: Iterable[str | Path], kinds: Iterable[str] | None = None,
@@ -723,19 +852,38 @@ def start(game_ids: Iterable[str] | None = None, kinds: Iterable[str] | None = N
     return jobs.submit(jobs.KIND_MEDIA_FILL, work, title=title)
 
 
-def request(folders: Iterable[str | Path]) -> None:
+def owe(folders: Iterable[str | Path]) -> list[str]:
+    """Put games on the list of those owed their media, when the switch is on, and say which
+    were not on it already. Nothing is put on it while the switch is off, and what is on it
+    waits."""
+    from common.games import media_owed
+
+    return media_owed.put(str(folder) for folder in folders if folder) if enabled() else []
+
+
+def request(folders: Iterable[str | Path], *, quiet: bool = False) -> None:
     """Queue these game folders for a fill, starting the job if none is running.
 
-    A request while one runs joins that run. Does nothing when the switch is off.
+    A request while one runs joins that run. Does nothing when the switch is off. A game is
+    put on the list of those owed their media before it is queued, so a quit or a lost
+    connection does not end its only first fill. `quiet` is for games already on that list.
     """
-    global _running
+    global _running, _loud
     if not enabled():
         return
     wanted = [str(folder) for folder in folders if folder]
     if not wanted:
         return
+    if not quiet:
+        from common.games import media_owed
+
+        media_owed.put(wanted)
     asker = jobs.current()
     with _lock:
+        if not quiet:
+            _loud = True
+            if _run_job is not None:
+                _run_job.quiet_if_empty = False
         _pending.extend(folder for folder in wanted if folder not in _pending)
         if asker is not None:
             _askers.update((folder, asker.id) for folder in wanted)
@@ -762,13 +910,27 @@ def _proceed() -> bool:
     return enabled() and not shutdown.requested()
 
 
+def _link_ids() -> None:
+    from common.games import game_repository, media_owed
+
+    try:
+        media_owed.link(game_repository.catalog().values())
+    except Exception:
+        logger.warning("Art for new games: could not match the games still owed their art "
+                       "to the library", exc_info=True)
+
+
 def _work(job: jobs.Job) -> dict[str, int]:
     """Drain the queue. Kinds and the sources are read once for the whole run."""
-    global _running
+    global _running, _loud, _run_job
     from_sources(job)
+    with _lock:
+        _run_job = job
+        job.quiet_if_empty = not _loud
     reporter = job.reporter()
     wanted = fillable_kinds()
-    live = _reachable()
+    live, _, unreachable = _survey()
+    _link_ids()
     totals = {"games": 0, "filled": 0, "unmatched": 0, "failed": 0, "skipped": 0}
     while True:
         with _lock:
@@ -778,13 +940,57 @@ def _work(job: jobs.Job) -> dict[str, int]:
             _askers.clear()
             if not batch or not _proceed():
                 _running = False
+                _loud = False
+                _run_job = None
                 logger.info("Art for new games: %s file(s) for %s game(s), %s not "
                             "matched, %s failed, %s left alone", totals["filled"],
                             totals["games"], totals["unmatched"], totals["failed"],
                             totals["skipped"])
                 return totals
-        for key, value in _fill(batch, wanted, live, reporter, _proceed, job, caused).items():
+        for key, value in _fill(batch, wanted, live, reporter, _proceed, job, caused,
+                                True, unreachable).items():
             totals[key] += value
+
+
+def request_owed(*, wake: bool = False) -> int:
+    """Queue the games whose first fill is not finished, quietly, and say how many. A game
+    the library no longer holds is taken off the list once every library location answers;
+    a game on a folder that is away or cannot be written to waits. On the hourly `wake` a
+    game that failed today waits for tomorrow."""
+    from common.games import game_repository, library_folders, media_owed
+
+    if not enabled() or not media_owed.entries():
+        return 0
+    held = game_repository.catalog()
+    media_owed.link(held.values())
+    media_owed.drop_unlisted(held.values())
+    games = {one.id: held[one.id] for one in media_owed.entries()
+             if one.id in held and not (wake and one.failed_today())}
+    away = {id(game) for game, _ in library_folders.blocked_games(games.values())}
+    folders = [str(game.full_path_game) for game in games.values() if id(game) not in away]
+    request(folders, quiet=True)
+    return len(folders)
+
+
+def finish_owed() -> int:
+    """The hourly wake: finish the games still owed their media, when something can be
+    asked. Only after the startup read has ended and no library read is running, and only
+    while every source that fills is answering and has asks left."""
+    from common.games import library_refresh, media_owed
+    from common.online import source_limits, sources
+
+    if not enabled() or not media_owed.entries():
+        return 0
+    if not library_refresh.startup_read_ended() or jobs.active(jobs.KIND_LIBRARY_SCAN):
+        return 0
+    live, _, _ = _survey(quiet=True)
+    filling = sources.filling_ids()
+    if not live or set(live) != set(filling):
+        return 0
+    if any(source_limits.seconds_to_wait(one.id, one.limits, automatic=True)
+           for one in map(sources.get, live) if one is not None):
+        return 0
+    return request_owed(wake=True)
 
 
 NEWER = "newer"
@@ -1069,8 +1275,10 @@ def start_update() -> bool:
 
 
 def reset_for_tests() -> None:
-    global _running
+    global _running, _loud, _run_job
     with _lock:
         _pending.clear()
         _askers.clear()
         _running = False
+        _loud = False
+        _run_job = None

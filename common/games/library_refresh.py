@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import threading
 
+from common.games import media_owed
 from common.games.library_discovery import discover, follow_media
 from common.games.library_enrichment import enrich
 from common.games.table_identity import ensure_unique_table_ids
@@ -23,6 +24,17 @@ logger = logging.getLogger("vpinfe.common.games.library_refresh")
 
 _stop = threading.Event()
 _ticker: threading.Thread | None = None
+# Set when the startup read has ended, whether it finished or raised. The hourly wake that
+# finishes games' media waits for it, so the two never read the same games at once.
+_startup_ended = threading.Event()
+
+
+def startup_read_ended() -> bool:
+    return _startup_ended.is_set()
+
+
+def mark_startup_read_ended() -> None:
+    _startup_ended.set()
 
 
 def refresh(reporter: JobReporter | None = None, job: jobs.Job | None = None) -> dict:
@@ -38,6 +50,7 @@ def refresh(reporter: JobReporter | None = None, job: jobs.Job | None = None) ->
     # Taken straight after the read: any request that reaches the catalog gives these
     # an id, and then nothing can tell they are new.
     unseen = [game for game in games if not game_identity.game_id(game)]
+    _owe(unseen)
 
     if reporter:
         reporter.progress(1, 4, t("said.finding_tables"))
@@ -48,6 +61,7 @@ def refresh(reporter: JobReporter | None = None, job: jobs.Job | None = None) ->
     ensure_unique_table_ids(games)
 
     waiting = _seen_unmatched(games, unseen)
+    added = _owe(waiting)
     _catalog_for(unseen + waiting + auto_match.with_override(games), reporter, 2, 4)
     if reporter:
         reporter.progress(2, 4, t("said.match_new"))
@@ -60,8 +74,9 @@ def refresh(reporter: JobReporter | None = None, job: jobs.Job | None = None) ->
     read = enrich(games, reporter)
 
     game_identity.ensure_unique_ids(games)
+    media_owed.link(games)
     _resolve_collections(games)
-    _art_for(unseen, waiting)
+    _art_for(unseen, waiting, added)
     if job:
         _record(job, unseen, held, games)
 
@@ -105,10 +120,20 @@ def _record(job: jobs.Job, unseen: list, held: dict[str, str], games: list) -> N
 def read_at_startup(games: list, unseen: list, reporter: JobReporter | None = None,
                     job: jobs.Job | None = None) -> dict:
     """Startup's half of a refresh, after its ids: match the games it found new, then
-    read what nothing has read."""
+    read what nothing has read. The games whose media an earlier run did not finish are
+    asked for last."""
+    try:
+        return _read_at_startup(games, unseen, reporter, job)
+    finally:
+        mark_startup_read_ended()
+
+
+def _read_at_startup(games: list, unseen: list, reporter: JobReporter | None,
+                     job: jobs.Job | None) -> dict:
     from common.games import auto_match
 
     waiting = _seen_unmatched(games, unseen)
+    added = _owe(waiting)
     _catalog_for(unseen + waiting + auto_match.with_override(games), reporter, 0, 1)
     auto_match.route_stranded(games)
     matched = auto_match.match_new(unseen)
@@ -116,7 +141,7 @@ def read_at_startup(games: list, unseen: list, reporter: JobReporter | None = No
     read = enrich(games, reporter)
     follow_media(games)
     _resolve_collections(games)
-    _art_for(unseen, waiting)
+    _art_for(unseen, waiting, added)
     if job:
         _record(job, unseen, {}, games)
     return {"games": len(games), **{f"enriched_{k}": v for k, v in read.items()},
@@ -173,19 +198,33 @@ def _waiting(unseen: list) -> list[str]:
             and game_identity.game_id(game)]
 
 
-def _art_for(unseen: list, waiting: list) -> None:
+def _owe(games: list) -> list[str]:
+    """Put these games on the list of those owed their media, and say which were not on it
+    already. Before anything can make them stop looking new, so a quit between here and the
+    fill does not lose them."""
+    from common.games import media_fill
+
+    return media_fill.owe([game.full_path_game for game in games])
+
+
+def _art_for(unseen: list, waiting: list, added: list[str]) -> None:
     """Hand the art fill every new game, and those of `waiting` that are now matched.
 
     A new game goes whether or not it matched: its backglass file needs no match. A game
-    that has waited and is still unmatched has been through the fill already.
+    that has waited and is still unmatched has been through the fill already, so it comes
+    off the list if this read is what put it there (`added`). Then the games an earlier run
+    left unfinished go, quietly.
     After the tables are read, not before: the fill writes the same .info files.
     """
     from common.games import media_fill
     from common.games.game_metadata import effective_vps_id, normalize_meta
 
+    matched = [game for game in waiting
+               if effective_vps_id(normalize_meta(game.meta_config or {}))]
+    media_owed.drop(set(added) - {str(game.full_path_game) for game in matched})
     media_fill.request([game.full_path_game for game in unseen]
-                       + [game.full_path_game for game in waiting
-                          if effective_vps_id(normalize_meta(game.meta_config or {}))])
+                       + [game.full_path_game for game in matched])
+    media_fill.request_owed()
 
 
 def start_periodic(minutes: int) -> None:
