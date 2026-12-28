@@ -393,6 +393,22 @@ if not themes_can_wait:
 
 shutdown.exit_if_requested(logger)
 
+def _owe_media(unseen: list) -> None:
+    try:
+        from common.games import media_fill
+        media_fill.owe([game.full_path_game for game in unseen])
+    except Exception:
+        logger.exception("Could not note which new games are owed their media")
+
+
+def _link_owed_media(games: list) -> None:
+    try:
+        from common.games import media_owed
+        media_owed.link(games)
+    except Exception:
+        logger.exception("Could not name the games owed their media by id")
+
+
 # Give every game and every table a stable id. One-time cost per library; a no-op
 # afterwards, and neither pass writes a .info it did not change.
 unseen: list = []
@@ -403,8 +419,12 @@ try:
     from common.games.table_identity import ensure_unique_table_ids
     games = all_games()
     unseen = [game for game in games if not game_id(game)]
+    # Before the ids, which are what stop a game looking new: a quit after them and before
+    # the media fill would otherwise lose the game's only first fill.
+    _owe_media(unseen)
     awaiting_upgrade = [game for game in games if game.info_pending_upgrade]
     ensure_unique_ids(games)
+    _link_owed_media(games)
     # Before the minting pass, not after: discovery adds an entry for every .vpx the
     # folder holds, and minting is what turns those into addressable tables.
     discover(games)
@@ -432,6 +452,8 @@ try:
                 title=t("said.title_startup_read"), started_by=jobs.BY_STARTUP)
 except Exception:
     logger.exception("Could not start library enrichment; unread tables stay unread")
+    from common.games.library_refresh import mark_startup_read_ended
+    mark_startup_read_ended()
 
 try:
     from common.games import media_lens

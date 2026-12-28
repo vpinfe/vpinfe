@@ -213,6 +213,13 @@ def watch_once(config: ConfigStore) -> None:
         picture_cleanup.run_if_due(config)
     except Exception:
         logger.warning("Cleaning up pictures failed; will try again", exc_info=True)
+    try:
+        from common.games import media_fill
+
+        media_fill.finish_owed()
+    except Exception:
+        logger.warning("Finishing the media new games are owed failed; will try again",
+                       exc_info=True)
     compare_if_owed()
 
 
