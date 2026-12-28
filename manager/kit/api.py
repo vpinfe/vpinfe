@@ -1387,8 +1387,11 @@ class ApiClient:
         """What a theme declares it can be configured with, and its current values."""
         return dict(self._get(f"/themes/{key}/options") or {})
 
-    def save_theme_options(self, key: str, values: dict) -> dict:
-        return dict(self._put(f"/themes/{key}/options", {"values": values}) or {})
+    def save_theme_options(self, key: str, values: dict, *, preview: bool = False) -> dict:
+        body: dict[str, Any] = {"values": values}
+        if preview:
+            body["preview"] = True
+        return dict(self._put(f"/themes/{key}/options", body) or {})
 
     def about(self, refresh: bool = False) -> dict:
         """What this install and this machine are, grouped, with the text to paste.

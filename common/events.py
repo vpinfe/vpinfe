@@ -44,6 +44,11 @@ GAME_SELECTED = "game.selected"
 # the keys it owns, so a setting that applies `now` is one something here listens for.
 SETTINGS_CHANGED = "settings.changed"
 
+# A theme's setting moved while a slider is still being dragged: held in memory, not yet
+# written. Carries `ini_config`. Apart from SETTINGS_CHANGED so the library is not read
+# again for every step of a drag.
+THEME_OPTIONS_PREVIEWED = "theme_options.previewed"
+
 # An extension was switched on or off. Carries `extension` and `enabled`. Whether it runs is
 # not decided here: one switched on after the run began starts at the next start.
 EXTENSION_SWITCHED = "extension.switched"

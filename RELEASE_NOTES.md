@@ -12,6 +12,8 @@
 ### What's New
 - **Manager** - Play is now the word for starting a game wherever a person starts one, on buttons, messages and the Remote. A launcher's own panel and settings still say Launch.
 - **Frontend** - The backglass, score view and topper now go dark while a game plays. Other Screens While Playing on the Behaviors page can keep them showing.
+- **Manager** - A theme setting shows a Reset arrow whenever it differs from the theme's default, whatever kind of setting it is.
+- **Manager** - A theme's slider changes the theme while you drag it, on the cabinet and any other screen that is open.
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 - **Manager** - New games now finish getting their media after VPinFE is closed or the connection drops partway. Games already left incomplete need Download Missing Media. (#316)
 - **Manager** - Check for Updates in Settings turns off the update check, for a VPinFE a package manager keeps up to date. With it off VPinFE does not look for a newer VPinFE and offers no update. (#302)

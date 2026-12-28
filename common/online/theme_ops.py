@@ -606,7 +606,7 @@ def options(key: str) -> dict[str, Any]:
             "values": theme_service.get_theme_option_values(key, registry)}
 
 
-def save_options(key: str, values: dict[str, Any]) -> dict[str, Any]:
+def save_options(key: str, values: dict[str, Any], *, preview: bool = False) -> dict[str, Any]:
     """Kept beside the config rather than inside the theme.
 
     The package is deleted by an update, so values written into it were reset by the
@@ -617,7 +617,8 @@ def save_options(key: str, values: dict[str, Any]) -> dict[str, Any]:
     if not registry.is_installed(key):
         raise service_errors.NotFoundError(t("error.themes.not_installed", key=(key)))
     try:
-        theme_service.save_theme_option_values(key, dict(values or {}), registry)
+        theme_service.save_theme_option_values(key, dict(values or {}), registry,
+                                               preview=preview)
     except ValueError as exc:
         raise service_errors.RefusedError(why(exc)) from exc
     except Exception as exc:  # noqa: BLE001

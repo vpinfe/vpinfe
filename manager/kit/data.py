@@ -894,8 +894,8 @@ class Library:
     def theme_options(self, key: str) -> dict:
         return self._client.theme_options(key)
 
-    def save_theme_options(self, key: str, values: dict) -> dict:
-        return self._client.save_theme_options(key, values)
+    def save_theme_options(self, key: str, values: dict, *, preview: bool = False) -> dict:
+        return self._client.save_theme_options(key, values, preview=preview)
 
     def about(self, refresh: bool = False) -> dict:
         """Not cached here - the API holds it for the life of the process, and a second
