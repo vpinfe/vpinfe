@@ -1334,6 +1334,7 @@ def watching(job_id: str) -> bool:
     return job_id in _WATCHED.get(ui.context.client, ())
 
 
+@on_page
 async def _watch(poll: Callable[[str], Awaitable[dict]], job_id: str, *, body: Any,
                  buttons: Any, heading: Any, under: str,
                  close: Callable[[], Any] | None) -> None:
@@ -1371,11 +1372,25 @@ async def _watch(poll: Callable[[str], Awaitable[dict]], job_id: str, *, body: A
             break
         await run.io_bound(_wait)
 
+    alone = _only_a_message(job)
+    if alone and close is not None:
+        close()
+        ui.notify(alone)
+        return
     if stop is not None:
         stop.enable()
     heading.text = t("manager.ext_action.what_happened") if job.get("state") == "done" \
         else t("manager.ext_action.not_finish")
     report(body, job, under)
+
+
+def _only_a_message(job: dict) -> str:
+    """The sentence of a run that worked and has nothing to report but that sentence, so it
+    is said as a passing notice and no dialog stays open to say it."""
+    result = job.get("result") or {}
+    if job.get("state") != "done" or set(result) - {"message", "rows"} or result.get("rows"):
+        return ""
+    return str(result.get("message") or "")
 
 
 def _failed(step: dict[str, Any], fallback: str) -> str:
