@@ -21,6 +21,7 @@ IMAGE_FILE_KEY = "loading_image_file"
 SOUND_KEY = "launch_audio"
 SOUND_FALLBACK_KEY = "launch_audio_fallback"
 SOUND_FILE_KEY = "launch_audio_file"
+OTHER_SCREENS_KEY = "other_screens_while_playing"
 
 VIDEO = "video"
 IMAGE = "image"
@@ -85,6 +86,12 @@ DEFAULT_FALLBACK = TABLE_IMAGE
 DEFAULT_SOUND = TABLE_SOUND
 DEFAULT_SOUND_FALLBACK = SILENCE
 
+# What the backglass, score view and topper do once the table is running.
+SCREENS_DARK = "dark"
+SCREENS_KEEP = "keep"
+OTHER_SCREENS_CHOICES = (SCREENS_DARK, SCREENS_KEEP)
+DEFAULT_OTHER_SCREENS = SCREENS_DARK
+
 # Where the fallback starts when the main choice changes to one that can be empty.
 FALLBACK_START = {TABLE_VIDEO: TABLE_IMAGE, TABLE_IMAGE: TABLE_PLAYFIELD,
                   TABLE_PLAYFIELD: SPINNER, THEME_VIDEO: TABLE_VIDEO,
@@ -112,6 +119,11 @@ def sound_fallback_or_default(value: str, main: str) -> str:
     if one in sound_fallback_choices(main):
         return one
     return SOUND_FALLBACK_START.get(main, SILENCE)
+
+
+def other_screens_or_default(value: str) -> str:
+    one = str(value).strip().lower()
+    return one if one in OTHER_SCREENS_CHOICES else DEFAULT_OTHER_SCREENS
 
 
 def can_be_missing(choice: str) -> bool:

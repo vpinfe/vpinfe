@@ -123,6 +123,12 @@ def get_loading_screen_config(config: ConfigSource) -> dict[str, Any]:
     return {"mode": mode, "repeat": ends == "repeat", "rungs": rungs, "audio": audio}
 
 
+def get_other_screens(config: ConfigSource) -> str:
+    """`dark` or `keep`: what the windows other than the playfield do once a table is running."""
+    return loading_choices.other_screens_or_default(
+        cfg_get(config, loading_choices.SECTION, loading_choices.OTHER_SCREENS_KEY))
+
+
 def _theme_collection_screens(config: ConfigSource) -> tuple[str, dict[str, str], bool]:
     """The running theme's name, the background it names for each screen, and whether it
     turned core's behavior off."""

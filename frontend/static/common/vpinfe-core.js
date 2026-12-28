@@ -2316,7 +2316,7 @@ class VPinFECore {
     if (message.scrubbing) return this.#runEventHandlers(message);
     this.#syncSelectionFromMessage(message);
     this.#applyLoadingScreen(message);
-    this.#applyLaunchDim(message.type);
+    this.#applyLaunchDim(message);
     this.#applyCollectionScreens(message);
     this.#applyLaunchIndicator(message.type);
     this.#applyLaunchQuiet(message.type);
@@ -2833,15 +2833,40 @@ class VPinFECore {
    * own stylesheet loads and a theme can key off it without guessing a class name.
    * TableLaunchComplete clears it - the same message that already tells every window the
    * game came back.
+   *
+   * TableRunning darkens the other windows unless Keep Showing was chosen, and does so
+   * whatever core_launch_dim says: that capability governs the dim while a game starts,
+   * not the choice under Other Screens While Playing.
    */
-  #applyLaunchDim(type) {
-    if (!this.enabled("core_launch_dim")) return;
-    if (type === "TableLaunching" && this.#loadingScreenLeavesArt()) return;
+  #applyLaunchDim(message) {
+    const type = message.type;
+    const dim = this.enabled("core_launch_dim");
     const root = document.documentElement;
     if (!root) return;
     // dataset, like every other data-vpinfe-* this file sets.
-    if (type === "TableLaunching") root.dataset.vpinfeLaunching = "true";
-    else if (type === "TableLaunchComplete") delete root.dataset.vpinfeLaunching;
+    if (type === "TableLaunching") {
+      if (!dim || this.#loadingScreenLeavesArt()) return;
+      root.dataset.vpinfeLaunching = "true";
+    } else if (type === "TableRunning") {
+      if (this.isController()) return;
+      if (message.other_screens === "keep") {
+        // Under the Spinner this window was dimmed at the launch.
+        if (dim) this.#clearLaunchDim();
+        return;
+      }
+      if (dim) root.dataset.vpinfeLaunching = "true";
+      root.dataset.vpinfeDark = "true";
+    } else if (type === "TableLaunchComplete") {
+      if (dim || root.dataset.vpinfeDark) this.#clearLaunchDim();
+    }
+  }
+
+  // Runs on every reconnect too.
+  #clearLaunchDim() {
+    const root = document.documentElement;
+    if (!root) return;
+    delete root.dataset.vpinfeLaunching;
+    delete root.dataset.vpinfeDark;
   }
 
   /**
@@ -3577,6 +3602,7 @@ class VPinFECore {
 
   async #onBridgeReady() {
     console.log("WebSocket bridge is ready!");
+    this.#clearLaunchDim();
     try {
       this.#applyContract(await this.call("get_theme_contract"));
     } catch (_e) {

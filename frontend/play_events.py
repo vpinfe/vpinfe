@@ -95,7 +95,10 @@ def on_launching(*, game: GameRecord | None = None, table_id: str = "",
 
 def on_launched(*, pid: int = 0, **_payload: Any) -> None:
     """The table is actually up, not merely started."""
-    _broadcast({"type": "TableRunning"})
+    running: dict[str, Any] = {"type": "TableRunning"}
+    if _ini_config is not None:
+        running["other_screens"] = config_api.get_other_screens(_ini_config)
+    _broadcast(running)
     if sys.platform == "darwin" and pid and _browser is not None:
         try:
             _browser.table_started(pid)
