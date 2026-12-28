@@ -41,11 +41,15 @@ NONE = Turn()
 # turned a quarter counter-clockwise.
 _STORED = {BOTTOM_RIGHT: Turn(ccw=90), BOTTOM_LEFT: Turn(ccw=270), UPRIGHT: NONE}
 
-# Wayland's output transforms, as sway's IPC names them and Hyprland numbers them.
+# Wayland's output transforms, as sway's IPC names them and as `wl_output` numbers them.
 _SWAY = {"normal": NONE, "90": Turn(ccw=90), "180": Turn(ccw=180), "270": Turn(ccw=270),
          "flipped": Turn(True), "flipped-90": Turn(True, 90),
          "flipped-180": Turn(True, 180), "flipped-270": Turn(True, 270)}
-_HYPRLAND = (NONE, Turn(ccw=90), Turn(ccw=180), Turn(ccw=270),
+_WAYLAND = (NONE, Turn(ccw=90), Turn(ccw=180), Turn(ccw=270),
+            Turn(True), Turn(True, 90), Turn(True, 180), Turn(True, 270))
+# Hyprland's quarter turns run the other way from sway's: its `1` hands wf-recorder the
+# buffer sway's `270` does. A flipped transform is its own inverse, so those stay.
+_HYPRLAND = (NONE, Turn(ccw=270), Turn(ccw=180), Turn(ccw=90),
              Turn(True), Turn(True, 90), Turn(True, 180), Turn(True, 270))
 
 
@@ -56,15 +60,20 @@ def sway_transform(said: object) -> Turn:
 
 
 def hyprland_transform(said: object) -> Turn:
-    try:
-        return _HYPRLAND[int(str(said))]
-    except (ValueError, IndexError):
-        return NONE
+    """An output's `transform` number in Hyprland, as the turn from its buffer to the screen."""
+    return _numbered(_HYPRLAND, said)
 
 
 def wayland_transform(said: object) -> Turn:
-    """A `wl_output` transform by number, 0 to 7, as Mutter and Hyprland both give it."""
-    return hyprland_transform(said)
+    """A `wl_output` transform by number, 0 to 7, as Mutter gives it."""
+    return _numbered(_WAYLAND, said)
+
+
+def _numbered(table: tuple[Turn, ...], said: object) -> Turn:
+    try:
+        return table[int(str(said))]
+    except (ValueError, IndexError):
+        return NONE
 
 
 # X11's and KDE's own words for a quarter turn. Which way each one turns is the desktop's
