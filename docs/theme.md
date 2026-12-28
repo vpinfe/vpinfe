@@ -915,7 +915,7 @@ Events are sent between windows via `receiveEvent()`. These are the built-in eve
 | `TableLaunching` | `table_id`, `loading_screen` | A game is about to launch. Frontend keyboard/gamepad routing is suspended until `TableLaunchComplete`; use this to fade out, stop audio, etc. `table_id` names the table being launched, and `loading_screen` carries what the person chose for the [Loading Screen](#loading-screen). |
 | `TableRunning` | — | The launched game has finished loading and is now running. Sent when the table writes "Startup done" to its log. |
 | `TableLaunchComplete` | — | The launched game has exited and frontend input routing is restored. Use this to fade back in, resume audio. |
-| `ThemeOptionsChanged` | `theme` | A person changed one of the theme's settings in the Manager while it plays. `theme` is the folder of the theme that is set. Core asks for the settings again, and the message reaches you only when something is different and `theme` is your own folder, with `vpin.themeConfig` already replaced. Redraw from it. Only a setting that is declared to follow changes (`"applies": "now"`, see [Configuration Schema](#configuration-schema-optionsjson)) shows at once; the Manager says the others wait for the windows to reopen. |
+| `ThemeOptionsChanged` | `theme` | A person changed one of the theme's settings in the Manager while it plays, or is dragging a slider for one. `theme` is the folder of the theme that is set. Core asks for the settings again, and the message reaches you only when something is different and `theme` is your own folder, with `vpin.themeConfig` already replaced. Redraw from it. Only a setting that is declared to follow changes (`"applies": "now"`, see [Configuration Schema](#configuration-schema-optionsjson)) shows at once; the Manager says the others wait for the windows to reopen. |
 | `PlayersChanged` | `state` | The roster changed - a player added, removed, or who is up. `state` is the same shape `vpin.players` holds, and core updates that property from it before your handler runs, so reading `vpin.players` again is enough; nothing needs to come from the message itself. |
 
 **What `TableIndexUpdate` carries.** Every one of these is on every index message — a step,
@@ -2470,10 +2470,19 @@ Notes:
 
 A `number` option with both `min` and `max` can ask for a slider instead of a typed box with
 `"control": "slider"`. The track runs from `min` to `max` in steps of `step` (1 if left out),
-with the current value beside it. The setting is saved once, when the person lets go of the
-handle or finishes a key press; an arrow key moves it one step. The theme gets a number, the
-same as from the box. A round arrow after the track puts the `default` back, and shows only
-while the value differs from it.
+with the current value beside it. An arrow key moves it one step. The theme gets a number, the
+same as from the box.
+
+A setting that applies `now` follows the handle while it is dragged: the open windows get
+[`ThemeOptionsChanged`](#event-types) a few times a second, each with the value the handle
+is at, and `vpin.themeConfig` is replaced before your handler runs. Nothing is written until
+the person lets go, or a few seconds after the last move, so read the value and redraw; do
+not expect it to be on disk. A setting that waits for the windows to reopen is saved when the
+handle is let go, as before.
+
+Every kind of setting - switch, choice, color, number, text and json as well as a slider -
+gets a round arrow after its control that puts the `default` back. It shows only while the
+value differs from the `default`, and a setting that declares no `default` has none.
 
 `ends` names the two ends of the track, lowest first, and is shown as written under the track.
 A slider with `ends` shows no number, so name both ends in words that tell which way is more.

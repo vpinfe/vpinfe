@@ -3,6 +3,8 @@
 ### New in 3.3
 
 ### What's New
+- **Manager** - A theme setting shows a Reset arrow whenever it differs from the theme's default, whatever kind of setting it is.
+- **Manager** - A theme's slider changes the theme while you drag it, on the cabinet and any other screen that is open.
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 
 ### New in 3.2.1

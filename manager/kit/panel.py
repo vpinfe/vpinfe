@@ -2132,16 +2132,24 @@ def _step_places(step: Any) -> int:
     return len(text.split(".")[1]) if "." in text else 0
 
 
+LIVE_EVERY = 0.15
+
+
 def slider(value: Any, on_change: Callable[[Any], Any], *,
            low: float, high: float, step: Any = 1, unit: str = "",
            ends: Sequence[str] = (), label: str = "", default: Any = None,
-           disabled: bool = False,
+           disabled: bool = False, on_live: Callable[[Any], Any] | None = None,
            on_control: Callable[[Any], Any] | None = None) -> Callable[[], None]:
     """A number picked along a track, for a value that is judged by how it looks or sounds
     and not by its digits.
 
     `on_change` is called once, when the thumb is let go or a key press ends, with an
     event whose `value` is the number, the shape `number` hands its callback.
+
+    `on_live` is called, in the same shape, while the thumb is dragged: at most
+    `LIVE_EVERY` seconds apart, the last position always among them. It is only a preview,
+    so `on_change` still follows the release with the number that stays, even when that is
+    the number the drag began at.
 
     `ends` names the two ends of the track, lowest first, and is drawn under it. A slider
     with words shows no number; one without shows the number beside the track.
@@ -2165,6 +2173,7 @@ def slider(value: Any, on_change: Callable[[Any], Any], *,
     def draw() -> None:
         start = low if value in (None, "") else min(max(float(value), low), high)
         written = [None if value in (None, "") else float(value)]
+        previewed = [False]
         with ui.element("div").classes("manager-fact-edit manager-slider"):
             with ui.element("div").classes("manager-slider-body"):
                 control = ui.slider(min=low, max=high, step=step, value=start) \
@@ -2191,19 +2200,33 @@ def slider(value: Any, on_change: Callable[[Any], Any], *,
 
                 with home:
                     icon_action(t("word.reset"), back, icon=verbs.RESET,
-                                hint=t("manager.workbench.reset_to", value=shown(back_to)))()
+                                hint=t("manager.workbench.reset_to_start") if worded
+                                else t("manager.workbench.reset_to", value=shown(back_to)))()
 
             async def released(event: Any) -> None:
                 number = round(min(max(float(event.args), low), high), places)
                 show_reset()
-                if number == written[0]:
+                if number == written[0] and not previewed[0]:
                     return
+                previewed[0] = False
                 answer = on_change(SimpleNamespace(value=number))
                 if inspect.isawaitable(answer):
                     await answer
                 written[0] = number
 
+            async def dragged(event: Any) -> None:
+                if (on_live is None or not isinstance(event.args, int | float)
+                        or isinstance(event.args, bool)):
+                    return
+                previewed[0] = True
+                answer = on_live(SimpleNamespace(
+                    value=round(min(max(float(event.args), low), high), places)))
+                if inspect.isawaitable(answer):
+                    await answer
+
             control.on("change", released)
+            if on_live is not None and not disabled:
+                control.on("update:model-value", dragged, throttle=LIVE_EVERY)
             show_reset()
             if disabled:
                 control.disable()

@@ -431,6 +431,8 @@ def save_theme_option_values(
     theme_key: str,
     values: dict[str, Any],
     registry: ThemeRegistry | None = None,
+    *,
+    preview: bool = False,
 ) -> None:
     if not isinstance(values, dict):
         raise TypeError("Theme option values must be a mapping.")
@@ -449,4 +451,4 @@ def save_theme_option_values(
         if key in schema_options_by_key:
             keep[key] = _coerce_theme_option_value(schema_options_by_key[key], raw_value)
 
-    theme_options.save(folder, keep)
+    theme_options.save(folder, keep, preview=preview)

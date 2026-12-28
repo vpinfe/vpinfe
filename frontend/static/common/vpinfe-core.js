@@ -3639,12 +3639,18 @@ class VPinFECore {
   async #readThemeOptions(message) {
     const mine = this.#themeFolder();
     if (!mine || message.theme !== mine) return false;
+    // A slider being dragged sends one of these every few frames: an answer older than
+    // one already applied is old news, but one still waiting for a newer answer is not,
+    // or a slow link would never show the drag until it stopped.
+    const turn = this._themeOptionsAsked = (this._themeOptionsAsked || 0) + 1;
     let fresh;
     try {
       fresh = await this.call("get_theme_config");
     } catch (_e) {
       return false;
     }
+    if (turn < (this._themeOptionsApplied || 0)) return false;
+    this._themeOptionsApplied = turn;
     if (!fresh || typeof fresh !== "object") return false;
     if (JSON.stringify(fresh) === JSON.stringify(this.themeConfig)) return false;
     this.themeConfig = fresh;

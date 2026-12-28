@@ -206,8 +206,8 @@ class WhatTheDialogHolds(unittest.TestCase):
     def test_json_is_parsed_before_it_is_written(self) -> None:
         wanted: dict = {"k": None}
         written, keep = self._keep(wanted)
-        save = themes._saver({"key": "k", "type": "json"}, wanted, keep,
-                             theme_shown.Shown([], wanted))
+        save, _preview = themes._saver({"key": "k", "type": "json"}, wanted, keep,
+                                       theme_shown.Shown([], wanted))
 
         self.assertTrue(self._run(save('{"a": 1}')))
         self.assertEqual(wanted["k"], {"a": 1})

@@ -8581,6 +8581,7 @@
   "manager.pane.current": "Çûřřèñţ",
   "manager.pane.nothing_yet": "Ñöţĥîñĝ ýèţ",
   "manager.workbench.reset_to": "Řèšèţ ţö {value}",
+  "manager.workbench.reset_to_start": "Řèšèţ ţö đèƒàûŀţ",
   "manager.workbench.reset_to_from": "Řèšèţ ţö {value}, {whose}",
   "manager.workbench.reset_launcher": "ţĥè ŀàûñçĥèř'š ṽàŀûè",
   "manager.workbench.reset_game": "ţĥè ĝàɱè'š ṽàŀûè",

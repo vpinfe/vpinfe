@@ -8581,6 +8581,7 @@
   "manager.pane.current": "Current",
   "manager.pane.nothing_yet": "Nothing yet",
   "manager.workbench.reset_to": "Reset to {value}",
+  "manager.workbench.reset_to_start": "Reset to default",
   "manager.workbench.reset_to_from": "Reset to {value}, {whose}",
   "manager.workbench.reset_launcher": "the launcher's value",
   "manager.workbench.reset_game": "the game's value",

@@ -11,6 +11,7 @@ written into it were reset by the next update every time.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -33,6 +34,7 @@ from manager.kit import (
     grid,
     offload,
     panel,
+    scroll,
     states,
     thumbnails,
     verbs,
@@ -535,6 +537,16 @@ def _trust_value(theme: dict[str, Any]) -> Callable[[], None] | str:
                        hint=t("manager.themes.unofficial_tip"))
 
 
+async def _redrawn(holder: ui.element, draw: Callable[[], None]) -> None:
+    """`holder` emptied and drawn again with the page left where it was."""
+    async def fill() -> None:
+        holder.clear()
+        with holder:
+            draw()
+
+    await scroll.held(fill)
+
+
 async def settings_section(context: dict[str, Any]) -> None:
     theme = _found(context)
     library = context["library"]
@@ -549,12 +561,20 @@ async def settings_section(context: dict[str, Any]) -> None:
     wanted = {option["key"]: _stored(option, values) for option in options}
 
     @on_page
-    async def keep() -> bool:
+    async def keep(preview: str = "") -> bool:
+        """`preview` names the one setting on its way. Only that one is sent: the server
+        merges it into what it holds, and a copy of the others taken now could undo a
+        change another control or device has since saved."""
         try:
-            await run.io_bound(library.save_theme_options, theme["key"], dict(wanted))
+            if preview:
+                await run.io_bound(library.save_theme_options, theme["key"],
+                                   {preview: wanted.get(preview)}, preview=True)
+            else:
+                await run.io_bound(library.save_theme_options, theme["key"], dict(wanted))
         except Exception as exc:  # noqa: BLE001
-            ui.notify(t("manager.themes.save_failed"), caption=why(exc),
-                      type="negative")
+            if not preview:
+                ui.notify(t("manager.themes.save_failed"), caption=why(exc),
+                          type="negative")
             return False
         return True
 
@@ -564,16 +584,26 @@ async def settings_section(context: dict[str, Any]) -> None:
     except Exception:  # noqa: BLE001 - a chip not drawn is not a failed page
         waiting = settings.Waiting(library, theme=theme["key"])
 
-    shown = theme_shown.Shown(options, wanted)
-    with ui.column().classes("gap-0 manager-form w-full"):
+    holder = ui.column().classes("gap-0 manager-form w-full")
+
+    def draw() -> None:
+        shown = theme_shown.Shown(options, wanted)
         entries: list[tuple[Any, Any]] = []
         if not any(option.get("group") for option in options):
             entries.append((panel.HEADING, t("manager.themes.settings")))
         if found.get("description"):
             entries.append(panel.intro(str(found["description"])))
         panel.facts(ui, entries + _rows(options, wanted, keep, browse=library.folders,
-                                        waiting=waiting, shown=shown))
+                                        waiting=waiting, shown=shown, redraw=again))
         shown.reconcile()
+
+    @on_page
+    async def again() -> None:
+        """Every control drawn afresh from what the settings hold, after a Reset."""
+        await _redrawn(holder, draw)
+
+    with holder:
+        draw()
 
 
 @on_page
@@ -713,7 +743,8 @@ def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
           keep: Callable[[], Any],
           browse: Callable[..., dict] | None = None,
           waiting: settings.Waiting | None = None,
-          shown: theme_shown.Shown | None = None) -> list[tuple]:
+          shown: theme_shown.Shown | None = None,
+          redraw: Callable[[], Any] | None = None) -> list[tuple]:
     """The theme's options as settings rows, through the same grammar Settings uses.
 
     A theme's settings are settings. A control vocabulary of their own is a second
@@ -729,7 +760,7 @@ def _rows(options: list[dict[str, Any]], wanted: dict[str, Any],
             rows.append(shown.wrap_heading(group, (panel.HEADING, group)))
         for option in members:
             rows.extend(shown.wrap(option["key"], _option_rows(
-                option, wanted, keep, browse, waiting, watch, shown)))
+                option, wanted, keep, browse, waiting, watch, shown, redraw)))
     return rows
 
 
@@ -745,13 +776,23 @@ def _grouped(options: list[dict[str, Any]]) -> list[tuple[str, list[dict[str, An
 def _option_rows(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[[], Any],
                  browse: Callable[..., dict] | None, waiting: settings.Waiting | None,
                  watch: dict[str, list[Callable[[], None]]],
-                 shown: theme_shown.Shown) -> list[tuple]:
+                 shown: theme_shown.Shown,
+                 redraw: Callable[[], Any] | None = None) -> list[tuple]:
     key = option["key"]
     waits = waiting is not None and option.get("applies") != theme_service.APPLIES_NOW
-    save = _saver(option, wanted, keep, shown)
-    control = settings.control_for(
-        _as_option(option, wanted, watch), _shown(option, wanted),
-        waiting.after(save) if waiting is not None and waits else save, browse=browse)
+    save, preview = _saver(option, wanted, keep, shown)
+    if waiting is not None and waits:
+        save = waiting.after(save)
+    reset = None
+    if redraw is not None and not _as_slider(option) and _has_default(option):
+        reset = _Reset(option, wanted, save, redraw)
+        save = reset.after(save)
+    drawn = _as_option(option, wanted, watch)
+    if _as_slider(option) and not waits:
+        drawn["live"] = preview
+    control = settings.control_for(drawn, _shown(option, wanted), save, browse=browse)
+    if reset is not None:
+        control = reset.beside(control)
     if waiting is not None and waits:
         control = waiting.beside(control, {"section": "theme_options", "key": key})
     rows: list[tuple] = [(str(option.get("name") or key), control)]
@@ -823,7 +864,8 @@ def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
         if _as_slider(option):
             ends = option.get("ends")
             drawn.update(slider=True, label=str(option.get("name") or ""),
-                         default=option.get("default"),
+                         default=None if _default_of(option) is _NO_DEFAULT
+                         else _default_of(option),
                          ends=[str(one) for one in ends[:2]] if isinstance(ends, list) else [])
         return drawn
     if kind == "select":
@@ -836,28 +878,162 @@ def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
     return {"type": "text"}
 
 
-def _saver(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[[], Any],
-           shown: theme_shown.Shown) -> Callable[[Any], Any]:
+def _saver(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[..., Any],
+           shown: theme_shown.Shown) -> tuple[Callable[[Any], Any], Callable[[Any], Any]]:
     """Into the theme's values, and written; the settings that follow this one are then
     shown or hidden before the write is awaited. A json option is parsed first, and one
-    that does not parse is said and not written."""
+    that does not parse is said and not written.
+
+    The second function is for a value on its way: sent to the open windows ahead of the
+    write. Both go one at a time, and a value passed over while an earlier one was being
+    sent is never sent, so the last word is always the one that is kept.
+    """
     key = option["key"]
+    lock = asyncio.Lock()
+    turns = [0]
 
     async def save(value: Any) -> bool:
+        parsed = value
         if _kind(option) == "json":
             text = str(value or "").strip()
             try:
-                wanted[key] = json.loads(text) if text else None
+                parsed = json.loads(text) if text else None
             except json.JSONDecodeError as exc:
                 ui.notify(t("manager.themes.not_json", name=option.get("name") or key),
                           caption=why(exc), type="warning")
                 return False
-        else:
-            wanted[key] = value
-        shown.reconcile()
-        return bool(await keep())
+        turns[0] += 1
+        async with lock:
+            wanted[key] = parsed
+            shown.reconcile()
+            return bool(await keep())
 
-    return save
+    async def preview(value: Any) -> bool:
+        turns[0] += 1
+        mine = turns[0]
+        async with lock:
+            if mine != turns[0]:
+                return False
+            wanted[key] = value
+            return bool(await keep(preview=key))
+
+    return save, preview
+
+
+_NO_DEFAULT = object()
+
+
+def _default_of(option: dict[str, Any]) -> Any:
+    """What the theme says the setting is until a person changes it: `default`, or the
+    older `value`. `_NO_DEFAULT` for a setting that declares neither."""
+    if "default" in option:
+        return option["default"]
+    return option.get("value", _NO_DEFAULT)
+
+
+def _has_default(option: dict[str, Any]) -> bool:
+    return _default_of(option) is not _NO_DEFAULT and _default_of(option) is not None
+
+
+def _is_default(option: dict[str, Any], held: Any) -> bool:
+    """Whether what is saved is what the theme starts from, as the control would draw
+    both."""
+    default = _default_of(option)
+    kind = _kind(option)
+    if kind == "boolean":
+        return bool(held) == bool(default)
+    if kind == "number":
+        shown = _stored(option, {option["key"]: held})
+        return shown is not None and isinstance(default, int | float) \
+            and float(shown) == float(default)
+    if kind in ("textarea", "json"):
+        if kind == "json":
+            return held == default
+        return str(held or "") == str(default or "")
+    if kind == "color":
+        return str(held or "").lower() == str(default or "").lower()
+    if kind == "select":
+        return str(held if held is not None else "") == str(default)
+    return str(held or "") == str(default or "")
+
+
+class _Reset:
+    """The arrow after a setting that puts back what the theme starts from, drawn only
+    while the setting holds something else - the one a slider already carries.
+
+    Putting back saves the default and then draws the section again, since the control
+    holds its own copy of the value and no two kinds of control take a new one the same
+    way.
+    """
+
+    def __init__(self, option: dict[str, Any], wanted: dict[str, Any],
+                 save: Callable[[Any], Any], redraw: Callable[[], Any]) -> None:
+        self.option, self.wanted, self.save, self.redraw = option, wanted, save, redraw
+        self.home: Any = None
+
+    def after(self, save: Callable[[Any], Any]) -> Callable[[Any], Any]:
+        async def saved(value: Any) -> bool:
+            done = bool(await save(value))
+            self.show()
+            return done
+
+        return saved
+
+    def beside(self, draw: Callable[[], None]) -> Callable[[], None]:
+        return _Beside(self, draw)
+
+    def show(self) -> None:
+        if self.home is None or self.home.is_deleted:
+            return
+        self.home.clear()
+        if _is_default(self.option, self.wanted.get(self.option["key"])):
+            return
+        default = _default_of(self.option)
+        said = json.dumps(default) if _kind(self.option) == "json" else default
+        words = (t("word.on") if default else t("word.off")) \
+            if _kind(self.option) == "boolean" else _words_of(self.option, default)
+
+        async def back() -> None:
+            if await self.save(said):
+                await self.redraw()
+
+        with self.home:
+            panel.icon_action(t("word.reset"), back, icon=verbs.RESET,
+                              hint=t("manager.workbench.reset_to", value=words)
+                              if words else "")()
+
+
+class _Beside:
+    """A control and, after it, the slot its Reset arrow draws into."""
+
+    def __init__(self, reset: _Reset, draw: Callable[[], None]) -> None:
+        self.reset = reset
+        self.draw = draw
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.draw, name)
+
+    def __call__(self) -> None:
+        with ui.row().classes("items-center gap-1 no-wrap manager-field-line"):
+            self.draw()
+            self.reset.home = ui.element("div").classes("manager-row-action")
+        self.reset.show()
+
+
+def _words_of(option: dict[str, Any], value: Any) -> str:
+    """The value as a person reads it in the control: a choice's label, not its value."""
+    if _kind(option) == "select":
+        for one in option.get("options") or []:
+            if isinstance(one, dict) and str(one.get("value")) == str(value):
+                return str(one.get("label") or value)
+    if _kind(option) == "color":
+        for one in option.get("options") or []:
+            if isinstance(one, dict) and str(one.get("value", "")).lower() == str(value).lower():
+                return str(one.get("label") or value)
+        return str(value).upper()
+    if _kind(option) in ("json", "textarea"):
+        return ""
+    return _as_text(value)
 
 
 def _color_of(wanted: dict[str, Any], key: str) -> str:

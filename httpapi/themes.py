@@ -161,4 +161,5 @@ def save_options(key: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Kept beside the config rather than inside the theme, because the package is
     deleted by an update and values written into it were reset by the next one."""
     with _sources_read():
-        return theme_ops.save_options(key, dict(body.get("values") or {}))
+        return theme_ops.save_options(key, dict(body.get("values") or {}),
+                                      preview=body.get("preview") is True)

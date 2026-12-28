@@ -3841,7 +3841,9 @@ body.manager-dragging-rows .q-drawer--mini .manager-rail-drops {
 .manager-slider-value {
   min-width: 3.5em; font-variant-numeric: tabular-nums; color: var(--ink-2);
 }
-.manager-slider-reset { min-width: 32px; display: flex; align-items: center; }
+.manager-slider-reset { min-width: var(--target-inline); height: var(--target-inline); display: flex; align-items: center; justify-content: center; }
+.manager-slider-reset .q-btn { width: var(--target-inline); height: var(--target-inline); min-width: var(--target-inline); min-height: var(--target-inline); }
+.manager-slider-reset .q-icon { font-size: var(--icon-row); }
 /* A choice stacks its options over their sentences, and they read from the column's edge. */
 .manager-fact-edit.nicegui-column { align-items: flex-start; }
 

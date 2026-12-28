@@ -178,6 +178,15 @@ def on_settings_changed(*, keys: Sequence[str] = (), ini_config: ConfigStore | N
         _broadcast({"type": "ThemeOptionsChanged", "theme": theme_api.active_folder(store)})
 
 
+def on_theme_options_previewed(*, ini_config: ConfigStore | None = None,
+                               **_payload: Any) -> None:
+    """A theme's setting moved while a slider is dragged: tell the open windows now, ahead
+    of the write."""
+    store = ini_config or _ini_config
+    if store is not None:
+        _broadcast({"type": "ThemeOptionsChanged", "theme": theme_api.active_folder(store)})
+
+
 def _flush_game_changes() -> None:
     global _change_timer
     with _change_lock:
@@ -203,6 +212,7 @@ def register(ws_bridge: DeviceChannel, frontend_browser: ChromiumManager | None 
     events.subscribe(events.COLLECTIONS_CHANGED, on_game_changed)
     events.subscribe(events.PLAYERS_CHANGED, on_players_changed)
     events.subscribe(events.SETTINGS_CHANGED, on_settings_changed)
+    events.subscribe(events.THEME_OPTIONS_PREVIEWED, on_theme_options_previewed)
     _registered = True
 
 

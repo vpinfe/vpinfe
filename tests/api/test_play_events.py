@@ -330,6 +330,13 @@ class SettingsChangedTests(unittest.TestCase):
             self.assertEqual(self._saved("theme_options"),
                              [{"type": "ThemeOptionsChanged", "theme": "Neon"}])
 
+    def test_a_value_previewed_while_a_slider_is_dragged_reaches_the_windows(self) -> None:
+        with mock.patch.object(play_events.theme_api, "active_folder", return_value="Neon"):
+            events.emit(events.THEME_OPTIONS_PREVIEWED, ini_config=self.store)
+
+        self.assertEqual(self.bridge.messages,
+                         [{"type": "ThemeOptionsChanged", "theme": "Neon"}])
+
     def test_a_setting_no_window_acts_on_sends_nothing(self) -> None:
         self.assertEqual(self._saved("behavior.confirm", "network.http_port"), [])
 

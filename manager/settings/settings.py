@@ -452,7 +452,8 @@ def control_for(option: dict, value: Any, save: Callable[[Any], Any], *,
             value, lambda e: save(float(e.value)), disabled=off,
             low=option["min"], high=option["max"], step=option.get("step") or 1,
             unit=_unit_word(option), ends=option.get("ends") or (),
-            label=str(option.get("label") or ""), default=_default_number(option))
+            label=str(option.get("label") or ""), default=_default_number(option),
+            on_live=_live_of(option.get("live")))
     if kind == "number":
         # Not `int`: a theme declares scale factors and opacities, and a control that
         # formats them as whole numbers shows a value that is not the one stored.
@@ -493,6 +494,14 @@ def control_for(option: dict, value: Any, save: Callable[[Any], Any], *,
                                tuple(option.get("suffixes") or ()), stands_for))
     return panel.field(str(value or ""), lambda text: save(text), disabled=off,
                        placeholder=blank)
+
+
+def _live_of(live: Callable[[Any], Any] | None) -> Callable[[Any], Any] | None:
+    """A slider's way of sending a value that is still being dragged, in the shape the
+    slider calls it."""
+    if live is None:
+        return None
+    return lambda event: live(float(event.value))
 
 
 def _bound(value: Any) -> str:
