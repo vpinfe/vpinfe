@@ -179,19 +179,24 @@ def _is_game_folder(folder: Path) -> bool:
     return False
 
 
+def _is_info_copy(name: str) -> bool:
+    return is_copy(name) and copied_from(name).name.lower().endswith(".info")
+
+
 def game_copies(folder: Path) -> list[Copy]:
-    """Every copy kept beside this game's `.info`."""
+    """Every copy kept beside this game's `.info`, and beside the `.info` of each table in
+    its folder that is not named like the folder."""
     info_name = info_files.info_name(folder.name)
     try:
         names = os.listdir(folder)
     except OSError:
         return []
-    held = [name for name in backup_names(names, info_name) if is_copy(name)]
+    held = [name for name in names if _is_info_copy(name)]
     held += [name for name in names if is_importer_bak(name, info_name)]
     if not held:
         return []
     game_id = info_maintenance.game_id_in(folder / info_name)
-    gone = info_name not in names
+    present = set(names)
     found = []
     for name in held:
         path = folder / name
@@ -203,7 +208,8 @@ def game_copies(folder: Path) -> list[Copy]:
         found.append(Copy(
             id=make_id(PLACE_GAME, path), subject_kind=SUBJECT_GAME, subject_id=game_id,
             subject_name=folder.name, kind=KIND_GAME, file=name, path=str(path), taken=taken,
-            written_by=written_by, reason=reason, note="", size=_size(path), gone=gone))
+            written_by=written_by, reason=reason, note="", size=_size(path),
+            gone=copied_from(name).name not in present))
     return found
 
 

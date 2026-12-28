@@ -13,6 +13,7 @@
 
 ### Fixes
 - **Frontend** - A video that cannot be played now shows that screen's picture instead of a black screen.
+- **Manager** - Backups now lists the copies VPinFE keeps of a table's own file when the table is not named like its folder, so Clean Up can remove them.
 
 ### New in 3.2.1
 

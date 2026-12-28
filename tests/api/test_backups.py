@@ -109,6 +109,16 @@ class BackupsCase(unittest.TestCase):
         path.write_text(json.dumps(info or {"Info": {"Title": "was"}}), encoding="utf-8")
         return path
 
+    def table_kept(self, folder: pathlib.Path, stem: str, when: datetime,
+                   reason: str = "adopt") -> pathlib.Path:
+        """A copy of the file a table keeps for itself, which is named for the table and
+        not for its folder."""
+        (folder / f"{stem}.vpx").write_bytes(b"not really a vpx")
+        (folder / f"{stem}.info").write_text('{"vpinfe": {}}', encoding="utf-8")
+        path = pathlib.Path(backup_path(folder / f"{stem}.info", when, reason))
+        path.write_text('{"vpinfe": {"table": "was"}}', encoding="utf-8")
+        return path
+
     def listing(self) -> list[dict]:
         return self.client.get("/backups").json()["copies"]
 
@@ -149,6 +159,44 @@ class ListingTests(BackupsCase):
         (folder / "Taxi.info").unlink()
 
         self.assertTrue(self.listing()[0]["gone"])
+
+    def test_a_copy_of_a_tables_own_file_is_listed_under_its_game(self) -> None:
+        folder = self.game("Williams")
+        adopted = self.table_kept(folder, "Taxi", OLD)
+        deleted = self.table_kept(folder, "Taxi", NEWER, "delete")
+
+        found = {one["file"]: one for one in self.listing()}
+
+        self.assertEqual(sorted(found), [adopted.name, deleted.name])
+        one = found[adopted.name]
+        self.assertEqual((one["subject_kind"], one["subject_id"], one["subject_name"],
+                          one["kind"], one["gone"]),
+                         ("game", "id-Williams", "Williams", "game_metadata", False))
+        self.assertEqual([found[deleted.name]["reason"]], ["delete"])
+
+    def test_a_copy_of_a_tables_own_file_says_so_when_the_file_is_gone(self) -> None:
+        folder = self.game("Williams")
+        self.table_kept(folder, "Taxi", OLD, "delete")
+        (folder / "Taxi.info").unlink()
+
+        self.assertTrue(self.listing()[0]["gone"])
+
+    def test_a_game_shows_the_copies_of_every_table_in_its_folder(self) -> None:
+        folder = self.game("Williams")
+        self.kept(folder, OLD)
+        self.table_kept(folder, "Taxi", NEWER)
+
+        found = self.client.get("/backups", params={"subject_kind": "game",
+                                                    "subject_id": "id-Williams"}).json()
+
+        self.assertEqual(len(found["copies"]), 2)
+
+    def test_a_copy_of_something_else_in_a_game_folder_is_not_a_game_copy(self) -> None:
+        folder = self.game("Williams")
+        (folder / "Taxi.ini.vpinfe-20261001T010203Z").write_text("x", encoding="utf-8")
+        (folder / "Taxi.info.old").write_text("x", encoding="utf-8")
+
+        self.assertEqual(self.listing(), [])
 
     def test_the_config_folder_copies_are_the_settings_and_the_records(self) -> None:
         for name in ("vpinfe.ini", "collections.json", "devices.json", "players.json",
@@ -385,6 +433,19 @@ class RestoreTests(BackupsCase):
         self.assertEqual([one["reason"] for one in body["kept"]], ["restore"])
         self.assertTrue(old.exists())
 
+    def test_a_copy_of_a_tables_own_file_goes_back_over_that_file(self) -> None:
+        folder = self.game("Williams")
+        old = self.table_kept(folder, "Taxi", OLD)
+        before = (folder / "Williams.info").read_text()
+
+        response = self.restore(old)
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(json.loads((folder / "Taxi.info").read_text()),
+                         {"vpinfe": {"table": "was"}})
+        self.assertEqual((folder / "Williams.info").read_text(), before)
+        self.assertEqual([one["reason"] for one in response.json()["kept"]], ["restore"])
+
     def test_a_game_copy_that_cannot_be_read_is_refused_and_nothing_is_changed(self) -> None:
         folder = self.game()
         before = (folder / "Taxi.info").read_text()
@@ -496,6 +557,16 @@ class DeleteAndForgeryTests(BackupsCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertFalse(old.exists())
         self.assertEqual(self.listing(), [])
+
+    def test_deleting_a_copy_of_a_tables_own_file_removes_it(self) -> None:
+        folder = self.game("Williams")
+        old = self.table_kept(folder, "Taxi", OLD)
+
+        response = self.client.delete(f"/backups/{self.id_of(old)}")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertFalse(old.exists())
+        self.assertTrue((folder / "Taxi.info").exists())
 
     def test_deleting_a_theme_removes_its_folder(self) -> None:
         (self.themes / "Classic.previous").mkdir()
