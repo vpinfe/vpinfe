@@ -697,6 +697,16 @@ class ShowPreviewRequest(ApiModel):
     showing: Literal["before", "after"] = "after"
 
 
+# --- Themes ----------------------------------------------------------------
+
+class ThemePresetsRequest(ApiModel):
+    """What a person keeps beside a theme's own presets: `custom`, the settings a preset
+    replaced, and `saved`, their own presets as `{"name", "values"}`."""
+
+    custom: dict[str, Any] | None = None
+    saved: list[dict[str, Any]] = Field(default_factory=list)
+
+
 # --- Players ---------------------------------------------------------------
 
 class PlayerResource(ApiModel):

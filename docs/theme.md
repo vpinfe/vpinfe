@@ -2566,6 +2566,38 @@ A section only changes what the Manager draws. Your theme receives every setting
 open, exactly as before. An older VPinFE ignores `section` and `sections` and lists the groups in
 one run, so give each option a `group` that reads well on its own.
 
+#### Presets
+
+A theme can offer ready-made looks. List them at the top of `options.json`:
+
+```json
+{
+  "presets": [
+    {"id": "night", "name": "Night", "image": "img/presets/night.webp",
+     "values": {"color": "#4a8dff", "background": "stars"}}
+  ],
+  "options": [ ... ]
+}
+```
+
+`name` is what the person reads and `image` is a picture inside the theme, drawn on the card
+and shown full size when the person presses the card's Enlarge button.
+A preset with no picture, or one the theme does not hold, gets a plain card. `values` holds
+only the settings the preset changes, by key. A setting it leaves out stays as the person has
+it, so a preset can change the look and leave sizes and sound alone. Keys the theme does not
+declare, and values a setting cannot hold, are dropped. A preset with no name, a repeated `id`
+or no values is dropped.
+
+Choosing a preset applies its values at once, and follows each setting's `applies` like any
+other change. When the person's settings match no preset, they are kept as **Custom** before the
+preset replaces them, and the notice offers Undo. They can save their own settings as a preset,
+and rename or delete one they saved. A preset they save keeps every setting in the groups your
+presets set something in, so it records the whole look. To choose the groups yourself, list
+them as `"presetGroups": ["Look", "Playfield"]` beside `presets`; a group inside a section is
+ignored. Both Custom and their own presets are kept with the theme's values,
+outside the theme, and your theme never receives them: `vpin.themeConfig` holds the settings
+alone. An older VPinFE ignores `presets`.
+
 #### When a setting takes effect
 
 A setting a person changes while the theme plays is read again by the theme only if it says so.

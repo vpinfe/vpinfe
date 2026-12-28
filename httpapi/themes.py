@@ -22,7 +22,7 @@ from common.i18n import t
 from common.media import sized_media
 from common.online import theme_ops
 
-from . import scopes
+from . import models, scopes
 from .auth import requires
 from .errors import ApiError, NotFoundError
 from .responses import MEDIA_SIZE, MEDIA_VERSION, media_file
@@ -153,6 +153,31 @@ def options(key: str) -> dict[str, Any]:
     never heard of."""
     with _sources_read():
         return theme_ops.options(key)
+
+
+@router.put("/{key}/presets", summary="Change what a person kept beside a theme's presets",
+            dependencies=[requires(scopes.CONFIG_WRITE)])
+def save_presets(key: str, body: models.ThemePresetsRequest) -> dict[str, Any]:
+    """Replaces `custom` (the values a person had before a preset replaced them, or null)
+    and `saved` (their own presets, each a `name` and its `values`). Values for a setting
+    the theme does not declare are left out. The theme's own presets are not changed here:
+    they are in its `options.json`."""
+    with _sources_read():
+        return theme_ops.save_presets(key, body.model_dump())
+
+
+@router.get("/{key}/preset-picture", summary="The picture of one of a theme's presets",
+            dependencies=[requires(scopes.CONFIG_READ)])
+def get_preset_picture(key: str, request: Request, name: str, size: int | None = MEDIA_SIZE,
+                       v: str = MEDIA_VERSION) -> Response:
+    """The picture file `name` that one of the theme's presets names, at `size` (256 or
+    1024) when given. 404 for a name that is not a picture inside the theme."""
+    size_or = sized_media.size_or_refuse(size, "image")
+    with _sources_read():
+        served = theme_ops.preset_picture(key, name, size_or)
+    if served is None:
+        raise NotFoundError(t("error.themes.no_preview", key=key))
+    return media_file(served, request, v)
 
 
 @router.put("/{key}/options", summary="Change a theme's own settings",

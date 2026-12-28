@@ -598,12 +598,37 @@ def options(key: str) -> dict[str, Any]:
     schema = theme_service.load_theme_option_schema(key, registry)
     if not schema:
         return {"key": key, "title": "", "description": "", "options": [], "sections": [],
+                "presets": [], "presetGroups": [], "kept": {"custom": None, "saved": []},
                 "values": {}}
     return {"key": key, "title": schema.get("title", ""),
             "description": schema.get("description", ""),
             "options": schema.get("options") or [],
             "sections": schema.get("sections") or [],
+            "presets": schema.get("presets") or [],
+            "presetGroups": schema.get("presetGroups") or [],
+            "kept": theme_service.get_theme_presets(key, registry),
             "values": theme_service.get_theme_option_values(key, registry)}
+
+
+def save_presets(key: str, kept: dict[str, Any]) -> dict[str, Any]:
+    """Save the person's Custom and own presets for an installed theme."""
+    registry = _readable()
+    if not registry.is_installed(key):
+        raise service_errors.NotFoundError(t("error.themes.not_installed", key=(key)))
+    try:
+        return {"key": key, "kept": theme_service.save_theme_presets(key, dict(kept), registry)}
+    except Exception as exc:  # noqa: BLE001
+        raise service_errors.RefusedError(why(exc)) from exc
+
+
+def preset_picture(key: str, name: str, size: int | None) -> sized_media.Served | None:
+    """The picture a preset of this theme names, at `size`, or None when it has none."""
+    registry = _readable()
+    if not registry.is_installed(key):
+        return None
+    theme_dir = theme_service.get_installed_theme_dir(key, registry)
+    found = theme_service.preset_picture_path(theme_dir, name) if theme_dir else None
+    return sized_media.served(found, size) if found is not None else None
 
 
 def save_options(key: str, values: dict[str, Any], *, preview: bool = False) -> dict[str, Any]:

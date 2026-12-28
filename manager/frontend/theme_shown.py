@@ -20,7 +20,7 @@ from typing import Any
 from manager.kit import panel
 
 
-def _token(value: Any) -> str:
+def token(value: Any) -> str:
     """A value as the theme file and the saved settings both write it: a switch is true or
     false whichever way it is held, and 1 is 1.0."""
     if isinstance(value, bool):
@@ -42,7 +42,7 @@ def rule_of(option: dict[str, Any], keys: set[str]) -> tuple[str, frozenset[str]
         return None
     values = said.get("for")
     values = values if isinstance(values, list) else [values]
-    tokens = frozenset(_token(one) for one in values if one is not None
+    tokens = frozenset(token(one) for one in values if one is not None
                        and not isinstance(one, dict | list))
     return (follows, tokens) if tokens else None
 
@@ -103,7 +103,7 @@ class Shown:
         """What a setting holds, as its control draws it: a switch with nothing saved and no
         default is off."""
         value = self._wanted.get(key)
-        return _token(bool(value) if key in self._switches else value)
+        return token(bool(value) if key in self._switches else value)
 
     def hides(self, group: str, section: str = "") -> bool:
         """True when every setting in the group can hide, so its heading can too."""

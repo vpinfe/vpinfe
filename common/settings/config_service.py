@@ -35,6 +35,9 @@ _WRITING = threading.RLock()
 # Where the settings sit beside the lists, in the file and on the wire.
 SETTINGS = "settings"
 THEME_OPTIONS = config_schema.THEME_OPTIONS
+# What a person kept beside a theme's presets lives in that theme's entry under this name,
+# which no theme setting can have. A write of the entry that does not carry it leaves it.
+PRESETS_KEY = "$presets"
 
 # Sections served over the API and refused a write. Empty; the refusal path below is
 # what a caller-origin check would reuse.
@@ -365,9 +368,15 @@ def _checked_theme_options(wanted: Any) -> dict[str, dict[str, Any]]:
 
 def _stage_theme_options(store: Any, wanted: dict[str, dict[str, Any]]) -> bool:
     """Each named theme's entry becomes what is given, or goes when it is empty; the
-    themes not named are left alone. True when that changed anything."""
+    themes not named are left alone. What a person kept as presets stays unless the entry
+    carries its own. True when that changed anything."""
     before = store.theme_options()
-    store.set_theme_options({**before, **wanted})
+    entries = {}
+    for folder, values in wanted.items():
+        kept = (before.get(folder) or {}).get(PRESETS_KEY)
+        entries[folder] = {**values, PRESETS_KEY: kept} \
+            if kept and PRESETS_KEY not in values else values
+    store.set_theme_options({**before, **entries})
     return store.theme_options() != before
 
 

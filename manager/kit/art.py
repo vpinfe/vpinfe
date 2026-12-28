@@ -69,6 +69,12 @@ def theme_preview(key: str, *, version: str | None = None, size: int | None = No
                  layout=layout)
 
 
+def theme_preset_picture(key: str, name: str, *, size: int | None = None) -> str:
+    """The picture a preset of a theme names."""
+    return _with(f"/api/v1/themes/{quote(key, safe='')}/preset-picture?"
+                 + urlencode({"name": name}), None, size)
+
+
 def upload_picture(upload_id: str, name: str, *, size: int | None = None) -> str:
     """A loose image in an upload that has not been imported yet, by the name it was dropped
     under."""

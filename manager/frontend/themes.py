@@ -26,7 +26,7 @@ from common.i18n import t
 from common.online import theme_service
 from common.security import accepted
 from manager.backups import backup_rows
-from manager.frontend import theme_card, theme_shown, theme_sources
+from manager.frontend import theme_card, theme_presets, theme_shown, theme_sources
 from manager.kit import (
     art,
     busy,
@@ -594,7 +594,13 @@ async def settings_section(context: dict[str, Any]) -> None:
             entries.append((panel.HEADING, t("manager.themes.settings")))
         if found.get("description"):
             entries.append(panel.intro(str(found["description"])))
-        panel.facts(ui, entries + _rows(options, wanted, keep, browse=library.folders,
+        saves = keep
+        drawn = theme_presets.presets(found, wanted, library=library, key=theme["key"],
+                                      keep=keep, again=again)
+        if drawn:
+            entries += drawn.entries()
+            saves = drawn.watching(keep)
+        panel.facts(ui, entries + _rows(options, wanted, saves, browse=library.folders,
                                         waiting=waiting, shown=shown, redraw=again))
         shown.reconcile()
 

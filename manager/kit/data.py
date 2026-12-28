@@ -897,6 +897,9 @@ class Library:
     def save_theme_options(self, key: str, values: dict, *, preview: bool = False) -> dict:
         return self._client.save_theme_options(key, values, preview=preview)
 
+    def save_theme_presets(self, key: str, kept: dict) -> dict:
+        return self._client.save_theme_presets(key, kept)
+
     def about(self, refresh: bool = False) -> dict:
         """Not cached here - the API holds it for the life of the process, and a second
         cache in front of that one only makes `refresh` mean less than it says."""
