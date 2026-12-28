@@ -53,7 +53,7 @@ def _play_action(context: dict[str, Any], table: dict[str, Any]) -> Callable[[],
         try:
             await run.io_bound(context["library"].launch, context["game_id"], filename)
         except Exception as exc:
-            ui.notify(t("manager.workbench.launch_failed"), caption=why(exc), type="negative")
+            ui.notify(t("manager.workbench.play_failed"), caption=why(exc), type="negative")
 
     def draw() -> None:
         with ui.row().classes("items-center gap-2"):

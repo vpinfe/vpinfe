@@ -98,9 +98,9 @@ def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
         try:
             await run.io_bound(library.launch, ids[0])
         except Exception as exc:  # noqa: BLE001
-            ui.notify(t("manager.workbench.launch_failed"), caption=why(exc), type="negative")
+            ui.notify(t("manager.workbench.play_failed"), caption=why(exc), type="negative")
             return
-        ui.notify(t("manager.games.launching", name=str(games[0].get("name") or "")),
+        ui.notify(t("manager.games.starting", name=str(games[0].get("name") or "")),
                   type="positive")
 
     @on_page

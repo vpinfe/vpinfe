@@ -39,7 +39,8 @@ class RemovalWordsTests(unittest.TestCase):
         detail, lines = launchers.removal_words(_going(("Visual Pinball X", 4), ("", 1)))
 
         self.assertTrue(detail.startswith(KEPT))
-        self.assertEqual(lines, ["4 launch with Visual Pinball X", "1 has no launcher left"])
+        self.assertEqual(
+            lines, ["4 tables will launch with Visual Pinball X", "1 has no launcher left"])
 
 
 if __name__ == "__main__":

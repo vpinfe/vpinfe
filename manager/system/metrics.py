@@ -386,7 +386,7 @@ def _mark_said(mark: dict[str, Any]) -> str:
     if mark.get("kind") == "job":
         what = str(mark.get("title") or "") or jobs_list.what_ran(str(mark.get("name") or ""))
     elif mark.get("name"):
-        what = t("manager.metrics.mark.launched", name=mark["name"])
+        what = t("manager.metrics.mark.played", name=mark["name"])
     else:
         what = t("manager.metrics.mark.unnamed")
     return t("manager.metrics.mark_at", what=what, time=when.clock(at))

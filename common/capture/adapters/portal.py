@@ -502,7 +502,7 @@ def start_choosing(adapter: Any) -> jobs.Job:
     if not isinstance(adapter, PortalAdapter):
         raise service_errors.UnavailableError(t(NOTHING_TO_CHOOSE))
     if launch_state.current().launching:
-        raise service_errors.BlockedError(t("error.launch.already_launching"))
+        raise service_errors.BlockedError(t("error.launch.already_playing"))
 
     def work(job: jobs.Job) -> dict[str, Any]:
         job.progress(0, 1, t(CHOOSING, desktop=adapter.desktop))

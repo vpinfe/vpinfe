@@ -425,7 +425,7 @@ class MarkWordsTests(unittest.TestCase):
     def test_a_table_is_named_by_its_game(self) -> None:
         said = metrics._mark_said({"at": self.AT, "kind": "table", "name": "Attack"})
 
-        self.assertEqual(f"{i18n.t('manager.metrics.mark.launched', name='Attack')}, "
+        self.assertEqual(f"{i18n.t('manager.metrics.mark.played', name='Attack')}, "
                          f"{self._time()}", said)
 
     def test_a_private_table_is_launched_and_nothing_more(self) -> None:

@@ -1227,7 +1227,7 @@ class SettingsColumnTests(unittest.TestCase):
         self.assertEqual(choices[0]["label"], "Has Settings of Its Own")
 
     def test_the_launch_view_shows_it_after_the_launcher(self) -> None:
-        launch = games.TABLE_VIEWS["manager.game_tables.launch"]
+        launch = games.TABLE_VIEWS["manager.game_tables.play"]
         assert not isinstance(launch, list)
         shown = launch.columns
 

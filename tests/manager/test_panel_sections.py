@@ -97,11 +97,11 @@ class TableSectionTests(unittest.TestCase):
         headings = _headings(self.entries)
 
         self.assertEqual(headings[headings.index(YOURS) - 1:headings.index(YOURS) + 2],
-                         [game_tables.FEATURES, YOURS, game_tables.LAUNCH])
+                         [game_tables.FEATURES, YOURS, game_tables.PLAY])
 
     def test_hidden_sits_in_launch(self) -> None:
         """Whether the frontend offers a file, beside whether and how it runs."""
-        self.assertIn(t("word.hidden"), _under(self.entries, game_tables.LAUNCH))
+        self.assertIn(t("word.hidden"), _under(self.entries, game_tables.PLAY))
 
     def test_the_default_is_not_set_here(self) -> None:
         """One place sets it: the game's Tables block, beside every candidate."""

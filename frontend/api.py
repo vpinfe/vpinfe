@@ -943,7 +943,7 @@ class API:
         try:
             # A window that came back during a game is not told there is one running.
             if launch_state.current().launching:
-                raise launch.LaunchBusyError(t("error.launch.already_launching"))
+                raise launch.LaunchBusyError(t("error.launch.already_playing"))
             # The entry names the table, so the table the collection chose launches
             # rather than whatever the game defaults to.
             launch.launch_game(launch.this_devices_copy(game), self._ini_config,

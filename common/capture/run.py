@@ -419,7 +419,7 @@ def _refuse_now(report: Mapping[str, Any], chosen: settings.Settings) -> None:
     if chosen.recorder != settings.DRAWN and not report["available"]:
         raise service_errors.UnavailableError(preflight.words(report["reason"]))
     if launch_state.current().launching:
-        raise service_errors.BlockedError(t("error.launch.already_launching"))
+        raise service_errors.BlockedError(t("error.launch.already_playing"))
 
 
 # --- the run in hand ------------------------------------------------------------------

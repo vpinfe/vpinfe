@@ -600,7 +600,7 @@ def check_launchable(game: Game, ini_config: ConfigStore,
     _reference_is_reachable(game, entry)
     _pinmame_folder_is_reachable(game, entry)
     if launch_state.current().launching:
-        raise LaunchBusyError(t("error.launch.already_launching"))
+        raise LaunchBusyError(t("error.launch.already_playing"))
     launcher = _launcher_for(table_id, entry)[0]
     _binary_of(launcher, tables.entry_basename(entry))
     _arguments_of(launcher)

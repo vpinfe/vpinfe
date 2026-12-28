@@ -1552,7 +1552,7 @@ def _features_of(page: DevicePage) -> tuple[str, ...]:
 # then does, which is the half a person switching it on is actually choosing between.
 FEATURE_NOTES = {
     install_identity.LIBRARY: "manager.settings.feature.library",
-    install_identity.FRONTEND: "manager.settings.feature.launch_games",
+    install_identity.FRONTEND: "manager.settings.feature.play_games",
     install_identity.DEVICES: "manager.settings.feature.devices",
     install_identity.OVERVIEW: "manager.settings.feature.overview"
 }
