@@ -53,6 +53,8 @@ class Tables:
     """What Setup knows about the library, read when it opens."""
     # The importer's import action, where that extension is running.
     action: dict | None = None
+    # Whether the importer is installed at all; None where the list could not be read.
+    installed: bool | None = None
     games: int = 0
     locations: list[dict[str, Any]] = field(default_factory=list)
     # The Visual Pinball program, which the first folder offered is found beside.
@@ -65,6 +67,7 @@ def gather(program: str = "") -> Tables:
     found = Tables(program=program)
     try:
         importer = next((one for one in client.extensions() if one.get("name") == IMPORTER), {})
+        found.installed = bool(importer)
         found.action = next((one for one in importer.get("actions") or []
                              if one.get("key") == IMPORT_KEY), None)
     except Exception:
@@ -253,7 +256,7 @@ async def ask(found: Tables, *, again: bool) -> dict[str, Any]:
     choices.append((NONE_YET, t("manager.setup.tables.none"),
                     t("manager.setup.tables.none_help"), "create_new_folder"))
     title = t("manager.setup.tables.title")
-    return {
+    choose: dict[str, Any] = {
         "title": title,
         "fields": [{
             "key": WHERE, "type": "choice", "label": title, "value": IN_A_FOLDER,
@@ -265,6 +268,10 @@ async def ask(found: Tables, *, again: bool) -> dict[str, Any]:
         "gate_hint": _gate_hint,
         "ends": ends_here,
     }
+    if found.action is None and found.installed is not None:
+        choose["help"] = t("manager.setup.tables.frontend_off" if found.installed
+                           else "manager.setup.tables.frontend_missing")
+    return choose
 
 
 async def answer(found: Tables, values: dict[str, Any], *, again: bool) -> None:
