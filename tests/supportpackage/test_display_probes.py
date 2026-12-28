@@ -259,7 +259,7 @@ class Hyprland(unittest.TestCase):
         screens = wlr.parse_hyprland(said) or []
         found = by_connector(screens)
         self.assertEqual((found["DP-2"].turn, found["DP-2"].said),
-                         (geometry.Turn(ccw=90), "1"))
+                         (geometry.Turn(ccw=270), "1"))
         self.assertEqual((found["DP-2"].width, found["DP-2"].height), (1080, 1920))
         self.assertEqual((found["DP-3"].asleep, found["DP-3"].mirrors), (True, "HDMI-A-1"))
         self.assertIsNone(found["HDMI-A-1"].mirrors)

@@ -74,7 +74,7 @@ def parse_hyprland(said: object) -> list[ScreenFact] | None:
         return None
     found = []
     for one in said:
-        turn = geometry.wayland_transform(one.get("transform"))
+        turn = geometry.hyprland_transform(one.get("transform"))
         scale = _number(one.get("scale")) or 1.0
         mode = (_int(one.get("width")), _int(one.get("height")))
         width, height = (turn.size(mode[0], mode[1])

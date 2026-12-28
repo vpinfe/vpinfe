@@ -2,6 +2,9 @@
 
 ### New in 3.3
 
+### Fixes
+- **Manager** - Record Media on a Linux screen that Hyprland has turned a quarter no longer saves the playfield upside down.
+
 ### What's New
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 

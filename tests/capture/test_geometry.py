@@ -61,6 +61,9 @@ STORED = {BOTTOM_RIGHT: turned(UPRIGHT_TABLE, 3), BOTTOM_LEFT: turned(UPRIGHT_TA
 # Quarter turns clockwise from what the screen shows to the buffer wf-recorder hands over.
 BUFFER_FROM_SCREEN = {"normal": 0, "90": 1, "180": 2, "270": 3}
 
+# The Hyprland number that turns a head the way each sway name does.
+HYPRLAND_NUMBER = {"normal": 0, "90": 3, "180": 2, "270": 1}
+
 # docs/theme.md "The three setups": the transform the OS applies, and the clockwise turn
 # VPinFE's UI makes to face the player. A and B each come in both directions.
 SETUPS = {
@@ -128,12 +131,43 @@ class TurnTests(unittest.TestCase):
                 expected = run(turn.filters, UPRIGHT_TABLE)
                 self.assertEqual(turn.size(2, 3), (len(expected[0]), len(expected)))
 
-    def test_hyprland_numbers_the_transforms_sway_names(self) -> None:
-        for number, name in enumerate(("normal", "90", "180", "270", "flipped",
-                                       "flipped-90", "flipped-180", "flipped-270")):
+    def test_hyprland_turns_a_quarter_the_way_opposite_to_sway(self) -> None:
+        for number, name in ((0, "normal"), (1, "270"), (2, "180"), (3, "90")):
             with self.subTest(name=name):
                 self.assertEqual(geometry.hyprland_transform(number),
                                  geometry.sway_transform(name))
+
+    def test_hyprland_leaves_a_flipped_transform_as_wayland_numbers_it(self) -> None:
+        for number, name in enumerate(("flipped", "flipped-90", "flipped-180",
+                                       "flipped-270"), start=4):
+            with self.subTest(name=name):
+                self.assertEqual(geometry.hyprland_transform(number),
+                                 geometry.sway_transform(name))
+
+    def test_every_hyprland_setup_stores_every_orientation(self) -> None:
+        for (setup, (transform, rotation)), orientation in itertools.product(
+                SETUPS.items(), geometry.ORIENTATIONS):
+            number = HYPRLAND_NUMBER[transform]
+            with self.subTest(setup=setup, orientation=orientation):
+                buffer = turned(on_screen(rotation), BUFFER_FROM_SCREEN[transform])
+                turn = geometry.playfield(geometry.hyprland_transform(number), rotation,
+                                          orientation)
+
+                self.assertEqual(run(turn.filters, buffer), STORED[orientation])
+
+    def test_a_hyprland_head_turned_so_wf_recorder_gives_bottom_at_the_right_turns_nothing(
+            self) -> None:
+        turn = geometry.playfield(geometry.hyprland_transform(1), 0, BOTTOM_RIGHT)
+
+        self.assertEqual(turn.filters, [])
+
+    def test_a_hyprland_head_that_is_not_turned_or_is_upside_down_is_as_sway_has_it(self) -> None:
+        for number, name in ((0, "normal"), (2, "180")):
+            with self.subTest(name=name):
+                for orientation in geometry.ORIENTATIONS:
+                    self.assertEqual(
+                        geometry.playfield(geometry.hyprland_transform(number), 0, orientation),
+                        geometry.playfield(geometry.sway_transform(name), 0, orientation))
 
     def test_a_transform_nobody_names_turns_nothing(self) -> None:
         self.assertEqual(geometry.sway_transform("sideways"), geometry.NONE)
