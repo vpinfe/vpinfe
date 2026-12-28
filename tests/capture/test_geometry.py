@@ -122,6 +122,12 @@ class TurnTests(unittest.TestCase):
     def test_every_turn_is_one_of_eight_different_frames(self) -> None:
         self.assertEqual(len({run(turn.filters, UPRIGHT_TABLE) for turn in ALL}), 8)
 
+    def test_a_drawn_playfield_is_turned_to_the_orientation_chosen(self) -> None:
+        for drawn, chosen in itertools.product(geometry.ORIENTATIONS, repeat=2):
+            with self.subTest(drawn=drawn, chosen=chosen):
+                self.assertEqual(run(geometry.restored(drawn, chosen).filters, STORED[drawn]),
+                                 STORED[chosen])
+
     def test_a_quarter_turn_swaps_the_size(self) -> None:
         for turn in ALL:
             with self.subTest(turn=turn):

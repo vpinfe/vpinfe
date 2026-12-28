@@ -157,6 +157,7 @@
   "capture.outcome.closed": "The table was closed before its recording finished",
   "capture.outcome.exit_code": "Ended with exit code {code}",
   "capture.outcome.no_frames": "No frames were recorded from the {window} screen",
+  "capture.outcome.not_turned": "Couldn't be turned to Playfield Orientation",
   "capture.outcome.not_written": "Couldn't be written",
   "capture.outcome.nothing_drawn": "The table shows nothing on its {window} screen",
   "capture.outcome.nothing_to_record": "Every slot asked for already has a file",

@@ -6,6 +6,7 @@ with a launch that prints what it prints and writes what it writes.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import tempfile
 import threading
@@ -13,10 +14,12 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 from apps.vpx.capture import VPXCapture
 from common.apps.contract import Drawing
 from common.capture import drawn_session, session, settings
+from common.games.media_files import SkipError
 from common.host import launch, launch_state
 
 QUICK = settings.Settings(length=0.3, wait=0, fps=30, size="1920",  # type: ignore[arg-type]
@@ -87,11 +90,13 @@ class DrawnSessionTests(unittest.TestCase):
         self.addCleanup(launch_state.clear)
 
     def record(self, app: App, kinds: tuple[str, ...], *, view: str = "",
-               halt: threading.Event | None = None) -> session.Result:
+               halt: threading.Event | None = None, sizes: dict[str, Any] | None = None,
+               chosen: settings.Settings | None = None) -> session.Result:
         target = session.Target("game1", SimpleNamespace(full_path_game=""), "", None, kinds,
                                 view=view)
         return drawn_session.DrawnSession(
-            target, QUICK, hears=VPXCapture().draw_heard, sizes=SIZES, work=self.work,
+            target, chosen or QUICK, hears=VPXCapture().draw_heard, sizes=sizes or SIZES,
+            work=self.work,
             config=_config(), kit=app.kit(), halt=halt).run()
 
     def test_each_file_is_kept_as_the_app_wrote_it(self) -> None:
@@ -160,6 +165,59 @@ class DrawnSessionTests(unittest.TestCase):
 
         self.assertEqual(result.state, session.STOPPED)
         self.assertEqual(app.placed, [])
+
+    def _turning(self, app: App, sizes: dict[str, Any], orientation: str,
+                 kinds: tuple[str, ...] = ("playfield_video",), fails: bool = False
+                 ) -> tuple[session.Result, list[int]]:
+        """A run with the turn replaced by one that notes its angle and writes the file."""
+        asked: list[int] = []
+
+        def turn_file(source: Path, staged: Path, ccw: int, ffmpeg: Any) -> None:
+            asked.append(ccw)
+            if fails:
+                raise SkipError("no FFmpeg")
+            staged.write_bytes(b"turned")
+
+        chosen = dataclasses.replace(QUICK, playfield_orientation=orientation)
+        with mock.patch.object(drawn_session.media_rotate, "turn_file", turn_file):
+            return self.record(app, kinds, sizes=sizes, chosen=chosen), asked
+
+    def test_a_playfield_drawn_in_a_portrait_frame_is_turned_to_bottom_at_right(self) -> None:
+        app = App()
+
+        result, asked = self._turning(app, {**SIZES, "playfield": (1080, 1920)},
+                                      "bottom_right")
+
+        self.assertEqual(asked, [90])
+        self.assertEqual([one["kind"] for one in result.placed], ["playfield_video"])
+        self.assertEqual(Path(app.placed[0][3]).parent.name, drawn_session.TURNED)
+
+    def test_a_playfield_already_the_way_chosen_is_not_turned(self) -> None:
+        for sizes, orientation in (({"playfield": (1920, 1080)}, "bottom_right"),
+                                   ({"playfield": (1080, 1920)}, "upright")):
+            with self.subTest(sizes=sizes, orientation=orientation):
+                result, asked = self._turning(App(), {**SIZES, **sizes}, orientation)
+
+                self.assertEqual(asked, [])
+                self.assertEqual(result.state, session.RECORDED)
+
+    def test_a_playfield_that_cannot_be_turned_is_failed_and_not_placed(self) -> None:
+        app = App()
+
+        result, _ = self._turning(app, {**SIZES, "playfield": (1080, 1920)}, "bottom_left",
+                                  fails=True)
+
+        self.assertEqual(app.placed, [])
+        self.assertEqual([(one["kind"], one["reason"]["key"]) for one in result.failed],
+                         [("playfield_video", session.NOT_TURNED)])
+
+    def test_the_windows_beside_the_cabinet_playfield_are_not_turned(self) -> None:
+        for kinds in (("backglass_video",), ("playfield_desktop_video",)):
+            with self.subTest(kinds=kinds):
+                _, asked = self._turning(App(), {**SIZES, "playfield": (1080, 1920)},
+                                         "bottom_left", kinds=kinds)
+
+                self.assertEqual(asked, [])
 
     def test_a_size_keeps_its_shape_and_is_even(self) -> None:
         self.assertEqual(drawn_session.fitted((3840, 2160), 1920), (1920, 1080))
