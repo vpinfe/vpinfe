@@ -146,6 +146,24 @@ class TheNamesTests(unittest.TestCase):
             self.assertTrue(this_machine.names_this_machine("cab"))
             self.assertTrue(this_machine.names_this_machine("cab.local"))
 
+    def test_names_taken_before_the_names_were_forgotten_are_not_put_back(self) -> None:
+        started, release = threading.Event(), threading.Event()
+
+        def slow() -> frozenset[str]:
+            started.set()
+            release.wait(5)
+            return frozenset({"before"})
+
+        with mock.patch.object(this_machine, "_collect", side_effect=slow):
+            asking = threading.Thread(target=this_machine.own_names)
+            asking.start()
+            self.assertTrue(started.wait(5))
+            this_machine.forget()
+            release.set()
+            asking.join(5)
+
+        self.assertEqual(this_machine._names, frozenset())
+
     def test_only_the_first_ask_waits_for_the_names(self) -> None:
         calls = []
 
