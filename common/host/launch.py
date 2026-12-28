@@ -461,6 +461,16 @@ def _playfield_titles(launcher: launchers.Launcher) -> tuple[str, ...]:
                  if role == "playfield")
 
 
+def _is_playfield(launcher: launchers.Launcher) -> Callable[[str], bool] | None:
+    """Whether a window title is the playfield's, for an app that knows it by more than the
+    titles it lists."""
+    app = apps.get(getattr(launcher, "app", "")) or apps.default_app()
+    capture = app.capture
+    if capture is None:
+        return None
+    return lambda title: capture.window("", title) == "playfield"
+
+
 def _controls_of(launcher: launchers.Launcher, binary: str,
                  ) -> launch_state.RunningControls | None:
     """What the app lets be pressed on the table it is running; keys are read from the
@@ -781,6 +791,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
                 try:
                     watch = front.watch_launch(
                         process.pid, ini_config=ini_config, titles=_playfield_titles(launcher),
+                        is_playfield=_is_playfield(launcher),
                         on_window=heard.mark_running, pause_asked=launch_state.pause_asked,
                         paused=lambda: launch_state.current().paused)
                 except Exception:

@@ -213,6 +213,22 @@ TopperDisplay =
 """
 
 
+class WindowTests(unittest.TestCase):
+    def test_a_window_is_known_by_the_title_each_version_gives_it(self) -> None:
+        capture = VPXCapture()
+        for title, role in (
+                ("Visual Pinball Player", "playfield"),
+                ("Cactus Canyon (Bally 1998) VPW 1.1 [patched].vpx - Visual Pinball", "playfield"),
+                ("Back To The Future - The Pinball (Data East 1990) v1.05.vpx - Visual Pinball",
+                 "playfield"),
+                ("Visual Pinball Backglass", "backglass"),
+                ("Visual Pinball Score View", "scoreview"),
+                ("Visual Pinball Topper", "topper"),
+                ("Visual Pinball", ""), ("VPinFE Playfield", ""), ("", "")):
+            with self.subTest(title=title):
+                self.assertEqual(capture.window("VPinballX_BGFX", title), role)
+
+
 class OutputTests(unittest.TestCase):
     """Which output VPX's own settings show each window on."""
 

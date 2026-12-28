@@ -74,6 +74,15 @@ BGSET = "Player.BGSet"
 CABINET_VIEW, DESKTOP_VIEW = "1", "2"
 TITLES = {"Visual Pinball Player": "playfield", "Visual Pinball Backglass": "backglass",
           "Visual Pinball Score View": "scoreview", "Visual Pinball Topper": "topper"}
+# 10.9 titles the playfield with the table's file name in front, so it is known by its end.
+PLAYFIELD_SUFFIX = " - Visual Pinball"
+
+
+def window_role(title: str) -> str:
+    """The window a title is, or "" for one that is not Visual Pinball's own."""
+    title = str(title or "").strip()
+    return TITLES.get(title) or ("playfield" if title.endswith(PLAYFIELD_SUFFIX) else "")
+
 
 # `Samsung Electric Company SAMSUNG 0x00000001 (DP-1 via HDMI)`.
 _CONNECTOR = re.compile(r"\(\s*([^\s()]+)[^()]*\)\s*$")
@@ -278,7 +287,7 @@ class VPXCapture:
         return VIEW_FSS if entry.table and fss_enabled(entry.table) else VIEW_DESKTOP
 
     def window(self, app_id: str, title: str) -> str:
-        return TITLES.get(str(title or "").strip(), "")
+        return window_role(title)
 
     def titles(self) -> Mapping[str, str]:
         return dict(TITLES)
