@@ -777,7 +777,8 @@ class ConfigStore:
         payload.update({key: value for key, value in self.top_level.items()
                         if key not in payload})
         write_atomic(self.json_path,
-                     lambda handle: json.dump(payload, handle, indent=2, ensure_ascii=False))
+                     lambda handle: json.dump(payload, handle, indent=2, ensure_ascii=False),
+                     follow_link=True)
 
     def format_defaults(self) -> None:
         for section, defaults in self.defaults.items():
