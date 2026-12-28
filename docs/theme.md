@@ -718,6 +718,11 @@ one for an element, say so on it:
 falls back to the other when the game has only one. The same element keeps its image while
 the selection stays on one game, so a playing video is not restarted.
 
+A video that fails to load gives way to the same screen's still. When the game has no still, the
+element is left empty, as for a screen with no media, so the theme can draw its own art; it is
+never left black. Only the browser reporting the video as unplayable counts, so a video that is
+slow to arrive keeps loading.
+
 Core draws on the first press of a run and again when the run pauses. A press that follows
 another within `vpin.mediaSettleMs` (150 ms) leaves the images as they were, so a player
 tapping through the wheel does not have full-size art fetched for every table passed. Set
