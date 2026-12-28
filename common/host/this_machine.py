@@ -46,6 +46,7 @@ _lock = threading.Lock()
 _names: frozenset[str] = frozenset()
 _taken = 0.0
 _refreshing = False
+_generation = 0
 _interfaces: frozenset[str] = frozenset()
 _interfaces_taken = 0.0
 
@@ -98,12 +99,14 @@ def _held_interfaces() -> frozenset[str]:
 
 def _refresh_in_background() -> None:
     global _names, _taken, _refreshing
+    with _lock:
+        started = _generation
     try:
         found: frozenset[str] | None = _collect()
     except Exception:  # noqa: BLE001 - the names already held stay until the next try
         found = None
     with _lock:
-        if found:
+        if found and started == _generation:
             _names, _taken = found, time.monotonic()
         _refreshing = False
 
@@ -122,10 +125,12 @@ def own_names() -> frozenset[str]:
                 threading.Thread(target=_refresh_in_background, daemon=True,
                                  name="this-machine-names").start()
             return _names
+        started = _generation
     found = _collect()
     with _lock:
-        _names, _taken = found, time.monotonic()
-        return _names
+        if started == _generation:
+            _names, _taken = found, time.monotonic()
+        return found
 
 
 def warm() -> None:
@@ -134,9 +139,11 @@ def warm() -> None:
 
 
 def forget() -> None:
-    """Take the names again at the next ask. For a test."""
-    global _names, _taken, _interfaces, _interfaces_taken
+    """Take the names again at the next ask. For a test. A lookup already under way does
+    not put its answer back: it was taken before this call."""
+    global _names, _taken, _interfaces, _interfaces_taken, _generation
     with _lock:
+        _generation += 1
         _names, _taken = frozenset(), 0.0
         _interfaces, _interfaces_taken = frozenset(), 0.0
 
