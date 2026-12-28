@@ -192,16 +192,26 @@ function menuPage() {
   const styles = {};
   const classes = new Set();
   const props = {};
+  const taken = [];
   const body = {
     props,
-    classList: { add: (n) => classes.add(n), remove: (n) => classes.delete(n), contains: (n) => classes.has(n) },
-    style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } },
+    taken,
+    classList: {
+      add: (n) => classes.add(n),
+      remove: (n) => { if (classes.delete(n)) taken.push(n); },
+      contains: (n) => classes.has(n),
+    },
+    style: {
+      setProperty: (k, v) => { props[k] = v; },
+      getPropertyValue: (k) => props[k] || "",
+      removeProperty: (k) => { if (k in props) taken.push(k); delete props[k]; },
+    },
   };
   return {
     body,
     head: { appendChild: (node) => { styles[node.id] = node; } },
     getElementById: (id) => styles[id] || null,
-    createElement: () => ({ id: "", textContent: "", remove() { delete styles[this.id]; } }),
+    createElement: () => ({ id: "", textContent: "", remove() { taken.push(this.id); delete styles[this.id]; } }),
   };
 }
 
@@ -223,8 +233,8 @@ function themedMenus({ pathname = "/themes/neon/index.html", stylesheet = "/them
   context.Image = class {
     set src(value) {
       const size = pictures[value];
-      queueMicrotask(() => (size ? Object.assign(this, { naturalWidth: size[0], naturalHeight: size[1] }) && this.onload?.()
-        : this.onerror?.()));
+      setTimeout(() => (size ? Object.assign(this, { naturalWidth: size[0], naturalHeight: size[1] }) && this.onload?.()
+        : this.onerror?.()), 1);
     }
   };
   const answers = { get_menu_stylesheet: stylesheet };
@@ -311,6 +321,30 @@ describe("a theme chooses the colors of VPinFE's menus", () => {
     await vpin.toggleOverlay("collectionMenu");
     await settle();
     assert.ok(!bodyOf("collection-menu-frame").classList.contains("plated"), "a picture that does not load leaves the word");
+  });
+
+  test("a menu opens with its plate already on, not a frame later", async () => {
+    const { vpin, bodyOf } = themedMenus({ pictures: { "/themes/neon/art/menu.webp": [420, 96] } });
+    vpin.setMenuLook({ plates: { menu: "art/menu.webp" } });
+
+    await vpin.toggleOverlay("menu");
+
+    assert.ok(bodyOf("menu-frame").classList.contains("plated"), "shown only once the plate is in place");
+  });
+
+  test("opening a menu again takes nothing off it while the look has not changed", async () => {
+    const { vpin, bodyOf, settle } = themedMenus({ pictures: { "/themes/neon/art/menu.webp": [420, 96] } });
+    vpin.setMenuLook({ plates: { menu: "art/menu.webp" } });
+    await vpin.toggleOverlay("menu");
+    await vpin.toggleOverlay("menu");
+    const body = bodyOf("menu-frame");
+    body.taken.length = 0;
+
+    await vpin.toggleOverlay("menu");
+    await settle();
+
+    assert.ok(body.classList.contains("plated"));
+    assert.deepEqual(body.taken, [], "the plate and the stylesheet were never lifted and put back");
   });
 });
 
