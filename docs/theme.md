@@ -728,6 +728,9 @@ another within `vpin.mediaSettleMs` (150 ms) leaves the images as they were, so 
 tapping through the wheel does not have full-size art fetched for every table passed. Set
 `vpin.mediaSettleMs = 0` to draw on every press.
 
+A player core replaces is paused, emptied and told to load nothing, so its hardware decoder
+is free again. A theme that makes its own `<video>` should do the same when it replaces one.
+
 With `layout.enabled`, playfield art drawn this way is marked `vpinfe-playfield-media` and
 turned to fit the surface, as in [Letting core do it](#letting-core-do-it).
 
