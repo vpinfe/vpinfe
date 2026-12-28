@@ -1118,6 +1118,7 @@ class VPinFECore {
     this._followedId = null;
     this._followedAt = -1;
     this._audioMuted = false;
+    this._audioHolds = new Set();
     this._audio = Object.assign(new Audio(), { loop: true });
     this._audioFadeId = null;
     this._audioFadeDuration = 500;
@@ -1816,8 +1817,23 @@ class VPinFECore {
     if (typeof options.loop === 'boolean') this._audio.loop = options.loop;
   }
 
+  /**
+   * Keep the game's audio silent while a theme has something of its own playing, such as
+   * an intro. Keyed by reason like suspendAttract: the audio starts again, on the game
+   * then selected, only once every reason has let go.
+   */
+  holdTableAudio(reason = "theme") {
+    this._audioHolds.add(String(reason));
+    this.stopTableAudio({ immediate: true });
+  }
+
+  releaseTableAudio(reason = "theme") {
+    this._audioHolds.delete(String(reason));
+    if (!this._audioHolds.size) this.playTableAudio(this._currentTableIndex);
+  }
+
   playTableAudio(indexOrUrl = this._currentTableIndex, retries = 3) {
-    if (!this.enabled("core_audio") || this._audioMuted || !this.isController()) return;
+    if (!this.enabled("core_audio") || this._audioMuted || !this.isController() || this._audioHolds.size) return;
     const url = this.#resolveAudioUrl(indexOrUrl);
     if (!url) {
       this.stopTableAudio();
