@@ -60,6 +60,31 @@ def _output(name: str, x: int, y: int, width: int = 1920, height: int = 1080) ->
                            geometry.sway_transform("normal"))
 
 
+class RefocusTests(unittest.TestCase):
+    """Protects: (d) a cabinet whose buttons stop working once a test window closes."""
+
+    def test_the_controller_window_gets_the_keyboard_before_anything_else_is_tried(self) -> None:
+        compositor = mock.Mock()
+        with mock.patch.object(screen_numbers.play_events, "give_keyboard_back",
+                               return_value=True):
+            screen_numbers.refocus(compositor, "view-9")
+
+        compositor.focus_view.assert_not_called()
+
+    def test_with_no_controller_window_the_view_that_had_focus_gets_it_back(self) -> None:
+        compositor = mock.Mock()
+        with mock.patch.object(screen_numbers.play_events, "give_keyboard_back",
+                               return_value=False):
+            screen_numbers.refocus(compositor, "view-9")
+
+        compositor.focus_view.assert_called_once_with("view-9")
+
+    def test_with_nothing_to_give_it_to_nothing_happens(self) -> None:
+        with mock.patch.object(screen_numbers.play_events, "give_keyboard_back",
+                               return_value=False):
+            screen_numbers.refocus(None, None)
+
+
 class ShowTests(unittest.TestCase):
     def setUp(self) -> None:
         self.manager = self.enterContext(

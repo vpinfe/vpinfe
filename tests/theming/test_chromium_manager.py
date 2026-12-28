@@ -493,9 +493,13 @@ class WindowRoleTests(unittest.TestCase):
             with self.subTest(contract=contract):
                 self.assertEqual(self._focused_on_macos(contract), [100])
 
-    def _keyboard_on_windows(self, held_by: int | None) -> tuple[bool, list[Any]]:
+    def _keyboard_on_windows(self, held_by: int | None, system: str = "win32",
+                             window_pid: int = 100,
+                             children: dict[int, list[int]] | None = None,
+                             ) -> tuple[bool, list[Any]]:
         """Ask for the controller to have the keyboard, with `held_by` holding it now:
-        the pid of whichever window it is, or None for no window."""
+        the pid of whichever window it is, or None for no window. `window_pid` is the
+        process that owns the controller's window, `children` the process tree."""
         from common.host import front
 
         manager, _events = self._launch(2)
@@ -503,7 +507,7 @@ class WindowRoleTests(unittest.TestCase):
         manager._processes = [
             (name, mock.Mock(pid=pid, **{"poll.return_value": None}), "", None)
             for name, pid in (("playfield", 100), ("backglass", 101))]
-        windows = [front.Window(1, 100, "VPinFE"), front.Window(2, 101, "Backglass"),
+        windows = [front.Window(1, window_pid, "VPinFE"), front.Window(2, 101, "Backglass"),
                    front.Window(3, 900, "Notepad")]
         handed: list[Any] = []
 
@@ -516,7 +520,10 @@ class WindowRoleTests(unittest.TestCase):
             holder=lambda: next((one for one in windows if one.pid == held_by), None),
             hand_over=hand_over)
 
-        with (mock.patch.object(sys, "platform", "win32"),
+        tree = children or {}
+        with (mock.patch.object(sys, "platform", system),
+              mock.patch.object(manager, "_get_descendant_pids",
+                                side_effect=lambda pid: tree.get(pid, [])),
               mock.patch.object(front, "backend_for_this_system", return_value=backend)):
             return manager.give_controller_keyboard(), handed
 
@@ -531,6 +538,29 @@ class WindowRoleTests(unittest.TestCase):
 
         self.assertTrue(ok)
         self.assertEqual(handed, [])
+
+    def test_every_system_with_a_window_backend_can_give_the_controller_the_keyboard(self) -> None:
+        for system in ("linux", "darwin", "win32"):
+            with self.subTest(system=system):
+                ok, handed = self._keyboard_on_windows(held_by=900, system=system)
+
+                self.assertTrue(ok)
+                self.assertEqual([one.handle for one in handed], [1])
+
+    def test_a_window_owned_by_a_child_of_the_browser_is_the_controllers(self) -> None:
+        """Chromium's window belongs to a child process on Linux, not to the one launched."""
+        ok, handed = self._keyboard_on_windows(
+            held_by=900, system="linux", window_pid=200, children={100: [150, 200]})
+
+        self.assertTrue(ok)
+        self.assertEqual([one.handle for one in handed], [1])
+
+    def test_a_system_with_no_window_backend_gives_nothing(self) -> None:
+        manager, _events = self._launch(2)
+        from common.host import front
+
+        with mock.patch.object(front, "backend_for_this_system", return_value=None):
+            self.assertFalse(manager.give_controller_keyboard())
 
 
 class NoBrowserTests(unittest.TestCase):
