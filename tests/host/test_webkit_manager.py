@@ -196,5 +196,20 @@ class CloseTests(unittest.TestCase):
         watch.assert_called_once_with(None, print)
 
 
+class StepAsideTests(unittest.TestCase):
+    """The windows sit above every other app's, so they give way when another app is in
+    front, or no one can reach a browser from the frontend."""
+
+    def test_another_app_in_front_makes_the_windows_give_way(self) -> None:
+        self.assertTrue(webkit_host.steps_aside(500, {10, 11, 12}))
+
+    def test_this_window_a_sibling_or_the_table_in_front_does_not(self) -> None:
+        for front in (10, 11, 12):
+            self.assertFalse(webkit_host.steps_aside(front, {10, 11, 12}))
+
+    def test_with_no_table_the_empty_pid_is_not_a_reason_to_stay(self) -> None:
+        self.assertTrue(webkit_host.steps_aside(500, {10, 0}))
+
+
 if __name__ == "__main__":
     unittest.main()
