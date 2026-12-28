@@ -101,7 +101,7 @@ def own_windows(found: list[Window]) -> tuple[tuple[WindowFact, ...], int]:
     mine = []
     for one in found:
         said = _VPINFE.match(one.app_id)
-        part = vpx_capture.TITLES.get(one.title)
+        part = vpx_capture.window_role(one.title)
         if said:
             mine.append(WindowFact(f"{said['name'].title()} (VPinFE)", one.output))
         elif part:

@@ -166,6 +166,7 @@ class Watch:
 
     def __init__(self, backend: Backend | None, root_pid: int, *,
                  titles: Iterable[str] = (),
+                 is_playfield: Callable[[str], bool] | None = None,
                  launched_at: float | None = None,
                  on_window: Callable[[], object] | None = None,
                  pause_asked: Callable[[], bool] | None = None,
@@ -177,6 +178,7 @@ class Watch:
         self._root = root_pid
         self._own_root = own_pid if own_pid is not None else os.getpid()
         self._titles = tuple(title for title in titles if title)
+        self._is_playfield = is_playfield
         self._launched_at = launched_at if launched_at is not None else time.time()
         self._on_window = on_window
         self._pause_asked = pause_asked or (lambda: False)
@@ -193,6 +195,7 @@ class Watch:
         self._target: Window | None = None
         self._accepted: set[int] = set()
         self._reported: set[int | str] = set()
+        self._table_windows = False
         self._holder_key: tuple[int, str] | None = (-1, "")
         self._told: set[tuple[str, tuple[int, str] | None]] = set()
         self._said: set[tuple[str, str]] = set()
@@ -299,8 +302,12 @@ class Watch:
                 return True
             if not late and self._clock() >= deadline:
                 late = True
-                logger.warning("Table focus: no window of the table appeared in %d seconds, "
-                               "still looking", FIND_SECONDS)
+                if self._table_windows:
+                    logger.warning("Table focus: the table has windows, but none is its "
+                                   "playfield, after %d seconds, still looking", FIND_SECONDS)
+                else:
+                    logger.warning("Table focus: no window of the table appeared in %d "
+                                   "seconds, still looking", FIND_SECONDS)
             if self._wait(LATE_POLL_SECONDS if late else POLL_SECONDS):
                 return False
 
@@ -331,6 +338,7 @@ class Watch:
             self._titles = ()
         game, own = self._trees()
         ours = [one for one in windows if one.pid in game]
+        self._table_windows = bool(ours)
         for one in ours:
             if one.handle not in self._reported:
                 self._reported.add(one.handle)
@@ -338,7 +346,7 @@ class Watch:
                             _program_of(one.pid), one.title)
 
         def named(candidates: Sequence[Window]) -> list[Window]:
-            return [one for one in candidates if one.title.strip() in self._titles]
+            return [one for one in candidates if self._titled(one.title)]
 
         reason = "its title is the playfield's" if self._titles \
             else "it is the first window of the table"
@@ -398,7 +406,14 @@ class Watch:
             return False
         if holder.handle == self._target.handle:
             return True
-        return not self._titles or holder.title.strip() in self._titles
+        return not self._titles or self._titled(holder.title)
+
+    def _titled(self, title: str) -> bool:
+        """Whether a title is the playfield's: one the app lists, or one it recognizes by
+        its shape, for a title that carries the table's own name."""
+        title = title.strip()
+        return title in self._titles or (
+            self._is_playfield is not None and self._is_playfield(title))
 
     def _stuck(self, holder: Window | None) -> bool:
         """The table has the keyboard and is still paused from its start: on a system
@@ -674,13 +689,15 @@ _active_lock = threading.Lock()
 
 
 def watch_launch(root_pid: int, *, ini_config: Any, titles: Iterable[str] = (),
+                 is_playfield: Callable[[str], bool] | None = None,
                  on_window: Callable[[], object] | None = None,
                  pause_asked: Callable[[], bool] | None = None,
                  paused: Callable[[], bool] | None = None) -> Watch:
     """Start watching a table that has just been started."""
     logger.info("Table focus: watching a table on %s", describe_system())
     watch = Watch(backend_for_this_system(ini_config), root_pid, titles=titles,
-                  on_window=on_window, pause_asked=pause_asked, paused=paused)
+                  is_playfield=is_playfield, on_window=on_window, pause_asked=pause_asked,
+                  paused=paused)
     global _active
     with _active_lock:
         _active = watch
