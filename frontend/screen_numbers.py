@@ -21,7 +21,7 @@ from common.capture.adapters import output_of, wlr
 from common.config import paths
 from common.config.config_access import SettingsConfig, cfg_get
 from common.i18n import t
-from frontend import webkit_manager
+from frontend import play_events, webkit_manager
 from frontend.chromium_manager import ChromiumManager
 
 logger = logging.getLogger("vpinfe.frontend.screen_numbers")
@@ -240,7 +240,13 @@ def take_focus(compositor: wlr.WlrAdapter | None, opened: Sequence[Opened]) -> N
 
 def refocus(compositor: wlr.WlrAdapter | None, view: str | None) -> None:
     """Called once the windows are closed: focusing another window earlier would end the
-    full screen of a window on the same workspace."""
+    full screen of a window on the same workspace.
+
+    The frontend's controller window gets the keyboard where it can be given; `view` is only
+    for a run with no frontend window to give it to, since the window focused before one of
+    these opened is not always the controller."""
+    if play_events.give_keyboard_back():
+        return
     if compositor is None or view is None:
         return
     try:
