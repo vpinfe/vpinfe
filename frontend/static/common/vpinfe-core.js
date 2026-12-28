@@ -3139,25 +3139,47 @@ class VPinFECore {
     const prefer = target.getAttribute("data-vpin-media-prefer")?.trim();
     const backdrop = kind === "playfield" ? this.#collectionPlayfield() : null;
     const media = backdrop || this.#windowMedia(index, kind, prefer);
-    if (!media) return target.replaceChildren();
+    if (!media) {
+      this.#mediaShown.delete(target);
+      return target.replaceChildren();
+    }
 
     const row = this.tableData[index];
     const shown = this.#mediaShown.get(target);
     if (shown && shown.url === media.url && shown.row === row
-        && target.children?.[0] === shown.node) return;
+        && (target.children?.[0] ?? null) === shown.node) return;
 
-    const node = document.createElement(media.video ? "video" : "img");
-    node.src = media.url;
-    node.alt = this.tableData[index]?.game?.name || "";
+    const alt = this.tableData[index]?.game?.name || "";
+    const node = this.#mediaNode(kind, media.url, media.video, alt);
+    const mine = { node, url: media.url, row };
+    this.#mediaShown.set(target, mine);
+    target.replaceChildren(node);
+    // The error event alone decides: a slow video must be left to arrive.
     if (media.video) {
+      node.addEventListener("error", () => this.#videoFailed(target, kind, mine, media.still, alt));
+    }
+  }
+
+  #mediaNode(kind, url, video, alt) {
+    const node = document.createElement(video ? "video" : "img");
+    node.src = url;
+    node.alt = alt;
+    if (video) {
       Object.assign(node, { autoplay: true, loop: true, muted: true, playsInline: true });
     }
     if (kind.startsWith("playfield") && this.enabled("core_layout")) {
       node.classList.add("vpinfe-playfield-media");
       this.applyPlayfieldMediaRotation(node);
     }
-    this.#mediaShown.set(target, { node, url: media.url, row });
-    target.replaceChildren(node);
+    return node;
+  }
+
+  // No still leaves the element empty, the same as no media at all.
+  #videoFailed(target, kind, mine, still, alt) {
+    if (this.#mediaShown.get(target) !== mine || target.children?.[0] !== mine.node) return;
+    mine.node = still ? this.#mediaNode(kind, still, false, alt) : null;
+    if (mine.node) target.replaceChildren(mine.node);
+    else target.replaceChildren();
   }
 
   /**
@@ -3173,9 +3195,10 @@ class VPinFECore {
       const media = prefer === "image" || prefer === "video"
         ? this._reader.imageVideo(item, kind, prefer)
         : this.getMedia(index, kind);
-      return media.kind === "image" || media.kind === "video"
-        ? { url: media.url, video: media.kind === "video" }
-        : null;
+      if (media.kind !== "image" && media.kind !== "video") return null;
+      const still = media.kind === "video" ? this._reader.imageVideo(item, kind, "image") : null;
+      return { url: media.url, video: media.kind === "video",
+               still: still?.kind === "image" ? still.url : null };
     }
 
     // Every other kind is named in a pair with its video: the still, then `<kind>_video`.
@@ -3187,9 +3210,12 @@ class VPinFECore {
       const media = this.getMedia(index, name);
       return media.url && media.kind !== "missing";
     });
-    return wanted
-      ? { url: this.getMediaURL(index, wanted), video: wanted.endsWith("_video") }
-      : null;
+    if (!wanted) return null;
+    const video = wanted.endsWith("_video");
+    const stillKind = wanted.replace(/_video$/, "");
+    const stillURL = video && MEDIA_KINDS.includes(stillKind) ? this.getImageURL(index, stillKind) : null;
+    const still = stillURL && stillURL !== MISSING_MEDIA_URL ? stillURL : null;
+    return { url: this.getMediaURL(index, wanted), video, still };
   }
 
   // Neighbors only, and only once the wheel has stopped moving.
