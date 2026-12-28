@@ -57,7 +57,7 @@ def test(overrides: Mapping[str, Any] | None = None, *, kit: session.Kit | None 
     if not report["available"]:
         raise service_errors.UnavailableError(preflight.words(report["reason"]))
     if launch_state.current().launching:
-        raise service_errors.BlockedError(t("error.launch.already_launching"))
+        raise service_errors.BlockedError(t("error.launch.already_playing"))
     chosen = settings.read(None, overrides)
     device = run.reach(report)
     output = device.screens.get(adapters.PLAYFIELD)

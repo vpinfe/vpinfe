@@ -629,6 +629,13 @@ until then the chain reports `required: null`.
 - **Launcher** — a configured way of running an app: a name, a binary, an ini, its own
   `launcher.<id>` section. User data, and what a table names when it plays differently
   from the rest. One app, as many launchers as somebody wants.
+- **Play** and **Launch** - a person plays a table and a launcher launches it, so the word
+  follows who is acting. A button, a notice, a view or a count about starting or playing a
+  game says Play (*Play This Table*, *Could not play*), and the cabinet's loading line says
+  *Starting* because the table has not started yet. Where the launcher is the one acting,
+  which is its own panel and settings (*A Failure Stops the Launch*, the Launch settings
+  group, *the launcher will launch with*), the word is Launch. Code, events and the wire
+  keep `launch`.
 - **Install** — one VPinFE installation: its files, its config, its `install_id`. It
   survives restarts, and it is what an install is addressed as. The word is internal:
   code, config sections and the wire keep it, and a screen never shows it. On screen the

@@ -36,7 +36,7 @@ class BuiltinViewTests(unittest.TestCase):
 
     def test_a_table_view_is_named_for_the_group_it_matches(self) -> None:
         named = {view.name for view in views.builtins(games.TABLE_VIEWS)}
-        for group in (game_tables.FILE, game_tables.LAUNCH, game_tables.FEATURES):
+        for group in (game_tables.FILE, game_tables.PLAY, game_tables.FEATURES):
             self.assertIn(group, named)
 
 

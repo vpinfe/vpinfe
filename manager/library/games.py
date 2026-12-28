@@ -1049,7 +1049,7 @@ TABLE_VIEWS: dict[str, list[str] | views.Preset] = {
     # Launch, once.
     "manager.game_tables.table_file": views.Preset(
         columns=("game", "default_state", "hidden", "filename")),
-    "manager.game_tables.launch": views.Preset(
+    "manager.game_tables.play": views.Preset(
         columns=("game", "rom", "rom_state", "launcher", "settings",
                  "default_state", "hidden", "missing", "filename")),
     "manager.view.untied": views.Preset(

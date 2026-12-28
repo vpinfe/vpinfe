@@ -108,7 +108,7 @@ async def section(context: dict[str, Any], kind: Kind) -> None:
     entries.append((t("manager.workbench.tags"), _tags(context, kind)))
     if kind.table:
         entries += [
-            (HEADING, game_tables.LAUNCH),
+            (HEADING, game_tables.PLAY),
             (t("word.hidden"),
              _marked(context, "hidden", _switch(context, kind, "hidden", hidden_of))),
             (t("manager.workbench.launcher"),
