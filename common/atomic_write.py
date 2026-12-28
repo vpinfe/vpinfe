@@ -69,14 +69,19 @@ def _replace(staged: Path, target: Path) -> None:
 
 
 @contextlib.contextmanager
-def staged_for(path: str | Path) -> Iterator[Path]:
+def staged_for(path: str | Path, *, follow_link: bool = False) -> Iterator[Path]:
     """A path beside `path` to write, moved over `path` when the block ends cleanly and
     removed when it does not.
 
     Nothing is made here; whatever writes the staged path makes it. An OSError on it names
-    the folder, and a refused move names `path`.
+    the folder, and a refused move names `path`. A `path` that is a symlink is replaced by
+    the new file, unless `follow_link` writes the file it points to and keeps the link: only
+    for a file the person put there, since a link inside a game folder may point to a file
+    another table shares.
     """
     target = Path(os.path.abspath(path))
+    if follow_link and target.is_symlink():
+        target = Path(os.path.realpath(target))
     staged = target.with_name(f"{STAGED_PREFIX}{secrets.token_hex(6)}{STAGED_SUFFIX}")
     try:
         yield staged
@@ -90,14 +95,17 @@ def staged_for(path: str | Path) -> Iterator[Path]:
             staged.unlink(missing_ok=True)
 
 
-def write_atomic(path: str | Path, write: Callable[[IO[str]], object]) -> None:
+def write_atomic(path: str | Path, write: Callable[[IO[str]], object], *,
+                 follow_link: bool = False) -> None:
     """Write a file so a reader sees the old one or the new one, never half of one.
 
     open(path, "w") truncates before writing, and the id backfill rewrites every .info in
     one burst at first launch - the worst moment to be interrupted. `write` is handed the
     open handle.
+    `follow_link` is as for `staged_for`.
     """
-    with staged_for(path) as staged, open(staged, "w", encoding="utf-8") as handle:
+    with (staged_for(path, follow_link=follow_link) as staged,
+          open(staged, "w", encoding="utf-8") as handle):
         write(handle)
         handle.flush()
         os.fsync(handle.fileno())
