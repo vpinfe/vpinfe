@@ -2280,14 +2280,14 @@ def _launch_button(game: dict[str, Any], state: dict[str, Any],
         try:
             await run.io_bound(client_for_target().launch, game["id"], file)
         except Exception as exc:
-            ui.notify(t("manager.remote.launch_failed"), caption=why(exc), type="negative")
+            ui.notify(t("manager.remote.play_failed"), caption=why(exc), type="negative")
             return
         then()
         state["screen"] = NOW
         state["play"] = await offload.io(client_for_target().play_state)
         redraw()
 
-    ui.button(label or t("manager.remote.launch"), icon="play_arrow", on_click=launch) \
+    ui.button(label or t("manager.remote.play"), icon="play_arrow", on_click=launch) \
         .props("no-caps unelevated color=primary").classes(cls)
 
 

@@ -1,6 +1,6 @@
 config.device.setup_pending.description	1e7bb935da09
 config.extensions.switched_off.description	81ae11835326
-config.library.hidden_asset_kinds.description	df63dbe85bc7
+config.library.hidden_asset_kinds.description	b3a3c41e9d34
 config.library.hidden_checks.description	6b21c07ea81d
 config.library.hidden_media_kinds.description	f4802e09f082
 config.manager.discovery_shelf_order.description	b00d0e81d96c

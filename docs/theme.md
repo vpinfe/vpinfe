@@ -1514,7 +1514,7 @@ folder.
 
 ```js
 wheel.textContent = vpin.t("frontend.theme.no_tables_found", "No tables found");
-status.textContent = vpin.t("frontend.theme.launching", "Launching...");
+status.textContent = vpin.t("frontend.theme.launching", "Starting...");
 credit.textContent = vpin.t("theme.authors", "Authors");
 ```
 
@@ -1541,7 +1541,7 @@ of:
 | `frontend.theme.no_tables_found` | No tables found |
 | `frontend.theme.waiting_for_tables` | Waiting for your tables |
 | `frontend.theme.loading_table` | Loading Table... |
-| `frontend.theme.launching` | Launching... |
+| `frontend.theme.launching` | Starting... |
 | `frontend.theme.unknown_table` | Unknown Table |
 | `frontend.theme.unknown_author` | Unknown Author |
 | `frontend.theme.my_rating` | My Rating |

@@ -818,7 +818,7 @@ def _table_entries(table: dict[str, Any],
 
     # Can it run, and how. The dependencies are shown as evidence, never managed
     # here: a finding jumps to where it is fixed.
-    entries += [(HEADING, game_tables.LAUNCH)]
+    entries += [(HEADING, game_tables.PLAY)]
     present = bool(table.get("available"))
     entries += [(t("manager.workbench.run"), _launch_state(table.get("launchable")))]
     # Only where there is a file of this game's to be on disk or not. Where it is is

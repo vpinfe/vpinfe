@@ -8,6 +8,7 @@
 - **Manager** - Playfield Orientation now applies when Record With is Visual Pinball, so a playfield it records is saved with the bottom at the right, or the way you chose, instead of however Visual Pinball drew it.
 
 ### What's New
+- **Manager** - Play is now the word for starting a game wherever a person starts one, on buttons, messages and the Remote. A launcher's own panel and settings still say Launch.
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 
 ### Fixes

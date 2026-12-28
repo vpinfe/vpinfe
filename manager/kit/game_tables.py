@@ -35,7 +35,7 @@ ELSEWHERE = t("manager.game_tables.where")
 # Missing** - nothing is lost when a share has not mounted, and the word that tells
 # somebody a file was deleted is the wrong word for a location being away.
 REACH_WORDS = (t("word.unreachable"), t("manager.game_tables.reachable"))
-LAUNCH = t("manager.game_tables.launch")
+PLAY = t("manager.game_tables.play")
 HISTORY = t("manager.game_tables.history")
 FRONTEND = t("manager.game_tables.frontend")
 

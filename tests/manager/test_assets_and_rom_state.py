@@ -51,7 +51,7 @@ class TheRomStateColumn(unittest.TestCase):
         self.assertEqual(["installed", "missing", "unknown", ""], _filter_values(column))
 
     def test_launch_and_assets_both_show_it(self) -> None:
-        launch = games.TABLE_VIEWS["manager.game_tables.launch"]
+        launch = games.TABLE_VIEWS["manager.game_tables.play"]
         assert isinstance(launch, views.Preset)
 
         self.assertIn("rom_state", launch.columns)
