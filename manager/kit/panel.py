@@ -2002,10 +2002,10 @@ def named_number(value: Any, named: dict[str, str], on_pick: Callable[[Any], Any
     return draw
 
 
-# An up and a down button for a number box, which a touch screen has no arrows for. A press steps
-# once at once; held, it steps again after a pause and then faster, and what it has stepped is
-# sent every 100 ms and when it is let go, so a held press is not a message for each step. The
-# pointer is captured so letting go anywhere ends it, and the box keeps its focus.
+# A decrease and an increase button for a number box, which a touch screen has no arrows for.
+# A press steps once at once; held, it steps again after a pause and then faster, and what it
+# has stepped is sent every 100 ms and when it is let go, so a held press is not a message for
+# each step. The pointer is captured so letting go anywhere ends it, and the box keeps its focus.
 STEPPER_JS = """(e) => {
   if (e.button) return;
   e.preventDefault();
@@ -2061,9 +2061,11 @@ def number(value: Any, on_change: Callable[[Any], Any], *,
     `on_control` is handed the control once it exists, for a caller that needs it back -
     the wizard's own first-field focus and per-field refusals among them.
 
-    `stepper` adds an up and a down button beside the box, one `step` a press and faster
-    while held, for a value that is nudged against something on screen. The box's own arrow
-    keys do the same for a keyboard, so the buttons are for a pointer or a finger only.
+    `stepper` adds a decrease and an increase button beside the box, in that order, one
+    `step` a press and faster while held, for a value that is nudged against something on
+    screen. The browser's own arrows inside the box are hidden then, so the value is stepped
+    in one place; the box's arrow keys still step it, so the buttons are for a pointer or a
+    finger only.
     """
     def draw() -> None:
         with ui.element("div").classes("manager-fact-edit"):
@@ -2074,6 +2076,8 @@ def number(value: Any, on_change: Callable[[Any], Any], *,
                                 on_change=None if on_leave else on_change) \
                 .props("dense borderless debounce=0" if on_leave else "dense borderless") \
                 .classes("manager-edit-field manager-edit-narrow")
+            if stepper and not disabled:
+                control.classes("manager-edit-stepped")
             if on_leave:
                 held = {"was": control.value}
 
@@ -2116,8 +2120,8 @@ def number(value: Any, on_change: Callable[[Any], Any], *,
 
                 with ui.element("div").classes("manager-stepper"):
                     for icon, way, name in (
-                            ("keyboard_arrow_up", 1, "manager.stepper.increase"),
-                            ("keyboard_arrow_down", -1, "manager.stepper.decrease")):
+                            ("keyboard_arrow_down", -1, "manager.stepper.decrease"),
+                            ("keyboard_arrow_up", 1, "manager.stepper.increase")):
                         ui.button(icon=icon).props("flat dense round size=sm tabindex=-1 "
                                                    "aria-hidden=true").tooltip(t(name)) \
                             .on("pointerdown", stepped,
