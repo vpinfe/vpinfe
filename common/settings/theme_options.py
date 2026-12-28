@@ -111,9 +111,9 @@ def migrate_from_packages(themes_dir: Path) -> list[str]:
     return list(moved)
 
 
-def save(folder: str, values: dict[str, Any]) -> None:
-    """Replace this theme's values."""
+def save(folder: str, values: dict[str, Any], *, preview: bool = False) -> None:
+    """Replace this theme's values. With `preview` they are held, not yet written."""
     name = str(folder or "").strip()
     if not name:
         raise ValueError(t("error.themes.folder_name_unusable", folder=folder))
-    config_service.put_theme_options({name: dict(values)})
+    config_service.put_theme_options({name: dict(values)}, preview=preview)

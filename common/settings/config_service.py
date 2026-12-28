@@ -241,7 +241,7 @@ def whole(windows: Sequence[str] = ()) -> dict[str, Any]:
     store = get_ini_config()
     return {SETTINGS: values(windows),
             **{spec.key: store.get_list(spec.key) for spec in config_schema.lists()},
-            THEME_OPTIONS: store.theme_options()}
+            THEME_OPTIONS: theme_options()}
 
 
 def set_values(wanted: dict[str, dict[str, Any]] | None,
@@ -331,6 +331,8 @@ def _apply(patch: dict[str, Any], windows: Sequence[str]) -> dict[str, Any]:
         before = {key: store.get_list(key) for key in lists}
         store.set_lists(lists)
         changed += [key for key in lists if store.get_list(key) != before[key]]
+    if chosen:
+        _forget_held(list(chosen))
     if chosen and _stage_theme_options(store, chosen):
         changed.append(THEME_OPTIONS)
     for section, key, value in staged:
@@ -370,18 +372,118 @@ def _stage_theme_options(store: Any, wanted: dict[str, dict[str, Any]]) -> bool:
 
 
 def theme_options() -> dict[str, dict[str, Any]]:
-    """What the person chose on each theme, by the theme's folder name."""
-    return get_ini_config().theme_options()
+    """What the person chose on each theme, by the theme's folder name, with a value still
+    being dragged shown as it is on the windows."""
+    with _HELD_LOCK:
+        return {**get_ini_config().theme_options(), **_preview["held"]}
 
 
-def put_theme_options(wanted: dict[str, dict[str, Any]]) -> None:
+PREVIEW_SETTLE_SECONDS = 3.0
+# `_HELD_LOCK` is held only to read or change `held`, never while anything else is
+# called, so a reader on a thread that holds another lock cannot wait on `_WRITING`.
+_HELD_LOCK = threading.Lock()
+_preview: dict[str, Any] = {"timer": None, "held": {}, "turn": 0}
+
+
+def put_theme_options(wanted: dict[str, dict[str, Any]], *, preview: bool = False) -> None:
     """Save the entries given as they are; the caller has checked them. An empty entry
-    takes that theme's choices away."""
+    takes that theme's choices away.
+
+    With `preview` the entries are held in memory and announced to the open windows but
+    not written: a slider being dragged sends dozens of them. The write comes with the
+    next call without `preview`, or `PREVIEW_SETTLE_SECONDS` after the last one, so a drag
+    whose final value never arrives is still kept as the windows show it.
+    """
     with _WRITING:
-        store = get_ini_config()
-        if _stage_theme_options(store, wanted):
+        if preview:
+            _hold(wanted)
+            return
+        _disarm_settle()
+        _write_held(wanted)
+
+
+def _hold(wanted: dict[str, dict[str, Any]]) -> None:
+    """A value equal to the file's is not held: it would sit over the file until the next
+    save, hiding what anything else wrote there meanwhile."""
+    on_disk = get_ini_config().theme_options()
+    before = theme_options()
+    with _HELD_LOCK:
+        held = _preview["held"]
+        for folder, values in wanted.items():
+            if on_disk.get(folder, {}) == values:
+                held.pop(folder, None)
+            else:
+                held[folder] = values
+        anything = bool(held)
+    if theme_options() == before:
+        return
+    if anything:
+        _arm_settle()
+    else:
+        _disarm_settle()
+    events.emit(events.THEME_OPTIONS_PREVIEWED, ini_config=get_ini_config())
+
+
+def _write_held(wanted: dict[str, dict[str, Any]]) -> None:
+    """Write what was held with `wanted` on top, and announce it even when the file ends
+    as it was, because the windows were shown the held values. A write that fails drops
+    what was held and tells the windows to read again, so none shows what is not kept."""
+    with _HELD_LOCK:
+        held = dict(_preview["held"])
+    store = get_ini_config()
+    changed = _stage_theme_options(store, {**held, **wanted})
+    try:
+        if changed:
             _save(store)
-            _announce(store, [THEME_OPTIONS])
+    except SettingsWriteError:
+        _forget_held()
+        raise
+    with _HELD_LOCK:
+        _preview["held"].clear()
+    if changed or held:
+        _announce(store, [THEME_OPTIONS])
+
+
+def _forget_held(folders: Sequence[str] | None = None) -> None:
+    """Drop what is held for these themes, or for all. The windows are told when that
+    changes what they were shown."""
+    with _HELD_LOCK:
+        held: dict[str, Any] = _preview["held"]
+        dropped = [folder for folder in (folders if folders is not None else list(held))
+                   if held.pop(folder, None) is not None]
+        left = bool(held)
+    if not left:
+        _disarm_settle()
+    if dropped:
+        events.emit(events.THEME_OPTIONS_PREVIEWED, ini_config=get_ini_config())
+
+
+def _arm_settle() -> None:
+    _disarm_settle()
+    _preview["turn"] += 1
+    timer = threading.Timer(PREVIEW_SETTLE_SECONDS, _settle, args=(_preview["turn"],))
+    timer.daemon = True
+    _preview["timer"] = timer
+    timer.start()
+
+
+def _disarm_settle() -> None:
+    _preview["turn"] += 1
+    timer = _preview["timer"]
+    _preview["timer"] = None
+    if timer is not None:
+        timer.cancel()
+
+
+def _settle(turn: int) -> None:
+    with _WRITING:
+        if _preview["turn"] != turn:
+            return
+        _preview["timer"] = None
+        try:
+            _write_held({})
+        except SettingsWriteError:
+            return
 
 
 def drop_theme_options(folders: Sequence[str]) -> None:
@@ -390,6 +492,7 @@ def drop_theme_options(folders: Sequence[str]) -> None:
     with _WRITING:
         store = get_ini_config()
         before = store.theme_options()
+        _forget_held(folders)
         kept = {folder: values for folder, values in before.items() if folder not in folders}
         if kept != before:
             store.set_theme_options(kept)

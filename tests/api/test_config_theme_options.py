@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -124,6 +125,105 @@ class WritingTests(ThemeOptionsRouteTests):
 
         self.assertEqual(self.client.get("/config/theme_options/Reference").json(),
                          {"wheelSpan": 6})
+
+
+class PreviewTests(unittest.TestCase):
+    """A slider being dragged sends dozens of values: they reach the open windows and are
+    written once."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / "vpinfe.json"
+        store = ConfigStore(self.file)
+        patcher = mock.patch.object(config_service, "get_ini_config", lambda: store)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.heard: list[str] = []
+        self.listeners = {
+            events.THEME_OPTIONS_PREVIEWED: lambda **_: self.heard.append("previewed"),
+            events.SETTINGS_CHANGED: lambda **_: self.heard.append("saved")}
+        for name, listener in self.listeners.items():
+            events.subscribe(name, listener)
+            self.addCleanup(events.unsubscribe, name, listener)
+        self.addCleanup(config_service._disarm_settle)
+        self.addCleanup(config_service._preview["held"].clear)
+        config_service._preview["held"].clear()
+
+    def on_disk(self) -> dict:
+        if not self.file.exists():
+            return {}
+        return json.loads(self.file.read_text(encoding="utf-8")).get("theme_options", {})
+
+    def test_a_preview_is_told_to_the_windows_and_not_written(self) -> None:
+        for step in (1, 2, 3):
+            config_service.put_theme_options({"Reference": {"wheelSpan": step}}, preview=True)
+
+        self.assertEqual(self.heard, ["previewed"] * 3)
+        self.assertEqual(self.on_disk(), {})
+        self.assertEqual(config_service.theme_options(), {"Reference": {"wheelSpan": 3}})
+
+    def test_the_value_let_go_at_is_written_even_when_a_preview_already_held_it(self) -> None:
+        config_service.put_theme_options({"Reference": {"wheelSpan": 3}}, preview=True)
+        config_service.put_theme_options({"Reference": {"wheelSpan": 3}})
+
+        self.assertEqual(self.on_disk(), {"Reference": {"wheelSpan": 3}})
+        self.assertEqual(self.heard, ["previewed", "saved"])
+
+    def test_a_drag_whose_release_never_arrives_is_written_after_a_pause(self) -> None:
+        with mock.patch.object(config_service, "PREVIEW_SETTLE_SECONDS", 0.05):
+            config_service.put_theme_options({"Reference": {"wheelSpan": 4}}, preview=True)
+            for _ in range(100):
+                if self.on_disk():
+                    break
+                time.sleep(0.02)
+
+        self.assertEqual(self.on_disk(), {"Reference": {"wheelSpan": 4}})
+
+    def test_a_held_value_survives_each_call_reading_the_file_afresh(self) -> None:
+        with mock.patch.object(config_service, "get_ini_config",
+                               lambda: ConfigStore(self.file)):
+            with mock.patch.object(config_service, "PREVIEW_SETTLE_SECONDS", 0.05):
+                config_service.put_theme_options({"Reference": {"wheelSpan": 4}}, preview=True)
+                self.assertEqual(config_service.theme_options(),
+                                 {"Reference": {"wheelSpan": 4}})
+                for _ in range(100):
+                    if self.on_disk():
+                        break
+                    time.sleep(0.02)
+
+        self.assertEqual(self.on_disk(), {"Reference": {"wheelSpan": 4}})
+
+    def test_a_preview_arriving_after_the_release_is_not_held(self) -> None:
+        config_service.put_theme_options({"Reference": {"wheelSpan": 3}})
+        config_service.put_theme_options({"Reference": {"wheelSpan": 3}}, preview=True)
+
+        self.assertEqual(config_service._preview["held"], {})
+        self.assertIsNone(config_service._preview["timer"])
+
+    def test_a_patch_to_a_held_theme_is_not_written_over_by_the_pause(self) -> None:
+        with mock.patch.object(config_service, "PREVIEW_SETTLE_SECONDS", 0.05):
+            config_service.put_theme_options({"Reference": {"wheelSpan": 4}}, preview=True)
+            config_service.apply({"theme_options": {"Reference": {"wheelSpan": 9}}})
+            time.sleep(0.3)
+
+        self.assertEqual(self.on_disk(), {"Reference": {"wheelSpan": 9}})
+
+    def test_a_write_that_fails_drops_what_was_held_and_tells_the_windows(self) -> None:
+        config_service.put_theme_options({"Reference": {"wheelSpan": 4}}, preview=True)
+        self.heard.clear()
+        with mock.patch.object(ConfigStore, "save", side_effect=OSError("full")):
+            with self.assertRaises(config_service.SettingsWriteError):
+                config_service.put_theme_options({"Reference": {"wheelSpan": 5}})
+
+        self.assertEqual(config_service.theme_options(), {})
+        self.assertEqual(self.heard, ["previewed"])
+
+    def test_a_preview_repeating_what_is_held_says_nothing(self) -> None:
+        config_service.put_theme_options({"Reference": {"wheelSpan": 3}}, preview=True)
+        config_service.put_theme_options({"Reference": {"wheelSpan": 3}}, preview=True)
+
+        self.assertEqual(self.heard, ["previewed"])
 
 
 if __name__ == "__main__":

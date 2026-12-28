@@ -51,5 +51,46 @@ class SliderOptionTests(unittest.TestCase):
         self.assertIsNone(themes._stored({**BAR, "default": "abc"}, {}))
 
 
+class ResetArrowTests(unittest.TestCase):
+    """Reset shows while a setting holds something other than its default, whichever
+    kind of control draws it."""
+
+    def test_a_switch_is_judged_by_on_or_off_not_by_how_it_is_written(self) -> None:
+        option = {"key": "flags", "type": "boolean", "default": True}
+
+        self.assertTrue(themes._is_default(option, True))
+        self.assertTrue(themes._is_default(option, 1))
+        self.assertFalse(themes._is_default(option, False))
+        self.assertFalse(themes._is_default(option, None))
+
+    def test_a_number_is_judged_by_its_value_not_its_spelling(self) -> None:
+        self.assertTrue(themes._is_default(BAR, 0.4))
+        self.assertTrue(themes._is_default({**BAR, "default": 1}, 1.0))
+        self.assertFalse(themes._is_default(BAR, 0.45))
+
+    def test_a_color_is_judged_without_regard_to_case(self) -> None:
+        option = {"key": "accent", "type": "color", "default": "#FFD84D"}
+
+        self.assertTrue(themes._is_default(option, "#ffd84d"))
+        self.assertFalse(themes._is_default(option, "#4a8dff"))
+
+    def test_a_choice_and_a_text_and_json_are_judged_by_what_they_hold(self) -> None:
+        pick = {"key": "mode", "type": "select", "default": "arcade", "options": ["arcade"]}
+        text = {"key": "title", "type": "text", "default": "Hello"}
+        rules = {"key": "rules", "type": "json", "default": {"a": 1}}
+
+        self.assertTrue(themes._is_default(pick, "arcade"))
+        self.assertFalse(themes._is_default(pick, "minimal"))
+        self.assertTrue(themes._is_default(text, "Hello"))
+        self.assertFalse(themes._is_default(text, ""))
+        self.assertTrue(themes._is_default(rules, {"a": 1}))
+        self.assertFalse(themes._is_default(rules, None))
+
+    def test_a_setting_with_no_default_has_nothing_to_go_back_to(self) -> None:
+        self.assertFalse(themes._has_default({"key": "x", "type": "text"}))
+        self.assertTrue(themes._has_default({"key": "x", "type": "text", "value": "old"}))
+        self.assertTrue(themes._has_default({"key": "x", "type": "boolean", "default": False}))
+
+
 if __name__ == "__main__":
     unittest.main()
