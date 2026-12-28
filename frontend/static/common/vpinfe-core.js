@@ -1284,13 +1284,19 @@ class VPinFECore {
       const response = await fetch(base, { cache: "no-store", signal: AbortSignal.timeout(5000) });
       if (!response.ok) return;
       const text = this.#wholeAddresses(await response.text(), base);
-      const style = doc.createElement("style");
-      style.id = "theme-menu-look";
-      style.textContent = text;
-      old?.remove();
-      doc.head.appendChild(style);
+      if (old) {
+        if (old.textContent !== text) old.textContent = text;
+      } else {
+        const style = doc.createElement("style");
+        style.id = "theme-menu-look";
+        style.textContent = text;
+        doc.head.appendChild(style);
+      }
       doc.body?.classList.add("own");
-      this.#paintMenuLook(doc, name);
+      await Promise.race([
+        this.#paintMenuLook(doc, name),
+        new Promise(resolve => setTimeout(resolve, 1500)),   // a plate that never loads must not hold the menu shut
+      ]);
     } catch (_e) {
       /* the menu keeps VPinFE's own look */
     }
@@ -1319,31 +1325,50 @@ class VPinFECore {
   /**
    * Put the theme's own menu colors on a menu page, and take them off a page that no
    * longer takes the theme's look. The names are the ones docs/theme.md lists; `plates`
-   * lays a picture over the word that names a menu.
+   * lays a picture over the word that names a menu. Resolves once the plate is in place,
+   * so a menu is not shown a frame before its plate changes its size.
    */
   #paintMenuLook(doc, name) {
     const body = doc && doc.body;
-    if (!body || !body.style) return;
+    if (!body || !body.style) return Promise.resolve();
+    const plateProps = ["--menu-plate", "--menu-plate-w", "--menu-plate-h"];
+    const takeOffPlate = () => {
+      for (const key of plateProps) body.style.removeProperty(key);
+      body.classList.remove("plated");
+    };
     for (const key of VPinFECore.MENU_LOOK_NAMES) body.style.removeProperty(key);
-    for (const key of ["--menu-plate", "--menu-plate-w", "--menu-plate-h"]) body.style.removeProperty(key);
-    body.classList.remove("plated");
     const look = this.#menuLook;
-    if (!look || !body.classList.contains("own")) return;
+    if (!look || !body.classList.contains("own")) {
+      takeOffPlate();
+      return Promise.resolve();
+    }
     for (const [key, value] of Object.entries(look.values)) body.style.setProperty(key, value);
     const picture = look.plates[name];
-    if (picture) {
+    if (!picture) {
+      takeOffPlate();
+      return Promise.resolve();
+    }
+    const shown = `url("${picture}")`;
+    if (body.classList.contains("plated") && body.style.getPropertyValue("--menu-plate") === shown) return Promise.resolve();
+    return new Promise((resolve) => {
       const image = new Image();
       image.onload = () => {
-        if (this.#menuLook !== look || !body.classList.contains("own")) return;
-        body.style.setProperty("--menu-plate", `url("${picture}")`);
-        body.style.setProperty("--menu-plate-w", String(image.naturalWidth || image.width));
-        body.style.setProperty("--menu-plate-h", String(image.naturalHeight || image.height));
-        body.classList.add("plated");
-        const frame = body.ownerDocument?.defaultView?.frameElement;
-        if (frame) this.#menuLookChanged(frame);
+        if (this.#menuLook === look && body.classList.contains("own")) {
+          body.style.setProperty("--menu-plate", shown);
+          body.style.setProperty("--menu-plate-w", String(image.naturalWidth || image.width));
+          body.style.setProperty("--menu-plate-h", String(image.naturalHeight || image.height));
+          body.classList.add("plated");
+          const frame = body.ownerDocument?.defaultView?.frameElement;
+          if (frame) this.#menuLookChanged(frame);
+        }
+        resolve();
+      };
+      image.onerror = () => {
+        takeOffPlate();
+        resolve();
       };
       image.src = picture;
-    }
+    });
   }
 
   // The menus that are built, whichever are showing.
