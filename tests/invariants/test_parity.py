@@ -107,6 +107,8 @@ LEDGER_ALLOWS: dict[str, Any] = {
     # PAR-119: core asks what each screen shows while the collections wheel is up. Core's own
     # call, refused to themes.
     "PAR-119": {"get_collection_screens"},
+    # PAR-120: core asks for the media and theme volume. Core's own call, refused to themes.
+    "PAR-120": {"get_audio_levels"},
     # PAR-121: one method added so a theme can ask which way up the playfield is drawn.
     # Additive - get_playfield_orientation still answers with the stored value.
     "PAR-121": {"get_playfield_shape"},
@@ -226,7 +228,8 @@ class ParityTests(unittest.TestCase):
                 | LEDGER_ALLOWS["PAR-30"] | LEDGER_ALLOWS["PAR-32"]
                 | LEDGER_ALLOWS["PAR-92"]
                 | LEDGER_ALLOWS["PAR-33"] | LEDGER_ALLOWS["PAR-118"]
-                | LEDGER_ALLOWS["PAR-119"] | LEDGER_ALLOWS["PAR-121"]
+                | LEDGER_ALLOWS["PAR-119"] | LEDGER_ALLOWS["PAR-120"]
+                | LEDGER_ALLOWS["PAR-121"]
             | LEDGER_ALLOWS["PAR-40"] | LEDGER_ALLOWS["PAR-45"]
             | LEDGER_ALLOWS["PAR-48"] | LEDGER_ALLOWS["PAR-63"]
             | LEDGER_ALLOWS["PAR-88"] | LEDGER_ALLOWS["PAR-95"]

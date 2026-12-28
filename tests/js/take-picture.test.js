@@ -42,6 +42,7 @@ async function playing({ answers = {} } = {}) {
   const reports = [];
   vpin.callInternal = (method, ...args) => {
     if (method === "report_input_action") { reports.push(args[0]); return Promise.resolve({}); }
+    if (method === "get_audio_levels") return Promise.resolve(null);
     if (method === "library_waiting") return Promise.resolve([]);
     if (method === "signin_pending") return Promise.resolve(null);
     if (method === "get_attract_config") return Promise.resolve({ enabled: false });

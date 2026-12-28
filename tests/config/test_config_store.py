@@ -589,6 +589,59 @@ class MovedSectionTests(ConfigStoreTests):
         self.assertIs(after["behavior"]["confirm"], False)
 
 
+class MutedStaysMutedTests(ConfigStoreTests):
+    """The frontend mute, under every name a file can hold it by."""
+
+    def _kept(self) -> tuple[str, str]:
+        """The value after the upgrade, and after reading what that saved."""
+        first = ConfigStore(str(self.ini))
+        first.save()
+        again = ConfigStore(str(self.ini))
+        settings = _flatten(self._payload()[SETTINGS_KEY])
+        self.assertNotIn("mute_audio", settings.get("behavior", {}))
+        self.assertNotIn("muteaudio", settings.get("general", {}))
+        return (first.config.get("presentation", "mute_audio"),
+                again.config.get("presentation", "mute_audio"))
+
+    def _write_json(self, settings: dict) -> None:
+        self.json.write_text(json.dumps({SCHEMA_KEY: CONFIG_SCHEMA, SETTINGS_KEY: settings}),
+                             encoding="utf-8")
+
+    def test_a_json_file_keeps_it_on_or_off(self) -> None:
+        for section, key in (("behavior", "mute_audio"), ("general", "muteaudio")):
+            for stored, expected in ((True, "true"), (False, "false"), ("true", "true")):
+                with self.subTest(name=f"{section}.{key}", stored=stored):
+                    self._write_json({section: {key: stored}})
+
+                    self.assertEqual(self._kept(), (expected, expected))
+
+    def test_an_ini_keeps_it_on_or_off(self) -> None:
+        for section, key in (("Settings", "muteaudio"), ("general", "muteaudio"),
+                             ("behavior", "mute_audio")):
+            for stored in ("true", "false"):
+                with self.subTest(name=f"{section}.{key}", stored=stored):
+                    self.json.unlink(missing_ok=True)
+                    self.ini.write_text(f"[{section}]\n{key} = {stored}\n", encoding="utf-8")
+
+                    self.assertEqual(self._kept(), (stored, stored))
+
+    def test_the_newest_name_wins_where_a_file_holds_two(self) -> None:
+        older, newer = {"muteaudio": False}, {"mute_audio": True}
+        for settings in ({"general": older, "behavior": newer},
+                         {"behavior": newer, "general": older}):
+            with self.subTest(order=list(settings)):
+                self._write_json(settings)
+
+                self.assertEqual(self._kept(), ("true", "true"))
+
+    def test_the_current_name_is_not_overwritten_by_an_old_one(self) -> None:
+        """An older build fills its own name with its default beside this one."""
+        self._write_json({"presentation": {"mute_audio": True},
+                          "behavior": {"mute_audio": False}})
+
+        self.assertEqual(self._kept(), ("true", "true"))
+
+
 class TwoStoresTests(ConfigStoreTests):
     def test_a_setting_written_elsewhere_survives_a_save_by_a_store_that_never_saw_it(
             self) -> None:

@@ -302,7 +302,8 @@ async def _launch_lines(context: dict[str, Any],
     present = {kind: bool((entries.get(kind) or {}).get("present"))
                for kind in launch_lines.READ}
     return launch_lines.lines((values or {}).get("behavior") or {},
-                              launch_lines.theme_in_use(listing or {}), present)
+                              launch_lines.theme_in_use(listing or {}), present,
+                              (values or {}).get("presentation") or {})
 
 
 def _kept_kinds(context: dict[str, Any], family: str) -> set[str] | None:

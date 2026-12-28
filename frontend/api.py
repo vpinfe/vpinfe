@@ -175,6 +175,8 @@ API_INTERNAL_METHODS = {
     'get_menu_stylesheet',
     # Core asks what each screen shows while the collections wheel is up.
     'get_collection_screens',
+    # Core asks how loud the audio it plays is to be; a theme asks core for its own level.
+    'get_audio_levels',
     'apply_filters',
     'library_waiting',
     'get_collection_picker_items',
@@ -1127,6 +1129,9 @@ class API:
 
     def get_audio_muted(self) -> bool:
         return theme_api.get_audio_muted(self._ini_config.config)
+
+    def get_audio_levels(self) -> dict[str, float]:
+        return theme_api.get_audio_levels(self._ini_config.config)
 
     def set_audio_muted(self, muted: Any) -> bool:
         return config_api.set_audio_muted(self, muted)

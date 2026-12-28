@@ -299,6 +299,7 @@ def _menu_look_option(theme_name: str) -> dict[str, Any]:
         "name": t("manager.themes.menu_look"),
         "description": "",
         "group": t("manager.themes.menu_group"),
+        "sound": "",
         "type": "select",
         "default": theme_menus.THEME_LOOK,
         "applies": APPLIES_NOW,
@@ -419,6 +420,7 @@ def load_theme_option_schema(
         option["description"] = str(raw_option.get("description") or "").strip()
         option["group"] = str(raw_option.get("group") or "").strip()
         option["section"] = str(raw_option.get("section") or "").strip()
+        option["sound"] = str(raw_option.get("sound") or "").strip()
         option["type"] = option_type
         if option_type == "select":
             dynamic = (_dynamic_select_options(str(raw_option.get("source") or "").strip().lower())

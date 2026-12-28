@@ -443,6 +443,11 @@ def control_for(option: dict, value: Any, save: Callable[[Any], Any], *,
         setattr(draw, "aside", aside)  # noqa: B010 - read by the page that lays the rows out
         return draw
     blank = str(option.get("blank") or "")
+    if kind == "int" and option.get("slider"):
+        return panel.slider(
+            value, lambda e: save(int(e.value)), disabled=off,
+            low=option["min"], high=option["max"], unit=_unit_word(option),
+            label=str(option.get("label") or ""), default=_default_number(option))
     if kind in ("int", "number") and option.get("named"):
         return panel.named_number(value, option["named"], save, disabled=off,
                                   whole=kind == "int", low=option.get("min"),
@@ -555,11 +560,17 @@ def _range_hint(option: dict) -> str:
 def _unit_word(option: dict) -> str:
     """What a number counts, said beside it. A port is a number nobody counts with."""
     return {config_schema.UNIT_SECONDS: t("word.seconds"),
-            config_schema.UNIT_MEGABYTES: t("word.megabytes")}.get(str(option.get("unit")), "")
+            config_schema.UNIT_MEGABYTES: t("word.megabytes"),
+            config_schema.UNIT_PERCENT: t("word.percent")}.get(str(option.get("unit")), "")
 
 
-def by_group(options: list[dict]) -> list[dict]:
-    """The section's settings gathered under their headings, the ungrouped last.
+# Sections whose ungrouped settings come first, under no heading of their own.
+UNGROUPED_FIRST = frozenset({"presentation"})
+
+
+def by_group(options: list[dict], *, ungrouped_first: bool = False) -> list[dict]:
+    """The section's settings gathered under their headings, the ungrouped last unless
+    `ungrouped_first`.
 
     Gathered rather than assumed contiguous: two settings of one group can be declared
     either side of another, and a renderer emitting a heading on every change prints one
@@ -570,7 +581,8 @@ def by_group(options: list[dict]) -> list[dict]:
     for option in options:
         ordered.setdefault(str(option.get("group") or ""), []).append(option)
     loose = ordered.pop("", [])
-    return [option for group in ordered.values() for option in group] + loose
+    grouped = [option for group in ordered.values() for option in group]
+    return loose + grouped if ungrouped_first else grouped + loose
 
 
 def saver(source: Any, section: str, key: str,
@@ -2066,9 +2078,10 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
     if not writable:
         entries.append(panel.intro(t("manager.settings.not_writable")))
 
-    names_groups = any(option.get("group") for option in options)
+    first = section in UNGROUPED_FIRST
+    names_groups = not first and any(option.get("group") for option in options)
     heading = ""
-    for option in by_group(options):
+    for option in by_group(options, ungrouped_first=first):
         group = str(option.get("group_label") or "")
         if not group and names_groups:
             group = t("manager.settings.group_other")

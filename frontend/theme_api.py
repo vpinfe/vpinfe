@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from common.config.config_access import ConfigSource, SettingsConfig
+from common.config import audio_levels
+from common.config.config_access import ConfigSource, SettingsConfig, cfg_get
 from common.config.paths import THEMES_DIR
 from common.devices import serving
 from common.media import theme_menus
@@ -170,6 +171,12 @@ def get_menu_stylesheet(config: ConfigSource) -> str:
 
 def get_audio_muted(config: ConfigSource) -> bool:
     return SettingsConfig.from_config(config).mute_audio
+
+
+def get_audio_levels(config: ConfigSource) -> dict[str, float]:
+    """The media and theme levels, 0.0 to 1.0. The mute is not folded in."""
+    return {name: audio_levels.level(cfg_get(config, audio_levels.SECTION, key, "100"))
+            for name, key in (("media", audio_levels.MEDIA), ("theme", audio_levels.THEME))}
 
 
 # Windows core draws itself when the theme ships no page for them, and the page it uses.

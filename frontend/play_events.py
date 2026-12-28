@@ -182,15 +182,17 @@ def on_settings_changed(*, keys: Sequence[str] = (), ini_config: ConfigStore | N
                         **_payload: Any) -> None:
     """Tell the windows about the settings they act on while they are open.
 
-    The mute switch carries its value, because the window has nothing to ask. Attract mode
-    and the collection screens send only that something changed: the window asks for the
-    whole set, so a change to one of its keys and a change to all of them are one case. A
-    theme's options name the theme they were saved for.
+    The mute switch carries its value, because the window has nothing to ask. The audio
+    levels, attract mode and the collection screens send only that something changed: the
+    window asks for the whole set, so a change to one of its keys and a change to all of them
+    are one case. A theme's options name the theme they were saved for.
     """
     store = ini_config or _ini_config
-    if "behavior.mute_audio" in keys and store is not None:
+    if "presentation.mute_audio" in keys and store is not None:
         _broadcast({"type": "AudioMuteChanged",
-                    "muted": cfg_bool(store, "behavior", "mute_audio", False)})
+                    "muted": cfg_bool(store, "presentation", "mute_audio", False)})
+    if any(key in ("presentation.media_volume", "presentation.theme_volume") for key in keys):
+        _broadcast({"type": "AudioLevelsChanged"})
     if any(key.startswith("behavior.attract_") for key in keys):
         _broadcast({"type": "AttractSettingsChanged"})
     if any(key.startswith("presentation.collection_screens") for key in keys):

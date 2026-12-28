@@ -12,16 +12,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from common.config import audio_levels
 from common.config import loading_choices as choices
 from common.i18n import t
 from common.media import launch_media
-from common.values import is_truthy
 
 LOADING = "loading"
 LOADING_IMAGE = "loading_image"
 PLAYFIELD = "playfield"
 LAUNCH_AUDIO = "audio_launch"
-MUTE_KEY = "mute_audio"
 # The tiles that carry a line, and the choice that reads each.
 TILES = (LOADING, LOADING_IMAGE, LAUNCH_AUDIO)
 # The kinds `present` has to say something about.
@@ -186,17 +185,17 @@ def _sound_line(present: Mapping[str, bool], theme: Theme, behavior: Mapping[str
     return t("manager.launchline.silence", setting=setting)
 
 
-def lines(behavior: Mapping[str, Any], theme: Theme,
-          present: Mapping[str, bool]) -> dict[str, str]:
+def lines(behavior: Mapping[str, Any], theme: Theme, present: Mapping[str, bool],
+          presentation: Mapping[str, Any] | None = None) -> dict[str, str]:
     """The line for each of the tiles Loading Video, Loading Image and Launch Audio, "" where
-    there is nothing to say. `behavior` is the Behavior settings, `present` says, by kind,
-    whether the game has a file of that kind (`READ` are the kinds it needs)."""
+    there is nothing to say. `behavior` and `presentation` are those settings, `present` says,
+    by kind, whether the game has a file of that kind (`READ` are the kinds it needs)."""
     if theme.own:
         own = t("manager.launchline.own", theme=theme.name)
         return {tile: own for tile in TILES}
     found = {LOADING: _screen_line(LOADING, present, theme, behavior),
              LOADING_IMAGE: _screen_line(LOADING_IMAGE, present, theme, behavior),
              LAUNCH_AUDIO: _sound_line(present, theme, behavior)}
-    if is_truthy(behavior.get(MUTE_KEY)):
-        found[LAUNCH_AUDIO] = t("config.behavior.launch_audio.muted")
+    if off := audio_levels.off_because(presentation or {}, audio_levels.MEDIA):
+        found[LAUNCH_AUDIO] = off
     return found

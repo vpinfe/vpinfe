@@ -110,6 +110,7 @@ def _describe(option: config_schema.ConfigOption) -> dict[str, Any]:
         "default_is": option.default_is,
         "unit": option.unit,
         "as_buttons": option.as_buttons,
+        "slider": option.slider,
         "min": option.minimum,
         "max": option.maximum,
         "group_note": option.group_note,

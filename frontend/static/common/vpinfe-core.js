@@ -567,6 +567,7 @@ const INTERNAL_METHODS = new Set([
   "end_preview",
   "get_menu_stylesheet",
   "get_collection_screens",
+  "get_audio_levels",
   "signin_pending",
   "signin_show",
   "signin_ignore",
@@ -1118,6 +1119,10 @@ class VPinFECore {
     this._followedId = null;
     this._followedAt = -1;
     this._audioMuted = false;
+    this._audioLevels = { media: 1, theme: 1 };
+    this._audioLevelsAsked = 0;
+    this._audioStopping = false;
+    this._audioRead = false;
     this._audioHolds = new Set();
     this._audio = Object.assign(new Audio(), { loop: true });
     this._audioFadeId = null;
@@ -1797,6 +1802,20 @@ class VPinFECore {
     return !!this._audioMuted;
   }
 
+  /**
+   * How loud a theme's own sound of this kind should be, 0 to 1, and 0 while muted.
+   * `kind` is "music", "navigation" or "animation". Every kind, an unknown one and none
+   * at all answer with the theme level.
+   */
+  themeAudioLevel(kind) {
+    return this._audioMuted ? 0 : this._audioLevels.theme;
+  }
+
+  /** How loud a game's own audio and launch audio are, 0 to 1, and 0 while muted. */
+  mediaAudioLevel() {
+    return this._audioMuted ? 0 : this._audioLevels.media;
+  }
+
   setAudioOptions(options = {}) {
     if (typeof options !== 'object' || options === null) return;
 
@@ -1842,13 +1861,14 @@ class VPinFECore {
     if (this._audioCurrentUrl === url && !this._audio.paused) return;
 
     clearInterval(this._audioFadeId);
+    this._audioStopping = false;
     this._audio.pause();
     this._audio.volume = 0;
     this._audio.src = url;
     this._audioCurrentUrl = url;
 
     this._audio.play().then(() => {
-      if (this._audioCurrentUrl === url) this.#fadeAudio(0, this._audioMaxVolume);
+      if (this._audioCurrentUrl === url) this.#fadeAudio(0, this.#tableAudioVolume(url));
     }).catch((e) => {
       // Autoplay refused: nothing to retry against, the browser wants a gesture. The
       // frontend launches Chromium with --autoplay-policy=no-user-gesture-required, so
@@ -1869,6 +1889,7 @@ class VPinFECore {
     }
     if (immediate) {
       clearInterval(this._audioFadeId);
+      this._audioStopping = false;
       this._audio.volume = 0;
       this._audio.pause();
       this._audioCurrentUrl = null;
@@ -2225,6 +2246,13 @@ class VPinFECore {
     }
     if (message.type === "AudioMuteChanged") {
       this.setAudioMuted(!!message.muted);
+      await this.#runEventHandlers({ type: "AudioLevelsChanged" });
+      return;
+    }
+    if (message.type === "AudioLevelsChanged") {
+      if (!await this.#readAudioLevels()) return;
+      this.#applyAudioLevels();
+      await this.#runEventHandlers(message);
       return;
     }
     if (message.type === "AttractSettingsChanged") {
@@ -3115,6 +3143,7 @@ class VPinFECore {
     if (!urls.length) return;
     const sound = new Audio(urls[0]);
     sound.muted = this._audioMuted;
+    sound.volume = this._audioLevels.media;
     this._launchAudio = sound;
     sound.addEventListener("error", () => {
       if (this._launchAudio === sound) {
@@ -3492,8 +3521,10 @@ class VPinFECore {
 
 
 
+  // `onComplete` stops the track, so only a fade that has one counts as stopping.
   #fadeAudio(from, to, onComplete) {
     clearInterval(this._audioFadeId);
+    this._audioStopping = false;
     if (!this._audio) {
       if (onComplete) onComplete();
       return;
@@ -3504,6 +3535,7 @@ class VPinFECore {
       if (onComplete) onComplete();
       return;
     }
+    this._audioStopping = !!onComplete;
     const steps = this._audioFadeDuration / 20;
     const delta = (to - from) / steps;
     this._audioFadeId = setInterval(() => {
@@ -3511,6 +3543,7 @@ class VPinFECore {
       if ((delta > 0 && next >= to) || (delta < 0 && next <= to) || delta === 0) {
         this._audio.volume = to;
         clearInterval(this._audioFadeId);
+        this._audioStopping = false;
         if (onComplete) onComplete();
       } else {
         this._audio.volume = next;
@@ -3518,12 +3551,58 @@ class VPinFECore {
     }, 20);
   }
 
+  // A track in the running theme's own folder is the theme's sound, not the game's.
+  #isThemeTrack(url) {
+    const mine = this.#themeFolder();
+    if (!mine) return false;
+    try {
+      const folder = new URL(url, window.location.href).pathname.match(/^\/themes\/([^/]+)\//);
+      return !!folder && decodeURIComponent(folder[1]) === mine;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  #tableAudioVolume(url) {
+    const level = this.#isThemeTrack(url) ? this.themeAudioLevel("music") : this.mediaAudioLevel();
+    return this._audioMaxVolume * level;
+  }
+
+  #heldAudio() {
+    return `${this._audioLevels.media} ${this._audioLevels.theme} ${this._audioMuted}`;
+  }
+
+  // False when there is nothing new to apply: the request failed, which keeps the levels
+  // already held, or a later one has overtaken it.
+  async #readAudioLevels() {
+    const asked = ++this._audioLevelsAsked;
+    let levels = null;
+    try {
+      levels = await this.callInternal("get_audio_levels");
+    } catch (_e) {
+      return false;
+    }
+    if (asked !== this._audioLevelsAsked) return false;
+    const level = (value) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1);
+    this._audioLevels = { media: level(levels?.media), theme: level(levels?.theme) };
+    return true;
+  }
+
+  // What is playing moves to its new volume; nothing is started, and a fade to a stop
+  // runs on.
+  #applyAudioLevels() {
+    if (this._launchAudio) this._launchAudio.volume = this._audioLevels.media;
+    if (!this._audioCurrentUrl || this._audio.paused || this._audioStopping) return;
+    clearInterval(this._audioFadeId);
+    this._audio.volume = this.#tableAudioVolume(this._audioCurrentUrl);
+  }
+
   #audioResumePlay() {
     if (this._audioMuted) return;
     const url = this._audioCurrentUrl;
     if (!url) return;
     this._audio.play().then(() => {
-      if (this._audioCurrentUrl === url) this.#fadeAudio(0, this._audioMaxVolume);
+      if (this._audioCurrentUrl === url) this.#fadeAudio(0, this.#tableAudioVolume(url));
     }).catch(() => {});
   }
 
@@ -3630,11 +3709,19 @@ class VPinFECore {
     } catch (_e) {
       /* an older build cannot answer; the default below already covers it */
     }
+    const held = this.#heldAudio();
+    if (await this.#readAudioLevels()) this.#applyAudioLevels();
     try {
       this.setAudioMuted(await this.call("get_audio_muted"));
     } catch (_e) {
       this.setAudioMuted(false);
     }
+    // A theme sets its levels on `ready`, which does not come again after a reconnect.
+    if (this._audioRead && this.#heldAudio() !== held) {
+      this.#runEventHandlers({ type: "AudioLevelsChanged" })
+        .catch((error) => console.warn("[audio] An AudioLevelsChanged handler failed", error));
+    }
+    this._audioRead = true;
     try {
       this.themeConfig = await this.call("get_theme_config");
     } catch (e) {

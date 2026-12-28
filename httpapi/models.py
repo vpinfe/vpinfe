@@ -938,6 +938,8 @@ class ConfigOptionInfo(ApiModel):
     choice_help: dict[str, str] = {}
     # Whether the choices read as a row of buttons rather than a menu; a client may ignore it.
     as_buttons: bool = False
+    # Whether a whole number is picked along a track; a client may ignore it.
+    slider: bool = False
     # The smallest and largest a number may be, or None where it has no bound.
     min: int | None = None
     max: int | None = None

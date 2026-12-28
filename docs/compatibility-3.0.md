@@ -1693,6 +1693,16 @@ and `playfield`; a theme that names none, and every existing theme, keeps the di
 `tests/api/test_collection_screens.py`, `tests/theming/test_collection_screens_drive.py` and
 `tests/invariants/test_parity.py`.
 
+**PAR-120 - The frontend has a media volume and a theme volume.** One WebSocket method,
+`get_audio_levels`, answers with `media` and `theme`, each from 0 to 1. Refused to themes: its
+caller is core. `AudioLevelsChanged` tells a window to ask again. The mute is now
+`presentation.mute_audio` in the settings and in `GET /api/v1/config`, and a saved
+`behavior.mute_audio` moves there with its value. A `PUT /api/v1/config` that writes it under the old
+name still works.
+*Why:* the levels are the person's settings, and core is what plays the sound they apply to.
+Covered by `tests/theming/test_frontend_services.py`, `tests/api/test_play_events.py` and
+`tests/invariants/test_parity.py`.
+
 **PAR-121 - A theme can ask which way up the playfield is drawn.** One WebSocket method,
 `get_playfield_shape`, answers `"portrait"` or `"landscape"` from the stored orientation, the
 screen Playfield is on and VPinFE's own turn. `get_playfield_orientation` and

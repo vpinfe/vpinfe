@@ -151,6 +151,8 @@ class ConfigOption:
     unit: str = ""
     # A choice of two or three short names, drawn as buttons rather than a list.
     as_buttons: bool = False
+    # A whole number with both bounds, picked along a track.
+    slider: bool = False
     # The lowest and highest a number may be. Empty is unbounded.
     minimum: int | None = None
     maximum: int | None = None
@@ -293,7 +295,8 @@ DEFAULTS_ARE = (DEFAULT_COMMUNITY, DEFAULT_VPINFE)
 UNIT_SECONDS = "seconds"
 UNIT_MEGABYTES = "megabytes"
 UNIT_PORT = "port"
-UNITS = (UNIT_SECONDS, UNIT_MEGABYTES, UNIT_PORT)
+UNIT_PERCENT = "percent"
+UNITS = (UNIT_SECONDS, UNIT_MEGABYTES, UNIT_PORT, UNIT_PERCENT)
 
 # When a saved change takes effect. `table` is the next table to start, `windows` the
 # next time the frontend's windows open, `restart` the next time VPinFE starts.
@@ -966,6 +969,23 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="game",
             choices=("game", "table", "launcher"),
         ),
+        ConfigOption(
+            "mute_audio",
+            group=setting_groups.AUDIO,
+            type="bool",
+            default="false",
+            legacy=(("behavior", "mute_audio"), ("general", "muteaudio")),
+        ),
+        *(ConfigOption(
+            key,
+            group=setting_groups.AUDIO,
+            type="int",
+            default="100",
+            unit=UNIT_PERCENT,
+            minimum=0,
+            maximum=100,
+            slider=True,
+        ) for key in ("media_volume", "theme_volume")),
     ),
     # How the frontend behaves, as against `themes`, which is what is installed. Both of
     # these were in `general` beside genuinely global settings.
@@ -1057,13 +1077,6 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             # that already ran a 3.0 build keeps the setting instead of silently
             # defaulting. It can go once no such install is left.
             legacy=(("Settings", "MMhideQuitButton"),),
-        ),
-        ConfigOption(
-            "mute_audio",
-            group=setting_groups.AUDIO,
-            type="bool",
-            default="false",
-            legacy=(("general", "muteaudio"),),
         ),
         # Core moves the wheel on its own once nobody has pressed anything. Whether it does
         # so is the person's switch and the theme's `attract.enabled` together; either one

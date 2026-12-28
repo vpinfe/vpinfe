@@ -175,7 +175,7 @@ class SettingsConfig:
             rar_tool_path=cfg_get(source, "Settings", "rartoolpath", "").strip(),
             theme=theme,
             startup_collection=cfg_get(source, "behavior", "startup_collection", "").strip(),
-            mute_audio=cfg_bool(source, "Settings", "muteaudio", False),
+            mute_audio=cfg_bool(source, "presentation", "mute_audio", False),
             splashscreen=cfg_bool(source, "Settings", "splashscreen", False),
             chrome_options=cfg_get(source, "Settings", "chromeoptions", ""),
             default_chrome_options=cfg_bool(source, "chromium", "defaults", True),

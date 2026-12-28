@@ -1,10 +1,9 @@
 """The Attract Mode group on Frontend Behaviors.
 
 Start After is one picker over two settings: Never is `attract_enabled` off, and any time is
-it on with the seconds. The four rows under it cannot act while it reads Never, and Play
-Game Sound cannot act while Mute Frontend Audio is on, so those rows are disabled where
-they stand rather than the page being drawn again - a redraw puts a long page back at its
-top.
+it on with the seconds. The four rows under it cannot act while it reads Never, so they are
+disabled where they stand rather than the page being drawn again - a redraw puts a long page
+back at its top. Play Game Sound cannot act while game sound cannot be heard.
 """
 
 from __future__ import annotations
@@ -15,7 +14,7 @@ from typing import Any
 from nicegui import ui
 from nicegui.elements.mixins.disableable_element import DisableableElement
 
-from common.config import setting_groups
+from common.config import audio_levels, setting_groups
 from common.i18n import t
 from common.online import theme_service
 from common.values import is_truthy
@@ -24,7 +23,6 @@ from manager.kit import panel
 SECTION = "behavior"
 ENABLED = "attract_enabled"
 IDLE = "attract_idle"
-MUTE = "mute_audio"
 SOUND = "attract_audio"
 UNDER_START_AFTER = ("attract_step_time", "attract_order", "attract_on_return", SOUND)
 
@@ -48,9 +46,9 @@ class Attract:
         self.idle_option = by_key.get(IDLE) or {}
         self.on = is_truthy(now.get(ENABLED, (by_key.get(ENABLED) or {}).get("default", True)))
         self.idle = now.get(IDLE, self.idle_option.get("default", 60))
-        self.muted = is_truthy(now.get(MUTE, (by_key.get(MUTE) or {}).get("default", False)))
+        self.off = audio_levels.off_because(values.get(audio_levels.SECTION) or {},
+                                            audio_levels.MEDIA)
         self.held: dict[str, Any] = {}
-        self.sound_line: Any = None
         self.default: Any = None
 
     # What the page hands to `section_rows`.
@@ -74,18 +72,7 @@ class Attract:
         return rows
 
     def saves(self, key: str, save: Callable[[Any], Any]) -> Callable[[Any], Any]:
-        """Mute Frontend Audio, kept in step with the row that depends on it."""
-        if key != MUTE:
-            return save
-
-        async def saved(now: Any) -> bool:
-            done = bool(await save(now))
-            if done:
-                self.muted = is_truthy(now)
-                self.relock(SOUND)
-            return done
-
-        return saved
+        return save
 
     def draws(self, key: str, control: Callable[[], None]) -> Callable[[], None]:
         """A row that can be switched off by another one, drawn so that it can be."""
@@ -101,20 +88,18 @@ class Attract:
         return draw
 
     def under(self, key: str) -> list[tuple[Any, Any]]:
-        """The line under Play Game Sound that says why it is off, drawn hidden."""
-        if key != SOUND:
+        """The line under Play Game Sound that says why it is off."""
+        if key != SOUND or not self.off:
             return []
+        from manager.settings.settings import address_for
 
-        def draw() -> None:
-            self.sound_line = panel.line(t("config.behavior.attract_audio.muted"))
-            self.sound_line.set_visibility(self.muted)
-
-        return [(panel.ASIDE, draw)]
+        return [(panel.ASIDE, panel.link(self.off, to=address_for(audio_levels.SECTION),
+                                         classes="manager-help"))]
 
     # Behavior.
 
     def locked(self, key: str) -> bool:
-        return not self.writable or not self.on or (key == SOUND and self.muted)
+        return not self.writable or not self.on or (key == SOUND and bool(self.off))
 
     def relock(self, *keys: str) -> None:
         for key in keys or tuple(self.held):
@@ -124,8 +109,6 @@ class Attract:
             for one in holder.descendants(include_self=True):
                 if isinstance(one, DisableableElement):
                     (one.disable if self.locked(key) else one.enable)()
-        if self.sound_line is not None:
-            self.sound_line.set_visibility(self.muted)
 
     def start_after(self) -> Callable[[], None]:
         named = self.named()

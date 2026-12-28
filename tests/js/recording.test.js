@@ -26,6 +26,7 @@ async function controller({ rotation = 0 } = {}) {
   };
   const internal = [];
   vpin.callInternal = async (method) => {
+    if (method === "get_audio_levels") return null;
     if (method === "library_waiting") return [];
     if (method === "signin_pending") return null;
     if (method === "get_attract_config") return { enabled: false };

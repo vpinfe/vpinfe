@@ -929,6 +929,7 @@ Events are sent between windows via `receiveEvent()`. These are the built-in eve
 | `TableLaunching` | `table_id`, `loading_screen` | A game is about to launch. Frontend keyboard/gamepad routing is suspended until `TableLaunchComplete`; use this to fade out, stop audio, etc. `table_id` names the table being launched, and `loading_screen` carries what the person chose for the [Loading Screen](#loading-screen). |
 | `TableRunning` | `other_screens` | The launched game has finished loading and is now running. Sent when the table writes "Startup done" to its log. `other_screens` is `dark` or `keep`, what the person chose under Other Screens While Playing. |
 | `TableLaunchComplete` | — | The launched game has exited and frontend input routing is restored. Use this to fade back in, resume audio. |
+| `AudioLevelsChanged` | — | The person changed Media Volume or Theme Volume, or turned Mute Frontend Audio on or off. It carries no level: call [`themeAudioLevel`](#themeaudiolevelkind) for each kind of sound you play, and `mediaAudioLevel` if you play a game's audio yourself. Core has already applied the change to the audio it plays. |
 | `ThemeOptionsChanged` | `theme` | A person changed one of the theme's settings in the Manager while it plays, or is dragging a slider for one. `theme` is the folder of the theme that is set. Core asks for the settings again, and the message reaches you only when something is different and `theme` is your own folder, with `vpin.themeConfig` already replaced. Redraw from it. Only a setting that is declared to follow changes (`"applies": "now"`, see [Configuration Schema](#configuration-schema-optionsjson)) shows at once; the Manager says the others wait for the windows to reopen. |
 | `PlayersChanged` | `state` | The roster changed - a player added, removed, or who is up. `state` is the same shape `vpin.players` holds, and core updates that property from it before your handler runs, so reading `vpin.players` again is enough; nothing needs to come from the message itself. |
 
@@ -1208,7 +1209,7 @@ When the Loading Video ends it stays on its last frame, or repeats, as the perso
 other than the controller keep their own art, undimmed, until `TableRunning`; then they go dark
 unless the person chose Keep Showing under **Other Screens While Playing**. **Launch Audio** works the same way:
 the table's Launch Audio, the theme's, a sound the person chose, or silence, played once from
-`TableLaunching`, unless the person turned it off or muted the frontend.
+`TableLaunching` at Media Volume, unless the person turned it off or muted the frontend.
 
 A theme can ship its own files for the person to pick. Name them in `config.json`, each a path
 inside the theme's own folder:
@@ -1827,6 +1828,8 @@ Neither is passed when no opening is set, and `override` is a different thing: i
 | `stopTableAudio` | `options={}` | — | Stops audio via centralized manager. Supports fade-out; pass `{ immediate: true }` for an immediate stop. |
 | `holdTableAudio` | `reason='theme'` | — | Keeps the game's audio silent while the theme plays something of its own, such as an intro. Holds are kept by reason; the audio starts again, on the game then selected, once every reason has called `releaseTableAudio`. |
 | `releaseTableAudio` | `reason='theme'` | — | Lets go of a hold made with `holdTableAudio`. |
+| `themeAudioLevel` | `kind` | `number` | How loud to play a sound of your own, from 0 to 1, and 0 while the frontend is muted. `kind` is `"music"`, `"navigation"` or `"animation"`. |
+| `mediaAudioLevel` | — | `number` | How loud to play a game's audio or launch audio yourself, from 0 to 1, and 0 while the frontend is muted. |
 | `enableCoreAudio` | `enabled=true` | — | Enables or disables centralized audio handling for the current window. Core audio is on by default for a contract 2 theme and off for a contract 1 theme. |
 | `isCoreAudioEnabled` | — | `boolean` | Returns whether centralized audio handling is currently enabled. |
 | `setAudioOptions` | `options` | — | Sets runtime audio options. Supported keys: `maxVolume`/`max_volume`/`volume`, `fadeDuration`/`fade_duration_ms`/`fadeMs`, `loop`. |
@@ -1863,6 +1866,18 @@ Plays game audio via VPinFECore's centralized audio manager. Normally you pass `
 #### holdTableAudio(reason) and releaseTableAudio(reason)
 A theme with an intro calls `holdTableAudio('intro')` before `init()` so the game's audio does not start under it, and `releaseTableAudio('intro')` when the intro ends or is skipped. A theme that never calls them hears the audio as before.
 
+#### themeAudioLevel(kind)
+Returns the level for a sound your theme makes itself, from 0 to 1, and 0 while the frontend is muted. Name the kind of each sound you ask about:
+
+- `"music"` for music the theme plays
+- `"navigation"` for the sounds of moving around
+- `"animation"` for the sound of an animation, such as an intro
+
+Every kind follows Theme Volume today. A call with no kind, or with a kind VPinFE does not know, follows Theme Volume too. Name the kind anyway, and ask again for each one on [`AudioLevelsChanged`](#event-types) rather than applying one number to everything.
+
+#### mediaAudioLevel()
+Returns Media Volume, from 0 to 1, and 0 while the frontend is muted. Core applies it to the audio it plays; use it only for a game's audio or launch audio that your theme plays itself.
+
 #### stopTableAudio(options={})
 Stops centralized audio playback. Default behavior is fade-out, or pass `{ immediate: true }` for an immediate stop.
 
@@ -1873,7 +1888,7 @@ Turns centralized core audio handling on or off for the current window.
 Returns `true` when centralized core audio handling is enabled.
 
 #### setAudioOptions(options)
-Updates centralized audio options at runtime: volume (`maxVolume`, `max_volume`, or `volume`), fade duration (`fadeDuration`, `fade_duration_ms`, or `fadeMs`), and `loop`.
+Updates centralized audio options at runtime: volume (`maxVolume`, `max_volume`, or `volume`), fade duration (`fadeDuration`, `fade_duration_ms`, or `fadeMs`), and `loop`. The volume is your theme's ceiling; the person's level is applied under it.
 
 #### enableCorePaging(enabled=true)
 Turns core-handled wheel paging (`joypageup`/`joypagedown`) on or off. Disable it if your theme does its own paging; the actions then arrive in `handleInput`. Call it before you rely on those cases — while core paging is on it answers first, so the case never fires. See [Wheel Paging](#wheel-paging).
@@ -2296,6 +2311,23 @@ Defaults:
 - fade duration: `500ms`
 - loop: `true`
 
+### Volume and Mute
+
+The person sets Media Volume and Theme Volume, and can mute the frontend. Core applies them to the audio it plays: a game's audio plays at your ceiling times Media Volume. A track that comes from your theme's own folder, under `/themes/<folder>/`, and is played through `playTableAudio` (or returned by your own `getAudioURL`) is theme sound, so it follows Theme Volume.
+
+A sound your theme makes itself has to be scaled by your theme. Multiply its own volume by [`themeAudioLevel`](#themeaudiolevelkind), and set it again when the level changes. A theme that never asks plays as before and ignores Theme Volume.
+
+```javascript
+const click = new Audio("sounds/click.mp3");
+
+function setClickVolume() {
+    click.volume = 0.6 * vpin.themeAudioLevel("navigation");
+}
+
+vpin.registerEventHandler("AudioLevelsChanged", setClickVolume);
+vpin.ready.then(setClickVolume);
+```
+
 ### Usage in Your Theme
 
 ```javascript
@@ -2487,6 +2519,16 @@ Notes:
   "default": ""
 }
 ```
+
+#### A setting that is only sound
+
+Give a setting that does nothing but sound, such as a switch for your navigation sounds, a `sound` key naming its [kind](#themeaudiolevelkind):
+
+```json
+{"key": "clicks", "name": "Navigation Sounds", "type": "boolean", "default": true, "sound": "navigation"}
+```
+
+While that sound cannot be heard, because the frontend is muted or Theme Volume is 0%, the Manager disables the setting and says why. Leave the key off a setting that also changes what is seen, such as one for an intro. An older VPinFE ignores it.
 
 #### A slider
 
