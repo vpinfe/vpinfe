@@ -2459,6 +2459,7 @@ Notes:
 - `name` is the display label shown in the Manager. If omitted, the `key` is shown.
 - `description` is shown as help text in the dialog.
 - `group` names the heading the option is listed under in the Manager, such as `"Look"` or `"Sound"`. Options with no group come first, with no heading, then each group in the order its first option is declared; inside a group the options keep their order. An older VPinFE ignores it and lists them in one run.
+- `section` puts the option in a part of the settings that a person can close, such as `"Advanced"`; see [Putting settings in a section that starts closed](#putting-settings-in-a-section-that-starts-closed). An option with no section is always drawn.
 - `default` is what the option is until a person changes it. Their choice is kept in their own settings and is never written back into this file.
 - `value` is the older spelling of `default`, from when this file also held the chosen values. It is still read as the default when `default` is absent.
 - `select` options may be simple scalar values or `{label, value}` objects.
@@ -2528,6 +2529,33 @@ hidden only when every setting under it is.
 - A rule that cannot be used shows the setting, so nobody loses access to one: `follows`
   missing or naming no setting of the theme, naming the setting itself, or `for` empty.
 - An older VPinFE ignores `shown` and draws the setting always.
+
+#### Putting settings in a section that starts closed
+
+Settings most people never touch can sit behind a line that opens them. Give each of those
+options a `section`, and list the section at the top of `options.json` with `closed` set:
+
+```json
+{
+  "sections": [{"name": "Advanced", "closed": true}],
+  "options": [
+    {"key": "color", "name": "Color", "type": "color", "default": "#22c7d6", "group": "Look"},
+    {"key": "barCurve", "name": "Curve", "type": "number", "default": 0.4,
+     "section": "Advanced", "group": "Bar and Wheels"}
+  ]
+}
+```
+
+The Manager draws the options with no section first, as before, then a line named for each
+section with the options under it. A section is open unless the file lists it with `"closed":
+true`, and the person's last choice of open or closed is kept while the page stays up. A
+`group` inside a section still gets its heading, and a section whose settings are all hidden by
+`shown` is not drawn. Sections come in the order `sections` lists them, then any others in the
+order an option first names them.
+
+A section only changes what the Manager draws. Your theme receives every setting, closed or
+open, exactly as before. An older VPinFE ignores `section` and `sections` and lists the groups in
+one run, so give each option a `group` that reads well on its own.
 
 #### When a setting takes effect
 

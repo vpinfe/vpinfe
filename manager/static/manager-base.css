@@ -4193,6 +4193,15 @@ input.manager-path-input { padding-right: 0.6ch; }
   margin: 0 8px 3px -14px; vertical-align: middle;
 }
 .manager-fact-rule { grid-column: 1 / -1; border-top: 1px solid var(--line-soft); margin: 4px 0; }
+/* A section that opens onto groups: the rule above it divides it from what is always shown,
+   and the first group inside it, which would draw its own, sits directly under it. */
+.manager-fact-full:has(> .manager-disclosure-section) {
+  border-top: 1px solid var(--line-soft); margin-top: 14px; padding-top: 8px;
+}
+.manager-fact-group:has(> .manager-fact-full > .manager-disclosure-section)
+    + .manager-fact-group > .manager-fact-heading:first-child {
+  border-top: none; margin-top: 0; padding-top: 4px;
+}
 .manager-facts > :is(.manager-field-line, .manager-field-row) { min-height: var(--fact-row); }
 
 /* What is wrong with this thing, before anything merely true about it: one block per
