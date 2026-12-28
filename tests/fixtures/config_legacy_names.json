@@ -368,7 +368,7 @@
   [
     "Settings",
     "muteaudio",
-    "behavior",
+    "presentation",
     "mute_audio"
   ],
   [
@@ -480,9 +480,15 @@
     "language"
   ],
   [
+    "behavior",
+    "mute_audio",
+    "presentation",
+    "mute_audio"
+  ],
+  [
     "general",
     "muteaudio",
-    "behavior",
+    "presentation",
     "mute_audio"
   ],
   [

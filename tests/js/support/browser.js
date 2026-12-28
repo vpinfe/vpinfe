@@ -49,8 +49,15 @@ class FakeWebSocket {
     FakeWebSocket.instances.push(this);
   }
 
+  // The one internal call every bridge-ready waits on is answered here, as a build without
+  // it would, so a test that replaces only `call` still connects.
   send(raw) {
-    this.sent.push(JSON.parse(raw));
+    const message = JSON.parse(raw);
+    this.sent.push(message);
+    if (message.method === "get_audio_levels") {
+      queueMicrotask(() => this.receive(
+        { type: "api_response", id: message.id, error: "Method not allowed" }));
+    }
   }
 
   close() {

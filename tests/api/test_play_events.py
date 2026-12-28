@@ -351,7 +351,7 @@ class SettingsChangedTests(unittest.TestCase):
         self.addCleanup(play_events.reset_for_tests)
         self.bridge = _FullBridge()
         self.store = configparser.ConfigParser()
-        self.store["behavior"] = {"mute_audio": "true"}
+        self.store["presentation"] = {"mute_audio": "true"}
         play_events.register(self.bridge, None, self.store)  # type: ignore[arg-type]
 
     def _saved(self, *keys: str) -> list[dict]:
@@ -359,8 +359,14 @@ class SettingsChangedTests(unittest.TestCase):
         return self.bridge.messages
 
     def test_the_mute_switch_carries_the_value_it_was_saved_with(self) -> None:
-        self.assertEqual(self._saved("behavior.mute_audio"),
+        self.assertEqual(self._saved("presentation.mute_audio"),
                          [{"type": "AudioMuteChanged", "muted": True}])
+
+    def test_a_level_asks_the_windows_to_read_the_levels_once(self) -> None:
+        for keys in (("presentation.media_volume",), ("presentation.theme_volume",),
+                     ("presentation.media_volume", "presentation.theme_volume")):
+            self.bridge.messages.clear()
+            self.assertEqual(self._saved(*keys), [{"type": "AudioLevelsChanged"}], keys)
 
     def test_any_attract_setting_asks_the_windows_to_read_them_again(self) -> None:
         for key in ("attract_enabled", "attract_idle", "attract_step_time", "attract_order",
@@ -372,7 +378,7 @@ class SettingsChangedTests(unittest.TestCase):
     def test_a_save_of_several_settings_is_answered_once_for_each_kind(self) -> None:
         self.assertEqual(
             [m["type"] for m in self._saved("behavior.attract_idle", "behavior.attract_enabled",
-                                            "behavior.mute_audio")],
+                                            "presentation.mute_audio")],
             ["AudioMuteChanged", "AttractSettingsChanged"])
 
     def test_a_theme_option_save_tells_the_windows_which_theme_it_is_for(self) -> None:

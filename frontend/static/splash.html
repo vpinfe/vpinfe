@@ -59,6 +59,13 @@
         const isController = vpin.isController();
         const fadeMs = 1000;
 
+        // The video is muted in the markup until this answers. Nothing waits on it.
+        vpin.call("get_audio_muted").then(Boolean, () => false).then((muted) => {
+          const video = document.getElementById("splash");
+          video.muted = muted;
+          video.defaultMuted = muted;
+        });
+
         const redirectToTheme = async () => {
           const location = await vpin.call("get_theme_index_page");
           const currentParams = window.location.search;
@@ -157,8 +164,6 @@
           // below is armed first and nothing here waits on it.
           setTimeout(fadeOutAndRedirect, 15000);
 
-          splashVideo.muted = false;
-          splashVideo.defaultMuted = false;
           splashVideo.volume = 1.0;
           try {
             await splashVideo.play();
@@ -183,7 +188,7 @@
   <body>
     <div id="viewport">
       <div id="splash-root">
-        <video id="splash" class="fullscreen" autoplay playsinline>
+        <video id="splash" class="fullscreen" autoplay muted playsinline>
           <source id="splash-source" src="images/splash.mp4" type="video/mp4" />
         </video>
         <img

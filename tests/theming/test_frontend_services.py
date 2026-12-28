@@ -173,9 +173,26 @@ class FrontendServiceTests(unittest.TestCase):
         )
 
         self.assertTrue(config_api.set_audio_muted(api, "true"))
-        self.assertEqual(parser["behavior"]["mute_audio"], "true")
+        self.assertEqual(parser["presentation"]["mute_audio"], "true")
         self.assertTrue(api._ini_config.saved)
         self.assertEqual(events, [{"type": "AudioMuteChanged", "muted": True}])
+
+    def test_audio_levels_are_fractions_with_the_mute_left_out(self):
+        parser = configparser.ConfigParser()
+        parser["presentation"] = {"mute_audio": "true", "media_volume": "35",
+                                  "theme_volume": "0"}
+
+        self.assertEqual(theme_api.get_audio_levels(parser), {"media": 0.35, "theme": 0.0})
+
+    def test_audio_levels_outside_the_track_or_not_numbers_still_answer(self):
+        parser = configparser.ConfigParser()
+        for media, theme, expected in (("250", "-5", (1.0, 0.0)), ("loud", "", (1.0, 1.0)),
+                                       ("nan", "inf", (1.0, 1.0))):
+            with self.subTest(media=media, theme=theme):
+                parser["presentation"] = {"media_volume": media, "theme_volume": theme}
+
+                self.assertEqual(theme_api.get_audio_levels(parser),
+                                 {"media": expected[0], "theme": expected[1]})
 
     def test_mainmenu_config_reports_the_setting_rather_than_raising(self):
         """The menu asks once per open, and a raise here is invisible: mainmenu.js catches

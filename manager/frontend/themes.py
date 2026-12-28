@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 
 from nicegui import run, ui
 
+from common.config import audio_levels
 from common.config.device_facts import DeviceFacts, device_facts
 from common.config.paths import get_ini_config
 from common.failures import why
@@ -571,6 +572,12 @@ async def settings_section(context: dict[str, Any]) -> None:
     options = _with_picture_addresses(list(found.get("options") or []), theme["key"])
     values = dict(found.get("values") or {})
     wanted = {option["key"]: _stored(option, values) for option in options}
+    try:
+        held = (await offload.io(library.config_values)).get(audio_levels.SECTION) or {}
+    except Exception:  # noqa: BLE001 - settings not read leave every option enabled
+        held = {}
+    off = audio_levels.off_because(held, audio_levels.THEME)
+    options = [{**one, "off": off if one.get("sound") else ""} for one in options]
 
     @on_page
     async def keep(preview: str = "") -> bool:
@@ -814,6 +821,7 @@ def _option_rows(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[
                  redraw: Callable[[], Any] | None = None) -> list[tuple]:
     key = option["key"]
     waits = waiting is not None and option.get("applies") != theme_service.APPLIES_NOW
+    off = str(option.get("off") or "")
     save, preview = _saver(option, wanted, keep, shown, watch)
     if waiting is not None and waits:
         save = waiting.after(save)
@@ -824,7 +832,8 @@ def _option_rows(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[
     drawn = _as_option(option, wanted, watch)
     if _as_slider(option) and not waits:
         drawn["live"] = preview
-    control = settings.control_for(drawn, _shown(option, wanted), save, browse=browse)
+    control = settings.control_for(drawn, _shown(option, wanted), save, browse=browse,
+                                   writable=not off)
     if reset is not None:
         control = reset.beside(control)
     if waiting is not None and waits:
@@ -834,6 +843,9 @@ def _option_rows(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[
         rows.append(named)
     if said := str(option.get("description") or ""):
         rows.append(panel.note(said))
+    if off:
+        rows.append((panel.ASIDE, panel.link(
+            off, to=settings.address_for(audio_levels.SECTION), classes="manager-help")))
     return rows
 
 

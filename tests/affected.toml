@@ -225,6 +225,11 @@ tests = [
 paths = ["tests/fixtures/config_defaults.json"]
 tests = ["tests/config/test_config_schema.py"]
 
+# The setting names that were once saved; only invariants read them.
+[[area]]
+paths = ["tests/fixtures/config_legacy_names.json"]
+tests = ["tests/invariants/test_config_conventions.py", "tests/invariants/test_nothing_has_shipped.py"]
+
 # Overview's Needs You rows, and the folder lists they open.
 [[area]]
 paths = ["manager/overview/*", "manager/settings/sections.py"]

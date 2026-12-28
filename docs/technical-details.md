@@ -193,6 +193,9 @@ Runtime state written by VPinFE, not shown as a setting.
 | `collection_screens` | choice (theme, dim, keep, black) | `theme` | Other Screens While Choosing Collections |
 | `collection_screens_fallback` | choice (dim, keep, black) | `dim` | When the Theme Has No Background |
 | `play_numbers` | choice (game, table, launcher) | `game` | Used for sorting and by themes |
+| `mute_audio` | bool | `false` | Tables still play their own sound |
+| `media_volume` | int | `100` | Media Volume |
+| `theme_volume` | int | `100` | Theme Volume |
 
 ### `behavior`
 
@@ -207,7 +210,6 @@ Runtime state written by VPinFE, not shown as a setting.
 | `on_frontend_quit` | choice (quit, keep) | `quit` | When the Frontend Quits |
 | `confirm` | bool | `false` | Closing the frontend never asks |
 | `hide_quit_button` | bool | `false` | Hide Quit from the Main Menu |
-| `mute_audio` | bool | `false` | Tables still play their own sound |
 | `attract_enabled` | bool | `true` | Run When Idle |
 | `attract_idle` | int | `60` | Start After |
 | `attract_step_time` | int | `8` | Show Each Game For |

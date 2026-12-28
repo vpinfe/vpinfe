@@ -308,6 +308,20 @@ class ConfigStore:
         for old_section, new_section, key in _MOVED_OPTIONS:
             changed |= self._move_option(old_section, new_section, key)
 
+        # The mute's former names, newest first.
+        for old_section, old_key in (('behavior', 'mute_audio'), ('general', 'muteaudio'),
+                                     ('Settings', 'muteaudio')):
+            if not self.config.has_option(old_section, old_key):
+                continue
+            announce('ini-moved-options', f'{old_section}.{old_key}')
+            if not self.config.has_section('presentation'):
+                self.config.add_section('presentation')
+            if not self.config.has_option('presentation', 'mute_audio'):
+                self.config.set('presentation', 'mute_audio',
+                                self.config.get(old_section, old_key))
+            self.config.remove_option(old_section, old_key)
+            changed = True
+
         # [Input] is a merge, not a move: an action had one key per input, and both
         # become entries in its single binding list, so the generic pass below - which
         # moves one value at a time - would have the second overwrite the first.

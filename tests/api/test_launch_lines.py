@@ -65,9 +65,14 @@ class LaunchLinesTests(unittest.TestCase):
         self.assertIn("spinner", found["loading"])
 
     def test_muted_audio_says_the_launch_audio_is_off(self) -> None:
-        found = launch_lines.lines({"mute_audio": "true"}, THEME, TABLE)
+        found = launch_lines.lines({}, THEME, TABLE, {"mute_audio": "true"})
 
         self.assertIn("Mute", found["audio_launch"])
+
+    def test_no_media_volume_says_the_launch_audio_is_off(self) -> None:
+        found = launch_lines.lines({}, THEME, TABLE, {"media_volume": "0"})
+
+        self.assertIn("Media Volume", found["audio_launch"])
 
     def test_the_sound_off_says_it_is_not_played(self) -> None:
         found = launch_lines.lines({"launch_audio": "off"}, THEME, TABLE)

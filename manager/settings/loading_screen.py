@@ -8,7 +8,7 @@ plays one file on every table the file shows with a Change button.
 Rows that cannot act are disabled where they stand rather than the page being drawn again -
 a redraw puts a long page back at its top. That is the case for all of them while the
 theme draws its own loading screen, for the video ending while no video can play, and for
-Launch Audio while Mute Frontend Audio is on.
+Launch Audio while it cannot be heard.
 """
 
 from __future__ import annotations
@@ -20,18 +20,16 @@ from typing import Any
 from nicegui import ui
 from nicegui.elements.mixins.disableable_element import DisableableElement
 
+from common.config import audio_levels, setting_groups
 from common.config import loading_choices as choices
-from common.config import setting_groups
 from common.i18n import t
 from common.media import launch_media
 from common.media.launch_lines import Theme
-from common.values import is_truthy
 from manager.kit import dropdown, panel, verbs
 from manager.library import mediasource
 
 SECTION = choices.SECTION
 ENDS = choices.ENDS_KEY
-MUTE = "mute_audio"
 
 Write = Callable[[dict[str, dict[str, Any]]], Awaitable[bool]]
 
@@ -197,8 +195,11 @@ class _Pair:
         elif self.sound and choice == choices.SOUND_OFF:
             lines.append(t("manager.loading.silent_line"))
         if which == "main":
-            if self.sound and owner.muted:
-                lines.append(t("config.behavior.launch_audio.muted"))
+            if self.sound and owner.off:
+                from manager.settings.settings import address_for
+
+                lines.append(panel.link(owner.off, to=address_for(audio_levels.SECTION),
+                                        classes="manager-help"))
         elif self.can_be_missing(choice):
             lines.append(self._last_step())
         return lines
@@ -366,7 +367,8 @@ class LoadingScreen:
         self.library = library
         self.writable = writable
         self.theme = theme or Theme()
-        self.muted = is_truthy(current(MUTE))
+        self.off = audio_levels.off_because(values.get(audio_levels.SECTION) or {},
+                                            audio_levels.MEDIA)
         self.files = {kind: self._kept(str(current(_FILE_KEYS[kind]) or ""))
                       for kind in launch_media.KINDS}
         screen = choices.screen_or_default(str(current(choices.SCREEN_KEY)))
@@ -410,20 +412,7 @@ class LoadingScreen:
         return [(panel.LEDE, draw)]
 
     def saves(self, key: str, save: Callable[[Any], Any]) -> Callable[[Any], Any]:
-        """The mute row, kept in step with the rows under it."""
-        if key != MUTE:
-            return save
-
-        async def saved(now: Any) -> bool:
-            done = bool(await save(now))
-            if not done:
-                return done
-            self.muted = is_truthy(now)
-            self.redraw_below()
-            self.relock()
-            return done
-
-        return saved
+        return save
 
     def draws(self, key: str, control: Callable[[], None]) -> Callable[[], None]:
         """The row for the video ending, drawn so that it can be switched off."""
@@ -444,7 +433,7 @@ class LoadingScreen:
     # Behavior.
 
     def locked(self, sound: bool) -> bool:
-        return not self.writable or self.theme.own or (sound and self.muted)
+        return not self.writable or self.theme.own or (sound and bool(self.off))
 
     def video_can_play(self) -> bool:
         main, fallback = self.screen.main, self.screen.fallback
