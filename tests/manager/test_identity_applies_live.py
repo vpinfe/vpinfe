@@ -170,6 +170,26 @@ class FeatureSwitchTests(unittest.IsolatedAsyncioTestCase):
         self.region.return_value.refill.assert_called_once_with()
         self.assertEqual(self.select.call_args.args[1], "stable")
 
+    async def test_with_update_checks_off_the_channel_is_not_drawn_and_the_switch_says_so(
+            self) -> None:
+        channel = self._channel()
+        check = SimpleNamespace(label="Check for Updates", key="check_for_updates",
+                                section="device", description="")
+        self.enterContext(patch.object(
+            settings.config_schema, "option",
+            side_effect=lambda _section, key: {"update_channel": channel,
+                                               "check_for_updates": check}.get(key)))
+        self.library.config_values.return_value = {"device": {"check_for_updates": "false"}}
+
+        await self._draw()
+
+        self.select.assert_not_called()
+        drawn = next(call for call in self.switch.call_args_list
+                     if call.args[1].__name__ == "recheck")
+        self.assertFalse(drawn.args[0])
+        await drawn.args[1](SimpleNamespace(value=True))
+        self.written.assert_awaited_once_with(self.library, "device", "check_for_updates", True)
+
     async def test_a_slow_answer_from_github_does_not_hold_the_page_back(self) -> None:
         self._channel()
         release = asyncio.Event()

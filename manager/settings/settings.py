@@ -47,6 +47,7 @@ from common.media import launch_lines
 from common.media.media_specs import MEDIA_SPECS, NAMED_TOKENS, VIDEO_FAMILY, media_label_map
 from common.online import theme_source_checks as online_checks
 from common.settings import feature_checks
+from common.values import is_truthy
 from common.vpinfe_version import get_version
 from manager.backups import backups_move
 from manager.devices import browser_state
@@ -2847,7 +2848,7 @@ async def _identity_page(library: Library, reported: str,
             if language.description:
                 entries.append(panel.note(language.description))
         entries += await _version_entries(library, held, reported, install_id,
-                                          part.refill)
+                                          part.refill, state or {})
         entries += [
             (panel.HEADING, t("manager.settings.features")),
         ]
@@ -2872,7 +2873,8 @@ async def _identity_page(library: Library, reported: str,
 
 
 async def _version_entries(library: Library, held: dict[str, Any], reported: str,
-                           install_id: str, refill: Callable[[], None]) -> list[tuple[Any, Any]]:
+                           install_id: str, refill: Callable[[], None],
+                           state: dict[str, Any]) -> list[tuple[Any, Any]]:
     """The version this install runs and where its updates come from, drawn by the same
     rows the Devices page gives it."""
     from manager.devices import devices as devices_page
@@ -2882,7 +2884,8 @@ async def _version_entries(library: Library, held: dict[str, Any], reported: str
 
     context = {"device": {"device_id": install_id,
                           "display_name": str(held.get("name") or reported)},
-               "local_device_id": install_id, "library": library, "rebuild": rebuild}
+               "local_device_id": install_id, "library": library, "rebuild": rebuild,
+               "shows_check_switch": True}
     asking = asyncio.ensure_future(devices_page.version_rows(context))
     await asyncio.wait({asking}, timeout=VERSION_WAIT)
     if asking.done():
@@ -2892,9 +2895,30 @@ async def _version_entries(library: Library, held: dict[str, Any], reported: str
         # rest when the answer is kept, so the fields below it do not wait.
         rows = [(t("word.version"), get_version())]
         asking.add_done_callback(lambda _: refill())
-    entries: list[tuple[Any, Any]] = [(panel.HEADING, t("word.version")), *rows]
+    checks = config_schema.option("device", "check_for_updates")
+    checking = is_truthy(held.get("check_for_updates"), default=True)
+    # The switch sits under the Version row and the notes that belong to it, so it stays put
+    # when the rows below it go.
+    after = 1
+    while after < len(rows) and rows[after][0] is panel.ASIDE:
+        after += 1
+    entries: list[tuple[Any, Any]] = [(panel.HEADING, t("word.version")), *rows[:after]]
+    if checks is not None:
+        @on_page
+        async def recheck(event: Any) -> None:
+            if await _write(library, "device", "check_for_updates", bool(event.value)):
+                held["check_for_updates"] = bool(event.value)
+                library.forget_watched()
+                if (look := state.get("look_again_for_update")) is not None:
+                    look()
+            refill()
+
+        entries.append((checks.label or humanize(checks.key), panel.switch(checking, recheck)))
+        if checks.description:
+            entries.append(panel.note(checks.description))
+    entries += rows[after:]
     channel = config_schema.option("device", "update_channel")
-    if channel is None:
+    if channel is None or not checking:
         return entries
 
     @on_page

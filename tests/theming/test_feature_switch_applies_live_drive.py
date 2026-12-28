@@ -19,6 +19,7 @@ from tests.support.manager_walk import ManagerWalk
 GAMES = 'a.manager-nav-row[href="/manager?view=games"]'
 INDEX_ROWS = ".manager-section-row"
 SWITCH = ".manager-fact-switch"
+LIBRARY_SWITCH = 1
 STAY = "window.__stay === true"
 KEPT = f"document.querySelectorAll('{SWITCH}[data-kept=\"1\"]').length"
 MARK = ("(() => { window.__stay = true; const all = document.querySelectorAll("
@@ -57,7 +58,7 @@ class FeatureSwitchAppliesLiveDrive(unittest.TestCase):
             seen["rail before"] = await browser.evaluate(_count(GAMES))
             seen["index before"] = await browser.evaluate(_count(INDEX_ROWS))
 
-            await browser.click(SWITCH)
+            await browser.click(SWITCH, nth=LIBRARY_SWITCH)
             await browser.wait_for(f"{_count(GAMES)} === 0", timeout=SETTLE_S)
             await walk.drawn()
             seen["rail off"] = await browser.evaluate(_count(GAMES))
@@ -65,7 +66,7 @@ class FeatureSwitchAppliesLiveDrive(unittest.TestCase):
             seen["stayed off"] = await browser.evaluate(STAY)
             seen["kept off"] = await browser.evaluate(KEPT)
 
-            await browser.click(SWITCH)
+            await browser.click(SWITCH, nth=LIBRARY_SWITCH)
             await browser.wait_for(f"{_count(GAMES)} === 1", timeout=SETTLE_S)
             await walk.drawn()
             seen["rail on"] = await browser.evaluate(_count(GAMES))

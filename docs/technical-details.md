@@ -267,6 +267,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `features` | list | `library,frontend,devices,overview` | Features |
 | `language` | choice (auto, en) | `auto` | Your table names are never translated |
 | `start_with` | choice (frontend, manager, background) | `frontend` | When VPinFE Starts |
+| `check_for_updates` | bool | `true` | Turn off if a package manager keeps VPinFE up to date |
 | `update_channel` | choice (stable, beta) | `stable` | Beta gets updates first and may be unstable |
 
 ### `network`
