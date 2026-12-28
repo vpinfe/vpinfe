@@ -92,6 +92,14 @@ class LoadingScreenConfigTests(unittest.TestCase):
 
         self.assertEqual(found["audio"], [TABLE_SOUND, {"url": "/themes/Neon%20Nights/hum.mp3"}])
 
+    def test_the_other_screens_go_dark_unless_the_person_keeps_them(self) -> None:
+        cases = ((None, "dark"), ("keep", "keep"), ("Dark", "dark"), ("Nonsense", "dark"))
+        for given, expected in cases:
+            with self.subTest(given=given):
+                found = config_api.get_other_screens(
+                    _config() if given is None else _config(other_screens_while_playing=given))
+                self.assertEqual(found, expected)
+
 
 if __name__ == "__main__":
     unittest.main()

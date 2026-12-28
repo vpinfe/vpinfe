@@ -116,6 +116,19 @@ class PlayEventTests(unittest.TestCase):
         self.assertEqual(self.bridge.messages,
                          ["TableLaunching", "TableRunning", "TableLaunchComplete"])
 
+    def test_the_running_message_carries_what_the_other_screens_do(self) -> None:
+        """Without the choice in the message, a person who chose Keep Showing gets dark screens."""
+        sent = []
+        self.bridge.send_event_all_with_iframe = sent.append
+        ini = configparser.ConfigParser()
+        ini["behavior"] = {"other_screens_while_playing": "keep"}
+        self._register(ini)
+
+        with mock.patch.object(play_events, "save_last_launched"):
+            events.emit(events.TABLE_LAUNCHED, game=None, ini_config=ini)
+
+        self.assertEqual(sent, [{"type": "TableRunning", "other_screens": "keep"}])
+
     def test_a_launch_from_anywhere_drives_the_windows(self) -> None:
         """The Remote page used to produce no window messages at all."""
         self._register()

@@ -3,6 +3,7 @@
 ### New in 3.3
 
 ### What's New
+- **Frontend** - The backglass, score view and topper now go dark while a game plays. Other Screens While Playing on the Behaviors page can keep them showing.
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 
 ### New in 3.2.1

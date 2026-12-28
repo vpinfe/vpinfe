@@ -332,6 +332,68 @@ describe("a window that is not the controller", () => {
   });
 });
 
+describe("the other windows once the table is running", () => {
+  const running = (extra = {}) => ({ type: "TableRunning", ...extra });
+
+  test("go dark under Video and Image, and light again when the table ends", async () => {
+    for (const mode of ["video", "image"]) {
+      const { vpin, root } = await window_({ windowName: "backglass" });
+      await launch(vpin, "with-video", SCREEN({ mode }));
+      await vpin.handleEvent(running({ other_screens: "dark" }));
+      assert.equal(root.dataset.vpinfeLaunching, "true", mode);
+      assert.equal(root.dataset.vpinfeDark, "true", mode);
+
+      await vpin.handleEvent({ type: "TableLaunchComplete" });
+      assert.equal(root.dataset.vpinfeLaunching, undefined, mode);
+      assert.equal(root.dataset.vpinfeDark, undefined, mode);
+    }
+  });
+
+  test("go dark when the choice is missing from the message", async () => {
+    const { vpin, root } = await window_({ windowName: "topper" });
+    await vpin.handleEvent(running());
+    assert.equal(root.dataset.vpinfeDark, "true");
+  });
+
+  test("stay lit when the person chose Keep Showing", async () => {
+    const { vpin, root } = await window_({ windowName: "backglass" });
+    await launch(vpin, "with-video", SCREEN({ mode: "video" }));
+    await vpin.handleEvent(running({ other_screens: "keep" }));
+    assert.equal(root.dataset.vpinfeLaunching, undefined);
+    assert.equal(root.dataset.vpinfeDark, undefined);
+  });
+
+  test("Keep Showing also lifts the dim a Spinner launch put on them", async () => {
+    const { vpin, root } = await window_({ windowName: "backglass" });
+    await launch(vpin, "with-video", SCREEN({ mode: "spinner" }));
+    assert.equal(root.dataset.vpinfeLaunching, "true");
+    await vpin.handleEvent(running({ other_screens: "keep" }));
+    assert.equal(root.dataset.vpinfeLaunching, undefined);
+  });
+
+  test("the controller is not made dark by it", async () => {
+    const { vpin, root } = await window_();
+    await vpin.handleEvent(running({ other_screens: "dark" }));
+    assert.equal(root.dataset.vpinfeDark, undefined);
+  });
+
+  test("a theme that switched the dim off keeps its windows as they are", async () => {
+    const { vpin, root } = await window_({ windowName: "backglass",
+                                           capabilities: { core_launch_dim: false } });
+    await vpin.handleEvent(running({ other_screens: "dark" }));
+    assert.equal(root.dataset.vpinfeDark, undefined);
+  });
+
+  test("a window that missed the end of the game comes back lit when it reconnects", async () => {
+    const { vpin, browser, root } = await window_({ windowName: "backglass" });
+    await vpin.handleEvent(running({ other_screens: "dark" }));
+    assert.equal(root.dataset.vpinfeDark, "true");
+    await browser.WebSocket.instances.at(-1).onopen();
+    assert.equal(root.dataset.vpinfeDark, undefined);
+    assert.equal(root.dataset.vpinfeLaunching, undefined);
+  });
+});
+
 describe("while a table runs", () => {
   test("the loading video and its sound are not paused by the quiet pass", async () => {
     const { vpin, browser } = await window_();

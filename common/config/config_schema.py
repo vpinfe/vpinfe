@@ -1173,6 +1173,14 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             type="string",
             default="",
         ),
+        ConfigOption(
+            "other_screens_while_playing",
+            group=setting_groups.LAUNCH,
+            as_buttons=True,
+            type="choice",
+            default=loading_choices.DEFAULT_OTHER_SCREENS,
+            choices=loading_choices.OTHER_SCREENS_CHOICES,
+        ),
     ),
     *in_section(
         "themes",
