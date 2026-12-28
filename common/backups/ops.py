@@ -154,8 +154,7 @@ def _restore_extension(one: Copy, extension: str, own: str) -> Restored:
 
 
 def _restore_game(one: Copy, path: Path) -> Restored:
-    folder = path.parent
-    target = info_files.game_info_path(folder)
+    target = copied_from(path)
     try:
         with track(KIND_LIBRARY_SCAN, title=t("said.title_backup_restore")):
             kept = info_maintenance.restore_file(target, path, keep_id=True)

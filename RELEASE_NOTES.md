@@ -5,6 +5,9 @@
 ### What's New
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 
+### Fixes
+- **Manager** - Backups now lists the copies VPinFE keeps of a table's own file when the table is not named like its folder, so Clean Up can remove them.
+
 ### New in 3.2.1
 
 ### Fixes
