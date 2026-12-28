@@ -176,7 +176,7 @@ it itself.
 | `core_attract` | `attract.enabled` | off | on | Moves the selection on its own once nobody has pressed anything. | You run your own idle timer, see [Attract Mode](#attract-mode). |
 | `core_collection_wheel` | `collection_wheel.enabled` | off | on | A tap of Back on the game wheel opens the collections wheel, and Back on it returns. Select on it applies the collection. | A tap of Back reaches your `handleInput`, and `vpin.openCollectionPicker()` is yours to call. |
 | `core_collection_screens` | `collection_screens.enabled` | on | on | While the collections wheel is open, gives the backglass, score view and topper what the person chose: your own backgrounds for them (see [Collection Screens](#collection-screens)), the selected game dimmed or as it is, or black. | Core does nothing to those screens. It still sets `data-vpinfe-collections` on `<html>` while the wheel is open, so you can draw your own pages for it. |
-| `core_launch_dim` | `launch_dim.enabled` | on | on | Dims each window while a game launches. | Your windows stay as they are. |
+| `core_launch_dim` | `launch_dim.enabled` | on | on | Dims each window while a game launches. | Your windows stay as they are while it launches. Every window but the controller still goes dark while the game runs, unless the person chose Keep Showing under **Other Screens While Playing**. |
 | `core_launch_quiet` | `launch_quiet.enabled` | on | on | Pauses each window's playing video, sound and CSS animations while a game runs. | They keep running behind the game, see [Quiet While a Game Runs](#quiet-while-a-game-runs). |
 | `core_media_window` | `media_window.enabled` | on | on | Shows each display window the media named for it. | A window with no element for it shows nothing of its own. |
 | `core_waiting` | `waiting.enabled` | on | on | Covers each window with what an empty library is waiting for. | You read `vpin.libraryWaiting` and draw it. |
@@ -921,7 +921,7 @@ Events are sent between windows via `receiveEvent()`. These are the built-in eve
 |------------|------------|-------------|
 | `TableIndexUpdate` | `index`, `previous`, `direction`, `reason`, `source`, `moving`, `scrubbing`, `group`, `groupKind`, `list`, `kind` | The selection moved. Sent by the controller to every window, on every path, and to one window alone when it asks with `SelectionRequest`. Also sent to the other windows, with `reason` `"restore"`, when a data change the backend raised takes the controller's game out of its list and the wheel lands on another. |
 | `TableLaunching` | `table_id`, `loading_screen` | A game is about to launch. Frontend keyboard/gamepad routing is suspended until `TableLaunchComplete`; use this to fade out, stop audio, etc. `table_id` names the table being launched, and `loading_screen` carries what the person chose for the [Loading Screen](#loading-screen). |
-| `TableRunning` | — | The launched game has finished loading and is now running. Sent when the table writes "Startup done" to its log. |
+| `TableRunning` | `other_screens` | The launched game has finished loading and is now running. Sent when the table writes "Startup done" to its log. `other_screens` is `dark` or `keep`, what the person chose under Other Screens While Playing. |
 | `TableLaunchComplete` | — | The launched game has exited and frontend input routing is restored. Use this to fade back in, resume audio. |
 | `ThemeOptionsChanged` | `theme` | A person changed one of the theme's settings in the Manager while it plays. `theme` is the folder of the theme that is set. Core asks for the settings again, and the message reaches you only when something is different and `theme` is your own folder, with `vpin.themeConfig` already replaced. Redraw from it. Only a setting that is declared to follow changes (`"applies": "now"`, see [Configuration Schema](#configuration-schema-optionsjson)) shows at once; the Manager says the others wait for the windows to reopen. |
 | `PlayersChanged` | `state` | The roster changed - a player added, removed, or who is up. `state` is the same shape `vpin.players` holds, and core updates that property from it before your handler runs, so reading `vpin.players` again is enough; nothing needs to come from the message itself. |
@@ -1199,7 +1199,8 @@ has nothing for that table, and the spinner is the last step:
 | Off | A dark screen. |
 
 When the Loading Video ends it stays on its last frame, or repeats, as the person chose. Windows
-other than the controller keep their own art, undimmed. **Launch Audio** works the same way:
+other than the controller keep their own art, undimmed, until `TableRunning`; then they go dark
+unless the person chose Keep Showing under **Other Screens While Playing**. **Launch Audio** works the same way:
 the table's Launch Audio, the theme's, a sound the person chose, or silence, played once from
 `TableLaunching`, unless the person turned it off or muted the frontend.
 

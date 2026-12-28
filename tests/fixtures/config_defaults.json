@@ -21,6 +21,7 @@
     "loading_video_file": "",
     "mute_audio": "false",
     "on_frontend_quit": "quit",
+    "other_screens_while_playing": "dark",
     "paging_group": "sort",
     "paging_size": "10",
     "restore_last_table": "true",

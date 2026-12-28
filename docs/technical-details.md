@@ -221,6 +221,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `launch_audio` | choice (table, theme, mine, off) | `table` | Launch Audio |
 | `launch_audio_fallback` | choice (table, theme, mine, silence) | `silence` | Launch Audio |
 | `launch_audio_file` | string |  | Launch Audio You Choose |
+| `other_screens_while_playing` | choice (dark, keep) | `dark` | Other Screens While Playing |
 
 ### `themes`
 
