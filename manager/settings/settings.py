@@ -1281,7 +1281,7 @@ async def _pinmame_folder_rows(library: Library, redraw: Callable[[], None],
                 redraw()
 
         return [panel.note(said),
-                (panel.SUB, panel.action(label, use, icon=verbs.CHOOSE, hint=panel.NO_HINT))]
+                (panel.ASIDE, panel.action(label, use, icon=verbs.CHOOSE, hint=panel.NO_HINT))]
 
     if found.get("path"):
         if (count := int(found.get("roms") or 0)):

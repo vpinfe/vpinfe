@@ -475,6 +475,21 @@ class DrawTests(unittest.TestCase):
                 said.append(f"switch:{one.value}")
         return said
 
+    def test_an_empty_pinmame_folder_draws_the_offer_to_fill_it_with_its_button(self) -> None:
+        library = MagicMock()
+        library.pinmame_folder.return_value = {
+            "path": "", "offer": {"path": "/share/PinMAME", "roms": 12},
+            "suggest": {"path": "/mnt/library/PinMAME"}}
+        with patch.object(offload, "io",
+                          new=AsyncMock(side_effect=lambda call, *args: call(*args))):
+            offered = asyncio.run(settings_page._pinmame_folder_rows(
+                library, MagicMock(), {}))
+
+        said = self.drawn(row("a"), below=offered)
+
+        self.assertIn(folders.t("manager.folders.pinmame_use_offered"), said)
+        self.assertIn(folders.t("manager.folders.pinmame_use_suggested"), said)
+
     def test_the_newest_import_is_a_line_beside_import_a_library(self) -> None:
         newest = ("PinballY, 12 to review", "/report/job-1")
 
