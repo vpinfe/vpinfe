@@ -124,6 +124,14 @@ tests = [
   "tests/theming/test_which_game_drive.py",
 ]
 
+# The startup read in main.py, which hands new games to the media fill.
+[[area]]
+paths = ["main.py"]
+tests = [
+  "tests/games/test_media_fill.py",
+  "tests/games/test_media_finishes_after_a_quit.py",
+]
+
 # Library: the grids, panels, collections and their rows.
 [[area]]
 paths = ["manager/library/*", "manager/workbench/*", "common/games/*", "common/media/*"]

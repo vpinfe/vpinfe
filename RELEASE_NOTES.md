@@ -4,6 +4,7 @@
 
 ### What's New
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
+- **Manager** - New games now finish getting their media after VPinFE is closed or the connection drops partway. Games already left incomplete need Download Missing Media. (#316)
 
 ### New in 3.2.1
 
