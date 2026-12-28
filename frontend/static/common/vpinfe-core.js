@@ -601,6 +601,19 @@ const DECODE_TYPES = [
   ["vp9", 'video/webm; codecs="vp09.00.41.08"'],
 ];
 
+// Taking a <video> off the page does not free its decoder: the source has to be cleared and
+// load() called. Call this on whatever is about to be replaced or removed.
+function releaseMedia(root) {
+  if (!root) return;
+  const players = [root, ...(root.children || [])];
+  for (const player of players) {
+    if (typeof player?.pause !== "function" || typeof player.load !== "function") continue;
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+  }
+}
+
 // Whether a real file shows a picture: true, false, or null when it neither loaded nor
 // failed in time. The width is the answer, not the load event.
 function decodesPicture(url, timeoutMs = 5000) {
@@ -2801,7 +2814,11 @@ class VPinFECore {
     if (!background) {
       if (layer && layer.dataset.url) {
         layer.dataset.url = "";
-        setTimeout(() => { if (!layer.dataset.url) layer.replaceChildren(); }, 600);
+        setTimeout(() => {
+          if (layer.dataset.url) return;
+          releaseMedia(layer);
+          layer.replaceChildren();
+        }, 600);
       }
       return;
     }
@@ -2817,6 +2834,7 @@ class VPinFECore {
     if (background.video) {
       Object.assign(node, { autoplay: true, loop: true, muted: true, playsInline: true });
     }
+    releaseMedia(layer);
     layer.replaceChildren(node);
   }
 
@@ -2895,6 +2913,7 @@ class VPinFECore {
   #showLoadingRung(rungs, repeat) {
     const state = this._loadingScreen;
     if (!state) return;
+    releaseMedia(state.element);
     state.element?.remove();
     state.element = null;
     state.shown = null;
@@ -2940,6 +2959,7 @@ class VPinFECore {
   }
 
   #endLoadingScreen() {
+    releaseMedia(this._loadingScreen?.element);
     this._loadingScreen?.element?.remove();
     this._loadingScreen = null;
     delete document.documentElement.dataset.vpinfeLoadingScreen;
@@ -3107,6 +3127,7 @@ class VPinFECore {
     for (const target of document.querySelectorAll("[data-vpin-media]")) {
       if (held) {
         this.#mediaShown.delete(target);
+        releaseMedia(target);
         target.replaceChildren();
         continue;
       }
@@ -3141,6 +3162,7 @@ class VPinFECore {
     const media = backdrop || this.#windowMedia(index, kind, prefer);
     if (!media) {
       this.#mediaShown.delete(target);
+      releaseMedia(target);
       return target.replaceChildren();
     }
 
@@ -3153,6 +3175,7 @@ class VPinFECore {
     const node = this.#mediaNode(kind, media.url, media.video, alt);
     const mine = { node, url: media.url, row };
     this.#mediaShown.set(target, mine);
+    releaseMedia(target);
     target.replaceChildren(node);
     // The error event alone decides: a slow video must be left to arrive.
     if (media.video) {
@@ -3178,6 +3201,7 @@ class VPinFECore {
   #videoFailed(target, kind, mine, still, alt) {
     if (this.#mediaShown.get(target) !== mine || target.children?.[0] !== mine.node) return;
     mine.node = still ? this.#mediaNode(kind, still, false, alt) : null;
+    releaseMedia(target);
     if (mine.node) target.replaceChildren(mine.node);
     else target.replaceChildren();
   }
