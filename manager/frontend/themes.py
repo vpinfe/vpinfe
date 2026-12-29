@@ -21,7 +21,10 @@ from urllib.parse import urlparse
 
 from nicegui import run, ui
 
+from common.config.device_facts import DeviceFacts, device_facts
+from common.config.paths import get_ini_config
 from common.failures import why
+from common.host import display_service
 from common.i18n import t
 from common.online import theme_service
 from common.security import accepted
@@ -547,6 +550,15 @@ async def _redrawn(holder: ui.element, draw: Callable[[], None]) -> None:
     await scroll.held(fill)
 
 
+def _this_device() -> DeviceFacts | None:
+    """What this device is, or None where it cannot be read, so every setting is drawn."""
+    try:
+        return device_facts(get_ini_config(), display_service.get_display_monitors())
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not read this device for the theme settings", exc_info=True)
+        return None
+
+
 async def settings_section(context: dict[str, Any]) -> None:
     theme = _found(context)
     library = context["library"]
@@ -556,7 +568,7 @@ async def settings_section(context: dict[str, Any]) -> None:
         panel.facts(ui, [panel.intro(t("manager.themes.settings_failed"),
                                      hint=why(exc))])
         return
-    options = list(found.get("options") or [])
+    options = _with_picture_addresses(list(found.get("options") or []), theme["key"])
     values = dict(found.get("values") or {})
     wanted = {option["key"]: _stored(option, values) for option in options}
 
@@ -584,11 +596,13 @@ async def settings_section(context: dict[str, Any]) -> None:
     except Exception:  # noqa: BLE001 - a chip not drawn is not a failed page
         waiting = settings.Waiting(library, theme=theme["key"])
 
+    facts = await run.io_bound(_this_device)
     opened = context["state"].setdefault("theme_sections", {}).setdefault(theme["key"], {})
     holder = ui.column().classes("gap-0 manager-form w-full")
 
     def draw() -> None:
-        shown = theme_shown.Shown(options, wanted, found.get("sections") or [], opened)
+        shown = theme_shown.Shown(options, wanted, found.get("sections") or [], opened,
+                                  facts=facts)
         entries: list[tuple[Any, Any]] = []
         if not any(option.get("group") for option in options):
             entries.append((panel.HEADING, t("manager.themes.settings")))
@@ -800,7 +814,7 @@ def _option_rows(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[
                  redraw: Callable[[], Any] | None = None) -> list[tuple]:
     key = option["key"]
     waits = waiting is not None and option.get("applies") != theme_service.APPLIES_NOW
-    save, preview = _saver(option, wanted, keep, shown)
+    save, preview = _saver(option, wanted, keep, shown, watch)
     if waiting is not None and waits:
         save = waiting.after(save)
     reset = None
@@ -854,6 +868,25 @@ def _as_slider(option: dict[str, Any]) -> bool:
     return low < high and step > 0
 
 
+def _as_tiles(option: dict[str, Any]) -> bool:
+    """True when the option asks for tiles and a choice has a picture to draw on one."""
+    return option.get("control") == "tiles" and any(
+        isinstance(one, dict) and one.get("image") for one in option.get("options") or [])
+
+
+def _with_picture_addresses(options: list[dict[str, Any]], theme: str) -> list[dict[str, Any]]:
+    """The choices' picture paths as the addresses the Manager fetches them from."""
+    def address(said: Any) -> Any:
+        if isinstance(said, dict):
+            return {case: art.theme_picture(theme, path) for case, path in said.items()}
+        return art.theme_picture(theme, said) if said else said
+
+    return [{**option, "options": [{**one, "image": address(one["image"])} if isinstance(one, dict)
+                                   and one.get("image") else one for one in option["options"]]}
+            if option.get("type") == "select" and option.get("options") else option
+            for option in options]
+
+
 def _stored(option: dict[str, Any], values: dict[str, Any]) -> Any:
     """What the settings page shows for an option: the saved value, or the default when
     nothing is saved or a number option holds a value that is not a number."""
@@ -888,6 +921,10 @@ def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
                          else _default_of(option),
                          ends=[str(one) for one in ends[:2]] if isinstance(ends, list) else [])
         return drawn
+    if kind == "select" and _as_tiles(option):
+        return {"type": "tiles", "key": option["key"], "tiles": option["options"],
+                "follows": str(option.get("image_follows") or ""), "watch": watch,
+                "resolve": lambda key: theme_shown.token((wanted or {}).get(key))}
     if kind == "select":
         return {"type": "choice", "choices": _choices(option)}
     if kind in ("textarea", "json"):
@@ -899,7 +936,9 @@ def _as_option(option: dict[str, Any], wanted: dict[str, Any] | None = None,
 
 
 def _saver(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[..., Any],
-           shown: theme_shown.Shown) -> tuple[Callable[[Any], Any], Callable[[Any], Any]]:
+           shown: theme_shown.Shown,
+           watch: dict[str, list[Callable[[], None]]] | None = None,
+           ) -> tuple[Callable[[Any], Any], Callable[[Any], Any]]:
     """Into the theme's values, and written; the settings that follow this one are then
     shown or hidden before the write is awaited. A json option is parsed first, and one
     that does not parse is said and not written.
@@ -926,6 +965,9 @@ def _saver(option: dict[str, Any], wanted: dict[str, Any], keep: Callable[..., A
         async with lock:
             wanted[key] = parsed
             shown.reconcile()
+            if _kind(option) != "color":
+                for again in (watch or {}).get(key, []):
+                    again()
             return bool(await keep())
 
     async def preview(value: Any) -> bool:

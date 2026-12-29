@@ -17,6 +17,8 @@
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
 - **Manager** - New games now finish getting their media after VPinFE is closed or the connection drops partway. Games already left incomplete need Download Missing Media. (#316)
 - **Manager** - Check for Updates in Settings turns off the update check, for a VPinFE a package manager keeps up to date. With it off VPinFE does not look for a newer VPinFE and offers no update. (#302)
+- **Manager** - A theme's settings can show only for a cabinet or a desktop layout, and offer a choice as pictures.
+- **Frontend** - A theme is told which view of the playfield its media is.
 
 ### New in 3.2.1
 

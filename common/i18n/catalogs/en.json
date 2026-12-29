@@ -7083,6 +7083,7 @@
   "error.themes.sources_failed": "No theme source could be read",
   "error.themes.not_installed": "{key} is not installed",
   "error.themes.no_preview": "{key} has no preview image",
+  "error.themes.no_picture": "{key} has no such picture",
   "error.themes.unknown_source": "That source is not added",
   "error.themes.not_offered": "No theme source offers {key}",
   "error.themes.not_trusted": "{key} is not trusted yet",
