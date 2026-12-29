@@ -9,6 +9,9 @@ from typing import Any
 
 from nicegui import background_tasks, ui
 
+from common.config.paths import get_ini_config
+from common.config.playfield_shape import AUTO, playfield_view_of
+from common.host import display_service
 from common.i18n import t
 from common.media.media_specs import PLAYFIELD_VIEWS, media_label_map
 from manager.kit import art, offload, panel, verbs
@@ -63,6 +66,8 @@ def draw(context: dict[str, Any]) -> None:
             logger.debug("Could not read the screens for the media row", exc_info=True)
             values = {}
         variant = str((values.get("media") or {}).get("playfield_variant") or "table")
+        if variant == AUTO:
+            variant = await offload.io(_view_here)
         kept = set(library.kept_kinds()["media"]) or None
         kinds = kinds_in_row(variant, entries, kept, _screens(values))
 
@@ -80,6 +85,12 @@ def draw(context: dict[str, Any]) -> None:
 
     context["redraws"].append(fill)
     background_tasks.create(fill(), name="game-media-row")
+
+
+def _view_here() -> str:
+    """What Auto plays on this device: its playfield screen decides, as it does for the
+    frontend. Blocking."""
+    return playfield_view_of(get_ini_config(), display_service.get_display_monitors())
 
 
 def _open(context: dict[str, Any], kind: str) -> None:

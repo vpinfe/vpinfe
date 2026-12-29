@@ -413,6 +413,7 @@ class ActedOnTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         # Outside the test's task, which has no page to draw into.
         self.body = ui.column()
+        self.other = ui.column()
 
     def _drawn(self, on: dict[str, picture.Placement],
                **kwargs: Any) -> tuple[picture.Picture, Any]:
@@ -608,6 +609,28 @@ class ActedOnTests(unittest.IsolatedAsyncioTestCase):
         await press(control._looks_right)
 
         apply.assert_awaited_once_with()
+
+    async def test_the_question_not_yet_answered_is_marked_beside_the_check(self) -> None:
+        _, asked = self._drawn({"playfield": 2}, point=AsyncMock(), test=_test(),
+                               unchecked=lambda: True)
+        _, answered = _drawn({"playfield": 2}, into=self.other, point=AsyncMock(),
+                             test=_test(), unchecked=lambda: False)
+
+        self.assertIn(t("manager.screens.not_checked"), _labels(asked))
+        self.assertNotIn(t("manager.screens.not_checked"), _labels(answered))
+
+    async def test_looks_right_is_recorded_as_the_answer_and_closing_the_card_is_not(self) -> None:
+        checked = AsyncMock(return_value=True)
+        control, _ = self._drawn({"playfield": 2}, point=AsyncMock(), test=_test(),
+                                 checked=checked)
+        await press(control._open_card)
+        await press(control._close_card)
+        checked.assert_not_awaited()
+        await press(control._open_card)
+
+        await press(control._looks_right)
+
+        checked.assert_awaited_once_with()
 
     async def test_closing_the_card_does_not_put_the_turn_into_effect(self) -> None:
         apply = AsyncMock()

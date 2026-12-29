@@ -51,6 +51,7 @@ GET_MEDIA, UPDATE, UPGRADE = "get_media", "update", "upgrade"
 RENAME_SCORE_VIEW = "rename_score_view"
 TURN_ON_LOGGING = "turn_on_logging"
 ALLOW_TABLE_FOCUS = "allow_table_focus"
+CHECK_ROTATION = "check_rotation"
 UPDATE_EXTENSIONS, REINSTALL_EXTENSION, UNINSTALL_EXTENSION, GET_DEPENDENCIES = (
     "update_extensions", "reinstall_extension", "uninstall_extension", "get_dependencies")
 
@@ -65,6 +66,10 @@ MOVE_PINMAME = "move_pinmame"
 # The row for GNOME not letting VPinFE bring the table forward, which is also the key it is
 # set aside under.
 TABLE_FOCUS = "table_focus"
+
+# The row for the playfield screen's rotation not yet being checked, which is also the key it
+# is set aside under.
+ROTATION = "rotation_unchecked"
 
 _UNIT_GAMES = "manager.games.games"
 _UNIT_TABLES = "manager.games.tables"
@@ -447,6 +452,19 @@ def table_focus_row(held: str) -> Need | None:
                 token=(held,))
 
 
+def rotation_row(unchecked: bool) -> Need | None:
+    """The playfield screen has not been asked which way up it is. No act of its own: only
+    the person looking at the screen can answer."""
+    if not unchecked:
+        return None
+    opens = Opens("settings", keys={"settings_page": "hardware.displays"})
+    return Need(ROTATION, t("manager.needs.rotation"), t("manager.needs.rotation.tip"),
+                WARM, verbs.HAD_ERRORS, opens,
+                fix=Fix(CHECK_ROTATION, t("manager.needs.rotation.check"),
+                        t("manager.needs.rotation.tip")),
+                token=(ROTATION,))
+
+
 def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
     """Every row that has something to say, in cost order: cannot be played, then
     missing, then ready for you, then tidy-up. A check the library has turned off does
@@ -492,6 +510,7 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
     rows.append(pinmame_hidden_row(library, watched))
     rows.append(logging_row(watched.get("logging_off") or ()))
     rows.append(table_focus_row(str(watched.get("table_focus") or "")))
+    rows.append(rotation_row(bool(watched.get("rotation_unchecked"))))
 
     metadata = library.metadata_state()
     if unreadable := _folders_of(metadata, "unreadable"):
@@ -600,18 +619,18 @@ def collect(library: Any, state: Mapping[str, Any]) -> list[Need]:
 ORDER = ("rom_missing", PINMAME_HIDDEN, "wont_play", "launchers", "unreadable", "unmatched",
          "no_tables", "unsupported", "no_playfield",
          "no_backglass", "no_media", "fill_errors", "leftovers", "update", "recordings",
-         LOGGING, TABLE_FOCUS, "untied", "older_format", "no_year",
+         LOGGING, TABLE_FOCUS, ROTATION, "untied", "older_format", "no_year",
          "score_names")
 
 # The rows about this install rather than the library. Their stop is this install's alone;
 # a library row's is the library's, as the Checks page already keeps it.
 DEVICE_ROWS = ("launchers", "fill_errors", "leftovers", "update", "recordings", LOGGING,
-               TABLE_FOCUS, PINMAME_HIDDEN)
+               TABLE_FOCUS, ROTATION, PINMAME_HIDDEN)
 
 # What a row's read cannot say while that read failed, by row.
 _READ_BY = {"update": "update", "recordings": "recordings", "fill_errors": "fill",
             "leftovers": "leftovers", LOGGING: "logging", TABLE_FOCUS: "table_focus",
-            PINMAME_HIDDEN: "pinmame_reads",
+            ROTATION: "rotation", PINMAME_HIDDEN: "pinmame_reads",
             WONT_PLAY: "media", UNSUPPORTED: "media"}
 
 _ICONS = {"rom_missing": verbs.CANNOT_PLAY, "launchers": verbs.CANNOT_PLAY,
@@ -623,7 +642,7 @@ _ICONS = {"rom_missing": verbs.CANNOT_PLAY, "launchers": verbs.CANNOT_PLAY,
           "older_format": verbs.OLDER_FORMAT, "score_names": verbs.OLDER_FORMAT,
           "untied": verbs.NO_MATCH,
           "no_year": verbs.NO_YEAR, WONT_PLAY: verbs.CANNOT_PLAY, UNSUPPORTED: verbs.NO_MEDIA,
-          LOGGING: verbs.HAD_ERRORS, TABLE_FOCUS: verbs.HAD_ERRORS,
+          LOGGING: verbs.HAD_ERRORS, TABLE_FOCUS: verbs.HAD_ERRORS, ROTATION: verbs.HAD_ERRORS,
           PINMAME_HIDDEN: verbs.CANNOT_PLAY}
 
 
@@ -681,6 +700,7 @@ def name_of(key: str) -> str:
             LOGGING: t("manager.needs.logging.name"),
             PINMAME_HIDDEN: t("manager.needs.pinmame_hidden"),
             TABLE_FOCUS: t("manager.needs.table_focus.name"),
+            ROTATION: t("manager.needs.rotation.name"),
             WONT_PLAY: t("manager.needs.wont_play"),
             UNSUPPORTED: t("manager.needs.unsupported")}[key]
 
@@ -708,6 +728,7 @@ def comes_back(key: str, need: Need | None = None) -> str:
             LOGGING: t("manager.needs.back.logging"),
             PINMAME_HIDDEN: t("manager.needs.back.pinmame_hidden"),
             TABLE_FOCUS: t("manager.needs.back.table_focus"),
+            ROTATION: t("manager.needs.back.rotation"),
             "older_format": t("manager.needs.back.older_format"),
             "score_names": t("manager.needs.back.score_names"),
             "untied": t("manager.needs.back.untied"),

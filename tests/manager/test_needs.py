@@ -1329,5 +1329,27 @@ class TableFocusOnGnome(unittest.TestCase):
         self.assertIsNone(needs.table_focus_row(""))
 
 
+class PlayfieldRotationNotChecked(unittest.TestCase):
+    def test_it_is_drawn_only_while_the_check_is_unanswered(self):
+        self.assertIsNone(needs.rotation_row(False))
+        self.assertEqual(needs.ROTATION, needs.rotation_row(True).key)
+
+    def test_it_opens_the_displays_page_from_the_row_and_from_its_menu(self):
+        row = needs.rotation_row(True)
+
+        self.assertEqual("settings", row.opens.view)
+        self.assertEqual("hardware.displays", row.opens.keys["settings_page"])
+        self.assertEqual(needs.CHECK_ROTATION, row.fix.key)
+
+    def test_it_sits_under_this_device(self):
+        self.assertTrue(needs.is_device(needs.ROTATION))
+
+    def test_collect_draws_it_from_the_watched_read(self):
+        lib = FakeLibrary(watched={"rotation_unchecked": True})
+
+        self.assertIn(needs.ROTATION, keys(needs.collect(lib, {})))
+        self.assertNotIn(needs.ROTATION, keys(needs.collect(FakeLibrary(watched={}), {})))
+
+
 if __name__ == "__main__":
     unittest.main()

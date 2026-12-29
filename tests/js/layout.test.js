@@ -24,13 +24,14 @@ const BRIDGE = {
 };
 
 /** A booted core with the display config the ini would have supplied. */
-async function coreWith({ orientation, rotation, cabMode = false, windowName = "table",
+async function coreWith({ orientation, rotation, shape, cabMode = false, windowName = "table",
                           innerWidth, innerHeight }) {
   const { vpin, browser } = newCore({ windowName, innerWidth, innerHeight });
   vpin.call = (method) => Promise.resolve({
     ...BRIDGE,
     get_playfield_orientation: orientation,
     get_playfield_rotation: rotation,
+    get_playfield_shape: shape,
     get_cab_mode: cabMode,
   }[method]);
   vpin.init();
@@ -61,6 +62,20 @@ describe("the shape a theme designs for", () => {
       assert.equal(vpin.layout.uprightRotation, c.uprightRotation);
     });
   }
+
+  test("the shape the backend works out wins over the stored orientation", async () => {
+    // A tall screen that nobody told VPinFE about stores landscape.
+    const { vpin } = await coreWith({ orientation: "landscape", rotation: 0, shape: "portrait" });
+
+    assert.equal(vpin.layout.surface, "portrait");
+    assert.equal(vpin.playfieldOrientation, "landscape", "the raw value stays what the file holds");
+  });
+
+  test("an answer that is not a shape is ignored", async () => {
+    const { vpin } = await coreWith({ orientation: "portrait", rotation: 0, shape: "tall" });
+
+    assert.equal(vpin.layout.surface, "portrait");
+  });
 
   test("a portrait cabinet reads portrait however it got there", async () => {
     // The whole point of `surface`: these two setups look identical to a theme, so one

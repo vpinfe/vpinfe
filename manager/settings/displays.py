@@ -9,11 +9,12 @@ from typing import Any
 
 from nicegui import background_tasks, run, ui
 
+from common.config.playfield_shape import asks_rotation
 from common.devices import device_client
 from common.failures import why
 from common.i18n import t
 from common.settings import settings_waiting
-from common.values import quarter_turn
+from common.values import is_truthy, quarter_turn
 from manager.kit import panel
 from manager.kit.api import ApiClient
 from manager.kit.on_page import on_page
@@ -24,7 +25,8 @@ from manager.settings.screens import Screen
 KEY = "hardware.displays"
 
 # What the picture draws, by config section.
-DRAWN = {"windows.playfield": frozenset({"screen_id", "orientation", "rotation"}),
+DRAWN = {"windows.playfield": frozenset({"screen_id", "orientation", "rotation",
+                                         "rotation_checked"}),
          "windows.backglass": frozenset({"screen_id"}),
          "windows.scoreview": frozenset({"screen_id"}),
          "windows.topper": frozenset({"screen_id"})}
@@ -99,6 +101,8 @@ def writes(moved: Mapping[str, picture.Placement], screens_here: Sequence[Screen
         screen = next((one for one in screens_here if one.number == number), None)
         found["windows.playfield"]["orientation"] = picture.turn(
             quarter_turn(rotation), screen)["orientation"]
+    if picture.PLAYFIELD in moved:
+        found["windows.playfield"]["rotation_checked"] = False
     return found
 
 
@@ -185,6 +189,8 @@ def rows(values: Mapping[str, Any], schema: Sequence[dict], monitors: Sequence[A
     turned = {"orientation": standing(values, schema).turn[0],
               "rotation": stored(values, schema, "windows.playfield", "rotation")}
     on_cabinet = cabinet(values, schema)
+    answered = {"checked": is_truthy(stored(values, schema, "windows.playfield",
+                                            "rotation_checked"))}
 
     def now() -> Standing:
         return Standing(dict(held), (str(turned["orientation"]), str(turned["rotation"])))
@@ -218,6 +224,8 @@ def rows(values: Mapping[str, Any], schema: Sequence[dict], monitors: Sequence[A
             lost = True
         if not await write(found):
             return False
+        if picture.PLAYFIELD in moved:
+            answered["checked"] = False
         if dropped and cleared is not None:
             await cleared(dropped)
         held.update(moved)
@@ -231,11 +239,31 @@ def rows(values: Mapping[str, Any], schema: Sequence[dict], monitors: Sequence[A
     async def point(degrees: int, screen: Screen) -> bool:
         found = picture.turn(degrees, screen)
         before = now()
-        if not await write({"windows.playfield": found}):
+        if not await write({"windows.playfield": {**found, "rotation_checked": True}}):
             return False
         turned.update(found)
+        answered["checked"] = True
         follows(before)
         return True
+
+    async def checked() -> bool:
+        if not await write({"windows.playfield": {"rotation_checked": True}}):
+            return False
+        answered["checked"] = True
+        return True
+
+    def unchecked() -> bool:
+        on_screen = next((one for one in here if one.number == held.get(picture.PLAYFIELD)),
+                         None)
+        if on_screen is None:
+            return False
+        apart = any(isinstance(held.get(part), int)
+                    and held.get(part) != held.get(picture.PLAYFIELD)
+                    for part in ("backglass", "scoreview"))
+        return asks_rotation(wide=on_screen.width > on_screen.height,
+                             turn=quarter_turn(turned["rotation"]),
+                             orientation=str(turned["orientation"]),
+                             checked=answered["checked"], cabinet=on_cabinet, apart=apart)
 
     @on_page
     async def show(uses: dict[int, list[str]]) -> None:
@@ -247,6 +275,7 @@ def rows(values: Mapping[str, Any], schema: Sequence[dict], monitors: Sequence[A
     def draw() -> None:
         picture.Picture(here, held, move=move, cabinet=on_cabinet, show=show,
                         rotation=turned["rotation"],
-                        point=point, test=test_card(), presets=presets)
+                        point=point, test=test_card(), presets=presets, checked=checked,
+                        unchecked=unchecked)
 
     return [(panel.HEADING, t("manager.settings.section_screens")), (panel.FULL, draw)]

@@ -23,6 +23,7 @@ from typing import Any
 
 from nicegui import ui
 
+from common.config.playfield_shape import shape_after_turn
 from common.i18n import t
 from common.values import quarter_turn
 from manager.kit import panel, verbs
@@ -150,9 +151,8 @@ def changes(before: Mapping[str, Placement],
 
 def turn(degrees: int, screen: Screen | None) -> dict[str, str]:
     """The playfield's `orientation` and `rotation` for a turn of `degrees` on this screen."""
-    tall = screen is not None and screen.height > screen.width
-    sideways = degrees in (90, 270)
-    return {"orientation": "portrait" if tall != sideways else "landscape",
+    width, height = (screen.width, screen.height) if screen is not None else (1, 1)
+    return {"orientation": shape_after_turn(width, height, degrees),
             "rotation": str(degrees)}
 
 
@@ -227,7 +227,9 @@ class Picture:
     and `match` puts them right. `vpinfe_at` is the address of the page that holds what the
     picture is compared with: given, the picture says so while nothing differs, and says
     what differs, with `match`, once something does. `presets` opens the preset dialog,
-    offered beside Identify Screens when it is given.
+    offered beside Identify Screens when it is given. `checked` records Looks Right as the
+    person's answer, which a turn records by `point`. `unchecked` says whether to mark the
+    rotation check as not yet answered.
     """
 
     def __init__(self, screens: Sequence[Screen], on: Mapping[str, Placement], *,
@@ -239,7 +241,9 @@ class Picture:
                  differs: Sequence[str] = (),
                  match: Callable[[], Awaitable[Any]] | None = None,
                  vpinfe_at: str = "",
-                 presets: Callable[[], Awaitable[Any]] | None = None) -> None:
+                 presets: Callable[[], Awaitable[Any]] | None = None,
+                 checked: Callable[[], Awaitable[bool]] | None = None,
+                 unchecked: Callable[[], bool] | None = None) -> None:
         self.screens = list(screens)
         self.on = dict(on)
         self.differs = tuple(differs)
@@ -254,6 +258,8 @@ class Picture:
         self.test = test
         self.show = show
         self.presets = presets
+        self.checked = checked
+        self.unchecked = unchecked
         self.showing = False
         self.phase = _IDLE
         self.opening = False
@@ -606,6 +612,9 @@ class Picture:
                 if self.rotation:
                     ui.label(t(_TURNED[self.rotation])) \
                         .classes("manager-tier manager-tier--unknown")
+                elif self.unchecked is not None and self.unchecked():
+                    ui.label(t("manager.screens.not_checked")) \
+                        .classes("manager-tier manager-tier--warn")
             if self.phase == _CHECKING:
                 self._checking()
             elif self.phase == _ASKING:
@@ -722,6 +731,8 @@ class Picture:
             return
         self.answering = True
         try:
+            if self.checked is not None:
+                await self.checked()
             await self._stop(_DONE)
             if self.test is not None and self.test.apply is not None:
                 await self.test.apply()

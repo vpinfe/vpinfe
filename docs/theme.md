@@ -546,6 +546,11 @@ one means and how they combine.
 | **B** | portrait | no | landscape | the whole page, then the art |
 | **C** | landscape | n/a | landscape | nothing |
 
+A stored `portrait` always stands. A stored `landscape` is the value of every file nobody set,
+so it gives way to the screen itself: a tall screen with no VPinFE turn draws as portrait, and
+a wide one that VPinFE turns a quarter draws as portrait too. `get_playfield_shape` answers
+with the result, and `surface` is that answer.
+
 A is `portrait` + `0`. B is `portrait` + `90` or `270` — which one depends on which way the
 panel was turned in the device. C is `landscape` + `0`.
 
@@ -1744,6 +1749,7 @@ change it — `set_tables_by_collection` and the lists above are what a theme ne
 | `get_theme_index_page` | — | `string` | Returns the full URL for this window's theme index page. |
 | `get_playfield_orientation` | — | `string` | Returns the playfield orientation from config (`"landscape"` or `"portrait"`). |
 | `get_playfield_rotation` | — | `number` | Returns the playfield rotation angle in degrees from config (default `0`). |
+| `get_playfield_shape` | — | `string` | Returns which way up the playfield is drawn, `"portrait"` or `"landscape"`, from the stored orientation, the screen Playfield is on and VPinFE's own turn. `vpin.layout.surface` on the controller window is this value. |
 
 ##### URL Query Parameters
 

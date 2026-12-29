@@ -11,11 +11,13 @@ from urllib.parse import quote
 
 from common.config.config_access import MediaConfig, cfg_get
 from common.config.paths import CACHE_DIR, get_ini_config
+from common.config.playfield_shape import playfield_view_of
 from common.games import asset_origin, info_files, media_probe
 from common.games.game import GameRecord
 from common.games.game_metadata import reorder_leading_article, vpinfe_section
 from common.games.game_repository import all_games
 from common.games.info_file import MetaConfig
+from common.host.display_service import get_display_monitors
 from common.media import sized_media
 from common.media.media_specs import (
     IMAGE_FAMILY,
@@ -111,9 +113,10 @@ def wheel_sets() -> list[str]:
 def media_settings() -> tuple[str, dict[str, str] | None]:
     """What the playfield plays and any active media set. Only the set decides which file
     a kind resolves to."""
-    media_cfg = MediaConfig.from_config(get_ini_config())
-    wheelset = active_set_for("wheel", media_cfg.wheelset)
-    return media_cfg.playfield_variant, ({"wheel": wheelset} if wheelset else None)
+    config = get_ini_config()
+    wheelset = active_set_for("wheel", MediaConfig.from_config(config).wheelset)
+    return (playfield_view_of(config, get_display_monitors()),
+            {"wheel": wheelset} if wheelset else None)
 
 
 def resolved_media(game_dir: Path, table_stem: str | None = None) -> dict:

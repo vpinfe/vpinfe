@@ -203,6 +203,7 @@
   "windows.playfield": {
     "orientation": "landscape",
     "rotation": "0",
+    "rotation_checked": "false",
     "screen_id": "0"
   },
   "windows.scoreview": {

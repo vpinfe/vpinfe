@@ -351,6 +351,12 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             choices=("0", "90", "180", "270"),
             legacy=(("Displays", "playfieldrotation"),),
         ),
+        ConfigOption(
+            "rotation_checked",
+            applies=APPLIES_NOW,
+            type="bool",
+            default="false",
+        ),
     ),
     *in_section(
         "windows.backglass",
@@ -1239,7 +1245,7 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             group=setting_groups.PLAYFIELD_ARTWORK,
             type="choice",
             default="table",
-            choices=("table", "fss", "desktop"),
+            choices=("auto", "table", "fss", "desktop"),
             legacy=(("Media", "playfieldvariant"),),
         ),
         ConfigOption(

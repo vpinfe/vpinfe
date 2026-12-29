@@ -1693,6 +1693,14 @@ and `playfield`; a theme that names none, and every existing theme, keeps the di
 `tests/api/test_collection_screens.py`, `tests/theming/test_collection_screens_drive.py` and
 `tests/invariants/test_parity.py`.
 
+**PAR-121 - A theme can ask which way up the playfield is drawn.** One WebSocket method,
+`get_playfield_shape`, answers `"portrait"` or `"landscape"` from the stored orientation, the
+screen Playfield is on and VPinFE's own turn. `get_playfield_orientation` and
+`get_playfield_rotation` still answer with what the file holds, and `vpin.layout.surface` now
+reads the same shape. *Why:* a file that never had an orientation set stores landscape, so
+a tall screen drew as wide. Covered by `tests/config/test_playfield_shape.py` and
+`tests/invariants/test_parity.py`.
+
 ## Explicitly *not* exceptions
 
 The theme-facing payload (`tables_json` keys, media path fields, stable values) and

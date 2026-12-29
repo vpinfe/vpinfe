@@ -1632,7 +1632,8 @@ class Library:
                 self._watch_update, self._watch_recordings, self._watch_fill,
                 self._watch_extension_needs, self._watch_unaccepted,
                 self._watch_extension_list, self._watch_home, self._watch_leftovers,
-                self._watch_logging, self._watch_table_focus, self._watch_asks,
+                self._watch_logging, self._watch_table_focus, self._watch_rotation,
+                self._watch_asks,
                 self._watch_media, self._watch_pinmame_reads):
             out.update(found)
             out["unread"] += unread
@@ -1781,6 +1782,25 @@ class Library:
             return {}, ["table_focus"]
         held = state if state not in (front_gnome.NOT_HERE, front_gnome.WORKING) else ""
         return {"table_focus": held}, []
+
+    def _watch_rotation(self) -> tuple[dict[str, Any], list[str]]:
+        """Whether this device still has to be asked which way up the playfield screen is.
+        A device that does not run the frontend, or sees no screen, is never asked."""
+        from common.config.paths import get_ini_config
+        from common.config.playfield_shape import rotation_unchecked
+        from common.devices import install_identity
+        from common.host import display_service
+
+        try:
+            config = get_ini_config()
+            if install_identity.FRONTEND not in install_identity.features(config):
+                return {"rotation_unchecked": False}, []
+            return {"rotation_unchecked": rotation_unchecked(
+                config, display_service.get_display_monitors())}, []
+        except Exception:  # noqa: BLE001 - a screen that cannot be read is not Overview's to fail on
+            logger.debug("manager: could not read whether the playfield rotation is checked",
+                         exc_info=True)
+            return {}, ["rotation"]
 
     def _watch_media(self) -> tuple[dict[str, Any], list[str]]:
         """The files that could be refused, as the media lens reads them, and the devices
