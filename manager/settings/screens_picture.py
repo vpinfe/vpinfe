@@ -23,6 +23,7 @@ from typing import Any
 
 from nicegui import ui
 
+from common.config.playfield_shape import shape_after_turn
 from common.i18n import t
 from common.values import quarter_turn
 from manager.kit import panel, verbs
@@ -150,9 +151,8 @@ def changes(before: Mapping[str, Placement],
 
 def turn(degrees: int, screen: Screen | None) -> dict[str, str]:
     """The playfield's `orientation` and `rotation` for a turn of `degrees` on this screen."""
-    tall = screen is not None and screen.height > screen.width
-    sideways = degrees in (90, 270)
-    return {"orientation": "portrait" if tall != sideways else "landscape",
+    width, height = (screen.width, screen.height) if screen is not None else (1, 1)
+    return {"orientation": shape_after_turn(width, height, degrees),
             "rotation": str(degrees)}
 
 

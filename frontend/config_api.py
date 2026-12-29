@@ -17,10 +17,12 @@ from common.config.config_access import (
     cfg_int,
     cfg_set,
 )
+from common.config.playfield_shape import playfield_shape_of
 from common.devices import serving
 from common.extensions.store import get_extension_store
 from common.games.media_lookup import Shows
 from common.host import addresses
+from common.host.display_service import get_display_monitors
 from common.media import launch_media, theme_collection_screens, theme_loading
 from common.security import access_keys
 from common.values import is_truthy
@@ -240,6 +242,10 @@ def get_scoreview_shows(config: ConfigSource) -> Shows:
 
 def get_playfield_orientation(config: ConfigSource) -> str:
     return DisplayConfig.from_config(config).playfield_orientation
+
+
+def get_playfield_shape(config: ConfigSource) -> str:
+    return playfield_shape_of(config, get_display_monitors())
 
 
 def get_playfield_rotation(config: ConfigSource) -> int:
