@@ -45,26 +45,17 @@ class RowTests(unittest.TestCase):
 
     def test_kinds_run_window_by_window_then_audio_and_only_those_kept(self) -> None:
         self.assertEqual(record.order(), [
-            "playfield", "playfield_video", "playfield_fss", "playfield_fss_video", "backglass",
-            "backglass_video",
+            "playfield", "playfield_video", "playfield_standard", "playfield_standard_video",
+            "playfield_fss", "playfield_fss_video", "playfield_desktop",
+            "playfield_desktop_video", "backglass", "backglass_video",
             "scoreview", "scoreview_video", "topper", "topper_video", "audio"])
         self.assertEqual(record.order({"playfield_video", "audio", "wheel"}),
-                         ["playfield_video", "audio"])
+                         ["playfield_video", "playfield_standard_video", "audio"])
 
-    def test_a_window_stopped_by_one_reason_is_one_row(self) -> None:
-        slots = {"topper": _row("topper", reason=TOPPER),
-                 "topper_video": _row("topper_video", reason=TOPPER),
-                 "scoreview_video": _row("scoreview_video", reason=NOT_SHOWN)}
-
-        rows = record.rows_of(["scoreview", "scoreview_video", "topper", "topper_video"],
-                              slots)
-
-        said = "Visual Pinball X doesn't show the Topper on a screen of its own"
-        self.assertEqual(rows, [
-            (("scoreview",), ""),
-            (("scoreview_video",),
-             "Visual Pinball X doesn't show the Score View on a screen of its own"),
-            (("topper", "topper_video"), said)])
+    def test_a_view_the_playfield_already_draws_can_still_be_ticked(self) -> None:
+        same = {"key": "capture.view.same_as_playfield", "params": {}}
+        self.assertEqual("", record.blocked({"reason": same}))
+        self.assertNotEqual("", record.blocked({"reason": TOPPER}))
 
     def test_a_slot_says_what_it_holds_now(self) -> None:
         self.assertEqual([record.holds(_row("wheel", source=source))
@@ -85,19 +76,16 @@ class RowTests(unittest.TestCase):
 
     def test_the_full_single_screen_picture_is_a_row_of_its_own(self) -> None:
         kinds = ["playfield", "playfield_fss"]
-        no_view: dict[str, Any] = {"key": "capture.view.no_fss", "fix": "none", "remedy": None,
-                                   "params": {}}
+        no_view: dict[str, Any] = {"key": "capture.view.no_view", "fix": "none", "remedy": None,
+                                   "params": {"view": "fss"}}
 
-        self.assertEqual(record.rows_of(kinds, {}), [(("playfield",), ""),
-                                                     (("playfield_fss",), "")])
         self.assertEqual(record.ticked(kinds, {}, {"playfield": True}),
                          {"playfield": True, "playfield_fss": False})
         self.assertEqual(record.ticked(kinds, {}, {"playfield": True,
                                                    "playfield_fss": True}),
                          {"playfield": True, "playfield_fss": True})
-        self.assertEqual(
-            record.rows_of(kinds, {"playfield_fss": _row("playfield_fss", reason=no_view)})[1],
-            (("playfield_fss",), "No Full Single Screen view"))
+        self.assertEqual(record.blocked(_row("playfield_fss", reason=no_view)),
+                         "No Full Single Screen view")
 
     def test_the_ticks_start_from_the_devices_choice(self) -> None:
         windows: dict[str, tuple[str, ...]] = {"playfield": ("playfield", "playfield_video")}
@@ -105,52 +93,84 @@ class RowTests(unittest.TestCase):
 
         self.assertEqual(record.device_ticks(device, windows),
                          {"playfield": True, "playfield_video": False,
+                          "playfield_standard": False, "playfield_standard_video": False,
+                          "playfield_desktop": False, "playfield_desktop_video": False,
                           "playfield_fss": False, "playfield_fss_video": False,
                           "audio": True})
 
-    def test_a_window_is_a_line_of_two_ticks_or_one_across_and_silence_has_none(self) -> None:
-        silent: dict[str, Any] = {"key": "capture.recorder.no_sound", "fix": "none", "remedy": None,
-                  "params": {}}
+class ListTests(unittest.TestCase):
+    def setUp(self) -> None:
+        vpinmediadb.present(self)
+
+    def test_a_kind_is_in_the_list_of_what_it_lacks_and_the_list_of_what_it_has(self) -> None:
+        slots = {"backglass": {"missing": 3, "have": 0},
+                 "backglass_video": {"missing": 2, "have": 1},
+                 "scoreview": {"missing": 0, "have": 4}}
+
+        found = record.lists_of(["backglass", "backglass_video", "scoreview"], slots)
+
+        self.assertEqual((found.missing, found.replace),
+                         (["backglass", "backglass_video"], ["backglass_video", "scoreview"]))
+
+    def test_a_reason_is_said_once_for_every_kind_it_stops(self) -> None:
         slots = {"topper": _row("topper", reason=TOPPER),
                  "topper_video": _row("topper_video", reason=TOPPER),
-                 "audio": _row("audio", reason=silent)}
-        kinds = ["backglass", "backglass_video", "topper", "topper_video", "audio"]
+                 "scoreview": _row("scoreview", reason=NOT_SHOWN)}
 
-        self.assertEqual(record.ticks_of(kinds, slots), [
-            [(("backglass",), ""), (("backglass_video",), "")],
-            [(("topper", "topper_video"),
-              "Visual Pinball X doesn't show the Topper on a screen of its own")]])
+        found = record.lists_of(["topper", "topper_video", "scoreview"], slots)
 
+        self.assertEqual(found.cannot, {
+            "Visual Pinball X doesn't show the Topper on a screen of its own":
+                ["topper", "topper_video"],
+            "Visual Pinball X doesn't show the Score View on a screen of its own":
+                ["scoreview"]})
+        self.assertEqual((found.missing, found.replace), ([], []))
 
-class TouchesTests(unittest.TestCase):
-    def test_what_each_choice_touches(self) -> None:
-        cases = (
-            (_plan(_row("playfield_video"), _row("backglass", "leave", "user")),
-             "Fills 1"),
-            (_plan(_row("playfield_video"),
-                   _row("backglass_video", "replace", "vpinmediadb", goes=True),
-                   replacing={"vpinmediadb": 1}),
-             "Fills 1 - replaces 1 downloaded"),
-            (_plan(_row("playfield", "replace", "user", goes=True),
-                   _row("backglass_video", "replace", "vpinmediadb", goes=True),
-                   replacing={"vpinmediadb": 1, "user": 1}),
-             "Fills none - replaces 2, 1 of them yours"),
-            (_plan(_row("playfield", "replace", "unknown", goes=True),
-                   replacing={"unknown": 1}),
-             "Fills none - replaces 1 of yours"),
-            (_plan(_row("playfield_video"), _row("backglass", "propose", "user"),
-                   _row("scoreview", "propose", "vpinmediadb")),
-             "Fills 1 - asks about 2"),
-            (_plan(_row("playfield", "leave", "user")), "Nothing to record"),
-        )
-        for plan, said in cases:
-            with self.subTest(said):
-                self.assertEqual(record.touches(plan), said)
+    def test_a_view_left_out_as_the_playfields_own_is_ticked_on_the_playfield(self) -> None:
+        same = {"reason": {"key": "capture.view.same_as_playfield"}}
+        windows: dict[str, tuple[str, ...]] = {"playfield": ("playfield", "playfield_video")}
+        held = {"playfield": False, "playfield_video": False,
+                "playfield_standard": True, "playfield_standard_video": False}
 
-    def test_a_shared_file_other_tables_keep_is_a_fill_not_a_replace(self) -> None:
-        plan = _plan(_row("playfield_video", "replace", "vpinmediadb", goes=False))
+        found = record.carried(held, {"playfield_standard": same, "playfield_standard_video": same},
+                               windows)
 
-        self.assertEqual(record.touches(plan), "Fills 1")
+        self.assertEqual((found["playfield"], found["playfield_video"]), (True, False))
+
+    def test_a_view_the_playfield_already_draws_and_silence_are_in_no_list(self) -> None:
+        same = {"key": "capture.view.same_as_playfield", "params": {}}
+        silent = {"key": "capture.recorder.no_sound", "params": {}}
+        slots = {"playfield_fss": {"missing": 1, "have": 0, "reason": same},
+                 "audio": {"missing": 1, "have": 0, "reason": silent}}
+
+        found = record.lists_of(["playfield_fss", "audio"], slots)
+
+        self.assertEqual((found.missing, found.replace, found.cannot), ([], [], {}))
+
+    def test_a_view_the_tables_are_not_played_in_is_in_no_list(self) -> None:
+        no_view = {"key": "capture.view.no_view", "params": {"view": "fss"}}
+        slots = {"playfield_fss": {"missing": 1, "have": 0, "reason": no_view},
+                 "topper": _row("topper", reason=TOPPER)}
+
+        found = record.lists_of(["playfield_fss", "topper"], slots)
+
+        self.assertEqual(list(found.cannot.values()), [["topper"]])
+
+    def test_the_switch_shows_only_where_the_files_are_part_downloaded(self) -> None:
+        found = record.Lists(replace=["backglass", "scoreview"])
+        cases = (((5, 5), (1, 1), False), ((5, 0), (1, 0), False), ((5, 2), (1, 1), True))
+        for (have, got), (other, other_got), shown in cases:
+            slots = {"backglass": {"have": have, "downloaded": got},
+                     "scoreview": {"have": other, "downloaded": other_got}}
+            with self.subTest(have=have, downloaded=got):
+                self.assertEqual(record.partly_downloaded(found, slots), shown)
+
+    def test_a_count_falls_to_the_downloaded_files_when_the_switch_is_on(self) -> None:
+        row = {"have": 5, "downloaded": 2}
+
+        self.assertEqual((record.replaceable(row, False), record.replaceable(row, True)),
+                         (5, 2))
+
 
     def test_the_estimate_is_said_in_minutes(self) -> None:
         self.assertEqual([record.about(seconds) for seconds in (20, 59, 95, 1500)],
@@ -158,14 +178,13 @@ class TouchesTests(unittest.TestCase):
 
 
 class BodyTests(unittest.TestCase):
-    def test_the_body_names_the_table_the_kinds_ticked_and_the_settings_changed(self) -> None:
-        body = record.wanted("g1", "t1", FILL, ["playfield", "playfield_video", "audio"],
-                             {"playfield": False, "playfield_video": True, "audio": True},
-                             {"length": 25})
+    def test_the_body_names_the_kinds_to_fill_and_to_replace(self) -> None:
+        body = record.body_of([("g1", "t1")], ["backglass"], ["scoreview"],
+                              downloaded_only=True, existing=FILL)
 
-        self.assertEqual(body, {"tables": [{"game": "g1", "table": "t1"}], "existing": "fill",
-                                "kinds": ["playfield_video", "audio"],
-                                "settings": {"length": 25}})
+        self.assertEqual(body, {"tables": [{"game": "g1", "table": "t1"}],
+                                "fill": ["backglass"], "replace": ["scoreview"],
+                                "downloaded_only": True, "existing": "fill"})
         self.assertEqual(record.target("g1", "")["games"], ["g1"])
 
     def test_a_run_that_deletes_carries_the_count_the_plan_said(self) -> None:
@@ -175,7 +194,7 @@ class BodyTests(unittest.TestCase):
 
         self.assertEqual(record.confirmed(body, plan)["confirmed"], {"count": 1})
         self.assertNotIn("confirmed", record.confirmed(body, _plan(_row("playfield"))))
-        self.assertEqual(record.going(plan), ["medias/table.png - Yours"])
+        self.assertEqual(record.going(plan), ["medias/table.png"])
 
 
 class SettingsTests(unittest.TestCase):
@@ -424,15 +443,11 @@ class ManyTests(unittest.TestCase):
         self.assertEqual(record.targets([("g1", ""), ("g2", "t2"), ("g3", "")]),
                          {"games": ["g1", "g3"], "tables": [{"game": "g2", "table": "t2"}]})
 
-    def test_each_kind_says_how_many_have_no_file_and_how_many_have_one(self) -> None:
-        self.assertEqual([record.counted({"missing": missing, "have": have})
-                          for missing, have in ((18, 6), (24, 0), (0, 1))],
-                         ["18 missing, 6 have one", "24 missing", "1 has one"])
-
     def test_the_confirm_counts_what_goes_by_whose_it_is(self) -> None:
-        plan = {"replacing_by_source": {"vpinmediadb": 14, "user": 3, "unknown": 1}}
+        plan = {"replacing_by_source": {"vpinmediadb": 14, "user": 3, "unknown": 1, "capture": 2}}
 
-        self.assertEqual(record.by_source(plan), ["14 from VPinMediaDB", "4 of yours"])
+        self.assertEqual(record.by_source(plan), ["14 from VPinMediaDB", "2 recorded by VPinFE",
+                                                  "4 that may be yours"])
 
     def test_a_run_on_the_reference_cab_reads_well_with_a_failure_on_every_game(
             self) -> None:

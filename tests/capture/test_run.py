@@ -105,6 +105,51 @@ class PlanTests(_Library):
                          {"vpinmediadb": 1, "user": 1, "unknown": 1})
         self.assertEqual(planned["replacing"], 3)
 
+    def test_a_kind_is_filled_where_empty_and_replaced_where_full_as_each_list_says(self) -> None:
+        planned = self.plan(fill=["playfield", "backglass"],
+                            replace=["playfield_video", "scoreview_video"])
+
+        self.assertEqual(self.does(planned), {
+            "playfield": ("fill", None), "backglass": ("leave", "user"),
+            "playfield_video": ("replace", "vpinmediadb"),
+            "scoreview_video": ("replace", "unknown")})
+        self.assertEqual(planned["replacing_by_source"], {"vpinmediadb": 1, "unknown": 1})
+
+    def test_a_kind_to_replace_is_not_recorded_where_it_has_no_file(self) -> None:
+        planned = self.plan(replace=["playfield", "playfield_video"])
+
+        self.assertEqual(self.does(planned), {"playfield": ("leave", None),
+                                              "playfield_video": ("replace", "vpinmediadb")})
+
+    def test_downloaded_only_leaves_every_file_a_catalog_did_not_give(self) -> None:
+        planned = self.plan(replace=["playfield_video", "backglass", "scoreview_video"],
+                            downloaded_only=True)
+
+        self.assertEqual(planned["recording"], ["playfield_video"])
+        self.assertEqual(planned["replacing_by_source"], {"vpinmediadb": 1})
+
+    def test_choose_with_downloaded_only_proposes_nothing_a_catalog_did_not_give(self) -> None:
+        planned = self.plan(replace=["playfield_video", "backglass"], existing=run.CHOOSE,
+                            downloaded_only=True)
+
+        self.assertEqual(self.does(planned), {"playfield_video": ("propose", "vpinmediadb"),
+                                              "backglass": ("leave", "user")})
+
+    def test_choose_keeps_what_the_replace_list_would_replace_for_a_decision(self) -> None:
+        planned = self.plan(replace=["playfield_video", "backglass"], existing=run.CHOOSE)
+
+        self.assertEqual(self.does(planned), {"playfield_video": ("propose", "vpinmediadb"),
+                                              "backglass": ("propose", "user")})
+        self.assertEqual((planned["asks"], planned["replacing"]), (2, 0))
+
+    def test_each_kind_says_how_many_of_its_files_a_catalog_gave(self) -> None:
+        planned = self.plan(replace=["playfield_video", "backglass", "scoreview_video"])
+        by_kind = {row["kind"]: (row["missing"], row["have"], row["downloaded"])
+                   for row in planned["kinds"]}
+
+        self.assertEqual(by_kind, {"playfield_video": (0, 1, 1), "backglass": (0, 1, 0),
+                                   "scoreview_video": (0, 1, 0)})
+
     def test_a_tables_slot_is_its_own_file_else_the_shared_one(self) -> None:
         own = self.plan(games=[], tables=[(GAME_ID, MOD)], kinds=["playfield_video"],
                         existing=run.REPLACE_ALL)
@@ -171,7 +216,7 @@ class FullSingleScreenPlanTests(_Library):
         planned = self.plan_fss(frozenset(), kinds=["playfield_fss"])
 
         self.assertEqual(planned["targets"][0]["kinds"][0]["does"], "leave")
-        self.assertEqual(planned["kinds"][0]["reason"]["key"], run.NO_FSS)
+        self.assertEqual(planned["kinds"][0]["reason"]["key"], run.NO_VIEW)
         self.assertEqual(planned["launches"], 0)
 
     def test_a_table_with_the_view_records_it_in_a_launch_of_its_own(self) -> None:

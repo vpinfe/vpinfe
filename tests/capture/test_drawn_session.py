@@ -109,6 +109,26 @@ class DrawnSessionTests(unittest.TestCase):
                          {("playfield_video", ".f4v"), ("backglass", ".webp")})
         self.assertEqual([one.picture for one in app.drawings], [False, True])
 
+    def test_desktop_and_full_single_screen_are_drawn_once_and_each_gets_the_file(self) -> None:
+        app = App()
+
+        result = self.record(app, ("playfield_desktop", "playfield_fss_video"),
+                             view="desktop")
+
+        self.assertEqual(result.state, session.RECORDED)
+        self.assertEqual([one.picture for one in app.drawings], [False, True])
+        self.assertEqual({(args[1], Path(args[3]).suffix) for args in app.placed},
+                         {("playfield_desktop", ".webp"), ("playfield_fss_video", ".f4v")})
+
+    def test_one_asked_for_by_both_names_is_placed_under_both(self) -> None:
+        app = App()
+
+        self.record(app, ("playfield_desktop", "playfield_fss"), view="desktop")
+
+        self.assertEqual(len(app.drawings), 1)
+        self.assertEqual({args[1] for args in app.placed},
+                         {"playfield_desktop", "playfield_fss"})
+
     def test_a_window_the_app_drew_nothing_on_is_said_and_the_rest_are_placed(self) -> None:
         app = App(omits=("backglass",))
 

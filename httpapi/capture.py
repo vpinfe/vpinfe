@@ -29,7 +29,9 @@ def get_capture() -> models.CaptureReport:
 def _request(body: models.CaptureRequest) -> run.Request:
     return run.Request(games=body.games,
                        tables=[(one.game, one.table) for one in body.tables],
-                       kinds=body.kinds, existing=body.existing, settings=body.settings,
+                       kinds=body.kinds, existing=body.existing, fill=body.fill,
+                       replace=body.replace, downloaded_only=body.downloaded_only,
+                       settings=body.settings,
                        sound=body.sound,
                        confirmed=body.confirmed.count if body.confirmed else None,
                        review=body.review)

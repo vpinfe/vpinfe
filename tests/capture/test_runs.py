@@ -222,6 +222,20 @@ class PauseTests(_Run):
         self.assertEqual(self.targets(), [(GAME_ID, MOD)])
         self.assertEqual(result["run"]["state"], "done")
 
+    def test_a_paused_run_resumes_with_the_kinds_to_fill_and_to_replace(self) -> None:
+        self.run_file.write_text(json.dumps({
+            "id": "r1", "request": {"existing": "choose", "kinds": [], "fill": ["playfield"],
+                                    "replace": ["backglass"], "downloaded_only": True},
+            "targets": [{"game_id": GAME_ID, "table_id": "", "name": "Cactus Canyon",
+                         "estimate": 59}],
+            "at": 1, "outcomes": [], "state": "running", "reason": None,
+            "job_id": "gone"}), encoding="utf-8")
+
+        again = run._request(json.loads(self.run_file.read_text(encoding="utf-8")))
+
+        self.assertEqual((again.fill, again.replace, again.downloaded_only, again.existing),
+                         (["playfield"], ["backglass"], True, "choose"))
+
     def test_a_new_run_waits_for_one_in_hand(self) -> None:
         self.answer = lambda _this, _index: session.Result(
             session.CLOSED, reason=session.said(session.CLOSED_AT_CABINET))

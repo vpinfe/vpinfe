@@ -56,8 +56,10 @@ class Settings:
     backglass: str = BOTH
     scoreview: str = BOTH
     topper: str = BOTH
-    # What the Playfield keeps of its Full Single Screen view, as the other windows do.
+    # What the Playfield keeps of each view asked for by name, as the other windows do.
+    playfield_standard: str = NONE
     playfield_fss: str = NONE
+    playfield_desktop: str = NONE
     scoreview_saves_as: str = "scoreview"
 
 
