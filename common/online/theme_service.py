@@ -100,6 +100,37 @@ def _normalize_option_type(raw_value: Any) -> str:
     }.get(normalized, normalized or "text")
 
 
+PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg")
+
+
+def picture_path(raw: Any) -> str:
+    """A picture a choice names, as a path inside the theme's folder written with `/`, or
+    "" for anything that points elsewhere or is not an image."""
+    text = str(raw or "").strip().replace("\\", "/")
+    parts = text.split("/")
+    if (not text or text.startswith("/") or ":" in text or ".." in parts
+            or not text.lower().endswith(PICTURE_TYPES)):
+        return ""
+    return "/".join(one for one in parts if one not in ("", "."))
+
+
+def _choice_picture(raw: Any) -> str | dict[str, str] | None:
+    """One picture for every case, or one for each value of the setting the choice follows."""
+    if isinstance(raw, dict):
+        named = {str(case): found for case, one in raw.items() if (found := picture_path(one))}
+        return named or None
+    return picture_path(raw) or None
+
+
+def declared_pictures(option: dict[str, Any]) -> set[str]:
+    """Every picture file a normalized option names."""
+    found: set[str] = set()
+    for choice in option.get("options") or []:
+        said = choice.get("image") if isinstance(choice, dict) else None
+        found.update(said.values() if isinstance(said, dict) else [said] if said else [])
+    return found
+
+
 def _normalize_select_options(raw_options: Any) -> list[Any]:
     if not isinstance(raw_options, list):
         return []
@@ -111,10 +142,10 @@ def _normalize_select_options(raw_options: Any) -> list[Any]:
             value = item.get("value")
             if value in ("", None):
                 continue
-            normalized.append({
-                "label": label or str(value),
-                "value": value,
-            })
+            choice = {"label": label or str(value), "value": value}
+            if (picture := _choice_picture(item.get("image"))) is not None:
+                choice["image"] = picture
+            normalized.append(choice)
         elif item not in ("", None):
             normalized.append(item)
     return normalized
@@ -394,6 +425,11 @@ def load_theme_option_schema(
                        if choices else None)
             option["options"] = (dynamic if dynamic is not None
                                  else _normalize_select_options(raw_option.get("options")))
+            follows = str(raw_option.get("image_follows") or "").strip()
+            if follows and follows != key:
+                option["image_follows"] = follows
+            else:
+                option.pop("image_follows", None)
         elif option_type == "color":
             option["options"] = _color_dots(raw_option)
         normalized_options.append(option)

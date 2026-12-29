@@ -46,5 +46,23 @@ class PlayfieldViewTests(unittest.TestCase):
         self.assertEqual(_plays("night", ALL), ("playfield", "playfield_video"))
 
 
+
+class PlayfieldViewNameTests(unittest.TestCase):
+    def test_a_theme_is_told_which_view_each_playfield_kind_is(self) -> None:
+        from common.media.media_specs import playfield_source
+
+        def source(view: str, held: set[str]) -> tuple[str, str]:
+            def found(one: str) -> str | None:
+                return one if one in held else None
+
+            return (playfield_source(view, "playfield", found)[1],
+                    playfield_source(view, "playfield_video", found)[1])
+
+        self.assertEqual(source("desktop", ALL), ("desktop", "desktop"))
+        self.assertEqual(source("desktop", {"playfield_fss", "playfield_video"}), ("fss", ""))
+        self.assertEqual(source("fss", {"playfield", "playfield_video"}), ("standard", "standard"))
+        self.assertEqual(source("table", set()), ("", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

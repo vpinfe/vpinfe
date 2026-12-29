@@ -75,6 +75,11 @@ def theme_preset_picture(key: str, name: str, *, size: int | None = None) -> str
                  + urlencode({"name": name}), None, size)
 
 
+def theme_picture(key: str, name: str) -> str:
+    """A picture one of the theme's settings names for a choice, by the path it gives."""
+    return f"/api/v1/themes/{quote(key, safe='')}/pictures/{quote(name, safe='/')}"
+
+
 def upload_picture(upload_id: str, name: str, *, size: int | None = None) -> str:
     """A loose image in an upload that has not been imported yet, by the name it was dropped
     under."""

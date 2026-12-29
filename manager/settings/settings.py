@@ -63,6 +63,7 @@ from manager.kit import (
     link_tab,
     offload,
     panel,
+    picture_tiles,
     undo,
     units,
     verbs,
@@ -427,6 +428,11 @@ def control_for(option: dict, value: Any, save: Callable[[Any], Any], *,
                             or {labels.get(one, one): said for one, said in helped.items()}
                             or None,
                             tags=option.get("tags") or None)
+    if kind == "tiles":
+        return picture_tiles.tiles(
+            value, option.get("tiles") or [], save,
+            follows=str(option.get("follows") or ""), resolve=option.get("resolve"),
+            watch=option.get("watch"), disabled=off)
     if kind == "color" and not option.get("dots"):
         return panel.swatch(str(value or ""), save, disabled=off)
     if kind == "color":
@@ -2066,6 +2072,8 @@ def section_rows(source: Any, section: str, options: list[dict], values: dict,
         group = str(option.get("group_label") or "")
         if not group and names_groups:
             group = t("manager.settings.group_other")
+        elif not group and first and any(one.get("group") for one in options):
+            group = _section_label(section)
         if group and group != heading:
             entries.append((panel.HEADING, group))
             for one in linked:

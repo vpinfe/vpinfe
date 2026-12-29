@@ -259,3 +259,27 @@ describe("what a theme reads before any payload", () => {
     assert.equal(vpin.collection, "");
   });
 });
+
+describe("a theme is told which view the playfield is", () => {
+  const withViews = (views) => ({
+    ...PAYLOAD,
+    entries: [{ ...PAYLOAD.entries[0], media: [...PAYLOAD.entries[0].media, "playfield_video"],
+                playfield_views: views }],
+  });
+
+  test("the video and the image can each be a different view", async () => {
+    const vpin = await coreWithEntries(withViews({ playfield: "fss", playfield_video: "desktop" }));
+
+    vpin.mediaPriorities = { ...vpin.mediaPriorities, playfield: "image" };
+    assert.equal(vpin.getMedia(0, "playfield").view, "fss");
+    vpin.mediaPriorities = { ...vpin.mediaPriorities, playfield: "video" };
+    assert.equal(vpin.getMedia(0, "playfield").view, "desktop");
+  });
+
+  test("a kind that is not the playfield, or that is missing, has no view", async () => {
+    const vpin = await coreWithEntries(withViews({ playfield: "standard" }));
+
+    assert.equal(vpin.getMedia(0, "backglass").view ?? null, null);
+    assert.equal(vpin.getMedia(1, "playfield").view ?? null, null);
+  });
+});

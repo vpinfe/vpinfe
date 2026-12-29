@@ -25,7 +25,7 @@ from tests.support.library import TempTree, fake_game, write_game
 
 # Local filesystem paths. True only of the machine that answered, and the wire is read
 # by machines that did not - so the theme payload keeps them and REST does not.
-THEME_ONLY = {"game": {"path"}, "table": {"path"}, "top": set()}
+THEME_ONLY = {"game": {"path"}, "table": {"path"}, "top": {"playfield_views"}}
 
 # REST concerns. `rating` is also flat here because it shipped that way before it moved
 # into `user`; `links` is a REST affordance a theme has no use for. `default` used to be

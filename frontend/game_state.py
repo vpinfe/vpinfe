@@ -47,6 +47,7 @@ from common.games.media_lookup import (
     DEFAULT_SHOWS,
     Shows,
     page_counts,
+    playfield_views,
     resolved_kinds,
     screen_payload,
 )
@@ -206,6 +207,7 @@ def _entry_row(entry: Entry, logo_cache: dict[str, str | None],
         # filesystem path in a web page and several hundred kilobytes on the wire.
         "media": resolved_kinds(game, entry.table_id, shows),
         "pages": page_counts(game, entry.table_id),
+        "playfield_views": playfield_views(game, entry.table_id, shows),
         # None when the order has no groups; `group_by` on the payload says which.
         "group": group,
         # What extensions have contributed about this game. Always here and empty at

@@ -9,6 +9,7 @@ from typing import Any
 
 from nicegui import core, ui
 
+from common.config.device_facts import DeviceFacts
 from manager.frontend import theme_shown, themes
 from manager.kit import panel
 
@@ -45,17 +46,15 @@ async def _settled() -> None:
 
 class RuleTests(unittest.TestCase):
     def test_a_rule_names_another_setting_and_the_values_it_shows_for(self) -> None:
-        self.assertEqual(("font", frozenset({"segments", "square"})),
+        self.assertEqual((theme_shown.Clause("font", frozenset({"segments", "square"})),),
                          theme_shown.rule_of({**UNLIT, "shown": {
                              "follows": "font", "for": ["segments", "square"]}}, KEYS))
 
     def test_a_single_value_needs_no_brackets_and_a_switch_matches_true_or_false(self) -> None:
-        self.assertEqual(("font", frozenset({"square"})), theme_shown.rule_of(
-            {**UNLIT, "shown": {"follows": "font", "for": "square"}}, KEYS))
-        self.assertEqual(("font", frozenset({"true"})), theme_shown.rule_of(
-            {**UNLIT, "shown": {"follows": "font", "for": [True]}}, KEYS))
-        self.assertEqual(("font", frozenset({"1"})), theme_shown.rule_of(
-            {**UNLIT, "shown": {"follows": "font", "for": [1.0]}}, KEYS))
+        for said, token in (("square", "square"), ([True], "true"), ([1.0], "1")):
+            self.assertEqual((theme_shown.Clause("font", frozenset({token})),),
+                             theme_shown.rule_of(
+                                 {**UNLIT, "shown": {"follows": "font", "for": said}}, KEYS))
 
     def test_a_rule_that_cannot_be_read_is_no_rule(self) -> None:
         shown: Any
@@ -65,6 +64,53 @@ class RuleTests(unittest.TestCase):
                       {"follows": "font", "for": {"a": 1}}, {"follows": ["font"], "for": ["a"]}):
             self.assertIsNone(theme_shown.rule_of({**UNLIT, "shown": shown}, KEYS),
                               msg=repr(shown))
+
+
+class DeviceTests(unittest.TestCase):
+    CABINET = DeviceFacts("cabinet", frozenset({"backglass"}))
+    DESKTOP = DeviceFacts("desktop", frozenset())
+
+    @staticmethod
+    def _option(shown: Any) -> dict[str, Any]:
+        return {"key": "mark", "shown": shown}
+
+    def _drawn(self, shown: Any, facts: DeviceFacts | None) -> bool:
+        return theme_shown.Shown([FONT, self._option(shown)], {"font": "square"},
+                                 facts=facts).is_shown("mark")
+
+    def test_a_setting_for_a_layout_is_drawn_only_there(self) -> None:
+        self.assertTrue(self._drawn({"layout": "cabinet"}, self.CABINET))
+        self.assertFalse(self._drawn({"layout": "cabinet"}, self.DESKTOP))
+        self.assertTrue(self._drawn({"layout": ["cabinet", "desktop"]}, self.DESKTOP))
+
+    def test_a_setting_for_a_screen_is_drawn_only_when_that_part_has_one(self) -> None:
+        self.assertTrue(self._drawn({"screen": "backglass"}, self.CABINET))
+        self.assertFalse(self._drawn({"screen": "scoreview"}, self.CABINET))
+
+    def test_everything_is_drawn_where_the_device_cannot_be_read(self) -> None:
+        self.assertTrue(self._drawn({"layout": "cabinet"}, None))
+        self.assertTrue(self._drawn({"layout": "cabinet"}, DeviceFacts(None)))
+
+    def test_every_condition_of_one_rule_must_hold_and_one_rule_of_a_list_is_enough(self) -> None:
+        both = {"layout": "cabinet", "follows": "font", "for": ["segments"]}
+        self.assertFalse(self._drawn(both, self.CABINET))
+        either = [both, {"screen": "backglass"}]
+        self.assertTrue(self._drawn(either, self.CABINET))
+        self.assertFalse(self._drawn(either, self.DESKTOP))
+
+    def test_a_layout_or_screen_this_build_does_not_know_is_no_rule(self) -> None:
+        unknown: tuple[dict[str, object], ...] = (
+            {"layout": "arcade"}, {"screen": "topper"}, {"layout": []},
+            {"layout": ["cabinet", 3]}, {"layout": "cabinet", "screen": "x"})
+        for shown in unknown:
+            self.assertIsNone(theme_shown.rule_of(self._option(shown), KEYS), msg=repr(shown))
+            self.assertTrue(self._drawn(shown, self.DESKTOP), msg=repr(shown))
+
+    def test_what_a_hidden_setting_holds_is_not_touched(self) -> None:
+        wanted = {"font": "square", "mark": "kept"}
+        theme_shown.Shown([FONT, self._option({"layout": "cabinet"})], wanted,
+                          facts=self.DESKTOP)
+        self.assertEqual("kept", wanted["mark"])
 
 
 class ChainTests(unittest.TestCase):

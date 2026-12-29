@@ -370,24 +370,35 @@ PLAYFIELD_VIEWS: dict[str, tuple[tuple[str, str], ...]] = {
 }
 
 
-def playfield_pick(view: str, kind: str, found: Callable[[str], Any]) -> Any:
-    """What `kind` (`playfield` or `playfield_video`) answers when the device's playfield
-    plays `view`, where `found(kind)` is what a kind holds, falsy for nothing.
+# What a theme is told a pair is called: the pair's image kind names it.
+PLAYFIELD_VIEW_NAMES = {"playfield": "standard", "playfield_fss": "fss",
+                        "playfield_desktop": "desktop"}
 
-    The image is the first pair's that exists. The video is the first pair's that exists,
-    and a pair that has an image and no video ends the search: a view with a still never
-    plays another view's video over it.
+
+def playfield_source(view: str, kind: str, found: Callable[[str], Any]) -> tuple[Any, str]:
+    """What `kind` (`playfield` or `playfield_video`) answers when the device's playfield
+    plays `view`, and which view's file that is: `("standard" | "fss" | "desktop")`.
+
+    `found(kind)` is what a kind holds, falsy for nothing. The image is the first pair's
+    that exists. The video is the first pair's that exists, and a pair that has an image
+    and no video ends the search: a view with a still never plays another view's video
+    over it. Nothing found is `(None, "")`.
     """
     pairs = PLAYFIELD_VIEWS.get(view, PLAYFIELD_VIEWS["table"])
     for image, video in pairs:
         if kind == "playfield":
             if got := found(image):
-                return got
+                return got, PLAYFIELD_VIEW_NAMES[image]
         elif got := found(video):
-            return got
+            return got, PLAYFIELD_VIEW_NAMES[image]
         elif found(image):
-            return None
-    return None
+            return None, ""
+    return None, ""
+
+
+def playfield_pick(view: str, kind: str, found: Callable[[str], Any]) -> Any:
+    """What `kind` answers when the device's playfield plays `view`; see `playfield_source`."""
+    return playfield_source(view, kind, found)[0]
 
 
 def canonical_kind(kind: str) -> str:

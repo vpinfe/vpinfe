@@ -20,6 +20,7 @@ from common.media.media_specs import (
     PLAYFIELD_KINDS,
     canonical_kind,
     playfield_pick,
+    playfield_source,
 )
 
 _ATTR_BY_KIND = {spec.kind: spec.attr for spec in MEDIA_SPECS}
@@ -90,6 +91,18 @@ def screen_file(game: GameRecord, table_id: str, kind: str, shows: Shows) -> str
         return next((found for one in ordered
                      if (found := _resolved(game, table_id, one))), "")
     return ""
+
+
+def playfield_views(game: GameRecord, table_id: str, shows: Shows) -> dict[str, str]:
+    """Which view each playfield kind a table has is a file of: `standard`, `fss` or
+    `desktop`. A kind with no file is absent."""
+    out: dict[str, str] = {}
+    for kind in PLAYFIELD_KINDS:
+        got, view = playfield_source(shows.playfield, kind,
+                                     lambda one: _resolved(game, table_id, one))
+        if got:
+            out[kind] = view
+    return out
 
 
 def screen_payload(game: GameRecord, shows: Shows) -> dict[str, str | None]:

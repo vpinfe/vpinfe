@@ -354,6 +354,10 @@
           "audio"
         ],
         "pages": {},
+        "playfield_views": {
+          "playfield": "standard",
+          "playfield_video": "standard"
+        },
         "siblings": 1,
         "table": {
           "authors": [],
@@ -434,6 +438,7 @@
         "group": "B",
         "media": [],
         "pages": {},
+        "playfield_views": {},
         "siblings": 1,
         "table": {
           "authors": [],
@@ -516,6 +521,7 @@
           "wheel"
         ],
         "pages": {},
+        "playfield_views": {},
         "siblings": 1,
         "table": {
           "authors": [],
@@ -599,6 +605,7 @@
           "wheel"
         ],
         "pages": {},
+        "playfield_views": {},
         "siblings": 1,
         "table": {
           "authors": [],
