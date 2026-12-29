@@ -556,6 +556,8 @@ def overview(library: Library, registry: list[dict], discovery: dict,
             return _move_pinmame(library, need.ids, drawn_again)
         if need.fix.key == needs.TURN_ON_LOGGING:
             return _turn_on_logging(library, need.token, drawn_again)
+        if need.fix.key == needs.CHECK_ROTATION:
+            return state["open_on"](need.opens)
         if need.fix.key == needs.ALLOW_TABLE_FOCUS:
             return _allow_table_focus(library, drawn_again)
         if need.fix.key in EXTENSION_FIXES:

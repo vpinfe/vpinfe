@@ -11,6 +11,9 @@ from common import apps
 from manager.settings import presets
 from manager.settings.presets import Now
 
+CHECKED = {"windows.playfield": {"rotation_checked": True}}
+UNCHECKED = {"windows.playfield": {"rotation_checked": False}}
+
 
 class MatchingTests(unittest.TestCase):
     def test_a_preset_matches_when_both_settings_are_its_own(self) -> None:
@@ -38,6 +41,18 @@ class ViewNameTests(unittest.TestCase):
 
         self.assertEqual(len(set(names)), 3)
         self.assertFalse([one for one in names if "field." in one or "choice" in one])
+
+
+class RotationAnswerTests(unittest.TestCase):
+    def test_desktop_answers_the_rotation_check_while_vpinfe_turns_nothing(self) -> None:
+        self.assertIs(presets.checked_after(Now(True), presets.DESKTOP), True)
+
+    def test_desktop_asks_again_while_vpinfe_turns_the_playfield(self) -> None:
+        self.assertIs(presets.checked_after(Now(True, turn=90, checked=True), presets.DESKTOP),
+                      False)
+
+    def test_cabinet_is_not_an_answer(self) -> None:
+        self.assertIsNone(presets.checked_after(Now(False, turn=90), presets.CABINET))
 
 
 class ChangesTests(unittest.TestCase):
@@ -104,7 +119,8 @@ class WritingTests(unittest.TestCase):
 
         presets.apply(Now(True, "2", "vpx-1", "desktop"), presets.DESKTOP)
 
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
+                                                   **CHECKED})
         client.write_launcher_config.assert_not_called()
 
     def test_apply_writes_both_when_both_differ(self) -> None:
@@ -122,14 +138,16 @@ class WritingTests(unittest.TestCase):
         presets.apply(Now(True, "2", "vpx-1", "table"), presets.DESKTOP)
 
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
-                                                   "media": {"playfield_variant": "desktop"}})
+                                                   "media": {"playfield_variant": "desktop"},
+                                                   **CHECKED})
 
     def test_apply_leaves_a_full_single_screen_choice_alone(self) -> None:
         client = self._client()
 
         presets.apply(Now(True, "2", "vpx-1", "fss"), presets.DESKTOP)
 
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
+                                                   **CHECKED})
 
     def test_apply_for_cabinet_puts_a_desktop_playfield_back_to_standard(self) -> None:
         client = self._client()
@@ -139,20 +157,31 @@ class WritingTests(unittest.TestCase):
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": True},
                                                    "media": {"playfield_variant": "table"}})
 
+    def test_apply_leaves_auto_alone_both_ways(self) -> None:
+        client = self._client()
+
+        presets.apply(Now(False, "0", "vpx-1", "auto"), presets.CABINET)
+        presets.apply(Now(True, "2", "vpx-1", "auto"), presets.DESKTOP)
+
+        for call in client.put_config.call_args_list:
+            self.assertNotIn("media", call.args[0])
+
     def test_undo_puts_back_the_playfield_media_that_was_there(self) -> None:
         client = self._client()
 
         presets.restore(Now(True, "2", "vpx-1", "table"), presets.DESKTOP)
 
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": True},
-                                                   "media": {"playfield_variant": "table"}})
+                                                   "media": {"playfield_variant": "table"},
+                                                   **UNCHECKED})
 
     def test_undo_does_not_write_a_playfield_media_apply_never_changed(self) -> None:
         client = self._client()
 
         presets.restore(Now(True, "2", "vpx-1", "fss"), presets.DESKTOP)
 
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True},
+                                                   **UNCHECKED})
 
     def test_read_holds_the_playfield_media_stored_or_its_default(self) -> None:
         client = self._client()
@@ -207,7 +236,8 @@ class WritingTests(unittest.TestCase):
         client = self._client()
 
         presets.restore(Now(True, "2", "vpx-1", "desktop"), presets.DESKTOP)
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": True},
+                                                   **UNCHECKED})
         client.write_launcher_config.assert_not_called()
 
         client.reset_mock()

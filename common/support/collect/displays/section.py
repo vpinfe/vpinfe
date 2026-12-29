@@ -10,6 +10,7 @@ from apps.vpx import config as vpx_config
 from apps.vpx import screens as vpx_screens
 from common.config.config_access import DisplayConfig
 from common.config.paths import get_ini_config
+from common.config.playfield_shape import playfield_shape
 from common.games import launchers
 from common.host import (
     about,
@@ -150,8 +151,10 @@ def _screen(facts: compare.Facts, one: Seen, device: ScreenFact | None) -> list[
              f"- **Used for:** {_used_for(facts, one)}", "- **Rotation**"]
     here = facts.playfield is not None and facts.playfield.number == one.number
     if here:
+        drawn = playfield_shape(facts.orientation, facts.rotation, one.width, one.height)
+        also = f" (drawn {drawn.title()})" if drawn != facts.orientation else ""
         lines.append(f"  - **Set in VPinFE:** Orientation {facts.orientation.title()}, "
-                     f"Rotation {facts.rotation}°")
+                     f"Rotation {facts.rotation}°{also}")
     elif _vpinfe_windows(facts, one):
         lines.append("  - **Set in VPinFE:** VPinFE does not turn this window")
     cab = _playfield_here(facts, one)

@@ -368,6 +368,9 @@ class DisplayConfig:
     playfield_orientation: str = "landscape"
     playfield_rotation: int = 0
     cab_mode: bool = False
+    # Whether the person has said how the playfield screen is turned, by the rotation
+    # check or by picking Desktop.
+    rotation_checked: bool = False
     # Monitors for windows beyond the three VPinFE has always opened.
     extra_screen_ids: dict = field(default_factory=dict)
 
@@ -384,6 +387,7 @@ class DisplayConfig:
             playfield_rotation=_quarter_turn(
                 cfg_int(source, "Displays", "playfieldrotation", 0)),
             cab_mode=cfg_bool(source, "presentation", "cab_mode", False),
+            rotation_checked=cfg_bool(source, "windows.playfield", "rotation_checked", False),
             extra_screen_ids=_extra_screen_ids(source),
         )
 

@@ -57,6 +57,16 @@ class FirstRunTests(ConfigStoreTests):
         ConfigStore(str(self.ini))
         self.assertEqual(_flatten(self._payload()[SETTINGS_KEY])["manager"]["appearance"], "system")
 
+    def test_a_fresh_install_follows_the_layout_for_playfield_media(self) -> None:
+        ConfigStore(str(self.ini))
+        self.assertEqual(_flatten(self._payload()[SETTINGS_KEY])["media"]["playfield_variant"],
+                         "auto")
+
+    def test_an_install_that_was_not_fresh_keeps_the_playfield_media_it_had(self) -> None:
+        self.json.write_text("{}", encoding="utf-8")
+        store = ConfigStore(str(self.ini))
+        self.assertEqual(store.config.get("media", "playfield_variant"), "table")
+
     def test_an_install_that_was_not_fresh_keeps_the_schema_default(self) -> None:
         """Anything that arrives with a file already written - a hand-made config, a
         converted 2.x install - is an upgrade, and the Manager stays on the palette it

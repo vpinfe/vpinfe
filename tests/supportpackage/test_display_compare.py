@@ -92,11 +92,15 @@ class Rules(unittest.TestCase):
         self.assertNotIn("180", text)
         self.assertIn("both", text)
 
-    def test_r5_a_picture_that_is_not_turned_to_fit_a_portrait_screen_is_a_problem(self) -> None:
+    def test_r5_a_portrait_picture_on_a_wide_screen_with_no_turn_is_a_problem(self) -> None:
         found = compare.findings(facts(
-            windows=(("Playfield", "1"),), orientation="landscape", rotation=0))
+            windows=(("Playfield", "0"),), orientation="portrait", rotation=0))
         self.assertEqual(ids(found), ["R5"])
         self.assertTrue(found[0].problem)
+
+    def test_r5_a_tall_screen_with_landscape_stored_is_drawn_tall_so_it_is_no_problem(self) -> None:
+        self.assertEqual(ids(compare.findings(facts(
+            windows=(("Playfield", "1"),), orientation="landscape", rotation=0))), [])
 
     def test_r5_does_not_fire_once_rotation_is_set_or_the_shape_agrees(self) -> None:
         self.assertEqual(ids(compare.findings(facts(
