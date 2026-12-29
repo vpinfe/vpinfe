@@ -1058,6 +1058,10 @@ class VPinFECore {
     // The overlay that is open, or null. One-of by construction - #toggleOverlay closes
     // any other before opening one - so three booleans could only ever disagree.
     this.overlay = null;
+    // Frames being built, by overlay name, and the overlay a press is waiting on.
+    this._overlayBuilds = {};
+    this._overlayLoading = null;
+    this._menuWarmed = false;
 
     // Lists core has descended into, innermost last. Empty means the wheel is what is on
     // screen. The wheel itself is not held here - it is derived from tableData, so there
@@ -2078,6 +2082,7 @@ class VPinFECore {
           this._initialGameRestored = true;
           await this.#restoreInitialGame();
           this.#openCollectionsAtStart();
+          this.#warmMenu();
         }
         this.#selectionChanged();
       } else {
@@ -2426,43 +2431,84 @@ class VPinFECore {
     return root;
   }
 
+  // Close the overlay that is up. Hides the frame, never destroys it.
+  #closeOverlay(name) {
+    const spec = VPinFECore.OVERLAYS[name];
+    const overlayRoot = this.#overlayRoot();
+    const iframe = document.getElementById(spec.frameId);
+    this.overlay = null;
+    this.resumeAttract(name);
+    overlayRoot.classList.remove("active");            // fade out
+    this.#undrawMenu(name);
+    if (iframe) {
+      iframe.style.display = "none";
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage({ event: "overlay_close", overlay: name }, "*");
+        // What the three pages we ship have always matched on. PAR-24's shape: the
+        // current spelling first, the older one behind it.
+        iframe.contentWindow.postMessage({ event: "reset state" }, "*");
+      }
+    }
+  }
+
   async #toggleOverlay(name) {
+    // A press while this overlay is still being built is a second press of the same
+    // key, not a request to close what is not yet on screen.
+    if (this._overlayLoading === name) return;
     const spec = VPinFECore.OVERLAYS[name];
     const overlayRoot = this.#overlayRoot();
     let iframe = document.getElementById(spec.frameId);
 
     if (this.overlay === name) {
-      this.overlay = null;
-      this.resumeAttract(name);
-      overlayRoot.classList.remove("active");          // fade out
-      this.#undrawMenu(name);
-      if (iframe) {
-        iframe.style.display = "none";                 // hide, never destroy
-        if (iframe.contentWindow) {
-          iframe.contentWindow.postMessage({ event: "overlay_close", overlay: name }, "*");
-          // What the three pages we ship have always matched on. PAR-24's shape: the
-          // current spelling first, the older one behind it.
-          iframe.contentWindow.postMessage({ event: "reset state" }, "*");
-        }
-      }
+      this.#closeOverlay(name);
       return;
     }
 
     const context = spec.prepare ? spec.prepare(this) : undefined;
     if (spec.prepare && context === null) return;
 
-    if (this.overlay) await this.#toggleOverlay(this.overlay);
+    if (this.overlay) this.#closeOverlay(this.overlay);
 
     this.overlay = name;
     this.suspendAttract(name);
     overlayRoot.classList.add("active");               // fade in
-    if (!iframe) {
-      iframe = document.createElement("iframe");
+    let building = this._overlayBuilds[name];
+    if (!iframe && !building) building = this.#buildOverlay(name);
+    if (building) {
+      this._overlayLoading = name;
+      try {
+        iframe = await building;
+      } finally {
+        this._overlayLoading = null;
+      }
+      if (this.overlay !== name) return;   // another overlay took its place while it loaded
+    } else {
+      this.#linkMenuLook(iframe, name);   // the person may have changed Menu Look since it was built
+    }
+
+    iframe.style.display = "block";
+    iframe.style.visibility = "";
+    if (!iframe.contentWindow) return;
+    iframe.contentWindow.postMessage({ event: "overlay_open", overlay: name, context }, "*");
+    const legacy = spec.opened && spec.opened(this, context);
+    if (legacy) iframe.contentWindow.postMessage(legacy, "*");
+  }
+
+  // Create the overlay's frame hidden and resolve once its page has loaded, taken the menu
+  // look and settled. One build per overlay at a time; a press that comes during it waits
+  // on the same one.
+  #buildOverlay(name) {
+    const build = (async () => {
+      const spec = VPinFECore.OVERLAYS[name];
+      const overlayRoot = this.#overlayRoot();
+      const iframe = document.createElement("iframe");
       iframe.src = spec.src;
       iframe.id = spec.frameId;
       iframe.className = "vpinfe-overlay-frame";
       iframe.setAttribute("allowTransparency", "true");
-      iframe.style.display = "none";                   // start hidden to prevent a flash
+      // Laid out at its real size but not drawn, so the page places itself for that size
+      // before anyone sees it; shown by #toggleOverlay.
+      iframe.style.visibility = "hidden";
       if (spec.size) [iframe.style.width, iframe.style.height] = spec.size;
       // Where a theme draws the menu's frame, under the page that holds the words.
       const layer = document.createElement("div");
@@ -2477,18 +2523,34 @@ class VPinFECore {
       overlayRoot.appendChild(iframe);
       await loaded;   // a page whose script is fetched separately must hear overlay_open
       await this.#linkMenuLook(iframe, name);
+      await this.#pageSettled(iframe);
       this.#listenForKeysIn(iframe);
       this.#applyWordsIn(iframe);
-      if (this.overlay !== name) return;   // another press closed this one while it loaded
-    } else {
-      this.#linkMenuLook(iframe, name);   // the person may have changed Menu Look since it was built
-    }
+      return iframe;
+    })();
+    this._overlayBuilds[name] = build;
+    const done = () => { if (this._overlayBuilds[name] === build) delete this._overlayBuilds[name]; };
+    build.then(done, done);
+    return build;
+  }
 
-    iframe.style.display = "block";
-    if (!iframe.contentWindow) return;
-    iframe.contentWindow.postMessage({ event: "overlay_open", overlay: name, context }, "*");
-    const legacy = spec.opened && spec.opened(this, context);
-    if (legacy) iframe.contentWindow.postMessage(legacy, "*");
+  #warmMenu() {
+    if (this._menuWarmed) return;
+    this._menuWarmed = true;
+    const start = () => {
+      if (document.getElementById(VPinFECore.OVERLAYS.menu.frameId) || this._overlayBuilds.menu) return;
+      this.#buildOverlay("menu").catch(e => console.warn("[vpinfe] could not prepare the menu:", e));
+    };
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 5000 });
+    else setTimeout(start, 0);
+  }
+
+  // A menu that is shown before its codes and fonts arrive resizes in front of the person.
+  async #pageSettled(iframe) {
+    const win = iframe.contentWindow;
+    const doc = win && win.document;
+    const waits = [win && win.vpinMenuReady, doc && doc.fonts && doc.fonts.ready];
+    await Promise.race([Promise.all(waits).catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
   }
 
   /**

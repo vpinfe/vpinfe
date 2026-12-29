@@ -157,7 +157,10 @@ class _Smoke(unittest.TestCase):
         await self._open(browser, instance, "playfield")
         await browser.press("m", "KeyM")
         try:
-            return await browser.wait_for(self.SELECTED, timeout=self.READY_TIMEOUT)
+            # Shown, not merely built: core reveals the frame once its keys are wired.
+            return await browser.wait_for(
+                f"(document.getElementById('menu-frame')?.style.display === 'block')"
+                f" && ({self.SELECTED})", timeout=self.READY_TIMEOUT)
         except TimeoutError as exc:
             state = await browser.evaluate(self.MENU_STATE)
             report = self._diagnose(exc, browser, instance, "the menu")
