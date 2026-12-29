@@ -31,9 +31,12 @@ import signal
 import sys
 import time
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 from typing import Any, NamedTuple
 
 logger = logging.getLogger("vpinfe.frontend.webkit_host")
+
+ICON_FILE = Path(__file__).resolve().parent.parent / "packaging" / "VPinFE.icns"
 
 # The menu bar's own level is 24; VPX's windows take 25 with its topmost option.
 FRONT_LEVEL = 25
@@ -203,6 +206,16 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return parsed
 
 
+def present_as_app(appkit: Any, app: Any) -> None:
+    """The icon for a process outside an app bundle (a source run). A release is inside one
+    and keeps what its Info.plist says."""
+    if appkit.NSBundle.mainBundle().bundleIdentifier() is not None:
+        return
+    icon = appkit.NSImage.alloc().initWithContentsOfFile_(str(ICON_FILE))
+    if icon is not None:
+        app.setApplicationIconImage_(icon)
+
+
 def parse_order(line: str) -> dict[str, Any] | None:
     """One line from stdin, or None when it is not an order."""
     try:
@@ -290,6 +303,8 @@ def run(argv: Sequence[str] | None = None) -> int:
             self.app.setActivationPolicy_(
                 AppKit.NSApplicationActivationPolicyAccessory if args.no_keyboard
                 else AppKit.NSApplicationActivationPolicyRegular)
+            if not args.no_keyboard:
+                present_as_app(AppKit, self.app)
             self.workspace = AppKit.NSWorkspace.sharedWorkspace()
             screens = AppKit.NSScreen.screens()
             primary = screens[0].frame()

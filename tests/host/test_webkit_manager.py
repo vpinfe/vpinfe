@@ -211,5 +211,28 @@ class StepAsideTests(unittest.TestCase):
         self.assertTrue(webkit_host.steps_aside(500, {10, 0}))
 
 
+class PresentationTests(unittest.TestCase):
+    """The window that takes the keyboard is drawn with VPinFE's icon in Command-Tab when it
+    is not already inside an app bundle."""
+
+    def _appkit(self, bundle_id: str | None) -> Any:
+        appkit = mock.MagicMock()
+        appkit.NSBundle.mainBundle.return_value.bundleIdentifier.return_value = bundle_id
+        return appkit
+
+    def test_a_source_run_gets_the_icon(self) -> None:
+        app = mock.MagicMock()
+        webkit_host.present_as_app(self._appkit(None), app)
+        app.setApplicationIconImage_.assert_called_once()
+
+    def test_a_release_keeps_what_its_bundle_says(self) -> None:
+        app = mock.MagicMock()
+        webkit_host.present_as_app(self._appkit("com.vpinfe.main"), app)
+        app.setApplicationIconImage_.assert_not_called()
+
+    def test_the_icon_file_is_there(self) -> None:
+        self.assertTrue(Path(webkit_host.ICON_FILE).is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
