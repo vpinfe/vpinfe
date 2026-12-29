@@ -478,7 +478,8 @@ class Capture(Protocol):
     that one instead.
 
     `views` answers which views, other than its own, the app can start this entry in:
-    `VIEW_FSS` where the entry is built for Full Single Screen.
+    `VIEW_CABINET` and `VIEW_DESKTOP` where it has them, and `VIEW_FSS` where the entry is
+    built for Full Single Screen.
 
     Windows are named as core names them: `playfield`, `backglass`, `scoreview` and
     `topper`. `outputs` answers, per window, the output the app's own settings show it on,

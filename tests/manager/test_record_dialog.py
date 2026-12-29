@@ -45,11 +45,17 @@ class RowTests(unittest.TestCase):
 
     def test_kinds_run_window_by_window_then_audio_and_only_those_kept(self) -> None:
         self.assertEqual(record.order(), [
-            "playfield", "playfield_video", "playfield_fss", "playfield_fss_video", "backglass",
-            "backglass_video",
+            "playfield", "playfield_video", "playfield_standard", "playfield_standard_video",
+            "playfield_fss", "playfield_fss_video", "playfield_desktop",
+            "playfield_desktop_video", "backglass", "backglass_video",
             "scoreview", "scoreview_video", "topper", "topper_video", "audio"])
         self.assertEqual(record.order({"playfield_video", "audio", "wheel"}),
-                         ["playfield_video", "audio"])
+                         ["playfield_video", "playfield_standard_video", "audio"])
+
+    def test_a_view_the_playfield_already_draws_can_still_be_ticked(self) -> None:
+        same = {"key": "capture.view.same_as_playfield", "params": {}}
+        self.assertEqual("", record.blocked({"reason": same}))
+        self.assertNotEqual("", record.blocked({"reason": TOPPER}))
 
     def test_a_window_stopped_by_one_reason_is_one_row(self) -> None:
         slots = {"topper": _row("topper", reason=TOPPER),
@@ -85,8 +91,8 @@ class RowTests(unittest.TestCase):
 
     def test_the_full_single_screen_picture_is_a_row_of_its_own(self) -> None:
         kinds = ["playfield", "playfield_fss"]
-        no_view: dict[str, Any] = {"key": "capture.view.no_fss", "fix": "none", "remedy": None,
-                                   "params": {}}
+        no_view: dict[str, Any] = {"key": "capture.view.no_view", "fix": "none", "remedy": None,
+                                   "params": {"view": "fss"}}
 
         self.assertEqual(record.rows_of(kinds, {}), [(("playfield",), ""),
                                                      (("playfield_fss",), "")])
@@ -105,6 +111,8 @@ class RowTests(unittest.TestCase):
 
         self.assertEqual(record.device_ticks(device, windows),
                          {"playfield": True, "playfield_video": False,
+                          "playfield_standard": False, "playfield_standard_video": False,
+                          "playfield_desktop": False, "playfield_desktop_video": False,
                           "playfield_fss": False, "playfield_fss_video": False,
                           "audio": True})
 

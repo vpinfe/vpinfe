@@ -21,8 +21,8 @@ from common.capture import preflight
 from common.capture import settings as capture_settings
 from common.capture.adapters import PLAYFIELD
 from common.capture.recorders import NO_SOUND
-from common.capture.run import CHOOSE, EXISTING, FILL, INTERRUPTED, REPLACED
-from common.capture.session import AUDIO, FSS, FSS_VIDEO, KINDS
+from common.capture.run import CHOOSE, EXISTING, FILL, INTERRUPTED, REPLACED, SAME_AS_PLAYFIELD
+from common.capture.session import ASKED_BY_VIEW, AUDIO, KINDS, VIEW_SETTINGS, filed
 from common.failures import why
 from common.games import asset_origin
 from common.i18n import size, t
@@ -34,7 +34,7 @@ from manager.library import mediaview
 from manager.settings import recording, settings
 
 # Media's ticks are the device's What to Record: they are not rows of their own here.
-TICKED_ELSEWHERE = frozenset({"sound", recording.FSS, *recording.WINDOWS})
+TICKED_ELSEWHERE = frozenset({"sound", *recording.VIEWS, *recording.WINDOWS})
 # Decides which rows the dialog lists, so it is set in Settings, not for one recording.
 DEVICE_ONLY = frozenset({"scoreview_saves_as"})
 # Whose file is a person's own, where a count says how many of what goes are theirs.
@@ -60,13 +60,13 @@ def windows_of(library: Any, report: dict[str, Any] | None = None) -> dict[str, 
 
 
 def _rows(windows: dict[str, tuple[str, ...]] | None = None) -> list[tuple[str, ...]]:
-    """What the Record dialog lists: each window's kinds, the Playfield's Full Single Screen
-    image and video after the Playfield's own, then Audio."""
+    """What the Record dialog lists: each window's kinds, the Playfield's Standard, Desktop
+    and Full Single Screen image and video after the Playfield's own, then Audio."""
     rows: list[tuple[str, ...]] = []
     for window, pair in (windows or KINDS).items():
         rows.append(pair)
         if window == PLAYFIELD:
-            rows.append((FSS, FSS_VIDEO))
+            rows.extend(ASKED_BY_VIEW.values())
     return [*rows, (AUDIO,)]
 
 
@@ -75,7 +75,7 @@ def order(kept: set[str] | None = None,
     """Every kind this dialog lists, window by window, then Audio; only the kinds the
     library keeps, where it says."""
     kinds = [kind for pair in _rows(windows) for kind in pair]
-    return [kind for kind in kinds if not kept or kind in kept]
+    return [kind for kind in kinds if not kept or filed(kind, "") in kept]
 
 
 Target = tuple[str, str]
@@ -120,9 +120,13 @@ def notes_of(report: dict[str, Any]) -> dict[str, str]:
 
 
 def blocked(row: dict[str, Any] | None) -> str:
-    """Why the device cannot record a plan row's kind, in words; "" where it can."""
+    """Why the device cannot record a plan row's kind, in words; "" where it can. A view
+    the Playfield's own recording already draws is not blocked: the run leaves the second
+    one out when both are ticked."""
     reason = (row or {}).get("reason")
-    return preflight.words(reason) if reason else ""
+    if not reason or reason.get("key") == SAME_AS_PLAYFIELD:
+        return ""
+    return preflight.words(reason)
 
 
 def silent(row: dict[str, Any] | None) -> bool:
@@ -157,9 +161,13 @@ def rows_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]],
 
 
 def kind_labels() -> dict[str, str]:
-    """The kinds' names, with the playfield's Full Single Screen kinds spelled out."""
-    return {**media_label_map(), FSS: t("manager.record.fss"),
-            FSS_VIDEO: t("manager.record.fss_video")}
+    """The kinds' names, with each view of the Playfield spelled out."""
+    names = {"playfield": "auto", "playfield_video": "auto_video",
+             "playfield_standard": "standard", "playfield_standard_video": "standard_video",
+             "playfield_desktop": "desktop", "playfield_desktop_video": "desktop_video",
+             "playfield_fss": "fss", "playfield_fss_video": "fss_video"}
+    return {**media_label_map(), **{kind: t(f"manager.record.{name}")
+                                    for kind, name in names.items()}}
 
 
 def holds(row: dict[str, Any] | None) -> str:
@@ -206,9 +214,10 @@ def device_ticks(device: dict[str, Any], windows: dict[str, tuple[str, ...]]
         choice = str(device.get(window) or capture_settings.BOTH)
         held[pair[0]] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
         held[pair[1]] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
-    choice = str(device.get(recording.FSS) or capture_settings.NONE)
-    held[FSS] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
-    held[FSS_VIDEO] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
+    for view, (picture, video) in ASKED_BY_VIEW.items():
+        choice = str(device.get(VIEW_SETTINGS[view]) or capture_settings.NONE)
+        held[picture] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
+        held[video] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
     held[AUDIO] = bool(settings.value_for({"type": "bool"}, device.get("sound", False)))
     return held
 
@@ -772,7 +781,7 @@ def waiting(run: dict[str, Any]) -> tuple[str, str]:
 def run_failures(tables: Sequence[dict[str, Any]]) -> str:
     """Why a run's games or kinds failed, each reason once: with the kinds it stopped, or
     how many games it stopped where they failed whole."""
-    labels = kind_labels()
+    labels = media_label_map()
     kinds: dict[str, list[str]] = {}
     games: dict[str, int] = {}
     for one in tables:
@@ -896,7 +905,7 @@ def failed_because(one: dict[str, Any]) -> str:
 
 def failures(failed: Sequence[dict[str, Any]]) -> str:
     """Why kinds failed, each reason once with the kinds it stopped."""
-    labels = kind_labels()
+    labels = media_label_map()
     stopped: dict[str, list[str]] = {}
     for one in failed:
         kind = str(one.get("kind") or "")
@@ -1103,7 +1112,7 @@ def proposal(library: Any, row: dict[str, Any], decided: Callable[[bool], Any], 
     once it is done."""
     kind, game_id = str(row.get("kind") or ""), str(row.get("game_id") or "")
     table_id = str(row.get("table_id") or "")
-    label = kind_labels().get(kind, kind)
+    label = media_label_map().get(kind) or kind_labels().get(kind, kind)
     replaces = row.get("replaces") or None
     if titled:
         panel.facts(ui, [(panel.HEADING, label)])

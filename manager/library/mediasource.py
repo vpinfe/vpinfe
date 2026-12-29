@@ -30,7 +30,7 @@ from common import apps, i18n, icons
 from common.backups import media as backup_media
 from common.capture import preflight
 from common.capture.run import FILL
-from common.capture.session import AUDIO, FSS, FSS_VIDEO
+from common.capture.session import ASKED_BY_VIEW, AUDIO
 from common.failures import why, why_known
 from common.games.asset_registry import (
     ARCHIVE_EXTENSIONS,
@@ -2297,7 +2297,8 @@ def records(library: Any, kind: str) -> dict[str, Any] | None:
     None where it does not."""
     able = record.capability(library)
     recorded = {one for pair in record.windows_of(library).values() for one in pair}
-    return able if canonical_kind(kind) in recorded | {AUDIO, FSS, FSS_VIDEO} else None
+    asked = {one for pair in ASKED_BY_VIEW.values() for one in pair}
+    return able if canonical_kind(kind) in recorded | {AUDIO, *asked} else None
 
 
 def backglass_files(detail: dict[str, Any]) -> list[dict[str, Any]]:

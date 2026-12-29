@@ -42,11 +42,27 @@ AUDIO = "audio"
 # unless the table plays in that view already.
 FSS = "playfield_fss"
 FSS_VIDEO = "playfield_fss_video"
+# The same for the Standard view, which is filed as the Playfield: asked for by its own kinds
+# because the Playfield's are the view the table plays in.
+STANDARD = "playfield_standard"
+STANDARD_VIDEO = "playfield_standard_video"
+DESKTOP = "playfield_desktop"
+DESKTOP_VIDEO = "playfield_desktop_video"
 # Where the playfield's picture and video are filed, by the view the table plays in. The
 # Playfield kinds a person asks for are the cabinet's, and a table is filed by its own view.
 PLAYFIELD_BY_VIEW = {VIEW_CABINET: KINDS[adapters.PLAYFIELD],
-                     VIEW_DESKTOP: ("playfield_desktop", "playfield_desktop_video"),
-                     VIEW_FSS: (FSS, FSS_VIDEO)}
+                     VIEW_FSS: (FSS, FSS_VIDEO),
+                     VIEW_DESKTOP: (DESKTOP, DESKTOP_VIDEO)}
+# The kinds that ask for one view of the Playfield whatever view the table plays in.
+ASKED_BY_VIEW = {VIEW_CABINET: (STANDARD, STANDARD_VIDEO),
+                 VIEW_FSS: PLAYFIELD_BY_VIEW[VIEW_FSS],
+                 VIEW_DESKTOP: PLAYFIELD_BY_VIEW[VIEW_DESKTOP]}
+# The recording setting that holds each view's Image and Video ticks.
+VIEW_SETTINGS = {VIEW_CABINET: "playfield_standard", VIEW_FSS: "playfield_fss",
+                 VIEW_DESKTOP: "playfield_desktop"}
+# Full Single Screen and Desktop are one picture under an app that draws, so a recording of
+# both is drawn once as the Desktop's and filed under both.
+SAME_PICTURE = {FSS: DESKTOP, FSS_VIDEO: DESKTOP_VIDEO}
 # What a recording of a score view that is turned off is: a black picture of this size.
 BLANK_SIZE = (1920, 1080)
 FULL_DMD = ("full_dmd", "full_dmd_video")
@@ -59,9 +75,22 @@ def filed(kind: str, plays: str) -> str:
     """The kind a recording of `kind` is filed as for a table that plays in `plays`: the
     Playfield's picture and video go with its view, every other kind as it is."""
     own = PLAYFIELD_BY_VIEW[VIEW_CABINET]
+    if kind in ASKED_BY_VIEW[VIEW_CABINET]:
+        return own[ASKED_BY_VIEW[VIEW_CABINET].index(kind)]
     if kind not in own:
         return kind
     return PLAYFIELD_BY_VIEW.get(plays, own)[own.index(kind)]
+
+
+def view_of(kind: str) -> str | None:
+    """The view a kind that asks for one view of the Playfield records, None for any other
+    kind, the Playfield's own among them."""
+    return next((view for view, pair in ASKED_BY_VIEW.items() if kind in pair), None)
+
+
+def view_filed(kind: str) -> str | None:
+    """The view a filed Playfield kind belongs to, None for any other kind."""
+    return next((view for view, pair in PLAYFIELD_BY_VIEW.items() if kind in pair), None)
 
 
 def saves_as(config: Any) -> str:
@@ -88,15 +117,18 @@ def kinds_of(wanted: Any, config: Any) -> dict[str, tuple[str, str]]:
 
 
 def ticked(chosen: Settings, config: Any) -> list[str]:
-    """The kinds `chosen` keeps, window by window and then the Playfield's Full Single
-    Screen and Audio: each window's picture and video as its Settings tick them."""
+    """The kinds `chosen` keeps, window by window and then the Playfield's Standard, Desktop
+    and Full Single Screen views and Audio: each one's picture and video as its Settings
+    tick them."""
     found: list[str] = []
     for window, (picture, video) in kinds_for(config).items():
         keeps = getattr(chosen, window)
         found += [kind for kind, family in ((picture, "image"), (video, "video"))
                   if keeps in (settings.BOTH, family)]
-    found += [kind for kind, family in ((FSS, "image"), (FSS_VIDEO, "video"))
-              if chosen.playfield_fss in (settings.BOTH, family)]
+    for view, (picture, video) in ASKED_BY_VIEW.items():
+        keeps = getattr(chosen, VIEW_SETTINGS[view])
+        found += [kind for kind, family in ((picture, "image"), (video, "video"))
+                  if keeps in (settings.BOTH, family)]
     return found + ([AUDIO] if chosen.sound else [])
 
 
@@ -107,7 +139,7 @@ def shows_dots(config: Any) -> bool:
 
 def recordable(config: Any) -> frozenset[str]:
     return frozenset({kind for pair in kinds_for(config).values() for kind in pair}
-                     | {AUDIO, FSS, FSS_VIDEO})
+                     | {AUDIO} | {kind for pair in ASKED_BY_VIEW.values() for kind in pair})
 
 
 RECORDED = "recorded"
@@ -172,7 +204,7 @@ class Target:
     propose: frozenset[str] = frozenset()
     # Placed over a file, which goes where nothing else uses it.
     replace: frozenset[str] = frozenset()
-    # The view the table is started in: "" for the app's own, or `VIEW_FSS`.
+    # The view the table is started in: "" for the app's own, or one of the `VIEW_*`.
     view: str = ""
 
 

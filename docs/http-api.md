@@ -1307,12 +1307,18 @@ order named, and answers `202` with the job (`Location` is where to watch it).
 
 - `kinds` are media kinds: a window's image (`playfield`, `backglass`, `scoreview`,
   `full_dmd` or `real_dmd`, `topper`), its video (`playfield_video` and the rest) and `audio`.
+  The Playfield also asks for one view by name: `playfield_standard`, `playfield_desktop` or
+  `playfield_fss`, each with its `_video`. `playfield` itself is the view the table plays in.
+  Standard and Desktop are drawn only by the app that plays the table, so a run recording
+  with Screen Recording leaves them out with a reason; a view the table has no way to start
+  in is left out the same way. Each view the table does not play in is one more launch.
   The score view records as the one kind Save As names, and the others are not recordable,
   nor any of them where Score View Shows is Nothing. Left out, it is the kinds the device's
   What to Record ticks, `capture.playfield`, `backglass`, `scoreview`, `topper` (each
-  `both`, `image`, `video` or `none`) and `playfield_fss` (the same four), that this
+  `both`, `image`, `video` or `none`) and `playfield_standard`, `playfield_desktop` and
+  `playfield_fss` (the same four), that this
   device can record, with `audio` where `sound` - or where that is left out too, the Sound
-  setting - says so. Every screen is `both` and Full Single Screen `none` until someone
+  setting - says so. Every screen is `both` and the three named views `none` until someone
   changes them. The Playfield's image and video are filed as the view the table plays in:
   `playfield` in Cabinet, `playfield_desktop` in Desktop and `playfield_fss` in Full
   Single Screen. A table whose score view is off gets a black image of the kind Save As
@@ -1332,7 +1338,7 @@ order named, and answers `202` with the job (`Location` is where to watch it).
 - `settings` are Recording settings for this run only: `length`, `wait`, `fps`, `size`,
   `video_codec`, `playfield_orientation`, `sound_source`, `record_command`,
   `encode_command`, and the What to Record ticks `playfield`, `backglass`, `scoreview`,
-  `topper`, `playfield_fss` and `sound`. `picture_at` and `quality` are accepted and
+  `topper`, `playfield_standard`, `playfield_desktop`, `playfield_fss` and `sound`. `picture_at` and `quality` are accepted and
   ignored: a picture is taken when Wait ends, and video is recorded at one quality.
 - A game's slot is the file its tables share, and the recording is saved there; a table's
   slot is whatever serves it - its own file, else the shared one - and the recording is

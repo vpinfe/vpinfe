@@ -6,6 +6,7 @@ import os
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from common.apps.contract import VIEW_CABINET, VIEW_DESKTOP, VIEW_FSS
 from common.host import display_service, tools
 from common.i18n import t
 from common.timestamps import utc_now_iso
@@ -21,6 +22,9 @@ NO_SOUND_SERVER = "capture.sound.no_server"
 NO_MP3 = "capture.sound.no_mp3"
 NO_GRABBER = "capture.input.missing"
 LACKS = "capture.tool.lacks"
+
+# What Playfield Media calls each view of the Playfield.
+VIEW_NAMES = {VIEW_CABINET: "table", VIEW_DESKTOP: "desktop", VIEW_FSS: "fss"}
 
 # Who can fix each reason.
 REASONS = {
@@ -72,6 +76,8 @@ def words(said: Mapping[str, Any]) -> str:
     params = dict(said.get("params") or {})
     if "window" in params:
         params["window"] = t(f"media.kind.{params['window']}.label")
+    if "view" in params:
+        params["view"] = t(f"config.media.playfield_variant.choice.{VIEW_NAMES[params['view']]}")
     text = t(str(said.get("key") or ""), **params)
     remedy = said.get("remedy")
     return t("capture.reason.with_remedy", reason=text, remedy=tools.words(remedy)) \

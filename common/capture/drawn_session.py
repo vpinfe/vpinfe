@@ -14,6 +14,7 @@ from common.apps.contract import (
     DRAW_DONE,
     DRAW_FAILED,
     DRAW_PROGRESS,
+    VIEW_DESKTOP,
     VIEW_FSS,
     DrawEvent,
     Drawing,
@@ -31,6 +32,7 @@ from .session import (
     NOT_WRITTEN,
     NOTHING_TO_RECORD,
     RECORDED,
+    SAME_PICTURE,
     SKIPPED,
     STOPPED,
     WOULD_NOT_START,
@@ -46,7 +48,7 @@ from .session import (
 logger = logging.getLogger("vpinfe.common.capture.drawn_session")
 
 NOTHING_DRAWN = "capture.outcome.nothing_drawn"
-# What the Full Single Screen picture is drawn at, whatever Size says.
+# What a Desktop or Full Single Screen picture is drawn at, whatever Size says.
 FSS_SIZE = (1920, 1080)
 # Seconds between looks at whether the run was halted while the app draws.
 WATCH = 0.2
@@ -85,16 +87,19 @@ class DrawnSession:
         self.halt = halt or threading.Event()
         self.progress = progress
         self.result = Result(CLOSED)
-        self.kinds = kinds_of(target.kinds, config)
+        self.asked = set(target.kinds)
+        self.wanted = {SAME_PICTURE.get(kind, kind) for kind in self.asked} \
+            if target.view == VIEW_DESKTOP else self.asked
+        self.kinds = kinds_of(self.wanted, config)
 
     def _size(self, window: str) -> tuple[int, int]:
-        if self.target.view == VIEW_FSS and window == adapters.PLAYFIELD:
+        if self.target.view in (VIEW_DESKTOP, VIEW_FSS) and window == adapters.PLAYFIELD:
             return FSS_SIZE
         return fitted(self.sizes.get(window), pipeline.cap_of(self.chosen.size))
 
     def _drawings(self) -> list[Drawing]:
         """The launches to make: the videos' first, then the pictures'."""
-        wanted = set(self.target.kinds)
+        wanted = self.wanted
         videos = [window for window, (_, video) in self.kinds.items() if video in wanted]
         pictures = [window for window, (picture, _) in self.kinds.items()
                     if picture in wanted]
@@ -171,6 +176,12 @@ class DrawnSession:
             self.kit.stop()
             finished.wait(WATCH)
 
+    def _asked_as(self, kind: str) -> list[str]:
+        """The kinds asked for that a drawing of `kind` is: itself, and the Full Single
+        Screen one where that is the same picture."""
+        twin = next((one for one, same in SAME_PICTURE.items() if same == kind), None)
+        return [one for one in (kind, twin) if one in self.asked]
+
     def _keep(self, drawing: Drawing, files: Mapping[str, str],
               made: dict[str, Path]) -> None:
         for window in drawing.sizes:
@@ -181,10 +192,12 @@ class DrawnSession:
             elif not path.is_file() or not path.stat().st_size:
                 self._fail(kind, said(NOT_WRITTEN))
             else:
-                made[kind] = path
+                for one in self._asked_as(kind):
+                    made[one] = path
 
     def _fail(self, kind: str, reason: dict[str, Any]) -> None:
-        self.result.failed.append({"kind": kind, "reason": reason})
+        for one in self._asked_as(kind):
+            self.result.failed.append({"kind": one, "reason": reason})
 
     def run(self) -> Result:
         drawings = self._drawings()

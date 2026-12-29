@@ -171,7 +171,7 @@ class FullSingleScreenPlanTests(_Library):
         planned = self.plan_fss(frozenset(), kinds=["playfield_fss"])
 
         self.assertEqual(planned["targets"][0]["kinds"][0]["does"], "leave")
-        self.assertEqual(planned["kinds"][0]["reason"]["key"], run.NO_FSS)
+        self.assertEqual(planned["kinds"][0]["reason"]["key"], run.NO_VIEW)
         self.assertEqual(planned["launches"], 0)
 
     def test_a_table_with_the_view_records_it_in_a_launch_of_its_own(self) -> None:

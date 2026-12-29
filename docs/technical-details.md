@@ -145,11 +145,13 @@ Runtime state written by VPinFE, not shown as a setting.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `recorder` | choice (screen, vpx) | `screen` | Record With |
-| `playfield` | choice (both, image, video, none) | `both` | Playfield |
+| `playfield` | choice (both, image, video, none) | `both` | Playfield Auto |
+| `playfield_standard` | choice (both, image, video, none) | `none` | Playfield Standard |
+| `playfield_fss` | choice (both, image, video, none) | `none` | Playfield Full Single Screen |
+| `playfield_desktop` | choice (both, image, video, none) | `none` | Playfield Desktop |
 | `backglass` | choice (both, image, video, none) | `both` | Backglass |
 | `scoreview` | choice (both, image, video, none) | `both` | Score View |
 | `topper` | choice (both, image, video, none) | `both` | Topper |
-| `playfield_fss` | choice (both, image, video, none) | `none` | Full Single Screen |
 | `sound` | bool | `false` | Sound |
 | `sound_source` | string |  | Sound From |
 | `scoreview_saves_as` | choice (scoreview, full_dmd, real_dmd) | `scoreview` | Save As |

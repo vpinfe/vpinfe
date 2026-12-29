@@ -15,7 +15,7 @@ from nicegui import run, ui
 from nicegui.elements.mixins.disableable_element import DisableableElement
 
 from common import tokens
-from common.capture import adapters, commands, preflight, trial
+from common.capture import adapters, commands, preflight, session, trial
 from common.capture import settings as capture_settings
 from common.config import config_schema, setting_groups
 from common.failures import why
@@ -33,7 +33,10 @@ H264 = "h264"
 RECORDER = "recorder"
 # The windows whose Image and Video are ticked, in the order the page lists them.
 WINDOWS = ("playfield", "backglass", "scoreview", "topper")
-FSS = "playfield_fss"
+# The views of the Playfield asked for by name, each ticked as its own Image and Video.
+VIEWS = tuple(session.VIEW_SETTINGS.values())
+# The ones only the app that plays the table can draw.
+APP_DRAWN = frozenset(VIEWS[:2])
 # Sound is a setting of Screen Recording: Visual Pinball records none.
 SOUND = frozenset({"sound", "sound_source"})
 # How many waiting recordings Settings names before it counts the rest.
@@ -403,7 +406,9 @@ class Recorder:
     def cannot(self, window: str) -> str:
         """Why Screen Recording has no screen for this window, in words; "" where it has
         one, and wherever the app that plays the table records it."""
-        row = self.screens.get("playfield" if window == FSS else window)
+        if window in APP_DRAWN and self.chosen != capture_settings.DRAWN:
+            return t("manager.recording.view_needs_app")
+        row = self.screens.get("playfield" if window in VIEWS else window)
         if self.chosen == capture_settings.DRAWN or not row or row.get("output"):
             return ""
         reasons = [(row.get(kind) or {}).get("reason") for kind in ("picture", "video")]
@@ -448,7 +453,7 @@ class Recorder:
         return saved
 
     def _owns(self, key: str) -> bool:
-        return key == RECORDER or key in WINDOWS or key == FSS or key in SOUND
+        return key == RECORDER or key in WINDOWS or key in VIEWS or key in SOUND
 
     def draws(self, key: str, control: Callable[[], None]) -> Callable[[], None]:
         if not self._owns(key):
