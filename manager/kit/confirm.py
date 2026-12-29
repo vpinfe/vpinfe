@@ -42,7 +42,7 @@ async def ask(question: str, *, detail: str | Sequence[str] = ...,
               lines: Iterable[str] = ..., confirm: str = ..., icon: str = ...,
               danger: bool = ...,
               also: tuple[str, Callable[[], Any], str] | None = ...,
-              second: None = ..., option: Option | None = ...) -> bool: ...
+              second: None = ..., option: Option | None = ..., wide: bool = ...) -> bool: ...
 
 
 @overload
@@ -50,7 +50,8 @@ async def ask(question: str, *, detail: str | Sequence[str] = ...,
               lines: Iterable[str] = ..., confirm: str = ..., icon: str = ...,
               danger: bool = ...,
               also: tuple[str, Callable[[], Any], str] | None = ...,
-              second: tuple[str, str], option: Option | None = ...) -> Answer: ...
+              second: tuple[str, str], option: Option | None = ...,
+              wide: bool = ...) -> Answer: ...
 
 
 async def ask(question: str, *, detail: str | Sequence[str] = "",
@@ -59,7 +60,7 @@ async def ask(question: str, *, detail: str | Sequence[str] = "",
               danger: bool = True,
               also: tuple[str, Callable[[], Any], str] | None = None,
               second: tuple[str, str] | None = None,
-              option: Option | None = None) -> bool | Answer:
+              option: Option | None = None, wide: bool = False) -> bool | Answer:
     """Put the question, and wait for an answer.
 
     `question` is the whole ask - "Delete the extracted script?", never "Are you sure?",
@@ -75,9 +76,11 @@ async def ask(question: str, *, detail: str | Sequence[str] = "",
 
     `option` is a tick under the lines, whose state is left in the `Option` it came in.
 
+    `wide` draws the question at the width of a wide form, for verbs too long to share one row.
+
     Enter presses the confirm unless the question is `danger`.
     """
-    with frame.opened(question, size="question") as box:
+    with frame.opened(question, size="wide" if wide else "question") as box:
         for said in [detail] if isinstance(detail, str) else detail:
             if said:
                 ui.label(said).classes("manager-help")

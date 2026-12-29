@@ -37,9 +37,6 @@ from .tablefile import fss_enabled
 PACING = {"Player.SyncMode": "0", "Player.MaxFramerate": "-1"}
 MUTED = {"Player.PlaySound": "0", "Player.PlayMusic": "0",
          "Player.SoundVolume": "0", "Player.MusicVolume": "0"}
-# Player.BGSet 0 is the view the table is built for: Full Single Screen where it enables
-# that, else Desktop.
-FSS_VIEW = {"Player.BGSet": "0"}
 
 # The score view drawn by Nixie, the live DMD, and ranked above everything else on it.
 DOTS = {"Plugin.Nixie.Enable": "1", "ScoreView.Priority.Nixie": "100"}
@@ -55,7 +52,8 @@ DRAWS_NEEDS = "capture.needs"
 EVENT_LINE = "VPXCAPTURE"
 # `default` is the view the person has set up; a desktop view is how a table plays in
 # desktop mode, which is what a Full Single Screen picture is drawn from.
-DRAW_VIEWS = {"": "default", VIEW_FSS: "desktop"}
+DRAW_VIEWS = {"": "default", VIEW_CABINET: "cabinet", VIEW_DESKTOP: "desktop",
+              VIEW_FSS: "desktop"}
 PRESET = "medium"
 VIDEO_SUFFIX = ".f4v"
 STILL_SUFFIX = ".webp"
@@ -72,6 +70,9 @@ DISABLED = ("", "0")
 # say, the view the table is built for.
 BGSET = "Player.BGSet"
 CABINET_VIEW, DESKTOP_VIEW = "1", "2"
+# What a recording started in a view sets: 0 is the view the table is built for, Full Single
+# Screen where it enables that, else Desktop.
+STARTS_IN = {VIEW_FSS: "0", VIEW_CABINET: CABINET_VIEW, VIEW_DESKTOP: DESKTOP_VIEW}
 TITLES = {"Visual Pinball Player": "playfield", "Visual Pinball Backglass": "backglass",
           "Visual Pinball Score View": "scoreview", "Visual Pinball Topper": "topper"}
 # 10.9 titles the playfield with the table's file name in front, so it is known by its end.
@@ -100,8 +101,8 @@ _DIGESTS_LOCK = threading.Lock()
 
 def recording_values(sound: bool, view: str = "", dots: bool = False) -> dict[str, str]:
     values = dict(PACING) if sound else {**PACING, **MUTED}
-    if view == VIEW_FSS:
-        values.update(FSS_VIEW)
+    if view in STARTS_IN:
+        values[BGSET] = STARTS_IN[view]
     if dots:
         values.update(DOTS)
     return values
@@ -249,7 +250,12 @@ class VPXCapture:
         return program.build is not None and build.declares("Plugin.Nixie.Enable", program.build)
 
     def views(self, entry: Entry, settings: Mapping[str, Any]) -> frozenset[str]:
-        return frozenset({VIEW_FSS}) if entry.table and fss_enabled(entry.table) else frozenset()
+        if not entry.table:
+            return frozenset()
+        found = {VIEW_CABINET, VIEW_DESKTOP}
+        if fss_enabled(entry.table):
+            found.add(VIEW_FSS)
+        return frozenset(found)
 
     def _layered(self, entry: Entry, settings: Mapping[str, Any]) -> Callable[[str], str]:
         """The value of a setting for this table: its own file's where it may set it, else

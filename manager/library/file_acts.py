@@ -338,7 +338,7 @@ def media_acts(library: Any, files: list[File], state: dict[str, Any],
                 else t("manager.record.title_games", count=len(ids))
         wanted = list(dict.fromkeys((one.game_id, one.table) for one in applies))
         await recorder.ask(library, wanted, title, state, partial(after, ids),
-                           only=missing or sorted({one.kind for one in applies}))
+                           only=missing or None)
 
     @on_page
     async def turn(way: str) -> None:

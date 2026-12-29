@@ -21,8 +21,8 @@ from common.capture import preflight
 from common.capture import settings as capture_settings
 from common.capture.adapters import PLAYFIELD
 from common.capture.recorders import NO_SOUND
-from common.capture.run import CHOOSE, EXISTING, FILL, INTERRUPTED, REPLACED
-from common.capture.session import AUDIO, FSS, FSS_VIDEO, KINDS
+from common.capture.run import CHOOSE, FILL, INTERRUPTED, NO_VIEW, REPLACED, SAME_AS_PLAYFIELD
+from common.capture.session import ASKED_BY_VIEW, AUDIO, KINDS, VIEW_SETTINGS, filed
 from common.failures import why
 from common.games import asset_origin
 from common.i18n import size, t
@@ -34,11 +34,11 @@ from manager.library import mediaview
 from manager.settings import recording, settings
 
 # Media's ticks are the device's What to Record: they are not rows of their own here.
-TICKED_ELSEWHERE = frozenset({"sound", recording.FSS, *recording.WINDOWS})
+TICKED_ELSEWHERE = frozenset({"sound", *recording.VIEWS, *recording.WINDOWS})
 # Decides which rows the dialog lists, so it is set in Settings, not for one recording.
 DEVICE_ONLY = frozenset({"scoreview_saves_as"})
 # Whose file is a person's own, where a count says how many of what goes are theirs.
-YOURS = frozenset({"user", asset_origin.UNKNOWN, asset_origin.RECORDED})
+YOURS = frozenset({"user", asset_origin.UNKNOWN})
 # What a recording's file is, by its kind's family: the session writes these.
 MADE_AS = {"video": ".mp4", "image": ".png", "audio": ".mp3"}
 _POLL_S = 1.0
@@ -60,13 +60,13 @@ def windows_of(library: Any, report: dict[str, Any] | None = None) -> dict[str, 
 
 
 def _rows(windows: dict[str, tuple[str, ...]] | None = None) -> list[tuple[str, ...]]:
-    """What the Record dialog lists: each window's kinds, the Playfield's Full Single Screen
-    image and video after the Playfield's own, then Audio."""
+    """What the Record dialog lists: each window's kinds, the Playfield's Standard, Desktop
+    and Full Single Screen image and video after the Playfield's own, then Audio."""
     rows: list[tuple[str, ...]] = []
     for window, pair in (windows or KINDS).items():
         rows.append(pair)
         if window == PLAYFIELD:
-            rows.append((FSS, FSS_VIDEO))
+            rows.extend(ASKED_BY_VIEW.values())
     return [*rows, (AUDIO,)]
 
 
@@ -75,7 +75,7 @@ def order(kept: set[str] | None = None,
     """Every kind this dialog lists, window by window, then Audio; only the kinds the
     library keeps, where it says."""
     kinds = [kind for pair in _rows(windows) for kind in pair]
-    return [kind for kind in kinds if not kept or kind in kept]
+    return [kind for kind in kinds if not kept or filed(kind, "") in kept]
 
 
 Target = tuple[str, str]
@@ -120,9 +120,13 @@ def notes_of(report: dict[str, Any]) -> dict[str, str]:
 
 
 def blocked(row: dict[str, Any] | None) -> str:
-    """Why the device cannot record a plan row's kind, in words; "" where it can."""
+    """Why the device cannot record a plan row's kind, in words; "" where it can. A view
+    the Playfield's own recording already draws is not blocked: the run leaves the second
+    one out when both are ticked."""
     reason = (row or {}).get("reason")
-    return preflight.words(reason) if reason else ""
+    if not reason or reason.get("key") == SAME_AS_PLAYFIELD:
+        return ""
+    return preflight.words(reason)
 
 
 def silent(row: dict[str, Any] | None) -> bool:
@@ -131,42 +135,71 @@ def silent(row: dict[str, Any] | None) -> bool:
     return ((row or {}).get("reason") or {}).get("key") == NO_SOUND
 
 
-def ticks_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]],
-             windows: dict[str, tuple[str, ...]] | None = None
-             ) -> list[list[tuple[tuple[str, ...], str]]]:
-    """The Media ticks a line at a time, each with its kinds and why they cannot be
-    recorded: a window's picture and video side by side, or one tick across where the same
-    thing stops both."""
-    lines: list[list[tuple[tuple[str, ...], str]]] = []
-    for pair in _rows(windows):
-        here = [kind for kind in pair if kind in kinds and not silent(slots.get(kind))]
-        said = [blocked(slots.get(kind)) for kind in here]
-        if len(here) == 2 and said[0] and said[0] == said[1]:
-            lines.append([(tuple(here), said[0])])
-        elif here:
-            lines.append([((kind,), why_not) for kind, why_not in zip(here, said, strict=True)])
-    return lines
+@dataclass
+class Lists:
+    """What the dialog offers: the kinds with files to fill, the kinds with files to
+    replace, and why the device cannot record the rest, each reason with its kinds."""
+
+    missing: list[str] = field(default_factory=list)
+    replace: list[str] = field(default_factory=list)
+    cannot: dict[str, list[str]] = field(default_factory=dict)
 
 
-def rows_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]],
-            windows: dict[str, tuple[str, ...]] | None = None
-            ) -> list[tuple[tuple[str, ...], str]]:
-    """The Media ticks one after another: each one's kinds and why they cannot be
-    recorded."""
-    return [cell for line in ticks_of(kinds, slots, windows) for cell in line]
+def lists_of(kinds: Sequence[str], slots: dict[str, dict[str, Any]]) -> Lists:
+    """Sort the kinds into the lists. A kind the Playfield's own recording already draws,
+    a view the tables are not played in, and Table Audio under a recorder that makes no
+    sound, are in none of them."""
+    found = Lists()
+    for kind in kinds:
+        row = slots.get(kind)
+        if silent(row) or ((row or {}).get("reason") or {}).get("key") in (SAME_AS_PLAYFIELD,
+                                                                           NO_VIEW):
+            continue
+        if said := blocked(row):
+            found.cannot.setdefault(said, []).append(kind)
+            continue
+        if int((row or {}).get("missing") or 0):
+            found.missing.append(kind)
+        if int((row or {}).get("have") or 0):
+            found.replace.append(kind)
+    return found
+
+
+def partly_downloaded(lists: Lists, slots: dict[str, dict[str, Any]]) -> bool:
+    """Whether the files to replace are a mix of ones a catalog gave and others."""
+    rows = [slots.get(kind) or {} for kind in lists.replace]
+    return any(int(row.get("downloaded") or 0) for row in rows) \
+        and any(int(row.get("have") or 0) > int(row.get("downloaded") or 0) for row in rows)
+
+
+def replaceable(row: dict[str, Any] | None, downloaded_only: bool) -> int:
+    """How many of a kind's files a Replace tick would record again."""
+    return int((row or {}).get("downloaded" if downloaded_only else "have") or 0)
+
+
+def body_of(named: Sequence[Target], fill: Sequence[str], replace: Sequence[str], *,
+            downloaded_only: bool, existing: str) -> dict[str, Any]:
+    """The body of a plan or a run. `existing` means something only for Choose After
+    Recording."""
+    return {**targets(named), "fill": list(fill), "replace": list(replace),
+            "downloaded_only": downloaded_only, "existing": existing}
 
 
 def kind_labels() -> dict[str, str]:
-    """The kinds' names, with the playfield's Full Single Screen kinds spelled out."""
-    return {**media_label_map(), FSS: t("manager.record.fss"),
-            FSS_VIDEO: t("manager.record.fss_video")}
+    """The kinds' names, with each view of the Playfield spelled out."""
+    names = {"playfield": "auto", "playfield_video": "auto_video",
+             "playfield_standard": "standard", "playfield_standard_video": "standard_video",
+             "playfield_desktop": "desktop", "playfield_desktop_video": "desktop_video",
+             "playfield_fss": "fss", "playfield_fss_video": "fss_video"}
+    return {**media_label_map(), **{kind: t(f"manager.record.{name}")
+                                    for kind, name in names.items()}}
 
 
 def holds(row: dict[str, Any] | None) -> str:
     source = (row or {}).get("source")
     if source is None:
         return t("manager.media_ownership.missing")
-    if source in YOURS - {asset_origin.RECORDED}:
+    if source in YOURS:
         return t("manager.record.yours")
     if media_ownership.checked_for_updates(str(source)):
         return t("manager.record.downloaded")
@@ -178,16 +211,6 @@ def record_label(plan: dict[str, Any]) -> str:
     files = int(plan.get("fills") or 0) + int(plan.get("replacing") or 0) \
         + int(plan.get("asks") or 0)
     return t("manager.record.record_count", count=files) if files else t("manager.record.record")
-
-
-def counted(row: dict[str, Any] | None) -> str:
-    """How many of a kind's slots have no file and how many have one, over many."""
-    missing, have = int((row or {}).get("missing") or 0), int((row or {}).get("have") or 0)
-    parts = ([t("manager.record.missing", count=missing)] if missing else []) \
-        + ([t("manager.record.have_one", count=have)] if have else [])
-    if len(parts) == 2:
-        return t("manager.record.missing_have", missing=parts[0], have=parts[1])
-    return parts[0] if parts else ""
 
 
 def ticked(kinds: Sequence[str], slots: dict[str, dict[str, Any]],
@@ -206,41 +229,31 @@ def device_ticks(device: dict[str, Any], windows: dict[str, tuple[str, ...]]
         choice = str(device.get(window) or capture_settings.BOTH)
         held[pair[0]] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
         held[pair[1]] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
-    choice = str(device.get(recording.FSS) or capture_settings.NONE)
-    held[FSS] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
-    held[FSS_VIDEO] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
+    for view, (picture, video) in ASKED_BY_VIEW.items():
+        choice = str(device.get(VIEW_SETTINGS[view]) or capture_settings.NONE)
+        held[picture] = choice in (capture_settings.BOTH, capture_settings.IMAGE)
+        held[video] = choice in (capture_settings.BOTH, capture_settings.VIDEO)
     held[AUDIO] = bool(settings.value_for({"type": "bool"}, device.get("sound", False)))
     return held
+
+
+def carried(held: dict[str, bool], slots: dict[str, dict[str, Any]],
+            windows: dict[str, tuple[str, ...]]) -> dict[str, bool]:
+    """`held` with a view the dialog leaves out as the Playfield's own picture ticked on the
+    Playfield instead, so what the device was set to record is still recorded."""
+    out = dict(held)
+    for pair in ASKED_BY_VIEW.values():
+        for place, kind in enumerate(pair):
+            if held.get(kind) and ((slots.get(kind) or {}).get("reason") or {}
+                                   ).get("key") == SAME_AS_PLAYFIELD:
+                out[windows[PLAYFIELD][place]] = True
+    return out
 
 
 def fell_back_of(plan: dict[str, Any]) -> int | None:
     """How many tables of a plan are recorded from the screen instead; None before there
     is a plan, when the library's own tally stands."""
     return int(plan.get("fell_back") or 0) if plan else None
-
-
-def touches(plan: dict[str, Any]) -> str:
-    """What the chosen Existing Files will do: how many it fills, and what it replaces or
-    asks about. Nothing is said of replacing where nothing is replaced."""
-    if not plan.get("recording"):
-        return t("manager.record.empty")
-    fills, asks = int(plan.get("fills") or 0), int(plan.get("asks") or 0)
-    replacing = int(plan.get("replacing") or 0)
-    yours = sum(int(count) for source, count in
-                (plan.get("replacing_by_source") or {}).items() if source in YOURS)
-    filled = t("manager.record.fills", count=fills) if fills \
-        else t("manager.record.fills_none")
-    if asks:
-        then = t("manager.record.asks_about", count=asks)
-    elif not replacing:
-        return filled
-    elif not yours:
-        then = t("manager.record.replaces_downloaded", count=replacing)
-    elif yours == replacing:
-        then = t("manager.record.replaces_yours", count=replacing)
-    else:
-        then = t("manager.record.replaces_some_yours", count=replacing, yours=yours)
-    return t("manager.record.touches", fills=filled, then=then)
 
 
 def _minutes(seconds: int) -> int:
@@ -281,22 +294,24 @@ def slots_of(plan: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def by_source(plan: dict[str, Any]) -> list[str]:
     """How many files a run would delete, counted by whose they are."""
     theirs: dict[str, int] = {}
-    yours = 0
+    yours = recorded = 0
     for source, count in (plan.get("replacing_by_source") or {}).items():
-        if source in YOURS:
+        if source == asset_origin.RECORDED:
+            recorded += int(count)
+        elif source in YOURS:
             yours += int(count)
         else:
             name = media_ownership.source_name(str(source))
             theirs[name] = theirs.get(name, 0) + int(count)
     return [t("manager.record.count_from", count=count, source=name)
             for name, count in theirs.items()] \
+        + ([t("manager.record.count_recorded", count=recorded)] if recorded else []) \
         + ([t("manager.record.count_yours", count=yours)] if yours else [])
 
 
 def going(plan: dict[str, Any]) -> list[str]:
-    """Each file a recording would delete, and whose it is."""
-    return [t("manager.record.file_from", file=str(row.get("file") or ""),
-              source=holds(row))
+    """Each file a recording would replace."""
+    return [str(row.get("file") or "")
             for target in plan.get("targets") or [] for row in target.get("kinds") or []
             if row.get("does") == REPLACED and row.get("goes")]
 
@@ -437,8 +452,8 @@ async def _read(library: Any, named: Sequence[Target]) -> Read:
 async def ask(library: Any, named: Sequence[Target], title: str,
               state: dict[str, Any], then: Callable[[], Any], *,
               only: Sequence[str] | None = None) -> None:
-    """The Record dialog for these games or tables, then the recording. `only` ticks
-    those kinds and no others."""
+    """The Record dialog for these games or tables, then the recording. `only` offers the
+    Missing list alone, with those kinds ticked."""
     try:
         read = await _read(library, named)
     except Exception as exc:  # noqa: BLE001 - said, and nothing was recorded
@@ -449,11 +464,13 @@ async def ask(library: Any, named: Sequence[Target], title: str,
         return
 
     def starting(now: Read) -> dict[str, bool]:
-        return {kind: kind in only for kind in now.kinds} if only is not None \
-            else device_ticks(now.device, now.windows)
+        if only is not None:
+            return {kind: kind in only for kind in now.kinds}
+        return carried(device_ticks(now.device, now.windows), now.slots, now.windows)
 
     chosen = ticked(read.kinds, read.slots, starting(read))
-    answer = await _dialog(library, list(named), title, read, chosen, starting)
+    answer = await _dialog(library, list(named), title, read, chosen, starting, {},
+                           only is None)
     if answer is None:
         return
     if len(named) == 1:
@@ -463,19 +480,36 @@ async def ask(library: Any, named: Sequence[Target], title: str,
 
 
 async def _dialog(library: Any, named: list[Target], title: str, read: Read,
-                  chosen: dict[str, bool],
-                  starting: Callable[[Read], dict[str, bool]]) -> dict[str, Any] | None:
+                  chosen: dict[str, bool], starting: Callable[[Read], dict[str, bool]],
+                  swap: dict[str, bool], with_replace: bool) -> dict[str, Any] | None:
+    """`chosen` is the Missing list's ticks and `swap` the Replace list's, by kind."""
     labels = kind_labels()
-    now: dict[str, Any] = {"existing": FILL, "plan": {}, "asked": 0, "settings": False}
+    now: dict[str, Any] = {"plan": {}, "asked": 0, "settings": False, "downloaded": False}
     held = Settings(options_of(read.schema), read.device)
     many = len(named) > 1
     touched: set[str] = set()
+    client = ui.context.client
 
     def running() -> bool:
         return bool(read.playing.get("launching"))
 
-    def request() -> dict[str, Any]:
-        return asked(named, now["existing"], read.kinds, chosen, {})
+    def lists() -> Lists:
+        found = lists_of(read.kinds, read.slots)
+        if not with_replace:
+            found.replace = []
+        return found
+
+    def downloaded_only(found: Lists) -> bool:
+        return many and now["downloaded"] and partly_downloaded(found, read.slots)
+
+    def request(existing: str = FILL) -> dict[str, Any]:
+        found = lists()
+        only = downloaded_only(found)
+        return body_of(
+            named, [kind for kind in found.missing if chosen.get(kind)],
+            [kind for kind in found.replace
+             if swap.get(kind) and replaceable(read.slots.get(kind), only)],
+            downloaded_only=only, existing=existing)
 
     def show() -> None:
         go.set_enabled(bool(now["plan"].get("recording")) and not running())
@@ -487,7 +521,8 @@ async def _dialog(library: Any, named: list[Target], title: str, read: Read,
         asked_at = now["asked"]
         body_asked = request()
         try:
-            plan = await offload.io(library.plan_capture, body_asked) if body_asked["kinds"] \
+            plan = await offload.io(library.plan_capture, body_asked) \
+                if body_asked["fill"] or body_asked["replace"] \
                 else {"recording": [], "kinds": [], "targets": now["plan"].get("targets") or []}
         except Exception as exc:  # noqa: BLE001 - the refusal is what the line says
             plan = {"error": why(exc)}
@@ -500,31 +535,35 @@ async def _dialog(library: Any, named: list[Target], title: str, read: Read,
         touched.add(kind)
         return replan()
 
-    async def pick(event: Any) -> None:
-        now["existing"] = str(event.value)
+    def tick_replace(kind: str, on: bool) -> Any:
+        swap[kind] = on
+        return replan()
+
+    async def only_downloaded(event: Any) -> None:
+        now["downloaded"] = bool(event.value)
+        ticks.refill()
         await replan()
+        client.run_javascript("setTimeout(() => { const it = document.getElementById("
+                              f"'c{held_switch['it'].id}'); if (it) it.focus(); }}, 80);")
+
+    held_switch: dict[str, Any] = {}
 
     def draw_ticks() -> None:
-        _what(read, chosen, labels, tick, many)
+        found = lists()
+        _what(read, found, labels, many=many, fill=chosen, swap=swap,
+              downloaded=downloaded_only(found),
+              mixed=many and partly_downloaded(found, read.slots),
+              on_fill=tick, on_replace=tick_replace, on_only=only_downloaded,
+              held_switch=held_switch)
 
     def draw_ask() -> None:
         plan = now["plan"]
-        recording_now = bool(plan.get("recording"))
         who = {**plan, "targets": plan.get("targets") or read.whole.get("targets") or []}
-        existing = {choice: t(f"manager.record.existing.{choice}") for choice in EXISTING}
-        said = plan.get("error") or (
-            "" if not plan or now["existing"] == CHOOSE else touches(plan))
         falling = fell_back_of(plan) if many else 0
-        entries: list[tuple[Any, Any]] = [
-            (t("manager.record.existing"),
-             panel.select(existing, now["existing"], pick,
-                          describes={existing[choice]:
-                                     t(f"manager.record.existing.{choice}.description")
-                                     for choice in EXISTING if choice != FILL})),
-        ]
-        if said:
+        entries: list[tuple[Any, Any]] = []
+        if said := plan.get("error"):
             entries.append((panel.ASIDE, lambda: panel.line(said)))
-        if recording_now:
+        if plan.get("recording"):
             entries.append((t("manager.record.estimate"),
                             lambda: ui.label(about(int(plan.get("estimate_seconds") or 0)))
                             .classes("manager-fact-value")))
@@ -532,7 +571,8 @@ async def _dialog(library: Any, named: list[Target], title: str, read: Read,
         if falling:
             entries.append((panel.ASIDE,
                             lambda: panel.line(t("manager.record.from_screen", count=falling))))
-        panel.facts(ui, entries)
+        with ui.column().classes("w-full manager-record-facts"):
+            panel.facts(ui, entries)
 
     ticks = panel.region(draw_ticks)
     aside = panel.region(draw_ask)
@@ -592,12 +632,18 @@ async def _dialog(library: Any, named: list[Target], title: str, read: Read,
     async def record() -> None:
         plan = now["plan"]
         replacing = int(plan.get("replacing") or 0)
-        if replacing and not await confirm.ask(
+        if replacing:
+            answer = await confirm.ask(
                 t("manager.record.replace_ask", count=replacing),
-                detail=t("manager.record.replace_detail"),
+                detail=t("manager.record.replace_detail", count=replacing),
                 lines=by_source(plan) if many else going(plan),
-                confirm=t("manager.record.replace_confirm"), icon=verbs.RECORD):
-            return
+                confirm=t("manager.record.replace_confirm"), icon=verbs.RECORD, danger=False,
+                second=(t("manager.record.replace_later"), verbs.REVIEW), wide=True)
+            if answer is confirm.Answer.CANCEL:
+                return
+            if answer is confirm.Answer.SECOND:
+                box.submit(request(CHOOSE))
+                return
         box.submit(confirmed(request(), plan))
 
     with frame.opened("", size="wide", ignore_outside_click=True) as box:
@@ -637,42 +683,67 @@ def _uses(plan: dict[str, Any], held: Settings,
                      hint=panel.NO_HINT)()
 
 
-def _what(read: Read, chosen: dict[str, bool], labels: dict[str, str],
-          tick: Callable[[str, bool], Any], many: bool) -> None:
-    """A tick per kind with what its slot holds now, or over many how many have none, a
-    screen's picture and video side by side; a kind the device cannot record, dimmed with
-    why, which where several have the same why is said once above them."""
-    notes = notes_of(read.report)
-    lines = ticks_of(read.kinds, read.slots, read.windows)
-    reasons = [why for line in lines for _kinds, why in line if why]
-    shared = [why for why in dict.fromkeys(reasons) if reasons.count(why) > 1]
+def _what(read: Read, found: Lists, labels: dict[str, str], *, many: bool,
+          fill: dict[str, bool], swap: dict[str, bool], downloaded: bool, mixed: bool,
+          on_fill: Callable[[str, bool], Any], on_replace: Callable[[str, bool], Any],
+          on_only: Callable[[Any], Any], held_switch: dict[str, Any]) -> None:
+    """The lists of kinds, each under its own heading. Over several games each box counts
+    the games it covers."""
     with ui.column().classes("w-full gap-y-2 manager-record-ticks"):
-        for said_once in shared:
-            with ui.element("div").classes("manager-attention w-full"):
-                ui.icon("error_outline").classes("manager-attention-icon")
-                ui.label(said_once).classes("manager-attention-line")
-        for line in lines:
-            with ui.grid(columns="repeat(auto-fill, minmax(15rem, 1fr))") \
-                    .classes("w-full gap-x-6 gap-y-2"):
-                for row_kinds, why_not in line:
-                    kind = row_kinds[0]
-                    with ui.column().classes("gap-0 min-w-0" + (
-                            " col-span-full" if len(row_kinds) == 2 else "")):
+        if found.missing:
+            _list(t("manager.record.missing_list"), found.missing, labels, fill, on_fill,
+                  {kind: int(read.slots[kind].get("missing") or 0) for kind in found.missing},
+                  many, first=True)
+        if found.replace:
+            def only() -> None:
+                held_switch["it"] = ui.switch(t("manager.record.downloaded_only"),
+                                              value=downloaded, on_change=on_only) \
+                    .props("dense color=positive")
+
+            _list(t("manager.record.replace_list"), found.replace, labels, swap, on_replace,
+                  {kind: replaceable(read.slots[kind], downloaded) for kind in found.replace},
+                  many, extra=only if mixed else None, first=not found.missing)
+        if found.cannot:
+            with ui.row().classes("w-full manager-heading-row"
+                                  + ("" if found.missing or found.replace
+                                     else " manager-heading-row--first")):
+                ui.label(t("manager.record.cant_record")).classes("manager-fact-heading")
+            for said, kinds in found.cannot.items():
+                ui.label(t("manager.record.cant_these", why=said,
+                           kinds=", ".join(labels.get(kind, kind) for kind in kinds))) \
+                    .classes("manager-help")
+
+
+def _list(heading: str, kinds: Sequence[str], labels: dict[str, str], ticks: dict[str, bool],
+          on_tick: Callable[[str, bool], Any], counts: dict[str, int], many: bool, *,
+          extra: Callable[[], None] | None = None, first: bool = False) -> None:
+    """One list of boxes: pictures down the left and videos down the right where there are
+    both. A kind with none to record is dimmed and never ticked."""
+    with ui.row().classes("w-full items-center justify-between gap-x-6 manager-heading-row"
+                          + (" manager-heading-row--first" if first else "")):
+        ui.label(heading).classes("manager-fact-heading")
+        if extra is not None:
+            extra()
+    pictures = [kind for kind in kinds if not kind.endswith("_video")]
+    videos = [kind for kind in kinds if kind.endswith("_video")]
+    columns = [pictures, videos] if pictures and videos else [list(kinds)]
+    with ui.grid(columns="repeat(auto-fill, minmax(15rem, 1fr))").classes("w-full gap-x-6 gap-y-0"):
+        for column in columns:
+            with ui.column().classes("gap-0 min-w-0" if len(columns) == 2 else "contents"):
+                for kind in column:
+                    count = counts[kind]
+                    with ui.row().classes("w-full items-center no-wrap gap-x-2 min-w-0"):
                         box = ui.checkbox(labels.get(kind, kind),
-                                          value=chosen.get(kind, False)).props("dense")
-                        if why_not:
+                                          value=bool(ticks.get(kind)) and count > 0) \
+                            .props("dense")
+                        if many:
+                            ui.label(t("manager.record.games_count", count=count)) \
+                                .classes("manager-help ml-auto whitespace-nowrap")
+                        if count:
+                            box.on_value_change(
+                                lambda event, kind=kind: on_tick(kind, bool(event.value)))
+                        else:
                             box.set_enabled(False)
-                            if why_not not in shared:
-                                ui.label(why_not).classes("manager-help pl-7")
-                            continue
-                        box.on_value_change(
-                            lambda event, kind=kind: tick(kind, bool(event.value)))
-                        said = counted(read.slots.get(kind)) if many \
-                            else holds(read.slots.get(kind))
-                        ui.label(said).classes("manager-help pl-7")
-                        if any(one in notes for one in row_kinds):
-                            ui.label(next(notes[one] for one in row_kinds if one in notes)) \
-                                .classes("manager-help pl-7")
 
 
 def capability(library: Any) -> dict[str, Any] | None:
@@ -772,7 +843,7 @@ def waiting(run: dict[str, Any]) -> tuple[str, str]:
 def run_failures(tables: Sequence[dict[str, Any]]) -> str:
     """Why a run's games or kinds failed, each reason once: with the kinds it stopped, or
     how many games it stopped where they failed whole."""
-    labels = kind_labels()
+    labels = media_label_map()
     kinds: dict[str, list[str]] = {}
     games: dict[str, int] = {}
     for one in tables:
@@ -896,7 +967,7 @@ def failed_because(one: dict[str, Any]) -> str:
 
 def failures(failed: Sequence[dict[str, Any]]) -> str:
     """Why kinds failed, each reason once with the kinds it stopped."""
-    labels = kind_labels()
+    labels = media_label_map()
     stopped: dict[str, list[str]] = {}
     for one in failed:
         kind = str(one.get("kind") or "")
@@ -1103,7 +1174,7 @@ def proposal(library: Any, row: dict[str, Any], decided: Callable[[bool], Any], 
     once it is done."""
     kind, game_id = str(row.get("kind") or ""), str(row.get("game_id") or "")
     table_id = str(row.get("table_id") or "")
-    label = kind_labels().get(kind, kind)
+    label = media_label_map().get(kind) or kind_labels().get(kind, kind)
     replaces = row.get("replaces") or None
     if titled:
         panel.facts(ui, [(panel.HEADING, label)])

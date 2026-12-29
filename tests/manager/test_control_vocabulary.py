@@ -92,8 +92,10 @@ BUDGET = {
                           "confirmation's ticks are, not a fact row"),
     "media_fill.py": (1, "a tick per kind in Get missing media, a choice over a list like the "
                        "import confirmation's per-item tick, not a fact row"),
-    "record.py": (1, "a tick per kind in Record Media, a choice over a list as Get missing "
-                     "art's is, with what the kind's slot holds beside it"),
+    "record.py": (2, "a tick per kind in Record Media, a choice over a list as Get missing "
+                     "art's is, with what the kind's slot holds beside it; and the "
+                     "Downloaded files only switch on the Replace heading's line, which "
+                     "narrows what that list counts and carries its own label"),
     "recording.py": (1, "an Image and a Video tick per screen under What to Record, as "
                         "Record Media's ticks are: a choice over a list"),
     "folder_picker.py": (4, "the filter above the folder list, a toolbar box like a "

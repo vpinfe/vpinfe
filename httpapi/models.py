@@ -1352,13 +1352,19 @@ class CaptureRequest(ApiModel):
     where `sound` - or, where that is left out, the Sound setting - says so. `settings`
     holds Recording settings for this run only. `existing` is `fill`,
     `replace_downloaded`, `replace_all` or `choose`; `review` proposes every recording,
-    an empty slot's too. `confirmed.count` must equal the plan's `replacing` where that
-    is more than none."""
+    an empty slot's too. `fill` and `replace`, where either is given, name the kinds to
+    record into slots with no file and into slots with one, take the place of `kinds`, and
+    leave `existing` to say only whether what is replaced is kept for a decision (`choose`);
+    `downloaded_only` then replaces only what a catalog gave. `confirmed.count` must equal
+    the plan's `replacing` where that is more than none."""
 
     games: list[str] = []
     tables: list[CaptureTable] = []
     kinds: list[str] = []
     existing: str = "fill"
+    fill: list[str] | None = None
+    replace: list[str] | None = None
+    downloaded_only: bool = False
     settings: dict[str, Any] = {}
     sound: bool | None = None
     confirmed: CaptureConfirmed | None = None
@@ -1402,13 +1408,14 @@ class CapturePlanTarget(ApiModel):
 
 
 class CapturePlanTotal(ApiModel):
-    """One kind over every target: how many slots have no file and how many have one.
-    `reason` says why this device cannot record it at all."""
+    """One kind over every target: how many slots have no file, how many have one and how
+    many of those a catalog gave. `reason` says why this device cannot record it at all."""
 
     kind: str
     reason: CaptureReason | None = None
     missing: int
     have: int
+    downloaded: int = 0
 
 
 class CapturePlan(ApiModel):

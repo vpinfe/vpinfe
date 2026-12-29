@@ -4090,6 +4090,15 @@ input.manager-path-input { padding-right: 0.6ch; }
   margin-top: 14px;
   padding: 12px 0 4px;
 }
+.manager-record-facts {
+  border-top: 1px solid var(--line-soft);
+  margin-top: 14px;
+  padding-top: 8px;
+}
+.manager-heading-row--first {
+  border-top: none;
+  margin-top: 0;
+}
 .manager-game-head {
   flex-wrap: wrap;
 }

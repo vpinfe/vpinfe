@@ -339,7 +339,8 @@ class OutputTests(unittest.TestCase):
 
 
 class ViewsTests(unittest.TestCase):
-    """Full Single Screen is offered for a table that enables it, and only then."""
+    """The table's own view and the desktop one are always offered; Full Single Screen only
+    for a table that enables it."""
 
     def setUp(self) -> None:
         tmp = TemporaryDirectory()
@@ -351,11 +352,11 @@ class ViewsTests(unittest.TestCase):
             return VPXCapture().views(Entry(table=str(self.table)), {})
 
     def test_a_table_that_enables_full_single_screen_offers_it(self) -> None:
-        self.assertEqual(self._views(True), frozenset({VIEW_FSS}))
+        self.assertEqual(self._views(True), frozenset({VIEW_CABINET, VIEW_DESKTOP, VIEW_FSS}))
 
-    def test_a_table_that_does_not_or_cannot_be_read_offers_nothing(self) -> None:
-        self.assertEqual(self._views(False), frozenset())
-        self.assertEqual(self._views(None), frozenset())
+    def test_a_table_that_does_not_or_cannot_be_read_offers_no_full_single_screen(self) -> None:
+        self.assertEqual(self._views(False), frozenset({VIEW_CABINET, VIEW_DESKTOP}))
+        self.assertEqual(self._views(None), frozenset({VIEW_CABINET, VIEW_DESKTOP}))
 
     def test_an_entry_with_no_file_offers_nothing(self) -> None:
         self.assertEqual(VPXCapture().views(Entry(key="mm"), {}), frozenset())
