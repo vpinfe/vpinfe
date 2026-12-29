@@ -7064,6 +7064,7 @@
   "error.themes.sources_failed": "Ñö ţĥèɱè šöûřçè çöûŀđ ƀè řèàđ",
   "error.themes.not_installed": "{key} îš ñöţ îñšţàŀŀèđ",
   "error.themes.no_preview": "{key} ĥàš ñö þřèṽîèŵ îɱàĝè",
+  "error.themes.no_picture": "{key} ĥàš ñö šûçĥ þîçţûřè",
   "error.themes.unknown_source": "Ţĥàţ šöûřçè îš ñöţ àđđèđ",
   "error.themes.not_offered": "Ñö ţĥèɱè šöûřçè öƒƒèřš {key}",
   "error.themes.not_trusted": "{key} îš ñöţ ţřûšţèđ ýèţ",

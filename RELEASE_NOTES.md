@@ -4,6 +4,8 @@
 
 ### What's New
 - **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
+- **Manager** - A theme's settings can show only for a cabinet or a desktop layout, and offer a choice as pictures.
+- **Frontend** - A theme is told which view of the playfield its media is.
 
 ### New in 3.2.1
 

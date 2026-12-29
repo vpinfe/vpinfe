@@ -297,12 +297,12 @@ class ContractTwoReader {
   imageVideo(entry, kind, priority) {
     const order = priority === "image" ? ["image", "video"] : ["video", "image"];
     for (const want of order) {
-      const url = want === "video"
-        ? this.url(entry, VIDEO_KIND[kind] || `${kind}_video`)
-        : this.url(entry, kind);
-      if (url) return { url, kind: want, priority, path: null };
+      const named = want === "video" ? (VIDEO_KIND[kind] || `${kind}_video`) : kind;
+      const url = this.url(entry, named);
+      if (url) return { url, kind: want, priority, path: null,
+                        view: entry.playfield_views?.[named] || null };
     }
-    return { url: MISSING_MEDIA_URL, kind: "missing", priority, path: null };
+    return { url: MISSING_MEDIA_URL, kind: "missing", priority, path: null, view: null };
   }
 
   realDmd(entry, priority) {
@@ -839,7 +839,7 @@ class ContractOneReader {
       : [{ kind: "video", path: video }, { kind: "image", path: image }];
     const picked = candidates.find(c => !!c.path) || { kind: "missing", path: null };
     return { url: this.pathOrMissing(picked.path), kind: picked.kind, priority,
-             path: picked.path || null };
+             path: picked.path || null, view: null };
   }
 
   realDmd(game, priority) {

@@ -25,7 +25,7 @@ from common.online import theme_ops
 from . import scopes
 from .auth import requires
 from .errors import ApiError, NotFoundError
-from .responses import MEDIA_SIZE, MEDIA_VERSION, media_file
+from .responses import MEDIA_SIZE, MEDIA_VERSION, media_file, revalidating_file
 
 router = APIRouter(prefix="/themes", tags=["themes"])
 
@@ -73,6 +73,18 @@ def get_preview(key: str, request: Request, size: int | None = MEDIA_SIZE,
     if served is None:
         raise NotFoundError(t("error.themes.no_preview", key=key))
     return media_file(served, request, v)
+
+
+@router.get("/{key}/pictures/{name:path}", summary="A picture a theme's setting names",
+            dependencies=[requires(scopes.CONFIG_READ)])
+def get_option_picture(key: str, name: str, request: Request) -> Response:
+    """The picture file one of the installed theme's settings names for a choice, by the
+    path the setting gives it. A file no setting names is `404`, as is a theme not
+    installed."""
+    found = theme_ops.option_picture(key, name)
+    if found is None:
+        raise NotFoundError(t("error.themes.no_picture", key=key))
+    return revalidating_file(found, request)
 
 
 @router.get("/sources", summary="What each theme source said when it was last read",

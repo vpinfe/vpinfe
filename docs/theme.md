@@ -269,6 +269,7 @@ the game it belongs to attached.
 | `entries[].assets` | What the game needs to play as intended, as booleans. |
 | `entries[].siblings` | How many tables this entry's game offers. `1` means there is nothing to switch to. |
 | `entries[].media` | The media kinds this game **has a file for**: `playfield`, `backglass`, `wheel` and the rest, the same names `vpin.getMedia(index, kind)` takes. Names, not paths: fetch one from `/media/<table id>/<kind>`. |
+| `entries[].playfield_views` | Which view of the playfield each of `playfield` and `playfield_video` is a file of: the Standard view, the FSS view or the Desktop view, written in lower case. The playfield a device is given is the first view that has a file, so the two can differ, and a kind with no file is absent. `getMedia` reports the one it picked as `view`. |
 | `entries[].game.manufacturer_logo` | Web path to the manufacturer's logo, `/manufacturers/<slug>/logo`, or `null`. Art about the manufacturer rather than about this game, which is why it is not a media kind. |
 | `entries[].game.created_at` | When the game's folder appeared, ISO 8601 UTC, or `null` where the filesystem gave no answer. What a "Newest" sort orders on. |
 
@@ -1837,7 +1838,7 @@ Kind names are snake_case, the same strings the payload and `/api/v1` use, and a
 Returns the URLs of every page of a kind, page 1 first, or `[]` when there is none. Only the flyer and the instruction card have more than one page; any other kind answers with its one URL. At contract 2 page 2 onward is the kind's URL with `?page=n` on it, and `entries[].pages` carries the count for a kind with two or more pages, so a theme can draw "1 / 3" without asking for them. Contract 1 has page 1 only. A page past the last answers 404.
 
 #### getMedia(index, kind)
-Returns the same priority-aware selection with metadata: `{ url, kind, priority, path }`. Real DMD selections also include `variant` with `"color"` or `"standard"`. When there is nothing to show, including for an `index` outside the list, `kind` is `"missing"` and `url` is `/core/images/file_missing.png`.
+Returns the same priority-aware selection with metadata: `{ url, kind, priority, path, view }`. For `"playfield"`, `view` says which view of the playfield the file is, as the Standard, FSS or Desktop view in lower case, so a theme that turns the playfield itself knows what it was given. It is `null` for every other kind, for a missing file, and at contract 1, which does not say. Real DMD selections also include `variant` with `"color"` or `"standard"`. When there is nothing to show, including for an `index` outside the list, `kind` is `"missing"` and `url` is `/core/images/file_missing.png`.
 
 #### getAudioURL(index)
 Returns an HTTP URL for a game's audio file, or `null` if no audio exists. See [Audio Support](#audio-support).
@@ -2496,6 +2497,38 @@ positive number, the option stays a typed box, and so does an older VPinFE that 
 a number, such as the on or off a switch of the same key once held, shows the `default`, for
 the typed box as well.
 
+#### A choice drawn as pictures
+
+A `select` can ask for a row of picture tiles instead of a list with `"control": "tiles"`, and
+give each choice an `image`: a path to a `png`, `jpg`, `webp`, `gif` or `svg` inside the theme's
+folder. The label is shown under the picture, and the one chosen is edged.
+
+A picture can depend on another setting. Name that setting in `image_follows` on the option,
+and give a choice an `image` that maps each of its values to a picture. The tiles redraw the
+moment the other setting changes.
+
+```json
+{"key": "layout", "name": "Layout", "type": "select", "default": "wide",
+ "options": [{"label": "Wide", "value": "wide"}, {"label": "Tall", "value": "tall"}]},
+{"key": "order", "name": "Order", "type": "select", "default": "left", "control": "tiles",
+ "image_follows": "layout",
+ "options": [
+   {"label": "Playfield first", "value": "left",
+    "image": {"wide": "art/left-wide.png", "tall": "art/left-tall.png"}},
+   {"label": "Playfield last", "value": "right", "image": "art/right.png"}]}
+```
+
+- A choice with one path shows it for every value. A choice with no `image` shows its label
+  alone. A choice whose `image` maps values is offered only while the other setting holds a
+  value the map names, so the number of tiles can change with it. Where no choice names the
+  value, every choice is offered with its name alone. The saved value is kept while its tile
+  is out of sight.
+- Only a picture some choice names is shown. A path that leaves the theme's folder, is
+  absolute, or is not one of the image types is ignored.
+- Tiles come only when at least one choice has a picture; otherwise the list is drawn.
+- An older VPinFE ignores `control` and `image` and draws the list, so give the setting a
+  `default` and labels that stand on their own.
+
 #### Showing a setting only for some values of another
 
 A setting that does nothing while another setting holds a certain value can stay out of the
@@ -2519,12 +2552,39 @@ hidden only when every setting under it is.
 - `for` lists the values as they are saved: a `select`'s `value` (not its label), `true` or
   `false` for a `boolean`, a number for a `number`. One value can be written without the
   brackets.
-- A setting has one rule and it follows one other setting. The other setting is judged by its
-  value, and a setting whose followed setting is itself hidden is hidden too. Rules that
-  follow each other in a loop show every setting in it.
+- A setting follows one other setting per rule. The other setting is judged by its value, and a
+  setting whose followed setting is itself hidden is hidden too. Rules that follow each other
+  in a loop show every setting in it.
 - A rule that cannot be used shows the setting, so nobody loses access to one: `follows`
   missing or naming no setting of the theme, naming the setting itself, or `for` empty.
 - An older VPinFE ignores `shown` and draws the setting always.
+
+##### Showing a setting only for a layout or a screen
+
+A rule can also name where the theme is running. `layout` is `cabinet` while the playfield
+stands tall and `desktop` while it lies wide, the same shape `vpin.layout.surface` reports.
+It follows the playfield's shape, not the Cab Mode setting that `vpin.layout.cabinet` reports.
+`screen` is `backglass` or `scoreview`, and holds while that part has a screen of its own.
+Each takes one name or a list.
+
+```json
+{"key": "backglass.art", "name": "Backglass Art", "type": "boolean", "default": true,
+ "shown": {"screen": "backglass"}},
+{"key": "bar.position", "name": "Bar Position", "type": "select", "default": "top",
+ "options": [{"label": "Top", "value": "top"}, {"label": "Bottom", "value": "bottom"}],
+ "shown": {"layout": "desktop"}},
+{"key": "score.show", "name": "Score View", "type": "boolean", "default": true,
+ "shown": [{"screen": "scoreview"}, {"layout": "desktop", "follows": "bar.position", "for": ["top"]}]}
+```
+
+- Everything one rule names has to hold. A list of rules is drawn when any one of them holds.
+- Where the Manager cannot see the playfield's screen, it does not know the layout and draws
+  the setting, so a setting is never hidden by a guess.
+- As with `follows`, a hidden setting keeps its saved value and your theme still receives it.
+- A `layout` or `screen` this VPinFE does not know, an empty list, or one of them in a rule that
+  is otherwise unreadable makes the rule unusable, so the setting is drawn.
+- An older VPinFE ignores the fields it does not know, so give the setting a `default` that
+  works wherever it ends up drawn.
 
 #### When a setting takes effect
 

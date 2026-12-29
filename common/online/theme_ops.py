@@ -604,6 +604,21 @@ def options(key: str) -> dict[str, Any]:
             "values": theme_service.get_theme_option_values(key, registry)}
 
 
+def option_picture(key: str, name: str) -> Path | None:
+    """A picture file one of the theme's settings names, by the path the setting gives it,
+    or None. Only a file a setting names is served, never any file of the folder."""
+    registry = _readable()
+    folder = theme_service.get_installed_theme_dir(key, registry)
+    schema = theme_service.load_theme_option_schema(key, registry, choices=False)
+    wanted = theme_service.picture_path(name)
+    named = {one for option in (schema or {}).get("options") or []
+             for one in theme_service.declared_pictures(option)}
+    if folder is None or not wanted or wanted not in named:
+        return None
+    found = (folder / wanted).resolve()
+    return found if found.is_file() and found.is_relative_to(folder.resolve()) else None
+
+
 def save_options(key: str, values: dict[str, Any]) -> dict[str, Any]:
     """Kept beside the config rather than inside the theme.
 
