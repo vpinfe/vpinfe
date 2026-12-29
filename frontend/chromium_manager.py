@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 from collections import namedtuple
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from shutil import which
 from typing import IO, Any, NamedTuple
 from urllib.parse import quote, urlparse
@@ -291,11 +291,14 @@ def _build_window_url(
     library_host: str = "",
     device_port: int = NetworkConfig.http_port,
     page: str = "",
+    opening: Sequence[str] = (),
 ) -> str:
     """Where a window opens, and how it finds the services.
 
     `page` is the path under the server root of a page that is not the theme's own
     `index_<window>.html`: core's, for a window the theme ships no page for.
+
+    `opening` travels as `windowsOpening=a,b,c`.
 
     The ports travel in the url because they are what the page cannot ask for:
     everything else comes over the bridge, and asking needs the bridge port. Without
@@ -307,6 +310,8 @@ def _build_window_url(
     """
     endpoints = (f"wsPort={ws_port}&themeAssetsPort={theme_assets_port}"
                  f"&libraryPort={http_port}")
+    if opening:
+        endpoints += f"&windowsOpening={quote(','.join(opening), safe=',')}"
     # Only when the library is elsewhere. Absent, the page keeps assuming loopback and
     # one port for both, which is right for every install that serves its own library.
     if library_host:
@@ -322,6 +327,22 @@ def _build_window_url(
 
     page = page or f"themes/{quote(theme_name, safe='')}/index_{window_name}.html"
     return f"{base_url}:{theme_assets_port}/{page}?window={window_name}&{endpoints}"
+
+
+def _windows_opening(configs: Sequence[tuple[str, str]], displays: DisplayConfig,
+                     monitor_count: int) -> list[str]:
+    """The windows `launch_all_windows` opens, by its own rule: a window needs a screen
+    set, and one set to a missing screen is skipped unless it is the playfield."""
+    names: list[str] = []
+    for window_name, config_key in configs:
+        screen = displays.window_screen_id(config_key).strip()
+        if not screen:
+            continue
+        if int(screen) >= monitor_count and (
+                theme_windows.canonical(window_name) != "playfield" or not monitor_count):
+            continue
+        names.append(window_name)
+    return names
 
 
 def resource_path(relative_path: str) -> str:
@@ -678,6 +699,7 @@ class ChromiumManager:
                  if (screen := displays.window_screen_id(key).strip())]
         monitors = _screens(max(named) + 1 if named else 1)
         self._controller = theme_windows.controller([name for name, _ in configs])
+        opening = _windows_opening(configs, displays, len(monitors))
         for window_name, config_key in reversed(configs):
             screen_id_str = displays.window_screen_id(config_key).strip()
             if not screen_id_str:
@@ -707,6 +729,7 @@ class ChromiumManager:
                 library_host=library.host,
                 device_port=library.device_port,
                 page=theme_api.window_page_path(iniconfig, window_name),
+                opening=opening,
             )
 
             section = OVERRIDE_SECTIONS.get(theme_windows.canonical(window_name))

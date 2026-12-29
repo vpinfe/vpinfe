@@ -329,6 +329,13 @@ describe("a window knows its own name", () => {
     assert.equal(vpin.windowName, "bg");
   });
 
+  test("the windows this start opens are readable before the bridge answers", () => {
+    const { vpin } = newCore({ windowName: "bg", search: "?window=bg&windowsOpening=playfield,bg,dmd" });
+
+    assert.deepEqual([...vpin.windowsOpening], ["playfield", "bg", "dmd"]);
+    assert.deepEqual([...newCore({ windowName: "bg" }).vpin.windowsOpening], [], "a page opened by hand names none");
+  });
+
   test("the controller's name is whatever the theme declared first", async () => {
     const { vpin } = await coreAtContract(2, { get_theme_windows: ["playfield", "topper"] });
 
