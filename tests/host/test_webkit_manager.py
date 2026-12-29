@@ -212,34 +212,26 @@ class StepAsideTests(unittest.TestCase):
 
 
 class PresentationTests(unittest.TestCase):
-    """The window that takes the keyboard is named and drawn as VPinFE in Command-Tab, and a
-    macOS that lacks the naming call never stops it opening."""
+    """The window that takes the keyboard is drawn with VPinFE's icon in Command-Tab when it
+    is not already inside an app bundle."""
 
     def _appkit(self, bundle_id: str | None) -> Any:
         appkit = mock.MagicMock()
         appkit.NSBundle.mainBundle.return_value.bundleIdentifier.return_value = bundle_id
         return appkit
 
-    def test_a_source_run_gets_the_icon_and_the_name(self) -> None:
-        appkit, app = self._appkit(None), mock.MagicMock()
-        with mock.patch.object(webkit_host, "set_display_name") as name:
-            webkit_host.present_as_app(appkit, app)
-        name.assert_called_once_with("VPinFE")
+    def test_a_source_run_gets_the_icon(self) -> None:
+        app = mock.MagicMock()
+        webkit_host.present_as_app(self._appkit(None), app)
         app.setApplicationIconImage_.assert_called_once()
 
     def test_a_release_keeps_what_its_bundle_says(self) -> None:
         app = mock.MagicMock()
-        with mock.patch.object(webkit_host, "set_display_name") as name:
-            webkit_host.present_as_app(self._appkit("com.vpinfe.main"), app)
-        name.assert_not_called()
+        webkit_host.present_as_app(self._appkit("com.vpinfe.main"), app)
         app.setApplicationIconImage_.assert_not_called()
 
     def test_the_icon_file_is_there(self) -> None:
         self.assertTrue(Path(webkit_host.ICON_FILE).is_file())
-
-    def test_a_system_without_the_naming_call_is_not_an_error(self) -> None:
-        with mock.patch.object(webkit_host.ctypes, "CDLL", side_effect=OSError):
-            self.assertFalse(webkit_host.set_display_name("VPinFE"))
 
 
 if __name__ == "__main__":
