@@ -24,6 +24,7 @@ Only the functions above `run` are importable off a Mac.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import logging
 import os
@@ -31,9 +32,13 @@ import signal
 import sys
 import time
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 from typing import Any, NamedTuple
 
 logger = logging.getLogger("vpinfe.frontend.webkit_host")
+
+APP_NAME = "VPinFE"
+ICON_FILE = Path(__file__).resolve().parent.parent / "packaging" / "VPinFE.icns"
 
 # The menu bar's own level is 24; VPX's windows take 25 with its topmost option.
 FRONT_LEVEL = 25
@@ -203,6 +208,41 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return parsed
 
 
+def set_display_name(name: str) -> bool:
+    """The name Command-Tab and the Dock show for this process. The call is LaunchServices'
+    private one; where it is missing the name stays as it was and nothing is raised."""
+    try:
+        services = ctypes.CDLL(
+            "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+        core = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        core.CFStringCreateWithCString.restype = ctypes.c_void_p
+        core.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p,
+                                                   ctypes.c_uint32]
+        services._LSGetCurrentApplicationASN.restype = ctypes.c_void_p
+        services._LSSetApplicationInformationItem.restype = ctypes.c_int
+        services._LSSetApplicationInformationItem.argtypes = [
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        key = ctypes.c_void_p.in_dll(services, "_kLSDisplayNameKey")
+        value = core.CFStringCreateWithCString(None, name.encode("utf-8"), 0x08000100)
+        # -2 is kLSDefaultSessionID.
+        return services._LSSetApplicationInformationItem(
+            -2, services._LSGetCurrentApplicationASN(), key, value, None) == 0
+    except (AttributeError, OSError, ValueError):
+        logger.debug("the process keeps its program's name: LaunchServices has no such call")
+        return False
+
+
+def present_as_app(appkit: Any, app: Any) -> None:
+    """The name and icon for a process outside an app bundle (a source run). A release is
+    inside one and keeps what its Info.plist says."""
+    if appkit.NSBundle.mainBundle().bundleIdentifier() is not None:
+        return
+    set_display_name(APP_NAME)
+    icon = appkit.NSImage.alloc().initWithContentsOfFile_(str(ICON_FILE))
+    if icon is not None:
+        app.setApplicationIconImage_(icon)
+
+
 def parse_order(line: str) -> dict[str, Any] | None:
     """One line from stdin, or None when it is not an order."""
     try:
@@ -290,6 +330,8 @@ def run(argv: Sequence[str] | None = None) -> int:
             self.app.setActivationPolicy_(
                 AppKit.NSApplicationActivationPolicyAccessory if args.no_keyboard
                 else AppKit.NSApplicationActivationPolicyRegular)
+            if not args.no_keyboard:
+                present_as_app(AppKit, self.app)
             self.workspace = AppKit.NSWorkspace.sharedWorkspace()
             screens = AppKit.NSScreen.screens()
             primary = screens[0].frame()
