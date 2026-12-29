@@ -4,6 +4,9 @@ A preset sets VPinFE's Cabinet Mode and the View Mode of one Visual Pinball laun
 default launcher where no launcher is named. Any View Mode other than Cabinet counts as
 Desktop, so a launcher on Desktop, Never FSS matches Desktop and is left as it is.
 
+Desktop replaces a stored Portrait Mounting while VPinFE turns nothing.  Cabinet takes
+back Desktop's answer to the rotation check.
+
 Playfield Media follows too, but only between its two ends: Standard becomes Desktop under
 Desktop, and Desktop goes back to Standard under Cabinet. A Full Single Screen choice is
 never touched, and Playfield Media never decides which preset matches.
@@ -39,6 +42,9 @@ DESKTOP_VIEW = "0"
 CAB_MODE = "cab_mode"
 VIEW_MODE = "view_mode"
 PLAYFIELD_MEDIA = "playfield_media"
+ORIENTATION = "orientation"
+PORTRAIT = "portrait"
+LANDSCAPE = "landscape"
 STANDARD = "table"
 DESKTOP_MEDIA = "desktop"
 
@@ -73,6 +79,7 @@ class Now:
     playfield: str = STANDARD
     turn: int = 0
     checked: bool = False
+    orientation: str = LANDSCAPE
 
     @property
     def view_cabinet(self) -> bool | None:
@@ -115,8 +122,19 @@ def checked_after(now: Now, preset: Preset) -> bool | None:
     preset does not say. Picking Desktop answers it, unless VPinFE is turning the
     playfield, which is asked about again."""
     if preset.cabinet:
-        return None
+        return False if not now.cabinet and now.turn == 0 and now.checked else None
     return now.turn == 0
+
+
+def orientation_after(now: Now, preset: Preset) -> str | None:
+    """The Mounting under `preset`, or None where it stays as it is."""
+    if preset.cabinet or now.turn != 0 or now.orientation != PORTRAIT:
+        return None
+    return LANDSCAPE
+
+
+def orientation_name(value: str) -> str:
+    return t(f"config.windows.playfield.orientation.choice.{value}")
 
 
 def playfield_name(value: str) -> str:
@@ -132,6 +150,9 @@ def changes(now: Now, preset: Preset) -> list[Change]:
                             view_name(CABINET_VIEW if preset.cabinet else DESKTOP_VIEW)))
     if (after := playfield_after(now, preset)) is not None:
         found.append(Change(PLAYFIELD_MEDIA, playfield_name(now.playfield), playfield_name(after)))
+    if (after := orientation_after(now, preset)) is not None:
+        found.append(Change(ORIENTATION, orientation_name(now.orientation),
+                            orientation_name(after)))
     return found
 
 
@@ -150,11 +171,13 @@ def read(launcher_id: str | None) -> Now:
                     or STANDARD).strip().lower()
     turn = quarter_turn(displays.stored(values, schema, "windows.playfield", "rotation"))
     checked = is_truthy(displays.stored(values, schema, "windows.playfield", "rotation_checked"))
+    mounted = str(displays.stored(values, schema, "windows.playfield", "orientation")
+                  or LANDSCAPE).strip().lower()
     if launcher_id is None:
-        return Now(cabinet, playfield=playfield, turn=turn, checked=checked)
+        return Now(cabinet, playfield=playfield, turn=turn, checked=checked, orientation=mounted)
     held = client.launcher_config(launcher_id).get("values") or {}
     return Now(cabinet, str((held.get(vpx.VIEW_MODE) or {}).get("value") or DESKTOP_VIEW),
-               launcher_id, playfield, turn, checked)
+               launcher_id, playfield, turn, checked, mounted)
 
 
 class ViewModeError(Exception):
@@ -162,7 +185,8 @@ class ViewModeError(Exception):
 
 
 def write(cabinet: bool, view: str | None, launcher_id: str | None,
-          playfield: str | None = None, checked: bool | None = None) -> None:
+          playfield: str | None = None, checked: bool | None = None,
+          orientation: str | None = None) -> None:
     """Cabinet Mode, Playfield Media and the rotation answer where given, and the View Mode
     where one is given and there is a launcher. Blocking. A failed Cabinet Mode, Playfield
     Media or rotation write raises as it is; a failed View Mode write after it raises
@@ -171,8 +195,10 @@ def write(cabinet: bool, view: str | None, launcher_id: str | None,
     held: dict[str, Any] = {"presentation": {"cab_mode": cabinet}}
     if playfield is not None:
         held["media"] = {"playfield_variant": playfield}
-    if checked is not None:
-        held["windows.playfield"] = {"rotation_checked": checked}
+    if checked is not None or orientation is not None:
+        held["windows.playfield"] = {
+            **({"rotation_checked": checked} if checked is not None else {}),
+            **({"orientation": orientation} if orientation is not None else {})}
     client.put_config(held)
     if view is not None and launcher_id is not None:
         try:
@@ -187,7 +213,7 @@ def apply(now: Now, preset: Preset) -> None:
     if now.view_cabinet is not None and now.view_cabinet != preset.cabinet:
         view = CABINET_VIEW if preset.cabinet else DESKTOP_VIEW
     write(preset.cabinet, view, now.launcher_id, playfield_after(now, preset),
-          checked_after(now, preset))
+          checked_after(now, preset), orientation_after(now, preset))
 
 
 def restore(before: Now, preset: Preset) -> None:
@@ -195,8 +221,9 @@ def restore(before: Now, preset: Preset) -> None:
     view = before.view if before.view_cabinet not in (None, preset.cabinet) else None
     changed = playfield_after(before, preset) is not None
     answered = checked_after(before, preset) is not None
+    turned = orientation_after(before, preset) is not None
     write(before.cabinet, view, before.launcher_id, before.playfield if changed else None,
-          before.checked if answered else None)
+          before.checked if answered else None, before.orientation if turned else None)
 
 
 def _where(change: Change, this_launcher: bool) -> str:
@@ -204,18 +231,21 @@ def _where(change: Change, this_launcher: bool) -> str:
         return t("manager.presets.where_cabinet_mode")
     if change.key == PLAYFIELD_MEDIA:
         return t("manager.presets.where_playfield_media")
+    if change.key == ORIENTATION:
+        return t("manager.presets.where_orientation")
     return t("manager.presets.where_this" if this_launcher else "manager.presets.where_default")
 
 
 def _label(change: Change) -> str:
     return t({CAB_MODE: "config.presentation.cab_mode.label",
-              PLAYFIELD_MEDIA: "config.media.playfield_variant.label"}.get(
+              PLAYFIELD_MEDIA: "config.media.playfield_variant.label",
+              ORIENTATION: "config.windows.playfield.orientation.label"}.get(
                   change.key, "manager.presets.view_mode"))
 
 
 def _notes(found: list[Change]) -> str:
     said = []
-    if any(one.key in (CAB_MODE, PLAYFIELD_MEDIA) for one in found):
+    if any(one.key in (CAB_MODE, PLAYFIELD_MEDIA, ORIENTATION) for one in found):
         said.append(t("manager.presets.reopen"))
     if any(one.key == VIEW_MODE for one in found):
         said.append(t("manager.presets.next_table"))
@@ -329,8 +359,10 @@ async def _apply(now: Now, preset: Preset, refill: Callable[[], Any]) -> None:
         # the two apart.
         was = now.playfield if playfield_after(now, preset) is not None else None
         answered = checked_after(now, preset) is not None
+        turned = orientation_after(now, preset) is not None
         await run.io_bound(write, now.cabinet, None, None, was,
-                           now.checked if answered else None)
+                           now.checked if answered else None,
+                           now.orientation if turned else None)
         refill()
         ui.notify(t("said.save_failed"), caption=why(exc.__cause__ or exc), type="negative")
         return
