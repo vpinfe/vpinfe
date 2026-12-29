@@ -137,3 +137,96 @@ def _everything(value):
             yield from _everything(one)
     else:
         yield value
+
+
+@unittest.skipIf(chromium_path() is None, "no Chromium on this machine")
+class MenuOpensSettledDriveTests(TempTree):
+    """Protects: (c) the first open showing the menu before its code panels, then growing."""
+
+    BOOTS_PER_TEST = "One test, one instance."
+
+    def test_the_first_menu_is_shown_at_its_final_size(self) -> None:
+        write_game(self.root, "Alpha Table",
+                   info={"Info": {"Name": "Alpha Table"}, "VPinFE": {}, "User": {}})
+
+        async def go(instance: LiveInstance) -> list[str]:
+            path = chromium_path()
+            assert path is not None
+            async with BrowserSession(path) as browser:
+                await browser.navigate(instance.theme_url("playfield"))
+                await browser.wait_for("document.body.dataset.ready === 'true'", timeout=90.0)
+                await browser.evaluate(
+                    "window.__seen = new Set(); setInterval(() => {"
+                    " const f = document.getElementById('menu-frame');"
+                    " if (!f || f.style.display !== 'block' || !f.contentDocument) return;"
+                    " const l = f.contentDocument.getElementById('vm-lines');"
+                    " const c = f.contentDocument.getElementById('vm-codes');"
+                    " if (l) window.__seen.add(Math.round(l.getBoundingClientRect().y) + '/'"
+                    " + (c && !c.hidden)); }, 4)")
+                await browser.evaluate("vpin.toggleOverlay('menu')")
+                await browser.wait_for("window.__seen.size > 0", timeout=30.0)
+                await browser.evaluate("window.__shown = performance.now()")
+                await browser.wait_for("performance.now() > window.__shown + 3000", timeout=30.0)
+                return json.loads(await browser.evaluate("JSON.stringify([...window.__seen])"))
+
+        with LiveInstance(self.root) as instance:
+            seen = asyncio.run(go(instance))
+
+        self.assertEqual(len(seen), 1, f"the menu moved after it was shown: {seen}")
+
+    def _open_with_offer(self, delay_ms: int,
+                         settle_ms: int) -> tuple[list[str], list[str], list[str]]:
+        """Open the menu while the Record row's answer takes `delay_ms`; returns the
+        positions seen while it was open, then the rows on the next open."""
+        write_game(self.root, "Alpha Table",
+                   info={"Info": {"Name": "Alpha Table"}, "VPinFE": {}, "User": {}})
+
+        async def go(instance: LiveInstance) -> tuple[list[str], list[str], list[str]]:
+            path = chromium_path()
+            assert path is not None
+            async with BrowserSession(path) as browser:
+                await browser.navigate(instance.theme_url("playfield"))
+                await browser.wait_for("document.body.dataset.ready === 'true'", timeout=90.0)
+                await browser.evaluate(
+                    "(() => { const was = vpin.callInternal.bind(vpin);"
+                    " vpin.callInternal = async (method, ...args) => {"
+                    f" if (method !== 'recording_offer') return was(method, ...args);"
+                    f" await new Promise(done => setTimeout(done, {delay_ms}));"
+                    " return { game_id: 'g', label: 'Record Missing Media',"
+                    " choices: [{ existing: 'fill', label: 'Missing only' }] }; }; })()")
+                await browser.evaluate(
+                    "window.__rows = () => { const f = document.getElementById('menu-frame');"
+                    " const d = f && f.contentDocument;"
+                    " const l = d && d.getElementById('vm-lines');"
+                    " return l ? [...l.children].map(c => c.textContent.trim()) : []; };"
+                    "window.__seen = new Set(); setInterval(() => {"
+                    " const f = document.getElementById('menu-frame');"
+                    " if (!f || f.style.display !== 'block' || !f.contentDocument) return;"
+                    " const l = f.contentDocument.getElementById('vm-lines');"
+                    " if (l) window.__seen.add(Math.round(l.getBoundingClientRect().y) + '/'"
+                    " + l.children.length); }, 4)")
+                await browser.evaluate("vpin.toggleOverlay('menu')")
+                await browser.wait_for("window.__seen.size > 0", timeout=30.0)
+                first = await browser.evaluate("window.__rows()")
+                await browser.evaluate("window.__shown = performance.now()")
+                await browser.wait_for(
+                    f"performance.now() > window.__shown + {settle_ms}", timeout=60.0)
+                seen = json.loads(await browser.evaluate("JSON.stringify([...window.__seen])"))
+                await browser.evaluate("vpin.toggleOverlay('menu')")
+                await browser.evaluate("vpin.toggleOverlay('menu')")
+                await browser.wait_for("window.__rows().length > 0", timeout=30.0)
+                return seen, first, await browser.evaluate("window.__rows()")
+
+        with LiveInstance(self.root) as instance:
+            return asyncio.run(go(instance))
+
+    def test_a_row_that_arrives_before_the_first_open_is_there_from_the_start(self) -> None:
+        seen, first, _ = self._open_with_offer(delay_ms=400, settle_ms=2000)
+        self.assertEqual(len(seen), 1, f"the menu moved after it was shown: {seen}")
+        self.assertIn("Record Missing Media", first)
+
+    def test_a_row_that_arrives_after_the_menu_is_open_waits_for_the_next_open(self) -> None:
+        seen, first, again = self._open_with_offer(delay_ms=2500, settle_ms=5000)
+        self.assertNotIn("Record Missing Media", first)
+        self.assertEqual(len(seen), 1, f"the open menu changed size: {seen}")
+        self.assertIn("Record Missing Media", again)

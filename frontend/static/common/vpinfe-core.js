@@ -2439,6 +2439,7 @@ class VPinFECore {
       overlayRoot.appendChild(iframe);
       await loaded;   // a page whose script is fetched separately must hear overlay_open
       await this.#linkMenuLook(iframe, name);
+      await this.#pageSettled(iframe);
       this.#listenForKeysIn(iframe);
       this.#applyWordsIn(iframe);
       if (this.overlay !== name) return;   // another press closed this one while it loaded
@@ -2451,6 +2452,14 @@ class VPinFECore {
     iframe.contentWindow.postMessage({ event: "overlay_open", overlay: name, context }, "*");
     const legacy = spec.opened && spec.opened(this, context);
     if (legacy) iframe.contentWindow.postMessage(legacy, "*");
+  }
+
+  // A menu that is shown before its codes and fonts arrive resizes in front of the person.
+  async #pageSettled(iframe) {
+    const win = iframe.contentWindow;
+    const doc = win && win.document;
+    const waits = [win && win.vpinMenuReady, doc && doc.fonts && doc.fonts.ready];
+    await Promise.race([Promise.all(waits).catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
   }
 
   /**

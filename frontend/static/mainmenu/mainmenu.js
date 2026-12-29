@@ -25,6 +25,8 @@ let ratingGameIndex = 0;
 let ratingSeq = 0;
 let recordOffer = null;
 let offerSeq = 0;
+let menuOpen = false;
+let heldOffer = null;
 let recordStarting = false;
 let updateAll = false;
 let downloadMedia = true;
@@ -46,6 +48,7 @@ window.addEventListener('message', async (event) => {
   if (!message) return;
 
   if (message.event === 'menu_open') {
+    menuOpen = true;
     ensureMenu();
     if (typeof message.table_index === 'number' && Number.isFinite(message.table_index) && message.table_index >= 0) {
       currentGameIndex = Math.floor(message.table_index);
@@ -62,6 +65,11 @@ window.addEventListener('message', async (event) => {
   }
 
   if (message.event === 'reset state') {
+    menuOpen = false;
+    if (heldOffer) {
+      recordOffer = heldOffer.offer;
+      heldOffer = null;
+    }
     upNow.clear();
     startOver();
     await applyMainMenuConfig();
@@ -94,11 +102,16 @@ window.addEventListener('DOMContentLoaded', () => {
   ensureMenu();
 });
 
-window.addEventListener('load', async () => {
-  currentGameIndex = resolveCurrentGameIndex();
-  await applyMainMenuConfig();
-  await refreshRatingLabel(currentGameIndex);
-  await refreshAudioLabel();
+// Core waits for this before it shows the menu the first time, so the codes and labels are in place.
+window.vpinMenuReady = new Promise((resolve) => {
+  window.addEventListener('load', async () => {
+    currentGameIndex = resolveCurrentGameIndex();
+    await applyMainMenuConfig();
+    await refreshRatingLabel(currentGameIndex);
+    await refreshAudioLabel();
+    await loadRecordOffer();
+    resolve();
+  });
 });
 
 window.__vpinWordsChanged = () => {
@@ -725,8 +738,15 @@ async function loadRecordOffer() {
     offer = null;
   }
   if (asked !== offerSeq) return;
-  recordOffer = offer && offer.label && Array.isArray(offer.choices) && offer.choices.length
+  const next = offer && offer.label && Array.isArray(offer.choices) && offer.choices.length
     ? offer : null;
+  // An answer that adds or takes away the row waits for the menu to close; the open menu keeps its size.
+  if (menuOpen && page === 'home' && !!next !== !!recordOffer) {
+    heldOffer = { offer: next };
+    return;
+  }
+  heldOffer = null;
+  recordOffer = next;
   if (page === 'home') redraw();
   else if (page === 'record' && !recordOffer) home();
 }
