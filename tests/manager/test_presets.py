@@ -55,6 +55,66 @@ class RotationAnswerTests(unittest.TestCase):
         self.assertIsNone(presets.checked_after(Now(False, turn=90), presets.CABINET))
 
 
+class MountingTests(unittest.TestCase):
+    def _client(self) -> mock.Mock:
+        client = mock.Mock()
+        patch = mock.patch.object(presets, "ApiClient", return_value=client)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return client
+
+    def test_desktop_replaces_a_stored_portrait_while_nothing_turns_the_playfield(self) -> None:
+        now = Now(True, orientation="portrait")
+
+        self.assertEqual(presets.orientation_after(now, presets.DESKTOP), "landscape")
+        found = presets.changes(now, presets.DESKTOP)
+        self.assertIn(presets.ORIENTATION, [one.key for one in found])
+
+    def test_desktop_leaves_the_mounting_alone_where_vpinfe_turns_the_playfield(self) -> None:
+        self.assertIsNone(presets.orientation_after(
+            Now(True, turn=90, orientation="portrait"), presets.DESKTOP))
+
+    def test_desktop_has_nothing_to_replace_when_the_mounting_is_landscape(self) -> None:
+        self.assertIsNone(presets.orientation_after(Now(True), presets.DESKTOP))
+
+    def test_cabinet_never_changes_the_mounting(self) -> None:
+        self.assertIsNone(presets.orientation_after(
+            Now(False, orientation="portrait"), presets.CABINET))
+
+    def test_cabinet_takes_back_the_answer_desktop_gave(self) -> None:
+        self.assertIs(presets.checked_after(Now(False, checked=True), presets.CABINET), False)
+
+    def test_cabinet_leaves_an_unanswered_check_and_a_turned_playfield_alone(self) -> None:
+        self.assertIsNone(presets.checked_after(Now(False), presets.CABINET))
+        self.assertIsNone(presets.checked_after(Now(False, turn=90, checked=True),
+                                                presets.CABINET))
+
+    def test_apply_writes_the_mounting_with_the_answer(self) -> None:
+        client = self._client()
+
+        presets.apply(Now(True, playfield="fss", orientation="portrait"), presets.DESKTOP)
+
+        client.put_config.assert_called_once_with({
+            "presentation": {"cab_mode": False},
+            "windows.playfield": {"rotation_checked": True, "orientation": "landscape"}})
+
+    def test_undo_puts_the_mounting_back(self) -> None:
+        client = self._client()
+
+        presets.restore(Now(True, playfield="fss", orientation="portrait"), presets.DESKTOP)
+
+        client.put_config.assert_called_once_with({
+            "presentation": {"cab_mode": True},
+            "windows.playfield": {"rotation_checked": False, "orientation": "portrait"}})
+
+    def test_read_holds_the_stored_mounting(self) -> None:
+        client = self._client()
+        client.config_values.return_value = {"windows.playfield": {"orientation": "Portrait"}}
+        client.config_schema.return_value = {}
+
+        self.assertEqual(presets.read(None).orientation, "portrait")
+
+
 class ChangesTests(unittest.TestCase):
     def test_only_the_settings_that_differ_are_listed(self) -> None:
         self.assertEqual([one.key for one in presets.changes(Now(False, "0", "l"),

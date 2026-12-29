@@ -167,7 +167,8 @@ async def _answer_how(session: Session, values: dict[str, Any]) -> None:
             await run.io_bound(presets.write, pick.cabinet,
                                presets.CABINET_VIEW if pick.cabinet else presets.DESKTOP_VIEW,
                                launcher, presets.playfield_after(now, pick),
-                               presets.checked_after(now, pick))
+                               presets.checked_after(now, pick),
+                               presets.orientation_after(now, pick))
         elif presets.matching(now) is not pick and presets.changes(now, pick):
             await run.io_bound(presets.apply, now, pick)
         elif (answer := presets.checked_after(now, pick)) is not None and answer != now.checked:
