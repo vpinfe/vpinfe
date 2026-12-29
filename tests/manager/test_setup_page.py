@@ -161,7 +161,8 @@ class AnswerHowTests(_Fresh):
                                                                          launcher_id="vpx-1"))
 
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
-                                                   "media": {"playfield_variant": "desktop"}})
+                                                   "media": {"playfield_variant": "desktop"},
+                                                   "windows.playfield": {"rotation_checked": True}})
         client.write_launcher_config.assert_called_once_with(
             "vpx-1", {setup.presets.vpx.VIEW_MODE: "0"}, create=True)
 
@@ -169,7 +170,8 @@ class AnswerHowTests(_Fresh):
         client = self._answer(setup.Session(again=False), "desktop",
                               Now(cabinet=False, view="0", launcher_id="vpx-1", playfield="fss"))
 
-        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False}})
+        client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
+                                                   "windows.playfield": {"rotation_checked": True}})
 
     def test_cabinet_puts_a_desktop_playfield_media_back_to_standard(self) -> None:
         client = self._answer(setup.Session(again=False), "cabinet",
@@ -242,19 +244,22 @@ class AnswerHowTests(_Fresh):
         client.write_launcher_config.assert_not_called()
         self.assertFalse(session.bgset_due)
 
-    def test_asked_again_and_answered_the_same_leaves_playfield_media_alone(self) -> None:
+    def test_asked_again_and_answered_the_same_only_records_the_rotation_answer(self) -> None:
         client = self._answer(setup.Session(again=True), "desktop",
                               Now(cabinet=False, view="0", launcher_id="vpx-1",
                                   playfield="table"))
 
-        client.put_config.assert_not_called()
+        client.put_config.assert_called_once_with(
+            {"presentation": {"cab_mode": False},
+             "windows.playfield": {"rotation_checked": True}})
 
     def test_asked_again_and_answered_differently_writes_what_differs(self) -> None:
         client = self._answer(setup.Session(again=True), "desktop",
                               Now(cabinet=True, view="1", launcher_id="vpx-1"))
 
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
-                                                   "media": {"playfield_variant": "desktop"}})
+                                                   "media": {"playfield_variant": "desktop"},
+                                                   "windows.playfield": {"rotation_checked": True}})
         client.write_launcher_config.assert_called_once_with(
             "vpx-1", {setup.presets.vpx.VIEW_MODE: "0"}, create=True)
 
@@ -263,7 +268,8 @@ class AnswerHowTests(_Fresh):
                               Now(cabinet=True, view="2", launcher_id="vpx-1"))
 
         client.put_config.assert_called_once_with({"presentation": {"cab_mode": False},
-                                                   "media": {"playfield_variant": "desktop"}})
+                                                   "media": {"playfield_variant": "desktop"},
+                                                   "windows.playfield": {"rotation_checked": True}})
         client.write_launcher_config.assert_not_called()
 
     def test_the_first_time_an_unchanged_answer_is_still_written(self) -> None:

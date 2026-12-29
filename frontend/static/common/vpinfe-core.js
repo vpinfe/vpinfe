@@ -3657,6 +3657,11 @@ class VPinFECore {
     // Load display config
     this.playfieldOrientation = await this.call("get_playfield_orientation");
     this.playfieldRotation = await this.call("get_playfield_rotation");
+    try {
+      this.playfieldShape = await this.call("get_playfield_shape");
+    } catch (_e) {
+      this.playfieldShape = null;
+    }
     this.layout = this.#resolveLayout(await this.call("get_cab_mode"));
     this.playfieldMediaRotation = await this.call("get_playfield_media_rotation");
     this.#publishLayout();
@@ -4957,7 +4962,10 @@ class VPinFECore {
    * Other windows have no mounting declared, and nothing rotates them, so they measure.
    */
   #resolveLayout(cabMode) {
-    const declared = String(this.playfieldOrientation || "").trim().toLowerCase();
+    const shape = String(this.playfieldShape || "").trim().toLowerCase();
+    const declared = (shape === "portrait" || shape === "landscape")
+      ? shape
+      : String(this.playfieldOrientation || "").trim().toLowerCase();
     const orientation = (declared === "portrait" || declared === "landscape")
       ? declared
       : this.#unusable("playfieldorientation", this.playfieldOrientation, "landscape");

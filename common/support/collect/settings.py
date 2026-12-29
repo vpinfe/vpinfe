@@ -26,6 +26,7 @@ def collect() -> SectionText:
         f"- **Playfield screen:** {displays.playfield_screen_id_raw}",
         f"- **Playfield orientation:** {displays.playfield_orientation}",
         f"- **Playfield rotation:** {displays.playfield_rotation}",
+        f"- **Playfield rotation checked:** {"Yes" if displays.rotation_checked else "No"}",
         f"- **Backglass screen:** {displays.bg_screen_id or 'None'}",
         f"- **Score View screen:** {displays.dmd_screen_id or 'None'}",
         f"- **Cabinet mode:** {_word(displays.cab_mode)}",

@@ -25,6 +25,7 @@ uses an old spelling both still load.
 | `screen_id` | int | `0` | Screen |
 | `orientation` | choice (landscape, portrait) | `landscape` | Tells themes the screen's shape, and rotates nothing |
 | `rotation` | choice (0, 90, 180, 270) | `0` | On top of any turn your operating system makes |
+| `rotation_checked` | bool | `false` | Rotation Checked |
 
 ### `windows.backglass`
 
@@ -249,7 +250,7 @@ Runtime state written by VPinFE, not shown as a setting.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `playfield_variant` | choice (table, fss, desktop) | `table` | Playfield Media |
+| `playfield_variant` | choice (auto, table, fss, desktop) | `table` | Auto uses Standard on a tall playfield, Desktop on a wide one |
 | `playfield_resolution` | choice (4k, 1k) | `4k` | Playfield Resolution |
 | `playfield_video_resolution` | choice (4k, 1k) | `1k` | Playfield Video Resolution |
 | `preferred_picture` | choice (auto, png, webp, jpg) | `auto` | The format Convert starts with for images. Automatic follows its advice. |

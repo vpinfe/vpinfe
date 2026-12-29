@@ -24,6 +24,7 @@ from common import apps
 from common.failures import why
 from common.games import launchers as launcher_model
 from common.i18n import t
+from common.values import is_truthy, quarter_turn
 from manager.kit import dialog, offload, undo, verbs
 from manager.kit import panel as panel_kit
 from manager.kit.api import ApiClient
@@ -70,6 +71,8 @@ class Now:
     view: str | None = None
     launcher_id: str | None = None
     playfield: str = STANDARD
+    turn: int = 0
+    checked: bool = False
 
     @property
     def view_cabinet(self) -> bool | None:
@@ -107,6 +110,15 @@ def playfield_after(now: Now, preset: Preset) -> str | None:
     return DESKTOP_MEDIA if now.playfield == STANDARD else None
 
 
+def checked_after(now: Now, preset: Preset) -> bool | None:
+    """Whether the rotation check counts as answered under `preset`, or None where the
+    preset does not say. Picking Desktop answers it, unless VPinFE is turning the
+    playfield, which is asked about again."""
+    if preset.cabinet:
+        return None
+    return now.turn == 0
+
+
 def playfield_name(value: str) -> str:
     return t(f"config.media.playfield_variant.choice.{value}")
 
@@ -136,11 +148,13 @@ def read(launcher_id: str | None) -> Now:
     cabinet = displays.cabinet(values, schema)
     playfield = str(displays.stored(values, schema, "media", "playfield_variant")
                     or STANDARD).strip().lower()
+    turn = quarter_turn(displays.stored(values, schema, "windows.playfield", "rotation"))
+    checked = is_truthy(displays.stored(values, schema, "windows.playfield", "rotation_checked"))
     if launcher_id is None:
-        return Now(cabinet, playfield=playfield)
+        return Now(cabinet, playfield=playfield, turn=turn, checked=checked)
     held = client.launcher_config(launcher_id).get("values") or {}
     return Now(cabinet, str((held.get(vpx.VIEW_MODE) or {}).get("value") or DESKTOP_VIEW),
-               launcher_id, playfield)
+               launcher_id, playfield, turn, checked)
 
 
 class ViewModeError(Exception):
@@ -148,15 +162,17 @@ class ViewModeError(Exception):
 
 
 def write(cabinet: bool, view: str | None, launcher_id: str | None,
-          playfield: str | None = None) -> None:
-    """Cabinet Mode, Playfield Media where one is given, and the View Mode where one is given
-    and there is a launcher. Blocking. A failed Cabinet Mode or Playfield Media write raises
-    as it is; a failed View Mode write after it raises `ViewModeError`, so the caller knows
-    they have already changed."""
+          playfield: str | None = None, checked: bool | None = None) -> None:
+    """Cabinet Mode, Playfield Media and the rotation answer where given, and the View Mode
+    where one is given and there is a launcher. Blocking. A failed Cabinet Mode, Playfield
+    Media or rotation write raises as it is; a failed View Mode write after it raises
+    `ViewModeError`, so the caller knows they have already changed."""
     client = ApiClient()
     held: dict[str, Any] = {"presentation": {"cab_mode": cabinet}}
     if playfield is not None:
         held["media"] = {"playfield_variant": playfield}
+    if checked is not None:
+        held["windows.playfield"] = {"rotation_checked": checked}
     client.put_config(held)
     if view is not None and launcher_id is not None:
         try:
@@ -170,14 +186,17 @@ def apply(now: Now, preset: Preset) -> None:
     view = None
     if now.view_cabinet is not None and now.view_cabinet != preset.cabinet:
         view = CABINET_VIEW if preset.cabinet else DESKTOP_VIEW
-    write(preset.cabinet, view, now.launcher_id, playfield_after(now, preset))
+    write(preset.cabinet, view, now.launcher_id, playfield_after(now, preset),
+          checked_after(now, preset))
 
 
 def restore(before: Now, preset: Preset) -> None:
     """Puts back what `apply` changed, from what was there before it."""
     view = before.view if before.view_cabinet not in (None, preset.cabinet) else None
     changed = playfield_after(before, preset) is not None
-    write(before.cabinet, view, before.launcher_id, before.playfield if changed else None)
+    answered = checked_after(before, preset) is not None
+    write(before.cabinet, view, before.launcher_id, before.playfield if changed else None,
+          before.checked if answered else None)
 
 
 def _where(change: Change, this_launcher: bool) -> str:
@@ -299,6 +318,9 @@ def _row(change: Change, this_launcher: bool) -> None:
 async def _apply(now: Now, preset: Preset, refill: Callable[[], Any]) -> None:
     done = changes(now, preset)
     if not done:
+        answer = checked_after(now, preset)
+        if answer is not None and answer != now.checked:
+            await run.io_bound(write, now.cabinet, None, None, None, answer)
         return
     try:
         await run.io_bound(apply, now, preset)
@@ -306,7 +328,9 @@ async def _apply(now: Now, preset: Preset, refill: Callable[[], Any]) -> None:
         # Cabinet Mode has changed and the View Mode has not: put it back rather than leave
         # the two apart.
         was = now.playfield if playfield_after(now, preset) is not None else None
-        await run.io_bound(write, now.cabinet, None, None, was)
+        answered = checked_after(now, preset) is not None
+        await run.io_bound(write, now.cabinet, None, None, was,
+                           now.checked if answered else None)
         refill()
         ui.notify(t("said.save_failed"), caption=why(exc.__cause__ or exc), type="negative")
         return

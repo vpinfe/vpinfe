@@ -269,6 +269,7 @@ class ConfigStore:
             # defaults: the Manager follows the device's light or dark rather than
             # opening in the one palette that no operating system can ask for.
             self.config.set('manager', 'appearance', 'system')
+            self.config.set('media', 'playfield_variant', 'auto')
             self.config.set('device', 'setup_pending', 'true')
             self.save()
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import unittest
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, cast
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -194,21 +194,25 @@ class WritesTests(unittest.TestCase):
     def test_the_playfield_on_another_shape_of_screen_has_its_mounting_worked_out_again(
             self) -> None:
         self.assertEqual(displays.writes({"playfield": 2}, [FIRST, SECOND], "0"),
-                         {"windows.playfield": {"screen_id": 1, "orientation": "portrait"}})
+                         {"windows.playfield": {"screen_id": 1, "orientation": "portrait",
+                                             "rotation_checked": False}})
         self.assertEqual(displays.writes({"playfield": 1}, [FIRST, SECOND], "0"),
-                         {"windows.playfield": {"screen_id": 0, "orientation": "landscape"}})
+                         {"windows.playfield": {"screen_id": 0, "orientation": "landscape",
+                                             "rotation_checked": False}})
 
     def test_the_turn_the_playfield_already_has_is_kept_in_working_it_out(self) -> None:
         self.assertEqual(displays.writes({"playfield": 1}, [FIRST, SECOND], "90"),
-                         {"windows.playfield": {"screen_id": 0, "orientation": "portrait"}})
+                         {"windows.playfield": {"screen_id": 0, "orientation": "portrait",
+                                             "rotation_checked": False}})
 
     def test_the_playfield_cleared_has_no_mounting_to_work_out(self) -> None:
         self.assertEqual(displays.writes({"playfield": None}, [FIRST], "0"),
-                         {"windows.playfield": {"screen_id": ""}})
+                         {"windows.playfield": {"screen_id": "", "rotation_checked": False}})
 
     def test_a_turn_stored_as_something_else_is_taken_as_up(self) -> None:
         self.assertEqual(displays.writes({"playfield": 2}, [FIRST, SECOND], "auto"),
-                         {"windows.playfield": {"screen_id": 1, "orientation": "portrait"}})
+                         {"windows.playfield": {"screen_id": 1, "orientation": "portrait",
+                                             "rotation_checked": False}})
 
     def test_a_placement_that_is_no_screen_stores_none(self) -> None:
         self.assertEqual(displays.writes({"backglass": picture.INSIDE}, [FIRST], "0"),
@@ -216,7 +220,8 @@ class WritesTests(unittest.TestCase):
 
     def test_the_playfield_on_a_screen_not_connected_is_taken_as_wide(self) -> None:
         self.assertEqual(displays.writes({"playfield": 7}, [FIRST], "0"),
-                         {"windows.playfield": {"screen_id": 6, "orientation": "landscape"}})
+                         {"windows.playfield": {"screen_id": 6, "orientation": "landscape",
+                                             "rotation_checked": False}})
 
 
 class RowsTests(unittest.IsolatedAsyncioTestCase):
@@ -232,6 +237,42 @@ class RowsTests(unittest.IsolatedAsyncioTestCase):
         [(_, draw)] = [entry for entry in entries if entry[0] is panel.FULL]
         draw()
         return self.control.call_args.kwargs
+
+    def _unchecked(self, values: dict | None = None) -> Callable[[], bool]:
+        return self._drawn(values)["unchecked"]
+
+    def test_the_rotation_is_not_checked_on_a_wide_screen_in_cabinet_mode(self) -> None:
+        self.assertTrue(self._unchecked({"presentation": {"cab_mode": "true"}})())
+
+    def test_the_rotation_is_not_checked_when_the_backglass_is_on_another_screen(self) -> None:
+        self.assertTrue(self._unchecked(_values(backglass={"screen_id": 1}))())
+
+    def test_a_desktop_with_everything_on_one_screen_is_not_asked(self) -> None:
+        self.assertFalse(self._unchecked()())
+
+    def test_an_answer_or_a_turn_already_there_is_not_asked_again(self) -> None:
+        on = {"presentation": {"cab_mode": "true"}}
+        self.assertFalse(self._unchecked({**on, **_values(
+            playfield={"rotation_checked": "true"})})())
+        self.assertFalse(self._unchecked({**on, **_values(playfield={"rotation": "90"})})())
+
+    async def test_looks_right_ends_the_question_and_moving_the_playfield_asks_it_again(
+            self) -> None:
+        kwargs = self._drawn({"presentation": {"cab_mode": "true"}})
+        unchecked = kwargs["unchecked"]
+
+        await kwargs["checked"]()
+        self.assertFalse(unchecked())
+
+        await kwargs["move"]({"playfield": 1})
+        self.assertTrue(unchecked())
+
+    async def test_a_turn_ends_the_question(self) -> None:
+        kwargs = self._drawn({"presentation": {"cab_mode": "true"}})
+
+        await kwargs["point"](90, FIRST)
+
+        self.assertFalse(kwargs["unchecked"]())
 
     def test_it_is_a_heading_and_a_row_across_the_page(self) -> None:
         entries = displays.rows({}, SCHEMA, [BIG], [""], self.write, self.refill)
@@ -317,7 +358,8 @@ class RowsTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await drawn["point"](90, FIRST))
 
         self.write.assert_awaited_once_with(
-            {"windows.playfield": {"orientation": "portrait", "rotation": "90"}})
+            {"windows.playfield": {"orientation": "portrait", "rotation": "90",
+                                  "rotation_checked": True}})
 
     async def test_the_turn_just_chosen_is_the_one_a_later_move_keeps(self) -> None:
         drawn = self._drawn({"presentation": {"cab_mode": "true"}})
@@ -327,7 +369,8 @@ class RowsTests(unittest.IsolatedAsyncioTestCase):
         await drawn["move"]({"playfield": 1})
 
         self.write.assert_awaited_once_with(
-            {"windows.playfield": {"screen_id": 0, "orientation": "portrait"}})
+            {"windows.playfield": {"screen_id": 0, "orientation": "portrait",
+                                             "rotation_checked": False}})
 
     async def test_a_turn_that_was_not_saved_is_not_the_turn_kept(self) -> None:
         drawn = self._drawn({"presentation": {"cab_mode": "true"}})
@@ -339,7 +382,8 @@ class RowsTests(unittest.IsolatedAsyncioTestCase):
         await drawn["move"]({"playfield": 1})
 
         self.write.assert_awaited_once_with(
-            {"windows.playfield": {"screen_id": 0, "orientation": "landscape"}})
+            {"windows.playfield": {"screen_id": 0, "orientation": "landscape",
+                                             "rotation_checked": False}})
 
     async def test_show_numbers_is_given_the_screens_and_what_each_shows(self) -> None:
         local = self.enterContext(patch.object(displays.device_client, "local"))

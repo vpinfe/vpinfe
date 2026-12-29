@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from apps.vpx import screens as vpx_screens
+from common.config.playfield_shape import playfield_shape
 from common.devices import vpinos
 
 from . import desktop as desk
@@ -163,7 +164,10 @@ def _r5(facts: Facts) -> list[Finding]:
     if playfield is None or facts.rotation:
         return []
     shape = _shape(playfield.width, playfield.height)
-    if shape is None or shape == facts.orientation:
+    if shape is None:
+        return []
+    drawn = playfield_shape(facts.orientation, 0, playfield.width, playfield.height)
+    if shape == drawn:
         return []
     return [Finding("R5", True, (
         f"VPinFE is set to {facts.orientation} and screen {playfield.number} is {shape}, "
