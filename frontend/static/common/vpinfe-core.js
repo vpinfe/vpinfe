@@ -5199,6 +5199,17 @@ class VPinFECore {
   }
 
   /**
+   * The windows this start opens, by name, this one among them.
+   *
+   * Known before the socket opens. Empty when the launcher did not say: a page opened by
+   * hand, or an older build.
+   */
+  get windowsOpening() {
+    const list = new URLSearchParams(window.location.search).get('windowsOpening') || '';
+    return list.split(',').filter(Boolean);
+  }
+
+  /**
    * Whether this window is the one that owns input, audio and the selection. It is the
    * first window the theme declared - `table` for a theme that declares nothing, and
    * `playfield` at contract 2 - so nothing here has to know a name.

@@ -776,7 +776,8 @@ class WindowUrlTests(unittest.TestCase):
     frontend dialling the wrong one forever, which is why every form is checked."""
 
     def _url(self, system: str, *, splash: bool = False, library_host: str = "",
-             http_port: int = 9001, device_port: int = 9001) -> str:
+             http_port: int = 9001, device_port: int = 9001,
+             opening: tuple[str, ...] = ()) -> str:
         with mock.patch("frontend.chromium_manager.platform.system", return_value=system):
             return chromium_manager._build_window_url(
                 base_url="http://127.0.0.1",
@@ -788,6 +789,7 @@ class WindowUrlTests(unittest.TestCase):
                 http_port=http_port,
                 library_host=library_host,
                 device_port=device_port,
+                opening=opening,
             )
 
     def test_every_window_url_carries_every_port(self) -> None:
@@ -800,6 +802,30 @@ class WindowUrlTests(unittest.TestCase):
                 self.assertIn("wsPort=9002", url)
                 self.assertIn("themeAssetsPort=9000", url)
                 self.assertIn("libraryPort=9001", url)
+
+    def test_the_windows_this_start_opens_travel_in_every_window_url(self) -> None:
+        """Every form of the address carries the list, and it is absent when none is given."""
+        for system, splash, label in (("Linux", False, "the /app/ bootstrap"),
+                                      ("Darwin", True, "the splash page"),
+                                      ("Darwin", False, "a theme page")):
+            with self.subTest(label):
+                url = self._url(system, splash=splash, opening=("playfield", "backglass"))
+
+                self.assertIn("windowsOpening=playfield,backglass", url)
+        self.assertNotIn("windowsOpening", self._url("Darwin"))
+
+    def test_the_windows_opening_are_the_ones_with_a_screen_that_exists(self) -> None:
+        """The playfield stays when its screen is gone, because it falls back to the main one."""
+        screens = {"p": "0", "b": "1", "s": "", "t": "5"}
+        displays = mock.Mock()
+        displays.window_screen_id.side_effect = lambda key: screens[key]
+        configs = [("playfield", "p"), ("backglass", "b"), ("scoreview", "s"), ("topper", "t")]
+
+        self.assertEqual(chromium_manager._windows_opening(configs, displays, 2),
+                         ["playfield", "backglass"])
+        screens["p"] = "4"
+        self.assertEqual(chromium_manager._windows_opening(configs, displays, 2),
+                         ["playfield", "backglass"])
 
     def test_no_library_host_leaves_the_url_as_it_was(self) -> None:
         """Every single-machine install. The page keeps assuming loopback for everything,
