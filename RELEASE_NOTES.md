@@ -19,6 +19,7 @@
 - **Manager** - Check for Updates in Settings turns off the update check, for a VPinFE a package manager keeps up to date. With it off VPinFE does not look for a newer VPinFE and offers no update. (#302)
 - **Manager** - A theme's settings can show only for a cabinet or a desktop layout, and offer a choice as pictures.
 - **Frontend** - A theme is told which view of the playfield its media is.
+- **Frontend** - A theme is told when the wheel is being tapped quickly, three steps or pages less than a fifth of a second apart, so it can show less while that lasts.
 
 ### New in 3.2.1
 

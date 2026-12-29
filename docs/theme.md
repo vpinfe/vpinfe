@@ -925,7 +925,7 @@ Events are sent between windows via `receiveEvent()`. These are the built-in eve
 
 | Event Type | Properties | Description |
 |------------|------------|-------------|
-| `TableIndexUpdate` | `index`, `previous`, `direction`, `reason`, `source`, `moving`, `scrubbing`, `group`, `groupKind`, `list`, `kind` | The selection moved. Sent by the controller to every window, on every path, and to one window alone when it asks with `SelectionRequest`. Also sent to the other windows, with `reason` `"restore"`, when a data change the backend raised takes the controller's game out of its list and the wheel lands on another. |
+| `TableIndexUpdate` | `index`, `previous`, `direction`, `reason`, `source`, `moving`, `scrubbing`, `run`, `group`, `groupKind`, `list`, `kind` | The selection moved. Sent by the controller to every window, on every path, and to one window alone when it asks with `SelectionRequest`. Also sent to the other windows, with `reason` `"restore"`, when a data change the backend raised takes the controller's game out of its list and the wheel lands on another. |
 | `TableLaunching` | `table_id`, `loading_screen` | A game is about to launch. Frontend keyboard/gamepad routing is suspended until `TableLaunchComplete`; use this to fade out, stop audio, etc. `table_id` names the table being launched, and `loading_screen` carries what the person chose for the [Loading Screen](#loading-screen). |
 | `TableRunning` | `other_screens` | The launched game has finished loading and is now running. Sent when the table writes "Startup done" to its log. `other_screens` is `dark` or `keep`, what the person chose under Other Screens While Playing. |
 | `TableLaunchComplete` | — | The launched game has exited and frontend input routing is restored. Use this to fade back in, resume audio. |
@@ -946,6 +946,7 @@ a page and a startup restore all announce themselves the same way:
 | `source` | who moved it — `"user"`, or `"attract"` when core's [attract mode](#attract-mode) moved it on its own. A theme that animates differently for a move nobody pressed reads this |
 | `moving` | true while the wheel is still settling, so you can defer full-resolution art. Time-based, so a single distant move reports `false` — use `reason` to tell a page from a step |
 | `scrubbing` | present, and true, only on a step of a [long hold](#holding-the-wheel), and only for a theme that has set `vpin.scrubAware`. Absent otherwise |
+| `run` | present, and true, on the third and later press of a [quick run](#tapping-quickly). Absent otherwise |
 | `group` | the group the selection is in - `"T"`, `"1985"`, `"#"`. Empty when the list's order has no groups |
 | `groupKind` | what kind of group that is — `"letter"`, `"year"`, `"rating"`. Empty alongside `group`, so you can tell "no grouping here" from "the group happens to be empty" |
 | `list` | which list this index is in — the collection name for the wheel, `"collections"` for the picker |
@@ -994,6 +995,23 @@ A held page button does not speed up the way a held step button does. After the 
 repeats at one steady pace, `vpin.pageRepeatMs` (350), so each group stays up long enough to
 read. Once the hold passes `vpin.scrubAfterMs` it travels as described above, a group per
 repeat, at the same pace.
+
+### Tapping quickly
+
+A player who taps the wheel faster than they can read the title is looking for a place, not a
+game. Core tells a theme with `run: true` on the index message, from the third press in a row
+that follows the last within `vpin.runGapMs` (200), a step or a page alike, so every theme can
+agree on when "quick" starts. `vpin.runPresses` (3) is how many presses it takes, so a double
+tap, which a player makes while still reading, is not one. A run ends on its own: the next
+press that comes later than the window is the first of a new one, and a theme that wants to
+know when the player has stopped waits for a short pause after the last `run` message.
+
+Core does nothing different during a run: every window, the audio and the backend hear every
+press, and `moving` and `mediaSettleMs` work as they did. `run` is for a theme that wants to
+draw less while it lasts, such as the letter and the place in place of the title, or the
+wheel without its artwork. A held step button's repeats count as presses, and any held button
+begins to be announced as a [scrub](#holding-the-wheel) after a second, which is its own message.
+A held page button repeats more slowly than the window, so it is never a run on its own.
 
 #### The marker
 

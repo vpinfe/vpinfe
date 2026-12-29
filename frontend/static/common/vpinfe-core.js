@@ -1032,6 +1032,14 @@ class VPinFECore {
     // `moving` flag on an index message tells a theme. Its own constant now: it used to
     // borrow the keyboard repeat throttle, which no longer exists.
     this.movingWindowMs = 300;
+    // A player tapping through the wheel is on a quick run once `runPresses` presses in a row,
+    // steps or pages alike, each follow the last within `runGapMs`, and a theme is told with
+    // `run` on the index message. Core changes nothing itself when a run starts; the theme
+    // decides what to simplify.
+    this.runGapMs = 200;
+    this.runPresses = 3;
+    this._runAt = 0;
+    this._runCount = 0;
     this.gamepadEnabled = true;
     this.frontendInputEnabled = true;
     this._launchInputSuppressedByLifecycle = false;
@@ -4461,17 +4469,28 @@ class VPinFECore {
     // Asked before the assignment: a settle forced by this press reports where the wheel
     // stopped, not where this press is taking it.
     const scrubbing = this.atRoot && this.#scrubbing();
+    const run = this.atRoot && this.#inQuickRun(reason, source);
     if (this.atRoot) this._currentTableIndex = at;
     if (this.atRoot && this.scrubAware) {
       this.#preloadAround(at, direction || this._scrub?.direction || "next");
     }
     if (scrubbing) {
-      this.#scrubTo(at, { previous, direction, reason, source });
+      this.#scrubTo(at, { previous, direction, reason, source, run });
       return at;
     }
-    this.#announceIndex(at, { previous, direction, reason, source });
+    this.#announceIndex(at, { previous, direction, reason, source, run });
     if (this.atRoot) this.#selectionChanged();
     return at;
+  }
+
+  // Counts this press toward a quick run and says whether it is part of one. Only a person's
+  // step or page counts: attract's advances, a restore and a settle are not presses.
+  #inQuickRun(reason, source) {
+    if (source !== "user" || (reason !== "step" && reason !== "page")) return false;
+    const now = Date.now();
+    this._runCount = now - this._runAt < this.runGapMs ? this._runCount + 1 : 1;
+    this._runAt = now;
+    return this._runCount >= this.runPresses;
   }
 
   // True from the first repeat after `scrubAfterMs` of holding until the wheel settles.
@@ -4497,11 +4516,11 @@ class VPinFECore {
 
   // Every step of a scrub goes to this window alone, and only if the theme draws it:
   // the other windows and everything that follows the selection wait for the settle.
-  #scrubTo(at, { previous, direction, reason, source }) {
+  #scrubTo(at, { previous, direction, reason, source, run = false }) {
     this._scrub.source = source;
     this.#showScrubMarker(at);
     if (!this.scrubAware) return;
-    this.#announceIndex(at, { previous, direction, reason, source, scrubbing: true });
+    this.#announceIndex(at, { previous, direction, reason, source, run, scrubbing: true });
   }
 
   #releaseScrub(held) {
@@ -4602,7 +4621,8 @@ class VPinFECore {
 
   // One shape for every index message, whichever list moved.
   #announceIndex(at, { previous = at, direction = "", reason = "step",
-                       source = "user", to = "", others = false, scrubbing = false } = {}) {
+                       source = "user", to = "", others = false, scrubbing = false,
+                       run = false } = {}) {
     const list = this.activeList();
     const item = this.atRoot ? (this.tableData[at] || {}) : {};
     if (scrubbing) to = this._windowName;
@@ -4628,6 +4648,9 @@ class VPinFECore {
       // Present only while the wheel is being scrubbed, so a theme that never looks for
       // it sees the message it always did.
       ...(scrubbing ? { scrubbing: true } : {}),
+      // Present only on the third and later press of a quick run, so a theme that never
+      // looks for it sees the message it always did.
+      ...(run ? { run: true } : {}),
     });
   }
 
