@@ -7,6 +7,7 @@ reads the position first and puts it back once the redraw has been sent.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 
@@ -15,18 +16,45 @@ from nicegui import ui
 # The workbench's own scroller: the panel body that every list and card in it draws into.
 BODY = ".manager-workbench-body"
 
-_STORE = "window.__managerHeldTop = (document.querySelector(%s) || {}).scrollTop || 0;"
+# A hold already pending keeps its place; its spacer stops WebKit clamping the scroller.
+_STORE = """
+(() => {
+  const s = document.querySelector(%s);
+  if (!s) { window.__managerHeldTop = 0; return; }
+  const old = s.__heldKeep;
+  if (old && Date.now() - old.at < 3000) return;
+  if (old) { old.pad.remove(); if (old.was !== null) s.style.position = old.was; }
+  window.__managerHeldTop = s.scrollTop;
+  const was = getComputedStyle(s).position === 'static' ? s.style.position : null;
+  if (was !== null) s.style.position = 'relative';
+  const pad = document.createElement('div');
+  pad.style.cssText = 'position:absolute;top:0;left:0;width:1px;visibility:hidden;'
+    + 'pointer-events:none;height:' + s.scrollHeight + 'px';
+  s.appendChild(pad);
+  s.__heldKeep = {at: Date.now(), pad, was};
+})()
+"""
 
 # Retried over a few frames because the rows arrive in a message of their own: the first
 # frame after the redraw can still be too short to scroll to the old place.
 _PUT = """
 (() => {
   const s = document.querySelector(%s), want = window.__managerHeldTop || 0;
-  if (!s || !want) return;
+  if (!s) return;
+  const release = () => {
+    const kept = s.__heldKeep;
+    if (!kept) return;
+    kept.pad.remove();
+    if (kept.was !== null) s.style.position = kept.was;
+    s.__heldKeep = null;
+  };
+  if (!want) return release();
   let frames = 0;
   const put = () => {
     s.scrollTop = want;
-    if (++frames < 15 && Math.abs(s.scrollTop - want) > 1) requestAnimationFrame(put);
+    if (++frames < 15 && (frames < 10 || Math.abs(s.scrollTop - want) > 1))
+      requestAnimationFrame(put);
+    else release();
   };
   requestAnimationFrame(put);
 })()
@@ -36,9 +64,9 @@ _PUT = """
 async def held(redraw: Callable[[], Awaitable[None]], scroller: str = BODY) -> None:
     """Runs `redraw` and leaves `scroller` where it was.
 
-    The position is stored in the page before the redraw and read back after it, so the
-    redraw never waits on the browser. The client is taken first: the redraw can delete
-    the slot this runs in, and a script sent afterwards has nowhere to be sent from.
+    The position is stored in the page, and the answer awaited, before the redraw. The client
+    is taken first: the redraw can delete the slot this runs in, and a script sent afterwards
+    has nowhere to be sent from.
     """
     try:
         client = ui.context.client
@@ -46,10 +74,17 @@ async def held(redraw: Callable[[], Awaitable[None]], scroller: str = BODY) -> N
         await redraw()
         return
     selector = json.dumps(scroller)
-    client.run_javascript(_STORE % selector)
-    await redraw()
-    if not client.is_deleted:
-        client.run_javascript(_PUT % selector)
+    if client.has_socket_connection:
+        try:
+            # Awaited so the place is read before the redraw reaches the page.
+            await asyncio.wait_for(client.run_javascript(_STORE % selector, timeout=2.0), 2.5)
+        except Exception:  # noqa: BLE001 - a page that does not answer is redrawn anyway
+            pass
+    try:
+        await redraw()
+    finally:
+        if not client.is_deleted and client.has_socket_connection:
+            client.run_javascript(_PUT % selector)
 
 
 _KEEP = """
