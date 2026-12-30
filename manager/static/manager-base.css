@@ -6403,3 +6403,21 @@ a.manager-member-go, a.manager-member-go:hover, a.manager-member-go:focus-visibl
 body.manager-list-narrow .manager-page-bar { flex-wrap: wrap !important; row-gap: 0; }
 body.manager-list-narrow .manager-page-bar > .manager-page-head { order: 5; flex: 1 1 100%; }
 body.manager-list-narrow .manager-page-bar > :last-child { margin-left: auto; }
+
+/* Backups: a backup beside what is there now, then only what differs. */
+.manager-backup-compare {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+  align-items: start;
+}
+.manager-backup-shot {
+  display: block; width: 100%; max-height: 220px; object-fit: contain;
+  background: var(--surface-sunken); border: 1px solid var(--line); border-radius: 8px;
+}
+.manager-backup-none {
+  display: flex; align-items: center; justify-content: center; min-height: 120px;
+  color: var(--ink-2); border: 1px dashed var(--line); border-radius: 8px;
+}
+.manager-backup-diff {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 12px; overflow-wrap: anywhere;
+}

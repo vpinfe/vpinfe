@@ -1064,6 +1064,9 @@ class Library:
         self.tables.clear()
         self._table_rows = None
 
+    def backup_compare(self, copy_id: str) -> dict:
+        return self._client.backup_compare(copy_id)
+
     def delete_backup(self, copy_id: str) -> None:
         self._client.delete_backup(copy_id)
 

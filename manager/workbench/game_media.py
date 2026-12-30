@@ -22,6 +22,7 @@ from common.media.media_specs import (
     media_family,
     media_label_map,
 )
+from manager.backups import backup_rows
 from manager.devices import plays_on
 from manager.kit import (
     art,
@@ -190,6 +191,8 @@ async def _media_block(context: dict[str, Any]) -> None:
                                             or entries[kind].get("matched_to"))
             waiting = (await recorder.waiting_on(library, game_id, table_id or "", kind)
                        if kind and kind in entries else [])
+            if kind:
+                await slot_backups(context, kind)
             with dock:
                 if kind and kind in entries:
                     _fill_strip(context, kind, mediamap.order(entries, kept), draw,
@@ -517,6 +520,13 @@ def _slot_art(context: dict[str, Any], kind: str, entry: dict[str, Any],
                     str((detail or {}).get("origin") or entry.get("origin") or "")))
 
 
+async def slot_backups(context: dict[str, Any], kind: str) -> None:
+    """Reads the game's backups of this kind of media into `context`, for `_slot` to count."""
+    held = await backup_rows.listed(context["library"], "game", context["game_id"])
+    context["slot_backups"] = [one for one in held if one.get("media_kind") == kind
+                               and one.get("kind") == "media"]
+
+
 def _slot(context: dict[str, Any], kind: str, entry: dict[str, Any],
           detail: dict[str, Any] | None, draw: Any,
           differing: list[dict[str, Any]] | None = None, *,
@@ -687,6 +697,16 @@ def _slot(context: dict[str, Any], kind: str, entry: dict[str, Any],
                                        redrawn)
                 change_kind.card_button(library, moving, context["game"], redrawn,
                                         partial(_follow, context))
+            if copies := context.get("slot_backups") or []:
+                @on_page
+                async def open_backups() -> None:
+                    await backup_rows.open_for(
+                        library, "game", game_id, str(context["game"].get("name") or ""),
+                        lambda: redrawn([game_id]), ticked=kind)
+
+                panel.action(t("manager.backups.of_image", count=len(copies)), open_backups,
+                             icon=verbs.RESTORE,
+                             hint=t("manager.backups.of_image_hint"))()
             if present and in_place:
                 panel.link_action(t("manager.workbench.media_panel_link"),
                                   to=_panel_address(context, kind, "media"),

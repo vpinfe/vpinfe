@@ -355,13 +355,15 @@ async def _draw_backup(container: ui.column, title: ui.column, library: Library,
         _blank(container, title, t("manager.page.backup"), t("manager.page.not_found"))
         return
 
+    compare = await backups_page.compared(library, row)
     container.clear()
     title.clear()
     with container:
         _title(title, backups_page.name_of(row), row["taken_text"])
         context: dict[str, Any] = {
             "library": library, "backup": row, "state": state, "redraws": [], "dock": None,
-            "parts": [one for one in held if one["within_id"] == backup_id]}
+            "parts": [one for one in held if one["within_id"] == backup_id],
+            "compare": compare, "others": backups_page.others_of(held, row)}
         context["rebuild"] = _rebuilds(context, f"backup:{backup_id}",
                                        lambda: build_backup(container, title, library,
                                                             backup_id, state))

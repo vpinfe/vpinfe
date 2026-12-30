@@ -1907,6 +1907,9 @@ class ApiClient:
     def restore_backup(self, copy_id: str) -> dict:
         return dict(self._post(f"/backups/{copy_id}/restore", {}) or {})
 
+    def backup_compare(self, copy_id: str) -> dict:
+        return dict(self._get(f"/backups/{copy_id}/compare") or {})
+
     def delete_backup(self, copy_id: str) -> None:
         self._delete(f"/backups/{copy_id}")
 

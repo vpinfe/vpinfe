@@ -62,7 +62,7 @@ from manager.workbench.all_settings import (
 )
 from manager.workbench.core import _asset_name, _outside_lines, _table_line
 from manager.workbench.game_match import _match_button, _match_line
-from manager.workbench.game_media import _file_line, _on_disk, _slot, _slot_art
+from manager.workbench.game_media import _file_line, _on_disk, _slot, _slot_art, slot_backups
 from manager.workbench.game_table import _alert, _drop_script, _state
 from manager.workbench.launcher import _launchers_for_panel
 
@@ -196,6 +196,7 @@ async def _media_file_block(context: dict[str, Any]) -> None:
         with _stage(context):
             _slot_art(context, kind, entry, page, detail=detail, then=rotated)
     _file_heading()
+    await slot_backups(context, kind)
     _slot(context, kind, entry, detail, context["rebuild"],
           (overrides or {}).get(kind) or [], titled=False, in_place=False,
           links=links, matched=matched, draw_art=False, page=page,

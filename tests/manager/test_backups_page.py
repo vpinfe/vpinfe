@@ -241,14 +241,13 @@ class Views(unittest.TestCase):
             assert not isinstance(preset, list)
             self.assertEqual(key in shown, "file" in preset.columns, key)
 
-    def test_everything_is_six_columns_and_deleted_keeps_only_what_is_gone(self) -> None:
+    def test_everything_is_four_columns_and_missing_keeps_only_what_is_gone(self) -> None:
         everything = backups.VIEWS["manager.view.everything"]
         deleted = backups.VIEWS["manager.view.backups_deleted"]
         assert not isinstance(everything, list)
         assert not isinstance(deleted, list)
 
-        self.assertEqual(("name", "kind", "taken", "reason", "size", "original"),
-                         everything.columns)
+        self.assertEqual(("what", "taken", "reason", "size"), everything.columns)
         self.assertEqual({"original": {"values": [backups.ORIGINAL_MISSING]}}, deleted.filters)
         self.assertEqual(["manager.view.everything", "manager.view.backups_deleted",
                           "manager.view.backups_yours"], list(backups.VIEWS)[:3])
@@ -261,7 +260,7 @@ class Views(unittest.TestCase):
         vpinfe = vpinfe_view.columns
         yours = yours_view.columns
 
-        self.assertNotIn("name", vpinfe)
+        self.assertNotIn("what", vpinfe)
         self.assertIn("kind", vpinfe)
         self.assertTrue({"reason", "written_by"}.isdisjoint(yours))
 

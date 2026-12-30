@@ -28,7 +28,7 @@ class Said(unittest.TestCase):
         self.assertEqual(backup_rows.latest_said([]), "")
 
     def test_an_empty_dialog_says_why_where_the_listing_failed(self) -> None:
-        self.assertEqual(backup_rows._none_said([]), t("manager.backups.nothing_to_restore"))
+        self.assertEqual(backup_rows._none_said([]), t("manager.backups.none_yet"))
         self.assertEqual(backup_rows._none_said(backup_rows.Unreadable("disk gone")), "disk gone")
 
     def test_the_count_is_a_plural_in_the_catalog(self) -> None:

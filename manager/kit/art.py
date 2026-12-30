@@ -28,6 +28,18 @@ def media(game_id: str, kind: str, table_id: str = "", *,
                  page if page > 1 else None)
 
 
+def backup(copy_id: str, *, size: int | None = None) -> str:
+    """The picture or video a media backup kept. The id names it for good, so there is no
+    version."""
+    return _with(f"/api/v1/backups/{quote(copy_id, safe='')}/file", None, size)
+
+
+def backup_now(copy_id: str, *, version: str | None = None, size: int | None = None) -> str:
+    """What a media backup was taken from, as it is now. The version is the file's own, so a
+    replaced file is drawn afresh."""
+    return _with(f"/api/v1/backups/{quote(copy_id, safe='')}/now", version, size)
+
+
 def picture(game_id: str, name: str, *, version: str | None = None,
             size: int | None = None) -> str:
     """One of a game's Pictures."""
