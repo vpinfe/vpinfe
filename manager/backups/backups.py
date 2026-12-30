@@ -11,16 +11,19 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Awaitable, Callable
+from pathlib import PurePosixPath
 from typing import Any
 
 from nicegui import run, ui
 
 from common import i18n
 from common.backups import copies as kept_copies
+from common.backups import shown as backup_shown
 from common.failures import why
 from common.i18n import t
 from manager.backups import backup_cleanup, backup_go_back
 from manager.kit import (
+    art,
     busy,
     clipboard,
     confirm,
@@ -28,6 +31,7 @@ from manager.kit import (
     offload,
     panel,
     states,
+    thumbnails,
     undo,
     verbs,
     views,
@@ -132,10 +136,12 @@ ORIGINAL = states.Table(
                          t("manager.backups.gone.meaning"), tone=states.WARN)))
 
 COLUMNS = [
-    grid_module.identifier("name", t("manager.backups.name"), 300, pinned="left",
-                           help=grid_module.NO_HELP, lead="taken_text",
+    grid_module.identifier("what", t("manager.backups.name"), 300, pinned="left",
+                           help=grid_module.NO_HELP, subtitle="said",
+                           picture=thumbnails.FIELD, glyph=verbs.RESTORE, lead="when_why",
                            **{":getQuickFilterText":
-                              "params => [(params.data || {}).name, (params.data || {}).holds]"
+                              "params => [(params.data || {}).what, (params.data || {}).said,"
+                              " (params.data || {}).name, (params.data || {}).holds]"
                               ".filter(Boolean).join(' ')"}),
     grid_module.column("table", t("word.table"), 200,
                        help=grid_module.NO_HELP),
@@ -177,28 +183,28 @@ def _by_kind(kinds: list[str], columns: tuple[str, ...]) -> views.Preset:
 
 VIEWS: dict[str, list[str] | views.Preset] = {
     "manager.view.everything": views.Preset(
-        columns=("name", "kind", "taken", "reason", "size", "original"), sort=_NEWEST_FIRST),
+        columns=("what", "taken", "reason", "size"), sort=_NEWEST_FIRST),
     "manager.view.backups_deleted": views.Preset(
-        columns=("name", "kind", "taken", "reason", "size"), sort=_NEWEST_FIRST,
+        columns=("what", "taken", "reason", "size"), sort=_NEWEST_FIRST,
         filters={"original": {"values": [ORIGINAL_MISSING]}}),
     "manager.view.backups_yours": _by_kind(
-        [kept_copies.KIND_ARCHIVE], ("name", "taken", "size", "original", "note")),
+        [kept_copies.KIND_ARCHIVE], ("what", "taken", "size", "original", "note")),
     "manager.view.backups_games": _by_kind(
-        [kept_copies.KIND_GAME], ("name", "taken", "reason", "size", "original", "written_by")),
+        [kept_copies.KIND_GAME], ("what", "taken", "reason", "size", "original", "written_by")),
     "manager.view.backups_media": _by_kind(
-        [kept_copies.KIND_MEDIA], ("name", "taken", "reason", "size", "original", "file")),
+        [kept_copies.KIND_MEDIA], ("what", "taken", "reason", "size", "original", "file")),
     "manager.view.backups_assets": _by_kind(
-        [kept_copies.KIND_ASSET], ("name", "taken", "reason", "size", "original", "file")),
+        [kept_copies.KIND_ASSET], ("what", "taken", "reason", "size", "original", "file")),
     "manager.view.backups_tables": _by_kind(
         [kept_copies.KIND_TABLE],
-        ("name", "table", "taken", "reason", "size", "original", "file")),
+        ("what", "table", "taken", "reason", "size", "original", "file")),
     "manager.view.backups_launchers": _by_kind(
-        [kept_copies.KIND_LAUNCHER], ("name", "taken", "reason", "size", "original", "note")),
+        [kept_copies.KIND_LAUNCHER], ("what", "taken", "reason", "size", "original", "note")),
     "manager.view.backups_themes": _by_kind(
-        [kept_copies.KIND_THEME], ("name", "taken", "size", "original")),
+        [kept_copies.KIND_THEME], ("what", "taken", "size", "original")),
     "manager.view.backups_programs": _by_kind(
         [kept_copies.KIND_PROGRAM, kept_copies.KIND_PLUGIN],
-        ("name", "kind", "taken", "reason", "size", "original")),
+        ("what", "kind", "taken", "reason", "size", "original")),
     "manager.view.backups_vpinfe": _by_kind(
         _OWN_RECORDS, ("kind", "taken", "reason", "size", "written_by")),
 }
@@ -218,7 +224,52 @@ def rows(found: list[dict[str, Any]], *, parts: bool = False) -> list[dict[str, 
     for one in found:
         if one.get("within") and one.get("subject_name"):
             holds.setdefault(str(one["within"]), []).append(str(one["subject_name"]))
-    return [{
+    return [_row(one, holds, with_records) for one in (found if parts else parts_of(found))]
+
+
+# What a copy of each of these is of is the file, and the game is what it belongs to.
+_OF_A_FILE = (kept_copies.KIND_MEDIA, kept_copies.KIND_ASSET, kept_copies.KIND_TABLE)
+# Where the owner is what the line under the name says and the kind is the name.
+_NAMED_BY_KIND = (kept_copies.KIND_GAME, kept_copies.KIND_SETTINGS,
+                  kept_copies.KIND_COLLECTIONS, kept_copies.KIND_DEVICES,
+                  kept_copies.KIND_PLAYERS, kept_copies.KIND_RECORDS,
+                  kept_copies.KIND_LAUNCHER)
+
+
+def _lines_of(one: dict[str, Any], kind_word: str) -> tuple[str, str]:
+    """The name a row is scanned by and the line under it."""
+    owner = str(one.get("subject_name") or "")
+    kind = one.get("kind")
+    if kind == kept_copies.KIND_MEDIA and one.get("media_label"):
+        return str(one["media_label"]), owner
+    if kind in _OF_A_FILE:
+        return PurePosixPath(str(one.get("file") or "")).name or kind_word, owner
+    if kind in _NAMED_BY_KIND and owner:
+        return kind_word, owner
+    return owner or str(one.get("file") or ""), kind_word
+
+
+def _row(one: dict[str, Any], holds: dict[str, list[str]],
+         with_records: set[str]) -> dict[str, Any]:
+    kind_word = t(KIND_WORDS.get(str(one.get("kind") or ""), "manager.backups.kind.records"))
+    what, said = _lines_of(one, kind_word)
+    taken_text = when.local(one.get("taken"))
+    reason_text = "" if one.get("reason") in (kept_copies.REASON_YOURS, None) \
+        else t(REASON_WORDS.get(str(one["reason"]), "manager.backups.reason.yours"))
+    shows = str(one.get("shows") or "")
+    compares = not one.get("within") and (
+        bool(shows) or one.get("kind") in backup_shown.READ_AS_KEYS)
+    return {
+        "what": what,
+        "said": said,
+        "when_why": " · ".join(part for part in (taken_text, reason_text) if part),
+        "art": art.backup(str(one["id"]), size=art.CELL) if shows == backup_shown.IMAGE else "",
+        "shows": shows,
+        "media_kind": str(one.get("media_kind") or ""),
+        "compares": compares,
+        "key": "\0".join((str(one.get("subject_kind") or ""), str(one.get("subject_id") or ""),
+                          str(one.get("kind") or ""),
+                          str(one.get("media_kind") or one.get("file") or ""), shows)),
         "id": one["id"],
         "holds": " ".join(holds.get(str(one["id"]), [])),
         "name": one.get("subject_name") or "",
@@ -229,13 +280,12 @@ def rows(found: list[dict[str, Any]], *, parts: bool = False) -> list[dict[str, 
         "table": one.get("label") or "",
         "path": one.get("path") or "",
         "taken": one.get("taken") or "",
-        "taken_text": when.local(one.get("taken")),
+        "taken_text": taken_text,
         "taken_seconds": when.local_seconds(one.get("taken")),
         "taken_utc": str(one.get("taken") or ""),
         "written_by": one.get("written_by") or "",
         "reason": one.get("reason") or "",
-        "reason_text": "" if one.get("reason") in (kept_copies.REASON_YOURS, None)
-        else t(REASON_WORDS.get(str(one["reason"]), "manager.backups.reason.yours")),
+        "reason_text": reason_text,
         "within": bool(one.get("within")),
         "within_id": str(one.get("within") or ""),
         "version": one.get("version") or "",
@@ -247,12 +297,19 @@ def rows(found: list[dict[str, Any]], *, parts: bool = False) -> list[dict[str, 
         "gone": bool(one.get("gone")),
         "original": ORIGINAL_MISSING if one.get("gone") else ORIGINAL_PRESENT,
         "holds_records": one["id"] in with_records,
-    } for one in (found if parts else parts_of(found))]
+    }
+
+
+_SIZED = {backup_shown.IMAGE: art.PANEL}
 
 
 def name_of(row: dict[str, Any]) -> str:
-    """What a copy is of, or its file where the server names no owner."""
-    return str(row.get("name") or row.get("file") or "")
+    """What a copy is of, with the game or thing it belongs to where that says which."""
+    what = str(row.get("what") or "")
+    if what and row.get("kind") in (*_OF_A_FILE, *_NAMED_BY_KIND) and row.get("name") \
+            and row.get("said"):
+        return t("manager.backups.named_of", what=what, said=row["said"])
+    return what or str(row.get("name") or row.get("file") or "")
 
 
 def summary(shown: list[dict[str, Any]]) -> str:
@@ -306,7 +363,8 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
             panel.facts(ui, [panel.intro(t("manager.backups.read_failed"), hint=why(exc))])
         return
     built = rows(list(found.get("copies") or []))
-    columns = list(COLUMNS)
+    columns = grid_module.with_art(list(COLUMNS),
+                                   library.thumbnail_look() or thumbnails.look(""))
     by_id = {row["id"]: row for row in built}
     on_screen: dict[str, Any] = {"ids": [row["id"] for row in built], "selected": 0}
 
@@ -432,20 +490,31 @@ async def _fill(library: Library, body: Any, state: dict[str, Any],
         if chosen and state.get("workbench"):
             await on_select(by_id.get(chosen))
 
+    @on_page
+    async def open_one(backup_id: str) -> None:
+        """Another copy of the same thing, from the panel: the grid moves to it, or the
+        panel opens on it where a filter hides its row."""
+        if not await grid_module.focus_row(table, backup_id, "what"):
+            await on_select(by_id.get(backup_id))
+
     state["reread_backups"] = reread
     state["refresh_backups"] = refresh
+    state["open_backup"] = open_one
 
 
 def acts(library: Library, rows_on: list[dict[str, Any]],
          refresh: Callable[[], Awaitable[None]], *,
-         check: bool = False) -> list[panel.Verb]:
+         check: bool = False, same: bool = False) -> list[panel.Verb]:
     """What can be done to the copies a menu is open on. `check` is where the selection
-    reaches rows the screen leaves out, so a restore asks first."""
+    reaches rows the screen leaves out, so a restore asks first. `same` is where the one
+    copy is what is there now, so there is nothing to put back."""
     present = [one for one in rows_on if not one["gone"]]
+    can = bool(present) and not same
     entries = [panel.Verb(
         t("word.restore"),
-        (lambda: restore(library, rows_on, refresh, check=check)) if present else None,
-        hint="" if present else t("manager.backups.owner_gone"))]
+        (lambda: restore(library, rows_on, refresh, check=check)) if can else None,
+        hint="" if can else t("manager.backups.unchanged") if same
+        else _gone_said(rows_on[0]) if len(rows_on) == 1 else t("manager.backups.owner_gone"))]
     if rows_on[0]["path"]:
         entries.append(panel.Verb(t("word.copy_path"),
                                   draw=_copy_path(rows_on[0]["path"]), one=True))
@@ -453,6 +522,14 @@ def acts(library: Library, rows_on: list[dict[str, Any]],
         entries.append(panel.Verb(t("word.delete"), lambda: delete(library, rows_on, refresh),
                                   danger=True))
     return entries
+
+
+def _gone_said(row: dict[str, Any]) -> str:
+    """Why a copy cannot be put back: its game has left the library, or its original is
+    not where it was."""
+    if row["kind"] in _OF_A_FILE:
+        return t("manager.backups.game_gone")
+    return t("manager.backups.owner_gone")
 
 
 def _copy_path(path: str) -> Callable[[Callable[[], Any]], None]:
@@ -799,7 +876,7 @@ def _file(row: dict[str, Any]) -> Callable[[], None]:
     return panel.path_value(row["path"], icon=icon)
 
 
-def _name_of_owner(row: dict[str, Any]) -> None:
+def _name_of_owner(row: dict[str, Any], *, chip: bool = True) -> None:
     """The name of what a copy is of, opening that thing where it still is."""
     opens = _OPENS.get(row["subject_kind"])
     if opens and row["subject_id"] and not row["gone"]:
@@ -807,7 +884,7 @@ def _name_of_owner(row: dict[str, Any]) -> None:
             panel.link(name_of(row), to="/manager?" + deeplink.query(opens(row)))()
     else:
         ui.label(name_of(row)).classes("manager-fact-value manager-member-name truncate min-w-0")
-    if row["gone"]:
+    if row["gone"] and chip:
         ui.label(t("manager.backups.gone")).tooltip(t("manager.backups.gone.help")) \
             .classes("manager-member-chip manager-chip-warn")
 
@@ -815,7 +892,7 @@ def _name_of_owner(row: dict[str, Any]) -> None:
 def _subject(row: dict[str, Any]) -> Callable[[], None]:
     def draw() -> None:
         with ui.row().classes("items-center gap-2 no-wrap min-w-0"):
-            _name_of_owner(row)
+            _name_of_owner(row, chip=row["kind"] not in _OF_A_FILE)
     return draw
 
 
@@ -839,31 +916,152 @@ def _note(context: dict[str, Any]) -> Callable[[], None]:
                        placeholder=t("manager.backups.note_placeholder"))
 
 
-async def details(context: dict[str, Any]) -> None:
-    row = context["backup"]
-    entries: list[tuple[Any, Any]] = []
+def others_of(held: list[dict[str, Any]], row: dict[str, Any]) -> list[dict[str, Any]]:
+    """The other listed copies of the same thing, newest first."""
     if row["subject_kind"] == kept_copies.SUBJECT_ARCHIVE:
+        return []
+    return sorted((one for one in held if one["key"] == row["key"] and one["id"] != row["id"]
+                   and not one["within_id"]),
+                  key=lambda one: one["taken_utc"], reverse=True)
+
+
+async def compared(library: Library, row: dict[str, Any]) -> dict[str, Any] | None:
+    """The copy against what is there now, or None where there is nothing to compare or the
+    server could not say: the panel draws without it."""
+    if not row["compares"]:
+        return None
+    try:
+        return await offload.io(library.backup_compare, row["id"])
+    except Exception:  # noqa: BLE001 - a failed comparison leaves the panel as it was
+        logger.warning("could not compare backup %s", row["id"], exc_info=True)
+        return None
+
+
+def is_same(compare: dict[str, Any] | None) -> bool:
+    return bool(compare and compare.get("same"))
+
+
+def _caption(facts: dict[str, Any] | None) -> str:
+    """The pixels of a picture, then its size."""
+    if not facts:
+        return ""
+    pixels = t("manager.backups.pixels", width=facts["width"], height=facts["height"]) \
+        if facts.get("width") else ""
+    return "  ".join(part for part in (pixels, i18n.size(int(facts.get("size") or 0))) if part)
+
+
+def _shown(address: str, family: str) -> None:
+    if family == backup_shown.VIDEO:
+        ui.html(f'<video class="manager-backup-shot" src="{address}#t=0.1" '
+                'preload="metadata" controls playsinline></video>', sanitize=False)
+    else:
+        ui.html(f'<img class="manager-backup-shot" src="{address}" alt="">', sanitize=False)
+
+
+def _pictures(row: dict[str, Any], compare: dict[str, Any]) -> None:
+    """The backup beside what is there now."""
+    with ui.element("div").classes("manager-backup-compare"):
+        with ui.column().classes("gap-1 min-w-0"):
+            ui.label(t("manager.backups.shown_backup")).classes("manager-label")
+            _shown(art.backup(row["id"], size=_SIZED.get(row["shows"])), row["shows"])
+            ui.label(_caption(compare.get("backup"))).classes("manager-help")
+        with ui.column().classes("gap-1 min-w-0"):
+            with ui.row().classes("items-center gap-2 no-wrap"):
+                ui.label(t("manager.backups.shown_now")).classes("manager-label")
+                if is_same(compare):
+                    ui.label(t("manager.backups.same")).classes("manager-member-chip")
+            if compare.get("current"):
+                _shown(art.backup_now(row["id"], version=compare["current"].get("version"),
+                                  size=_SIZED.get(row["shows"])), row["shows"])
+                ui.label(_caption(compare["current"])).classes("manager-help")
+            else:
+                ui.label(t("word.none")).classes("manager-backup-none")
+
+
+def _changes(compare: dict[str, Any]) -> None:
+    """Only what differs, a line each."""
+    if is_same(compare):
+        panel.line(t("manager.backups.unchanged"), classes="manager-help")
+        return
+    with ui.element("div").classes("manager-backup-diff"):
+        for head in ("manager.backups.changed", "manager.backups.shown_backup",
+                     "manager.backups.shown_now"):
+            ui.label(t(head)).classes("manager-label")
+        for one in compare["changes"]:
+            ui.label(one["key"]).classes("manager-fact-value")
+            ui.label(one["backup"] or t("word.none")).classes("manager-fact-value")
+            ui.label(one["now"] or t("word.none")).classes("manager-fact-value")
+
+
+def _others(context: dict[str, Any]) -> None:
+    """The other copies of the same thing, newest first, each opening on its own."""
+    library, state = context["library"], context["state"]
+    held = context.get("others") or []
+    if not held:
+        return
+    look = library.thumbnail_look() or thumbnails.look("")
+    ui.label(t("manager.backups.others")).classes("manager-label")
+    with ui.column().classes("gap-0 w-full min-w-0"):
+        for one in held:
+            async def pick(_event: Any = None, chosen: str = one["id"]) -> None:
+                opener = state.get("open_backup")
+                if callable(opener):
+                    await opener(chosen)
+
+            with ui.row().classes("items-center gap-2 w-full no-wrap manager-member-row") \
+                    .props("tabindex=0 role=button").on("click", pick) \
+                    .on("keydown.enter", pick):
+                with thumbnails.beside(one["art"], verbs.RESTORE, look=look):
+                    ui.label(one["taken_text"]).classes("manager-fact-value truncate")
+                    ui.label(one["reason_text"]).classes("manager-help truncate")
+
+
+def compare_view(row: dict[str, Any], compare: dict[str, Any] | None) -> None:
+    """A backup against what is there now: the two pictures, or what differs."""
+    if compare is None:
+        return
+    if row["shows"]:
+        _pictures(row, compare)
+    elif compare.get("changes") is not None:
+        _changes(compare)
+
+
+async def details(context: dict[str, Any]) -> None:
+    row, compare = context["backup"], context.get("compare")
+    archive = row["subject_kind"] == kept_copies.SUBJECT_ARCHIVE
+    of_a_file = row["kind"] in _OF_A_FILE
+    entries: list[tuple[Any, Any]] = []
+    if archive:
         entries.append((t("manager.backups.note"), _note(context)))
     else:
         if row["name"]:
-            entries.append((t("manager.backups.name"), _subject(row)))
-        entries.append((t("word.kind"),
-                        t(KIND_WORDS.get(row["kind"], "manager.backups.kind.records"))))
+            entries.append((t("word.game") if of_a_file else t("manager.backups.name"),
+                            _subject(row)))
+        if of_a_file and row["gone"]:
+            entries.append((t("manager.backups.original"), t("manager.backups.game_gone_said")))
+        elif compare is not None and compare.get("current") is None:
+            entries.append((t("manager.backups.original"), t("manager.backups.missing")))
+        if not (of_a_file or row["kind"] in _NAMED_BY_KIND):
+            entries.append((t("word.kind"),
+                            t(KIND_WORDS.get(row["kind"], "manager.backups.kind.records"))))
         if row["reason"] in REASON_LINES and row["subject_kind"] != kept_copies.SUBJECT_EXTENSION:
             entries += [(t("manager.backups.reason"), t(REASON_WORDS[row["reason"]])),
                         panel.note(t(REASON_LINES[row["reason"]]))]
         elif row["reason"] in REASON_WORDS:
             entries.append((t("manager.backups.reason"), t(REASON_WORDS[row["reason"]])))
-    if row["note"] and row["subject_kind"] != kept_copies.SUBJECT_ARCHIVE:
+    if row["note"] and not archive:
         entries.append((t("manager.backups.note"), row["note"]))
     entries.append((t("manager.backups.taken"), _taken(row)))
     if said := written_by_said(row):
         entries.append((t("manager.backups.written_by"), said))
-    entries.append((t("word.size"), i18n.size(row["size"])))
+    if not row["shows"]:
+        entries.append((t("word.size"), i18n.size(row["size"])))
     if row["path"]:
         entries.append((t("word.file"), _file(row)))
     entries.append((t("manager.backups.kept"), kept_said(row)))
-    with ui.column().classes("gap-0 manager-form w-full min-w-0"):
+    with ui.column().classes("gap-3 manager-form w-full min-w-0"):
+        compare_view(row, compare)
+        _others(context)
         panel.facts(ui, entries)
 
 

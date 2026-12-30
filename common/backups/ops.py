@@ -34,9 +34,10 @@ from common.games.info_file import MetaConfig
 from common.games.info_migration import copied_from
 from common.host import launch_state
 from common.i18n import t
+from common.media import sized_media
 from common.runtime.jobs import KIND_LIBRARY_SCAN, track
 
-from . import archive, pending, places, table_entry
+from . import archive, pending, places, shown, table_entry
 from . import folder as backup_folder
 from . import media as media_files
 from .copies import (
@@ -79,7 +80,8 @@ class Restored:
 
 
 def listing(subject_kind: str = "", subject_id: str = "") -> dict[str, Any]:
-    return {"copies": [one.as_dict() for one in places.scan(subject_kind, subject_id)],
+    return {"copies": [{**one.as_dict(), **shown.fields(one)}
+                       for one in places.scan(subject_kind, subject_id)],
             "pending": pending.waiting(), "folder": backup_folder.status()}
 
 
@@ -88,6 +90,21 @@ def _found(copy_id: str) -> Copy:
     if one is None:
         raise service_errors.NotFoundError(t("error.backups.gone"))
     return one
+
+
+def compare(copy_id: str) -> dict[str, Any]:
+    """One copy against what is there now."""
+    return shown.compare(_found(copy_id))
+
+
+def picture(copy_id: str, size: int | None) -> tuple[Path, str]:
+    """The file to send for a copy of an image or video, and its media type."""
+    return shown.served(_found(copy_id), size)
+
+
+def now_picture(copy_id: str, size: int | None) -> Path:
+    """The file to send for what a copy of an image or video was taken from."""
+    return shown.now_served(_found(copy_id), size)
 
 
 def _kept_copy(path: str | None, place: str) -> Copy | None:
@@ -384,6 +401,8 @@ def delete(copy_id: str) -> Copy:
             record.unlink(missing_ok=True)
         if place in (PLACE_MEDIA, PLACE_ASSET, PLACE_TABLE):
             media_files.prune(path)
+        if place == PLACE_MEDIA:
+            sized_media.forget(path)
         for each in members:
             pending.drop(each.id)
     pending.drop(path)

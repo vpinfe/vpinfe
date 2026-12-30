@@ -204,8 +204,10 @@ tests = [
 
 # Settings pages: folders, input, VPX settings.
 [[area]]
-paths = ["manager/settings/*", "common/settings/*", "common/config/*", "common/backups/*"]
+paths = ["manager/settings/*", "common/settings/*", "common/config/*", "common/backups/*",
+         "manager/backups/*"]
 tests = [
+  "tests/theming/test_backups_pictures_drive.py",
   "tests/theming/test_a_value_change_keeps_the_panel_drive.py",
   "tests/theming/test_discovery_shelves_drive.py",
   "tests/theming/test_feature_switch_applies_live_drive.py",

@@ -10,16 +10,19 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
+from starlette.responses import FileResponse
 
+from common import service_errors
 from common.backups import folder as backup_folder
 from common.backups import going_back, ops, relocate
 from common.host import action_ops
+from common.i18n import t
 from common.runtime import lifecycle
 
 from . import config as config_api
 from . import jobs as jobs_api
-from . import models, scopes
+from . import models, responses, scopes
 from .auth import requires
 from .models import BackupNote, BackupRequest
 
@@ -35,6 +38,38 @@ def list_backups(subject_kind: Literal["game", "launcher", "theme", "extension",
     if bool(subject_kind) != bool(subject_id):
         raise HTTPException(422, "subject_kind and subject_id go together")
     return ops.listing(subject_kind, subject_id)
+
+
+@router.get("/{copy_id}/compare", summary="One copy against what is there now",
+            dependencies=[requires(scopes.CONFIG_READ)])
+def compare_backup(copy_id: str) -> dict[str, Any]:
+    """`backup` and `current` are the copy's and the file's size, with `width` and `height`
+    for an image; `current` is null where nothing is there now. `same` is true where the
+    two are the same bytes. `changes` lists each `key` of a record whose value differs, as
+    `{key, backup, now}`, and is null for a file that is not read as keys."""
+    return ops.compare(copy_id)
+
+
+@router.get("/{copy_id}/file", summary="The picture or video of a copy",
+            dependencies=[requires(scopes.CONFIG_READ)])
+def backup_file(copy_id: str, size: int | None = responses.MEDIA_SIZE) -> Response:
+    """The copy of an image or video as it was kept, or an image at `size` as the media
+    files are. A copy is never rewritten, so what an id names is kept for good."""
+    path, media_type = ops.picture(copy_id, size)
+    return FileResponse(path, media_type=media_type,
+                        headers={"Cache-Control": responses.FOREVER, **responses.LIBRARY_FILE})
+
+
+@router.get("/{copy_id}/now", summary="What a picture or video backup was taken from",
+            dependencies=[requires(scopes.CONFIG_READ)])
+def backup_now(copy_id: str, request: Request,
+               size: int | None = responses.MEDIA_SIZE) -> Response:
+    """The file that is where the copy was taken from, as the media files are served,
+    asked about every time. `404` where there is none now."""
+    try:
+        return responses.revalidating_file(ops.now_picture(copy_id, size), request)
+    except FileNotFoundError:
+        raise service_errors.NotFoundError(t("error.backups.no_picture")) from None
 
 
 @router.get("/folder/change", summary="What changing the backups folder would do",

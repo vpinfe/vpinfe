@@ -96,7 +96,8 @@ def _backup_verbs(context: dict[str, Any]) -> list[panel.Verb]:
         if callable(again):
             await again()
 
-    entries = backups_page.acts(context["library"], [context["backup"]], refresh)
+    entries = backups_page.acts(context["library"], [context["backup"]], refresh,
+                                same=backups_page.is_same(context.get("compare")))
     return [replace(one, lead=True, icon=verbs.RESTORE) if one.label == t("word.restore") else one
             for one in entries]
 
