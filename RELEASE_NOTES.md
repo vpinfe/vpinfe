@@ -2,24 +2,53 @@
 
 ### New in 3.3
 
-### Fixes
-- **Manager** - Record Media on a Linux screen that Hyprland has turned a quarter no longer saves the playfield upside down.
-- **Core** - A table on Visual Pinball 10.9 whose playfield window is titled with the table's file name is now brought forward and given the keyboard like any other.
-- **Manager** - Playfield Orientation now applies when Record With is Visual Pinball, so a playfield it records is saved with the bottom at the right, or the way you chose, instead of however Visual Pinball drew it.
-- **Frontend** - A video that cannot be played now shows that screen's picture instead of a black screen.
-- **Manager** - Backups now lists the copies VPinFE keeps of a table's own file when the table is not named like its folder, so Clean Up can remove them.
+### Highlights
+- **Manager** - Many new theme configuration options: settings in groups with the rarely used ones under Advanced, a Reset arrow, sliders that change the theme as you drag, a color setting, and settings that show for a cabinet or a desktop layout.
+- **Manager** - A theme can offer presets, and you can save your own. Trying one never loses the settings you had, and Undo brings them back.
+- **Frontend** - Media Volume and Theme Volume in Presentation set the games and the theme apart.
+- **Manager** - Bezel Opening marks the part of the Score View screen your bezel shows, and themes can read it.
+- **Manager** - The Logs page shows one line for each entry, with Compact, Comfortable and Digest views.
 
 ### What's New
 - **Manager** - Play is now the word for starting a game wherever a person starts one, on buttons, messages and the Remote. A launcher's own panel and settings still say Launch.
-- **Frontend** - The backglass, score view and topper now go dark while a game plays. Other Screens While Playing on the Behaviors page can keep them showing.
+- **Manager** - A theme's settings can be grouped, with the rarely used ones under Advanced, and the settings page says less.
 - **Manager** - A theme setting shows a Reset arrow whenever it differs from the theme's default, whatever kind of setting it is.
 - **Manager** - A theme's slider changes the theme while you drag it, on the cabinet and any other screen that is open.
-- **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
-- **Manager** - New games now finish getting their media after VPinFE is closed or the connection drops partway. Games already left incomplete need Download Missing Media. (#316)
-- **Manager** - Check for Updates in Settings turns off the update check, for a VPinFE a package manager keeps up to date. With it off VPinFE does not look for a newer VPinFE and offers no update. (#302)
+- **Manager** - A theme can offer a color setting, drawn as a row of dots.
 - **Manager** - A theme's settings can show only for a cabinet or a desktop layout, and offer a choice as pictures.
-- **Frontend** - A theme is told which view of the playfield its media is.
-- **Frontend** - A theme is told when the wheel is being tapped quickly, three steps or pages less than a fifth of a second apart, so it can show less while that lasts.
+- **Manager** - VPinFE asks which way up the playfield screen is when it cannot tell, and Playfield Media on Auto picks the right view for a cabinet or a desktop.
+- **Manager** - Bezel Opening on Settings > Hardware > Displays marks the part of the Score View screen your bezel shows, with a frame you move on the real screen. Themes can read it.
+- **Manager** - Settings > Hardware > Displays and Setup show Not Checked until you say the playfield is the right way up, and Overview lists it under This Device with Check Rotation.
+- **Frontend** - The backglass, score view and topper now go dark while a game plays. Other Screens While Playing on the Behaviors page can keep them showing.
+- **Manager** - Mute Frontend Audio moved to Presentation, with Media Volume and Theme Volume under it. A theme can hold a game's sound while its intro plays.
+- **Manager** - Check for Updates in Settings turns off the update check, for a VPinFE a package manager keeps up to date. With it off VPinFE does not look for a newer VPinFE and offers no update. (#302)
+- **Manager** - Record Media on the Recording page can draw Playfield Standard, Playfield Desktop or Playfield Full Single Screen, each with its own Image and Video ticks.
+- **Manager** - The Logs page shows one line for each entry, with Compact, Comfortable and Digest views, and a search that can jump back to an entry in place.
+- **Manager** - Backups lists the copies an extension keeps.
+- **Core** - Extensions can read and change Visual Pinball's launchers, keep backups and restore them in their own dialog, show a notice, and send a person to a page of the Manager.
+- **Core** - The default theme comes with VPinFE, so a first start has a theme to show before it goes online, and theme updates go in at the next start.
+- **Core** - A new score map is checked without holding up startup, and VPinFE announces itself on the network in the background.
+- **Frontend** - A theme is told which view of the playfield its media is, which windows this start opens, and when the wheel is being tapped quickly.
+
+### Fixes
+- **Frontend** - The playfield no longer stays black after a game, and VPinFE answers the playfield window while a table runs. (#273)
+- **Frontend** - Command-Q closes every frontend window on a Mac.
+- **Frontend** - On a Mac, Command-Tab to another app shows it instead of leaving it behind VPinFE's black windows, and the Manager from the main menu opens in your browser. The app switcher shows VPinFE's icon.
+- **Manager** - Record Media on a Linux screen that Hyprland has turned a quarter no longer saves the playfield upside down.
+- **Manager** - Playfield Orientation now applies when Record With is Visual Pinball, so a playfield it records is saved with the bottom at the right, or the way you chose, instead of however Visual Pinball drew it.
+- **Manager** - A recording Visual Pinball finishes with an empty screen says the screen shows nothing, instead of reporting the table closed.
+- **Core** - A table on Visual Pinball 10.9 whose playfield window is titled with the table's file name is now brought forward and given the keyboard like any other.
+- **Frontend** - A table's own loading picture and video fill a portrait playfield instead of showing as a small strip. (#286)
+- **Frontend** - A video that cannot be played now shows that screen's picture instead of a black screen.
+- **Manager** - New games now finish getting their media after VPinFE is closed or the connection drops partway. Download Missing Media finishes games that 3.2 left incomplete. (#316)
+- **Manager** - Backups now lists the copies VPinFE keeps of a table's own file when the table is not named like its folder, so Clean Up can remove them.
+- **Core** - A settings file that is a symlink is saved through the link instead of being replaced. (#301)
+- **Core** - Setup gets past a Visual Pinball X launcher that was switched off.
+- **Core** - Plugins added to Visual Pinball's settings folder count as installed.
+- **Frontend** - The main menu opens at its final size, and no longer slides open while it fills in.
+- **Frontend** - Chrome's translate prompt no longer covers a frontend window.
+- **Frontend** - Themes that draw with WebGL no longer fall back to a plain look on some Linux graphics cards.
+- **Frontend** - The starter page no longer waits two seconds.
 
 ### New in 3.2.1
 
