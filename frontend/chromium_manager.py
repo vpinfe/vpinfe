@@ -9,6 +9,7 @@ positioned on the correct monitor with fullscreen.
 from __future__ import annotations
 
 import functools
+import json
 import logging
 import os
 import platform
@@ -398,6 +399,21 @@ def has_bundled_browser() -> bool:
         _BUNDLED.get(platform.system(), "chromium/linux/chrome/chrome")))
 
 
+def seed_profile(user_data_dir: str) -> None:
+    """Write the preference that switches Chrome's offer to translate pages off.
+
+    Keep `Translate` in the disabled features too, for the Chrome versions it still stops.
+    Best effort: a profile that cannot be written still launches.
+    """
+    default = os.path.join(user_data_dir, "Default")
+    try:
+        os.makedirs(default, exist_ok=True)
+        with open(os.path.join(default, "Preferences"), "w", encoding="utf-8") as handle:
+            json.dump({"translate": {"enabled": False}}, handle)
+    except OSError:
+        logger.warning("Could not seed the browser profile in %s", user_data_dir, exc_info=True)
+
+
 def get_chromium_path(configured: str | None = None) -> ChromiumPath:
     """Get the platform-specific path to the Chromium binary.
 
@@ -614,6 +630,7 @@ class ChromiumManager:
         user_data_dir = tempfile.mkdtemp(
             prefix=f"vpinfe_chromium_{window_name}_{index}_"
         )
+        seed_profile(user_data_dir)
 
         # Suppress "Google API keys missing" banner
         env = os.environ.copy()

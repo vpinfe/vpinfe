@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -15,12 +16,17 @@ from common.config.config_store import ConfigStore
 from frontend import chromium_manager, theme_windows
 from frontend.chromium_manager import ChromiumManager
 
+_SEED_PROFILE = chromium_manager.seed_profile
+
 
 class ChromiumManagerTests(unittest.TestCase):
     def setUp(self) -> None:
         patcher = mock.patch("frontend.chromium_manager.notification_guard", return_value=[])
         patcher.start()
         self.addCleanup(patcher.stop)
+        seeding = mock.patch("frontend.chromium_manager.seed_profile")
+        self.seeded = seeding.start()
+        self.addCleanup(seeding.stop)
 
     def test_the_score_view_address_carries_the_opening_and_the_screen_size(self) -> None:
         screen = types.SimpleNamespace(width=1920, height=1080)
@@ -286,6 +292,35 @@ class ChromiumManagerTests(unittest.TestCase):
         self.assertTrue(features[0].endswith(",HardwareMediaKeyHandling"))
         self.assertIn("CalculateNativeWindowOcclusion", features[0])
         self.assertIn("Translate", features[0])
+
+    def test_every_window_gets_a_seeded_profile(self) -> None:
+        monitor = types.SimpleNamespace(x=10, y=20, width=800, height=600)
+        chromium = chromium_manager.ChromiumPath("/usr/bin/chromium", True)
+        with (
+            mock.patch("frontend.chromium_manager.get_chromium_path", return_value=chromium),
+            mock.patch("frontend.chromium_manager.os.path.exists", return_value=True),
+            mock.patch("frontend.chromium_manager.tempfile.mkdtemp",
+                       return_value="/tmp/vpinfe-profile"),
+            mock.patch("frontend.chromium_manager.subprocess.Popen",
+                       return_value=types.SimpleNamespace()),
+        ):
+            ChromiumManager().launch_window("table", "http://127.0.0.1:8001/app/table",
+                                            monitor, 0)
+        self.seeded.assert_called_once_with("/tmp/vpinfe-profile")
+
+    def test_a_new_profile_starts_with_the_offer_to_translate_switched_off(self) -> None:
+        with tempfile.TemporaryDirectory() as profile:
+            _SEED_PROFILE(profile)
+            stored = json.loads((Path(profile) / "Default" / "Preferences")
+                                .read_text(encoding="utf-8"))
+        self.assertIs(stored["translate"]["enabled"], False)
+
+    def test_a_profile_that_cannot_be_written_does_not_stop_the_launch(self) -> None:
+        with (
+            mock.patch("frontend.chromium_manager.os.makedirs", side_effect=OSError("full")),
+            self.assertLogs(chromium_manager.logger, "WARNING"),
+        ):
+            _SEED_PROFILE("/tmp/vpinfe-profile")
 
     def test_a_stray_quote_in_the_exclusions_does_not_stop_the_launch(self) -> None:
         """A typo in a text field cost the whole frontend. `chrome_options` was
