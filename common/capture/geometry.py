@@ -122,13 +122,17 @@ def kscreen_word(value: object) -> str:
     return said if said in _QUARTER else ""
 
 
+def upright(transform: Turn, rotation: int) -> Turn:
+    """A window's buffer turned back to face the player. `rotation` is the clockwise turn
+    VPinFE's UI makes, so the same number counter-clockwise undoes it."""
+    return transform.then(Turn(ccw=int(rotation) % 360))
+
+
 def playfield(transform: Turn, rotation: int, orientation: str) -> Turn:
-    """`rotation` is the clockwise turn VPinFE's UI makes to face the player, so the
-    same number counter-clockwise undoes it."""
-    upright = transform.then(Turn(ccw=int(rotation) % 360))
-    return upright.then(_STORED.get(orientation, _STORED[BOTTOM_RIGHT]))
+    return upright(transform, rotation).then(_STORED.get(orientation, _STORED[BOTTOM_RIGHT]))
 
 
-def screen(transform: Turn) -> Turn:
-    """Any other window, stored as its screen shows it."""
-    return transform
+def screen(transform: Turn, rotation: int = 0) -> Turn:
+    """Any other window, stored upright: as its screen shows it, less the turn the person
+    gave the window."""
+    return upright(transform, rotation)

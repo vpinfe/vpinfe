@@ -330,6 +330,23 @@ def _quarter_turn(degrees: int) -> int:
     return turned if turned in QUARTER_TURNS else 0
 
 
+# The windows whose own turn is a setting. Any other window a theme declares is not turned.
+TURNABLE_WINDOWS = ("backglass", "scoreview", "topper")
+
+
+def window_rotation(source: Any, window: str) -> int:
+    """How far the person turned `window`'s picture, clockwise, as one of four turns.
+
+    `window` is a canonical name. The playfield answers with the turn it has always had.
+    Anything that is not a turnable window answers 0 rather than guessing.
+    """
+    if window == "playfield":
+        return DisplayConfig.from_config(source).playfield_rotation
+    if window not in TURNABLE_WINDOWS:
+        return 0
+    return _quarter_turn(cfg_int(source, f"windows.{window}", "rotation", 0))
+
+
 def _extra_screen_ids(source: Any) -> dict:
     """Monitors for windows beyond the three that have a field of their own.
 

@@ -204,6 +204,7 @@
   },
   "windows.backglass": {
     "override": "",
+    "rotation": "0",
     "screen_id": ""
   },
   "windows.playfield": {
@@ -215,9 +216,11 @@
   "windows.scoreview": {
     "opening": "",
     "override": "",
+    "rotation": "0",
     "screen_id": ""
   },
   "windows.topper": {
+    "rotation": "0",
     "screen_id": ""
   },
   "automatic": {

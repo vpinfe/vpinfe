@@ -2255,6 +2255,9 @@ async def build_device_page(source: Any, context: dict[str, Any], schema: list[d
         options = recorder.visible(block["options"]) if recorder else block["options"]
         options = bezel_opening.shown(name, options, values,
                                       here=source is context.get("library"))
+        options = displays.rotation_shown(name, options, values)
+        if not options:
+            continue
         rows = section_rows(source, name, options, values,
                             bool(block.get("writable")), refill, checks,
                             suggestions,

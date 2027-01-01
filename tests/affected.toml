@@ -348,6 +348,7 @@ tests = [
   "tests/theming/test_picker_index_drive.py",
   "tests/theming/test_render_smoke.py",
   "tests/theming/test_theme_locales_drive.py",
+  "tests/theming/test_window_rotation_drive.py",
 ]
 
 # The HTTP API, which the Manager, the frontend and the Remote all call.

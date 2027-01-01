@@ -112,6 +112,8 @@ LEDGER_ALLOWS: dict[str, Any] = {
     # PAR-121: one method added so a theme can ask which way up the playfield is drawn.
     # Additive - get_playfield_orientation still answers with the stored value.
     "PAR-121": {"get_playfield_shape"},
+    # PAR-122: one method added so a theme can ask which way up a secondary window is drawn.
+    "PAR-122": {"get_window_rotation"},
     # New media kinds add theme-payload keys. Additive only: every key master
     # had must still be present and equal.
     "PAR-11": {"InstructionCardImagePath", "TopperPath", "TopperVideoPath",
@@ -230,6 +232,7 @@ class ParityTests(unittest.TestCase):
                 | LEDGER_ALLOWS["PAR-33"] | LEDGER_ALLOWS["PAR-118"]
                 | LEDGER_ALLOWS["PAR-119"] | LEDGER_ALLOWS["PAR-120"]
                 | LEDGER_ALLOWS["PAR-121"]
+                | LEDGER_ALLOWS["PAR-122"]
             | LEDGER_ALLOWS["PAR-40"] | LEDGER_ALLOWS["PAR-45"]
             | LEDGER_ALLOWS["PAR-48"] | LEDGER_ALLOWS["PAR-63"]
             | LEDGER_ALLOWS["PAR-88"] | LEDGER_ALLOWS["PAR-95"]

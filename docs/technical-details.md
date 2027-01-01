@@ -32,6 +32,7 @@ uses an old spelling both still load.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
+| `rotation` | choice (0, 90, 180, 270) | `0` | Rotation |
 | `override` | string (x, y, width, height, or empty) |  | Tells the theme the window's real position and size, and moves nothing |
 
 ### `windows.scoreview`
@@ -39,6 +40,7 @@ uses an old spelling both still load.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
+| `rotation` | choice (0, 90, 180, 270) | `0` | Rotation |
 | `override` | string (x, y, width, height, or empty) |  | Tells the theme the window's real position and size, and moves nothing |
 | `opening` | string (x, y, width, height, or empty) |  | The part of the Score View screen your bezel shows |
 
@@ -47,6 +49,7 @@ uses an old spelling both still load.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `screen_id` | int |  | Screen |
+| `rotation` | choice (0, 90, 180, 270) | `0` | Rotation |
 
 ### `general`
 

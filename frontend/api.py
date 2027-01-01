@@ -137,6 +137,7 @@ API_PUBLISHED_METHODS = {
     'clear_temporary_vpinplay_profile',
     'get_playfield_orientation',
     'get_playfield_rotation',
+    'get_window_rotation',
     'get_playfield_shape',
     'get_splashscreen_enabled',
     'get_audio_muted',
@@ -1178,6 +1179,9 @@ class API:
 
     def get_playfield_rotation(self) -> int:
         return config_api.get_playfield_rotation(self._ini_config.config)
+
+    def get_window_rotation(self, window: str) -> int:
+        return config_api.get_window_rotation(self._ini_config.config, window)
 
     def get_playfield_media_rotation(self) -> str:
         return config_api.get_playfield_media_rotation(self._ini_config.config)

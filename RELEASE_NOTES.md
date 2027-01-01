@@ -1,5 +1,11 @@
 ## VPinFE Release Notes
 
+### New in 3.4
+
+### What's New
+- **Manager** - Rotation on the Backglass, Score View and Topper in Settings > Hardware > Displays turns a window that is mounted on its side, and it applies while the window is open. Take Picture and recording save it the right way up.
+- **Core** - A theme's Backglass, Score View and Topper pages can follow that turn by marking the element that holds their page `vpinfe-upright`.
+
 ### New in 3.3
 
 ### Highlights

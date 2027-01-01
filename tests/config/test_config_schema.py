@@ -163,7 +163,7 @@ class LookupTests(unittest.TestCase):
         keys = [entry.key.lower() for entry in config_schema.options()]
         repeated = {k for k in keys if keys.count(k) > 1}
 
-        self.assertEqual(repeated, {"screen_id", "override", "enabled"})
+        self.assertEqual(repeated, {"screen_id", "override", "enabled", "rotation"})
         for entry in config_schema.options():
             if entry.key.lower() in repeated:
                 self.assertIn(entry.section,
