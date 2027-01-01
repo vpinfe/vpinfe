@@ -39,7 +39,8 @@ async function attract(t, { settings = {}, contract = 2, theme = {}, games = 4 }
   const current = { enabled: true, idle_ms: IDLE_MS, step_ms: STEP_MS, order: "in_order",
                     on_return: "restore", audio: false, ...settings };
   vpin.callInternal = async (method) => (method === "get_attract_config" ? current : null);
-  vpin.sendMessageToAllWindowsIncSelf = () => {};
+  const sent = [];
+  vpin.sendMessageToAllWindowsIncSelf = (message) => { sent.push(message); };
   // Three seconds in, core probes what the browser can play; the stub has no video element
   // to ask, and the clock here crosses that mark.
   vpin._playbackProbed = true;
@@ -68,10 +69,14 @@ async function attract(t, { settings = {}, contract = 2, theme = {}, games = 4 }
   };
   // A step at a time: a timer armed while the clock turns is not run by the same turn.
   const tick = (ms) => { for (let left = ms; left > 0; left -= 1) t.mock.timers.tick(1); };
-  return { vpin, moves, press, tick };
+  return { vpin, moves, press, tick, sent, current, browser, listeners };
 }
 
 const byAttract = (moves) => moves.filter((move) => move.source === "attract");
+const STOP_MS = 5000;
+const settle = () => new Promise((done) => setImmediate(done));
+const stops = (sent) => sent.filter((message) => message.type === "IdleStopChanged")
+  .map((message) => message.stopped);
 
 describe("attract mode on a fake clock", () => {
   test("nothing moves before the idle time is up", async (t) => {
@@ -209,5 +214,122 @@ describe("attract mode on a fake clock", () => {
     const { moves, tick } = await attract(t, { theme: { attract: { enabled: false } } });
     tick(IDLE_MS + STEP_MS * 3);
     assert.equal(moves.length, 0);
+  });
+});
+
+describe("Stop After", () => {
+  test("stops attract and tells every window once the time is up", async (t) => {
+    const { vpin, moves, tick, sent } = await attract(t, { settings: { stop_ms: STOP_MS } });
+    tick(STOP_MS - 1);
+    assert.deepEqual(stops(sent), []);
+
+    tick(1);
+    assert.deepEqual(stops(sent), [true]);
+    assert.equal(vpin.attractActive, false);
+
+    const before = byAttract(moves).length;
+    tick(IDLE_MS + STEP_MS * 5);
+    assert.equal(byAttract(moves).length, before);
+    assert.deepEqual(stops(sent), [true]);
+  });
+
+  test("the press that ends it brings the windows back and is not acted on", async (t) => {
+    const { moves, press, tick, sent } = await attract(t, { settings: { stop_ms: STOP_MS } });
+    tick(STOP_MS);
+    const before = moves.filter((move) => move.source === "user").length;
+
+    await press();
+    tick(PRESS_ACTS_WITHIN_MS);
+
+    assert.deepEqual(stops(sent), [true, false]);
+    assert.equal(moves.filter((move) => move.source === "user").length, before);
+  });
+
+  test("a press starts the time again", async (t) => {
+    const { press, tick, sent } = await attract(t, { settings: { stop_ms: STOP_MS } });
+    tick(STOP_MS - 1000);
+    await press();
+
+    tick(STOP_MS - 1);
+    assert.deepEqual(stops(sent), []);
+    tick(1);
+    assert.deepEqual(stops(sent), [true]);
+  });
+
+  test("never means attract and the videos go on", async (t) => {
+    const { tick, sent } = await attract(t, { settings: { stop_ms: 0 } });
+    tick(STOP_MS * 100);
+    assert.deepEqual(stops(sent), []);
+  });
+
+  test("it runs with attract off, because a playing video keeps the screens awake", async (t) => {
+    const { tick, sent } = await attract(t, { settings: { enabled: false, stop_ms: STOP_MS } });
+    tick(STOP_MS);
+    assert.deepEqual(stops(sent), [true]);
+  });
+
+  test("a game running holds the time off", async (t) => {
+    const { vpin, tick, sent } = await attract(t, { settings: { stop_ms: STOP_MS } });
+    vpin.suspendAttract("launch");
+    tick(STOP_MS * 3);
+    assert.deepEqual(stops(sent), []);
+
+    vpin.resumeAttract("launch");
+    tick(STOP_MS);
+    assert.deepEqual(stops(sent), [true]);
+  });
+
+  test("changing it to Never while stopped starts attract and the sound again", async (t) => {
+    const { vpin, browser, current, tick, sent } = await attract(t, {
+      settings: { stop_ms: STOP_MS } });
+    tick(STOP_MS);
+    assert.equal(vpin._audioHolds.has("idle"), true);
+
+    current.stop_ms = 0;
+    browser.WebSocket.instances.at(-1).receive(
+      { type: "event", message: { type: "AttractSettingsChanged" } });
+    await settle();
+
+    assert.deepEqual(stops(sent), [true, false]);
+    assert.equal(vpin._audioHolds.has("idle"), false);
+    tick(IDLE_MS + STEP_MS * 2);
+    assert.equal(vpin.attractActive, true);
+  });
+
+  test("a press lets the controller's own sound go without waiting for a reply", async (t) => {
+    const { vpin, press, tick } = await attract(t, { settings: { stop_ms: STOP_MS } });
+    tick(STOP_MS);
+    assert.equal(vpin._audioHolds.has("idle"), true);
+
+    await press();
+
+    assert.equal(vpin._audioHolds.has("idle"), false);
+  });
+
+  test("a game launched while stopped is not given the table's sound", async (t) => {
+    const { vpin, browser, tick } = await attract(t, { settings: { stop_ms: STOP_MS } });
+    tick(STOP_MS);
+    let played = 0;
+    vpin.playTableAudio = () => { played += 1; };
+
+    browser.WebSocket.instances.at(-1).receive(
+      { type: "event", message: { type: "TableLaunching" } });
+    await settle();
+
+    assert.equal(vpin._audioHolds.has("idle"), false);
+    assert.equal(played, 0);
+  });
+
+  test("a mouse or a touch brings it back and is counted as activity", async (t) => {
+    const { listeners, tick, sent } = await attract(t, { settings: { stop_ms: STOP_MS } });
+    tick(STOP_MS);
+
+    for (const fn of listeners.pointermove || []) fn({});
+    assert.deepEqual(stops(sent), [true, false]);
+
+    tick(STOP_MS - 1);
+    assert.deepEqual(stops(sent), [true, false]);
+    tick(1);
+    assert.deepEqual(stops(sent), [true, false, true]);
   });
 });

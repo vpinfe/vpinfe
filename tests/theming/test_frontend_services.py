@@ -217,20 +217,24 @@ class FrontendServiceTests(unittest.TestCase):
 
     def test_attract_config_answers_in_milliseconds_with_the_defaults_when_unset(self):
         self.assertEqual(self._attract(), {
-            "enabled": True, "idle_ms": 60000, "step_ms": 8000, "order": "random",
-            "on_return": "restore", "audio": False})
+            "enabled": True, "idle_ms": 60000, "stop_ms": 1800000, "step_ms": 8000,
+            "order": "random", "on_return": "restore", "audio": False})
 
     def test_attract_config_reads_what_the_person_set(self):
         self.assertEqual(
             self._attract(attract_enabled="false", attract_idle=30, attract_step_time=5,
                           attract_order="in_order", attract_on_return="stay", attract_audio="true"),
-            {"enabled": False, "idle_ms": 30000, "step_ms": 5000, "order": "in_order",
-             "on_return": "stay", "audio": True})
+            {"enabled": False, "idle_ms": 30000, "stop_ms": 1800000, "step_ms": 5000,
+             "order": "in_order", "on_return": "stay", "audio": True})
 
     def test_attract_config_never_answers_a_timer_that_fires_every_frame(self):
         found = self._attract(attract_idle=0, attract_step_time=-3)
 
         self.assertEqual((found["idle_ms"], found["step_ms"]), (1000, 1000))
+
+    def test_stop_after_is_never_at_zero_and_the_time_as_set_otherwise(self):
+        self.assertEqual(self._attract(attract_stop=0)["stop_ms"], 0)
+        self.assertEqual(self._attract(attract_idle=600, attract_stop=300)["stop_ms"], 300000)
 
     def test_an_attract_order_that_is_a_typo_does_not_stop_the_wheel(self):
         self.assertEqual(self._attract(attract_order="sideways")["order"], "random")

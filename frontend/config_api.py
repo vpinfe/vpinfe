@@ -50,9 +50,12 @@ def get_attract_config(iniconfig: ConfigSource) -> dict[str, Any]:
     and a typo must not stop the wheel.
     """
     order = cfg_get(iniconfig, "behavior", "attract_order", "random").strip().lower()
+    enabled = cfg_bool(iniconfig, "behavior", "attract_enabled", True)
+    idle = max(1, cfg_int(iniconfig, "behavior", "attract_idle", 60))
     return {
-        "enabled": cfg_bool(iniconfig, "behavior", "attract_enabled", True),
-        "idle_ms": max(1, cfg_int(iniconfig, "behavior", "attract_idle", 60)) * 1000,
+        "enabled": enabled,
+        "idle_ms": idle * 1000,
+        "stop_ms": max(0, cfg_int(iniconfig, "behavior", "attract_stop", 1800)) * 1000,
         "step_ms": max(1, cfg_int(iniconfig, "behavior", "attract_step_time", 8)) * 1000,
         "order": "in_order" if order == "in_order" else "random",
         "on_return": ("stay" if cfg_get(iniconfig, "behavior", "attract_on_return",

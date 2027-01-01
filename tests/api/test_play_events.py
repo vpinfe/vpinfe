@@ -369,8 +369,8 @@ class SettingsChangedTests(unittest.TestCase):
             self.assertEqual(self._saved(*keys), [{"type": "AudioLevelsChanged"}], keys)
 
     def test_any_attract_setting_asks_the_windows_to_read_them_again(self) -> None:
-        for key in ("attract_enabled", "attract_idle", "attract_step_time", "attract_order",
-                    "attract_on_return", "attract_audio"):
+        for key in ("attract_enabled", "attract_idle", "attract_stop", "attract_step_time",
+                    "attract_order", "attract_on_return", "attract_audio"):
             self.bridge.messages.clear()
             self.assertEqual(self._saved(f"behavior.{key}"), [{"type": "AttractSettingsChanged"}],
                              key)
