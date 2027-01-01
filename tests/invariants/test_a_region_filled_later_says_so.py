@@ -49,6 +49,9 @@ NOT_A_REGION: dict[tuple[str, str], str] = {
         "body is the job's own report, which says what it is waiting for.",
     ("clipboard.py", "_show_to_copy"):
         "Selects the text in a dialog once the dialog has focused itself. Draws nothing.",
+    ("discovery_list.py", "_available.build"):
+        "Scrolls the release a person arrived at into view once its row is drawn. The rows "
+        "are already there and it fills nothing.",
     ("binding_table.py", "Table.__init__"):
         "Names who is asking, which needs a lookup, and then asks for the cabinet's buttons. "
         "The table is already drawn and fills no region.",

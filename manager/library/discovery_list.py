@@ -64,9 +64,25 @@ class _View:
 
     text: str = ""
     pressed: str = ""
+    arrived: bool = False
     shells: dict[str, ui.element] = field(default_factory=dict)
     looked: dict[str, str] = field(default_factory=dict)
     reading: bool = False
+
+
+def press_release(state: dict[str, Any], vps_id: str, kind_key: str, file_id: str) -> None:
+    """Have the game's section of this kind open on this release, in place of the one pressed
+    before, and scrolled to it. The filter is cleared: a remembered one can hide the release.
+    A release the game holds is not listed, so nothing is marked."""
+    views = state.setdefault("discovery_views", {})
+    view = views.setdefault((vps_id, kind_key), _View())
+    view.pressed, view.text, view.arrived = file_id, "", True
+
+
+def settle_arrival(state: dict[str, Any], vps_id: str, kind_key: str) -> None:
+    """Forget that the section was being arrived at, where it was never drawn to use it."""
+    if view := state.get("discovery_views", {}).get((vps_id, kind_key)):
+        view.arrived = False
 
 
 def _when(record: dict[str, Any]) -> str:
@@ -179,8 +195,8 @@ def body(context: dict[str, Any], scene: Scene, kind: Kind) -> None:
         view =context["state"].setdefault("discovery_views", {}).setdefault(
             (scene.vps_id, kind.key), _View())
         ids = [str(one.get("vps_file_id") or "") for one in rows]
-        if view.pressed not in ids:
-            view.pressed = ids[0] if ids else ""
+        if view.pressed not in ids and not (view.arrived and view.pressed in _tied(kind)):
+            view.pressed, view.arrived = (ids[0] if ids else ""), False
         use_file = _use_file(context, scene, kind, holder)
         with ui.element("div").classes("manager-kind-cols" + (" manager-kind-cols--card"
                                                               if rows else "")):
@@ -414,7 +430,7 @@ def _available(context: dict[str, Any], scene: Scene, kind: Kind, rows: list[dic
 
     def draw_card() -> None:
         card.clear()
-        if not rows:
+        if view.pressed not in (str(one.get("vps_file_id") or "") for one in rows):
             return
         with card:
             _card(context, scene, kind, rows, view, features, press)
@@ -435,6 +451,12 @@ def _available(context: dict[str, Any], scene: Scene, kind: Kind, rows: list[dic
                          press, nested)
             _offers(context, scene, kind)
         shade(view)
+        arrived, view.arrived = view.arrived, False
+        if arrived and (shell := view.shells.get(view.pressed)):
+            shell.classes(add="manager-rel--came")
+            ui.timer(0.2, lambda: ui.run_javascript(
+                f"document.getElementById('{shell.html_id}')"
+                "?.scrollIntoView({block: 'nearest'})"), once=True)
 
     part = panel.region(build)
 
@@ -455,6 +477,7 @@ def shade(view: _View) -> None:
             shell.classes(add="manager-rel--pressed")
         else:
             shell.classes(remove="manager-rel--pressed")
+        shell.classes(remove="manager-rel--came")
 
 
 def _own_picture(context: dict[str, Any], scene: Scene, kind: Kind,
@@ -618,7 +641,7 @@ def _release(context: dict[str, Any], scene: Scene, kind: Kind, record: dict[str
             if picture:
                 _enlarges(pic, partial(mediaview.open_pages, [picture], kind.label))
             with ui.column().classes("gap-0 grow min-w-0"):
-                ui.label(_head(record)).classes("truncate")
+                ui.label(_head(record)).classes("truncate manager-rel-name")
                 ui.label(_detail(record, features=features)).classes("manager-help truncate")
             discovery_marks.release_mark_glyph(context, file_id)
             _end(context, scene, kind, record, lambda: opened())

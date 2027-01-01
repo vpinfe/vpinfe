@@ -412,10 +412,16 @@ async def _fill_home(library: Library, body: Any, state: dict[str, Any],
         update_count.from_home(int(home["updates"]["count"]))
     people: list[dict[str, Any]] = []
 
+    async def show_entry(row: dict[str, Any]) -> None:
+        """A game picked from a shelf: its pane opens, as it does for a row of a list."""
+        await on_select(row)
+        if callable(pick := state.get("pick_row")):
+            pick()
+
     @on_page
     async def choose(group: str, one: dict[str, Any]) -> None:
         if group == vps_find.GAME:
-            await on_select({"id": str(one["id"])})
+            await show_entry({"id": str(one["id"])})
         else:
             open_page(state, people, rerender, {"type": group, "name": str(one["name"])})
 
@@ -495,12 +501,16 @@ async def _fill_home(library: Library, body: Any, state: dict[str, Any],
         from manager.overview import needs
         return state["open_on"](needs.Opens("games", keys={games.UPDATES_KEY: tuple(game_ids)}))
 
-    async def see_picture(vps_id: str, kind: str) -> None:
+    async def see_picture(vps_id: str, kind: str, release_id: str = "") -> None:
         """The game's pane, open on the section of this kind: a media kind, or the VPS listing
-        of a file or of art, which sits in its media kind's section."""
-        from manager.library import discovery_kinds
+        of a file or of art, which sits in its media kind's section. With a release, that
+        release is the one pressed in the section."""
+        from manager.library import discovery_kinds, discovery_list
         state["section"] = discovery_kinds.section_key(MEDIA_LISTINGS.get(kind, kind))
-        await on_select({"id": vps_id})
+        if release_id:
+            discovery_list.press_release(state, vps_id, state["section"], release_id)
+        await show_entry({"id": vps_id})
+        discovery_list.settle_arrival(state, vps_id, state["section"])
 
     def go_to(subject: dict[str, str]) -> None:
         open_page(state, people, rerender, subject)
@@ -514,7 +524,7 @@ async def _fill_home(library: Library, body: Any, state: dict[str, Any],
     state["redraw_discovery"] = redraw_home
     discovery_home.fill(
         body, home, library=library, scope=SCOPE, view_presets=VIEWS, catalog=catalog,
-        reread=reread, on_select=on_select, see_new=see_new, see_missing=see_missing,
+        reread=reread, on_select=show_entry, see_new=see_new, see_missing=see_missing,
         see_updates=see_updates, see_dont_have=see_dont_have, see_family=see_family,
         see_health=see_health, see_unmatched=see_unmatched, match_game=match_game,
         see_picture=see_picture,
