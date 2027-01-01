@@ -1058,7 +1058,10 @@ class VPinFECore {
     this._attract = {
       settings: null, suspended: new Set(), timer: null, active: false,
       origin: null, originList: null, bag: [], bagFor: null,
+      stopTimer: null, stopped: false,
     };
+    // Releases what the idle stop paused in this window, or null while nothing is paused.
+    this._idleQuiet = null;
 
     // The collections wheel: whether it is the list on screen, and what each screen shows
     // while it is. `settings` is null until the bridge answers.
@@ -2270,6 +2273,11 @@ class VPinFECore {
       this.#readAttractSettings();
       return;
     }
+    if (message.type === "IdleStopChanged") {
+      this.#applyIdleQuiet(!!message.stopped);
+      await this.#runEventHandlers(message);
+      return;
+    }
     if (message.type === "ThemeOptionsChanged") {
       if (!await this.#readThemeOptions(message)) return;
       // The theme hears it too, to redraw whatever it made from a setting.
@@ -2312,6 +2320,7 @@ class VPinFECore {
     }
     if (message.type === "SelectionRequest") {
       if (this.isController() && message.window) {
+        if (this._attract.stopped) this.#announceIdle();
         if (!this._restoreSettled) this._selectionAsks.add(message.window);
         else if (this.atRoot) {
           this.#announceIndex(this._currentTableIndex, { reason: "restore", to: message.window });
@@ -3233,43 +3242,55 @@ class VPinFECore {
    */
   #applyLaunchQuiet(type) {
     if (type === "TableLaunching") {
+      // Before the launch quiet takes its hold, or what idle quiet paused would start
+      // again under it and run for the whole game.
+      this.#applyIdleQuiet(false, { play: false });
       if (!this.enabled("core_launch_quiet") || this._quiet) return;
-      const held = { media: new Set(), animations: new Set() };
-      this._quiet = held;
-      const hold = (media) => {
-        if (media === this._audio || media === this._launchAudio
-            || this.#isLoadingScreenMedia(media) || media.paused || media.ended) return;
-        media.pause();
-        held.media.add(media);
-      };
-      for (const media of document.querySelectorAll("video, audio")) hold(media);
-      // Something that starts playing mid-game, a video drawn for a data change, is
-      // held the moment it is playing. `playing`, not `play`: pausing inside `play`
-      // rejects the promise the theme is awaiting from its own play() call.
-      this._quietOnPlay = (event) => {
-        if (event.target && event.target !== this._audio
-            && event.target !== this._launchAudio
-            && !this.#isLoadingScreenMedia(event.target)) {
-          event.target.pause();
-          held.media.add(event.target);
-        }
-      };
-      document.addEventListener("playing", this._quietOnPlay, true);
-      const animations = typeof document.getAnimations === "function"
-        ? document.getAnimations() : [];
-      for (const animation of animations) {
-        if (animation.playState !== "running") continue;
-        if (typeof CSSTransition !== "undefined" && animation instanceof CSSTransition) continue;
-        if (animation.effect?.target?.closest?.(".vpinfe-launch-indicator")) continue;
-        if (animation.effect?.target?.closest?.(".vpinfe-loading-screen")) continue;
-        animation.pause();
-        held.animations.add(animation);
-      }
+      this._quiet = this.#quietWindow();
     } else if (type === "TableLaunchComplete") {
-      const held = this._quiet;
-      if (!held) return;
+      const release = this._quiet;
       this._quiet = null;
-      document.removeEventListener("playing", this._quietOnPlay, true);
+      if (release) release();
+    }
+  }
+
+  /**
+   * Pause what is playing in this window and whatever starts playing while it is paused.
+   * The function it returns starts again only what it paused.
+   */
+  #quietWindow() {
+    const held = { media: new Set(), animations: new Set() };
+    const hold = (media) => {
+      if (media === this._audio || media === this._launchAudio
+          || this.#isLoadingScreenMedia(media) || media.paused || media.ended) return;
+      media.pause();
+      held.media.add(media);
+    };
+    for (const media of document.querySelectorAll("video, audio")) hold(media);
+    // Something that starts playing while the window is paused, a video drawn for a
+    // data change, is held the moment it is playing. `playing`, not `play`: pausing inside `play`
+    // rejects the promise the theme is awaiting from its own play() call.
+    const onPlay = (event) => {
+      if (event.target && event.target !== this._audio
+          && event.target !== this._launchAudio
+          && !this.#isLoadingScreenMedia(event.target)) {
+        event.target.pause();
+        held.media.add(event.target);
+      }
+    };
+    document.addEventListener("playing", onPlay, true);
+    const animations = typeof document.getAnimations === "function"
+      ? document.getAnimations() : [];
+    for (const animation of animations) {
+      if (animation.playState !== "running") continue;
+      if (typeof CSSTransition !== "undefined" && animation instanceof CSSTransition) continue;
+      if (animation.effect?.target?.closest?.(".vpinfe-launch-indicator")) continue;
+      if (animation.effect?.target?.closest?.(".vpinfe-loading-screen")) continue;
+      animation.pause();
+      held.animations.add(animation);
+    }
+    return () => {
+      document.removeEventListener("playing", onPlay, true);
       for (const media of held.media) {
         if (media.isConnected === false) continue;
         const started = media.play();
@@ -3279,7 +3300,7 @@ class VPinFECore {
       for (const animation of held.animations) {
         if (animation.playState === "paused") animation.play();
       }
-    }
+    };
   }
 
   /**
@@ -3752,6 +3773,7 @@ class VPinFECore {
     this.#applyCapabilityConfig();
     this.setAudioOptions(audioCfg);
     this.#startAttract();
+    this.#announceIdle();
 
     // Load network config. The url already carried these, so this now only corrects a
     // page opened without them - `endpoints` derives from the ports, so correcting one
@@ -3902,18 +3924,42 @@ class VPinFECore {
     this._attract.suspended.add(String(reason));
     this.#endAttract({ restore: false });
     this.#armAttract();
+    this.#armIdleStop();
   }
 
   resumeAttract(reason = "theme") {
     this._attract.suspended.delete(String(reason));
     this.#armAttract();
+    this.#armIdleStop();
   }
 
   get attractActive() { return this._attract.active; }
 
   async #startAttract() {
     if (!this.isController()) return;
+    this.#watchPointer();
     await this.#readAttractSettings();
+  }
+
+  // A mouse, touch or wheel wakes Stop After and restarts its time. It does not end attract
+  // and is not swallowed.
+  #watchPointer() {
+    if (this._pointerWatched) return;
+    this._pointerWatched = true;
+    let last = 0;
+    const seen = () => {
+      const now = Date.now();
+      if (now - last < 1000) return;
+      last = now;
+      if (this._attract.stopped) {
+        this.#idleWake();
+        this.#armAttract();
+      }
+      this.#armIdleStop();
+    };
+    for (const name of ["pointerdown", "pointermove", "touchstart", "wheel"]) {
+      window.addEventListener(name, seen, { passive: true, capture: true });
+    }
   }
 
   // Also the answer to the Manager changing one. A run in progress goes on with the new
@@ -3956,7 +4002,9 @@ class VPinFECore {
       return;   // an older build cannot answer; there is no attract mode to run
     }
     if (!this.#attractAllowed()) this.#endAttract({ restore: true });
+    if (this._attract.stopped && !this._attract.settings.stop_ms) this.#idleWake();
     this.#armAttract();
+    this.#armIdleStop();
   }
 
   // Both the person and the theme have to allow it. The person's off is final, and a
@@ -3998,9 +4046,63 @@ class VPinFECore {
     const state = this._attract;
     clearTimeout(state.timer);
     state.timer = null;
-    if (!(this.#attractAllowed() || this.#collectionIdleAllowed()) || state.suspended.size) return;
+    if (!(this.#attractAllowed() || this.#collectionIdleAllowed()) || state.suspended.size
+        || state.stopped) return;
     const wait = state.active ? state.settings.step_ms : state.settings.idle_ms;
     state.timer = setTimeout(() => this.#attractTick(), wait);
+  }
+
+  // Stop After, counted from the last press. It runs with attract off too: a playing
+  // video holds the screens awake whether or not the wheel is moving.
+  #armIdleStop() {
+    const state = this._attract;
+    clearTimeout(state.stopTimer);
+    state.stopTimer = null;
+    const wait = state.settings?.stop_ms;
+    if (!wait || state.stopped || state.suspended.size || !this.isController()) return;
+    state.stopTimer = setTimeout(() => this.#idleStop(), wait);
+  }
+
+  // The controller is the truth and applies its own change at once; the other windows
+  // are told, and asked again whenever one reconnects or opens.
+  #idleStop() {
+    const state = this._attract;
+    state.stopTimer = null;
+    if (state.stopped) return;
+    state.stopped = true;
+    // Held before the wheel goes back, or the game it returns to would be heard for a moment.
+    this.#applyIdleQuiet(true);
+    this.#endAttract({ restore: true });
+    this.#attractLeavesCollections();
+    this.#armAttract();
+    this.sendMessageToAllWindowsIncSelf({ type: "IdleStopChanged", stopped: true });
+  }
+
+  #announceIdle() {
+    if (!this.isController()) return;
+    this.sendMessageToAllWindows({ type: "IdleStopChanged", stopped: this._attract.stopped });
+  }
+
+  #idleWake({ play = true } = {}) {
+    this._attract.stopped = false;
+    this.#applyIdleQuiet(false, { play });
+    this.sendMessageToAllWindowsIncSelf({ type: "IdleStopChanged", stopped: false });
+  }
+
+  // Each window pauses its own media; the game's sound is the controller's. A launch
+  // lets the sound go without starting it: the game is about to have the screen.
+  #applyIdleQuiet(stopped, { play = true } = {}) {
+    if (stopped && !this._idleQuiet) {
+      this._idleQuiet = this.#quietWindow();
+      if (this.isController()) this.holdTableAudio("idle");
+    } else if (!stopped && this._idleQuiet) {
+      const release = this._idleQuiet;
+      this._idleQuiet = null;
+      release();
+      if (!this.isController()) return;
+      if (play) this.releaseTableAudio("idle");
+      else this._audioHolds.delete("idle");
+    }
   }
 
   #attractTick() {
@@ -4054,9 +4156,15 @@ class VPinFECore {
    * to act on it could launch one they never chose.
    */
   #attractActivity() {
+    const state = this._attract;
     const woke = this.#endAttract({ restore: true });
+    // The screens may be dark, so a press that only brought the frontend back is no more
+    // the person's choice of game than one that stopped attract.
+    const wasStopped = state.stopped;
+    if (wasStopped) this.#idleWake();
     this.#armAttract();
-    return woke;
+    this.#armIdleStop();
+    return woke || wasStopped;
   }
 
   #endAttract({ restore }) {
@@ -4088,6 +4196,7 @@ class VPinFECore {
       this._launchInputSuppressedByLifecycle = true;
       this.#armCapture(false, 0);
       this.#setFrontendInputEnabled(false);
+      if (this._attract.stopped) this.#idleWake({ play: false });
       this.suspendAttract("launch");
       // A launch from the Manager or the Remote can arrive while the collections wheel
       // is up, and the cabinet comes back to the wheel, not to the picker.

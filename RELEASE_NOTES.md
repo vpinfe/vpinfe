@@ -1,5 +1,11 @@
 ## VPinFE Release Notes
 
+### New in 3.5
+
+### What's New
+- **Manager** - Stop After in Settings > Frontend > Behaviors ends attract mode and pauses every playing video and sound after 30 minutes with no press, touch or mouse move, so the screens can turn off. Any of them brings it back. Never turns it off. (#317)
+- **Core** - A theme is told when that happens with the `IdleStopChanged` event.
+
 ### New in 3.4
 
 ### Highlights

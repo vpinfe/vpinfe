@@ -1123,6 +1123,17 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             minimum=10,
             maximum=3600,
         ),
+        # Zero is Never.
+        ConfigOption(
+            "attract_stop",
+            group=setting_groups.ATTRACT,
+            type="int",
+            default="1800",
+            default_is=DEFAULT_VPINFE,
+            unit=UNIT_SECONDS,
+            minimum=0,
+            maximum=86400,
+        ),
         ConfigOption(
             "attract_step_time",
             group=setting_groups.ATTRACT,

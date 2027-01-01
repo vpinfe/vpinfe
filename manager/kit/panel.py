@@ -1951,10 +1951,23 @@ def named_as(value: Any, named: dict[str, str]) -> str:
 
 def named_number(value: Any, named: dict[str, str], on_pick: Callable[[Any], Any], *,
                  disabled: bool = False, whole: bool = True,
-                 low: Any = None, high: Any = None, unit: str = "") -> Callable[[], None]:
+                 low: Any = None, high: Any = None, unit: str = "",
+                 per: int = 1) -> Callable[[], None]:
     """A number some of whose values have names: the names and Custom to pick from, and
-    the number itself beside Custom, followed by `unit`."""
+    the number itself beside Custom, followed by `unit`.
+
+    With `per`, the box counts in units of `per` stored values (60 for minutes over stored
+    seconds): it shows and takes the smaller number, and `on_pick`, `low` and `high` stay in
+    the stored unit."""
     said = named_as(value, named)
+    counted = per != 1
+    whole = whole and not counted
+
+    def shown(stored: Any) -> Any:
+        if stored is None or not counted:
+            return stored
+        number = float(stored) / per
+        return int(number) if number == int(number) else round(number, 2)
 
     async def call(chosen: Any) -> None:
         answer = on_pick(chosen)
@@ -1964,8 +1977,9 @@ def named_number(value: Any, named: dict[str, str], on_pick: Callable[[Any], Any
     def draw() -> None:
         with ui.element("div").classes("manager-fact-edit"):
             picker = dropdown.Select({**named, "": t("word.custom")}, value=said)
-            box = ui.number(value=None if said else value, format="%d" if whole else None,
-                            min=low, max=high, suffix=unit or None) \
+            box = ui.number(value=None if said else shown(value),
+                            format="%d" if whole else None,
+                            min=shown(low), max=shown(high), suffix=unit or None) \
                 .props("dense borderless").classes("manager-edit-field manager-edit-narrow")
             box.set_visibility(not said)
 
@@ -1983,11 +1997,13 @@ def named_number(value: Any, named: dict[str, str], on_pick: Callable[[Any], Any
                 if box.value is None:
                     return
                 number = int(box.value) if whole else float(box.value)
+                if counted:
+                    number = int(round(number * per))
                 if low is not None:
                     number = max(low, number)
                 if high is not None:
                     number = min(high, number)
-                box.set_value(number)
+                box.set_value(shown(number))
                 if number != written[0]:
                     written[0] = number
                     await call(number)

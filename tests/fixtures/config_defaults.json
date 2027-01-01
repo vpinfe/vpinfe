@@ -9,6 +9,7 @@
     "attract_on_return": "restore",
     "attract_order": "random",
     "attract_step_time": "8",
+    "attract_stop": "1800",
     "confirm": "false",
     "hide_quit_button": "false",
     "launch_audio": "table",

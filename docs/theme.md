@@ -940,6 +940,7 @@ Events are sent between windows via `receiveEvent()`. These are the built-in eve
 | `TableLaunchComplete` | — | The launched game has exited and frontend input routing is restored. Use this to fade back in, resume audio. |
 | `AudioLevelsChanged` | — | The person changed Media Volume or Theme Volume, or turned Mute Frontend Audio on or off. It carries no level: call [`themeAudioLevel`](#themeaudiolevelkind) for each kind of sound you play, and `mediaAudioLevel` if you play a game's audio yourself. Core has already applied the change to the audio it plays. |
 | `ThemeOptionsChanged` | `theme` | A person changed one of the theme's settings in the Manager while it plays, or is dragging a slider for one. `theme` is the folder of the theme that is set. Core asks for the settings again, and the message reaches you only when something is different and `theme` is your own folder, with `vpin.themeConfig` already replaced. Redraw from it. Only a setting that is declared to follow changes (`"applies": "now"`, see [Configuration Schema](#configuration-schema-optionsjson)) shows at once; the Manager says the others wait for the windows to reopen. |
+| `IdleStopChanged` | `stopped` | Nobody has pressed anything for the person's Stop After time (`stopped` true), or someone has pressed again (`stopped` false). Core has already paused, or started again, what plays in every window; see [Attract Mode](#attract-mode). |
 | `WindowRotationChanged` | — | The person turned this window from the Manager while it is open, and it is not the playfield. Core has already replaced `vpin.layout` and the attributes `core_layout` publishes, so reading them again is enough. Redraw what depends on `surface`. |
 | `PlayersChanged` | `state` | The roster changed - a player added, removed, or who is up. `state` is the same shape `vpin.players` holds, and core updates that property from it before your handler runs, so reading `vpin.players` again is enough; nothing needs to come from the message itself. |
 
@@ -1322,6 +1323,7 @@ change reaches a running frontend at once:
 | Setting | Default | |
 |---|---|---|
 | Start After | 1 Minute | How long nobody has pressed anything, or Never to turn attract mode off whatever the theme says. |
+| Stop After | 30 Minutes | How long nobody has pressed anything, touched or moved the mouse before attract mode stops and everything playing is paused, so the screens can turn off, or Never. It works with attract mode off, and under a theme that runs its own attract mode. |
 | Show Each Game For | 8 seconds | The time between moves. |
 | Order | Random | Random visits every other game before repeating one; In Order walks the list. |
 | When a Button Is Pressed | Return to the Selected Game | Or stay on the game attract mode had reached. |
@@ -1334,6 +1336,17 @@ because the game on screen was never the person's choice and a press that went o
 it could launch one they did not pick. Presses from a keyboard or controller end attract;
 a touch or mouse on a theme's own page does not, so a theme with those holds attract off
 while they are in use.
+
+**Stop After.** The time is counted from the last press, or the last touch or mouse move in the
+frontend window, and is used exactly as set. When it has passed, core sends every window
+`IdleStopChanged` with `stopped: true`, ends attract mode the way a press would and pauses each
+window's playing video, sound and CSS animations, as it does while a game runs. A playing video
+holds a desktop awake, so without this the screens could never turn off. The next press sends
+`stopped: false`, starts again only what was paused and, for a button or key, is swallowed like the
+press that ends attract; a touch or mouse move is not swallowed. A window that opens or reconnects
+while stopped is told again. Stop After applies whether or not core's attract mode runs, so a theme
+with its own attract mode should stop it, and pause what it plays itself, in its own
+`IdleStopChanged` handler.
 
 A theme that opens something core cannot see - its own picker, a video it wants to finish -
 holds attract off for as long as it is up, and lets go when it closes:

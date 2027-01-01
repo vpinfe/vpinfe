@@ -217,6 +217,7 @@ Runtime state written by VPinFE, not shown as a setting.
 | `hide_quit_button` | bool | `false` | Hide Quit from the Main Menu |
 | `attract_enabled` | bool | `true` | Run When Idle |
 | `attract_idle` | int | `60` | Start After |
+| `attract_stop` | int | `1800` | Stop After |
 | `attract_step_time` | int | `8` | Show Each Game For |
 | `attract_order` | choice (random, in_order) | `random` | Order |
 | `attract_on_return` | choice (restore, stay) | `restore` | When a Button Is Pressed |
