@@ -37,14 +37,15 @@ class HaveAvailableTests(unittest.IsolatedAsyncioTestCase):
         core.loop = asyncio.get_running_loop()
         self.addCleanup(setattr, core, "loop", was)
 
-    def _body(self, kind: Kind) -> ui.element:
+    def _body(self, kind: Kind, state: dict[str, Any] | None = None) -> ui.element:
         library = mock.Mock()
         library.update_moves.return_value = []
         library.set_aside_moves.return_value = []
         library.media = {}
         library.games = []
         library.marks.return_value = []
-        context = {"library": library, "state": {}, "discovery": {"id": "E1", "name": "Alpha"}}
+        context = {"library": library, "state": {} if state is None else state,
+                   "discovery": {"id": "E1", "name": "Alpha"}}
         with _PAGE:
             holder = ui.column()
             with holder:
@@ -114,6 +115,54 @@ class HaveAvailableTests(unittest.IsolatedAsyncioTestCase):
                   if isinstance(one, ui.label) and "manager-select-count" in one.classes]
 
         self.assertEqual(["2"], counts)
+
+    async def test_arriving_at_a_release_the_game_holds_shades_no_other_release(self) -> None:
+        state: dict[str, Any] = {}
+        kind = _kind(held=True, mine=[{"name": "rules.pdf", "vps_file_id": "r1"}])
+        discovery_list.press_release(state, "E1", kind.key, "r1")
+        holder = self._body(kind, state)
+
+        self.assertFalse([one for one in holder.descendants()
+                          if "manager-rel--pressed" in one.classes])
+        card = next(one for one in holder.descendants() if "manager-card-compare" in one.classes)
+        self.assertEqual([], list(card.descendants()))
+
+    async def test_arriving_at_a_release_marks_its_row_and_no_other(self) -> None:
+        state: dict[str, Any] = {}
+        kind = _kind()
+        discovery_list.press_release(state, "E1", kind.key, "r1")
+        self._body(kind, state)
+        shells = state["discovery_views"][("E1", kind.key)].shells
+
+        self.assertEqual(
+            {"r1": True, "r2": False},
+            {key: "manager-rel--came" in shell.classes for key, shell in shells.items()})
+
+    async def test_an_unlisted_release_marks_nothing_and_leaves_no_arrival_behind(self) -> None:
+        state: dict[str, Any] = {}
+        kind = _kind()
+        discovery_list.press_release(state, "E1", kind.key, "nope")
+        self._body(kind, state)
+        view = state["discovery_views"][("E1", kind.key)]
+
+        self.assertFalse(view.arrived)
+        self.assertFalse([key for key, shell in view.shells.items()
+                          if "manager-rel--came" in shell.classes])
+
+    async def test_a_release_that_becomes_held_later_falls_back_to_the_first(self) -> None:
+        state: dict[str, Any] = {}
+        discovery_list.press_release(state, "E1", "discovery_rulefiles", "r1")
+        self._body(_kind(), state)
+        self._body(_kind(held=True, mine=[{"name": "rules.pdf", "vps_file_id": "r1"}]), state)
+
+        self.assertEqual("r2", state["discovery_views"][("E1", "discovery_rulefiles")].pressed)
+
+    async def test_an_arrival_the_section_never_drew_is_forgotten(self) -> None:
+        state: dict[str, Any] = {}
+        discovery_list.press_release(state, "E1", "discovery_rulefiles", "r1")
+        discovery_list.settle_arrival(state, "E1", "discovery_rulefiles")
+
+        self.assertFalse(state["discovery_views"][("E1", "discovery_rulefiles")].arrived)
 
 
 if __name__ == "__main__":

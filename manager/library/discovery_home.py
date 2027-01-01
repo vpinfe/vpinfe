@@ -236,7 +236,7 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
          see_health: Callable[[str], Any],
          see_unmatched: Callable[[], Any],
          match_game: Callable[[dict[str, Any]], Awaitable[bool]],
-         see_picture: Callable[[str, str], Any],
+         see_picture: Callable[..., Any],
          open_view: Callable[[str], Any],
          open_releases_view: Callable[[str], Any],
          open_marks: Callable[[str], Any],
@@ -251,8 +251,9 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
     `see_updates(game_ids)` open the grid on the shelf's question, `see_dont_have()` and
     `see_family()` All Games on the games the shelf draws from, `see_unmatched()` the Games grid
     on its Unmatched view, `match_game(game)` the Match picker on one game, `see_health(finding)`
-    Games on the view that lists a Library Health finding's games, `see_picture(vps_id, kind)`
-    a game's pane on the section of that kind, a media kind or a VPS listing, `open_view(id)`
+    Games on the view that lists a Library Health finding's games,
+    `see_picture(vps_id, kind, release_id)` a game's pane on the section of that kind, a media
+    kind or a VPS listing, with that release pressed when one is given, `open_view(id)`
     on a saved view of All Games, `open_releases_view(id)` on one of Releases, `open_marks(view)`
     the Marks grid on its Ignored or Wanted view, and `open_subject` an author's page. `marking`
     is the menu a tile opens on a right click or a long press, and what says a release is
@@ -371,9 +372,11 @@ def fill(body: Any, home: dict[str, Any], *, library: Any, scope: str,
     def tile(parent: Any, release: dict[str, Any]) -> None:
         with parent, ui.element("div").classes("manager-shelf-tile") as card:
             card.props("tabindex=0 role=button")
-            card.on("click", lambda _e, one=release: see_picture(one["vps_id"], one["listing"]))
+            card.on("click", lambda _e, one=release: see_picture(one["vps_id"], one["listing"],
+                                                                 one["id"]))
             card.on("keydown.enter",
-                    lambda _e, one=release: see_picture(one["vps_id"], one["listing"]))
+                    lambda _e, one=release: see_picture(one["vps_id"], one["listing"],
+                                                        one["id"]))
             candidates.thumb(release["img_url"], icons.TABLES, t("manager.discovery.no_picture"))
             with ui.column().classes("gap-0 min-w-0"):
                 ui.label(_kind_words(release["listing"])[0]).classes("text-xs manager-label")

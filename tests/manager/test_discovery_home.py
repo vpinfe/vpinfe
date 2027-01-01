@@ -19,6 +19,7 @@ from manager.kit.data import Library
 from manager.library import (
     discovery,
     discovery_ask,
+    discovery_list,
     discovery_marks,
     discovery_marks_grid,
     discovery_releases,
@@ -481,6 +482,31 @@ class DrivenHome(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual([{"id": "g1"}], self.selected)
         self.assertEqual("discovery_b2sfiles", self.state["section"])
+
+    async def test_a_tile_press_opens_the_pane(self) -> None:
+        body = await self._draw()
+        tile = next(one for one in body.descendants()
+                    if "manager-shelf-tile" in one.classes
+                    and {"Alien", "Backglass"} <= set(_words(one)))
+        opened = mock.Mock()
+        self.state["pick_row"] = opened
+
+        await self._press(tile)
+
+        opened.assert_called_once_with()
+
+    async def test_a_new_release_is_the_one_pressed_in_its_section(self) -> None:
+        body = await self._draw()
+        tile = next(one for one in body.descendants()
+                    if "manager-shelf-tile" in one.classes
+                    and {"Alien", "Backglass"} <= set(_words(one)))
+        self.state["discovery_views"] = {
+            ("g1", "discovery_b2sfiles"): discovery_list._View(text="older", pressed="older")}
+
+        await self._press(tile)
+
+        view = self.state["discovery_views"][("g1", "discovery_b2sfiles")]
+        self.assertEqual(("b1", ""), (view.pressed, view.text))
 
     async def test_a_tile_that_also_holds_a_picture_opens_on_the_file_not_the_picture(
             self) -> None:

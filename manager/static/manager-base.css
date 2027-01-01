@@ -4995,10 +4995,16 @@ a.manager-act { text-decoration: none; color: inherit; }
   padding: 6px 8px; border-radius: 6px;
 }
 .manager-rel--press { cursor: pointer; }
-.manager-rel--press:hover { background: var(--accent-wash); }
+@media (hover: hover) and (pointer: fine) {
+  .manager-rel--press:hover { background: var(--accent-wash); }
+}
 /* The release Full shows beside the cards. Compact has no card, so a shade there would
    read as the file held. */
 .manager-full .manager-rel--pressed > .manager-rel { background: var(--accent-wash-on); }
+/* Weight, not colour, as the row the panel is about does elsewhere. Full bolds the pressed
+   row; compact bolds the release the person arrived at. */
+.manager-full .manager-rel--pressed .manager-rel-name,
+.manager-rel--came .manager-rel-name { color: var(--ink); font-weight: 600; }
 .manager-rel-pic { flex: 0 0 auto; }
 .manager-rel .truncate { max-width: 100%; }
 .manager-rel-opened { padding: 0 8px 4px 94px; }
