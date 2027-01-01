@@ -26,7 +26,7 @@ from typing import Any
 from common import apps, events
 from common.apps import file_types
 from common.config import config_schema, path_state
-from common.config.config_store import ConfigStore
+from common.config.config_store import ConfigStore, seeding
 from common.config.paths import get_ini_config
 from common.devices.install_identity import mint_id
 from common.i18n import t
@@ -430,14 +430,15 @@ def generic_types() -> tuple[str, ...]:
     What the registry gives Generic to claim. Asked for every file in a folder listing,
     so it is read once and kept until the list is written. The read builds a config
     store, which asks the registry for the app ids, which asks here: that inner ask gets
-    nothing rather than recursing.
+    nothing rather than recursing, and gets nothing while a store is filling in a default
+    list, because the store it would build fills in the same default a second time.
     """
     global _types_held
     source = get_ini_config
     held = _types_held
     if held is not None and held[0] is source:
         return held[1]
-    if getattr(_reading, "now", False):
+    if getattr(_reading, "now", False) or seeding():
         return ()
     _reading.now = True
     try:

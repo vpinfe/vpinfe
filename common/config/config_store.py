@@ -30,6 +30,15 @@ from common.values import is_truthy
 
 logger = logging.getLogger("vpinfe.common.config.config_store")
 
+_SEEDING = threading.local()
+
+
+def seeding() -> bool:
+    """Whether this thread is filling in a list's default. Anything asked for then that
+    would read the same file through a store of its own must answer without one, or that
+    store fills in the default too and both are written."""
+    return getattr(_SEEDING, "depth", 0) > 0
+
 SCHEMA_KEY = "schema"
 SETTINGS_KEY = "settings"
 
@@ -42,11 +51,13 @@ SETTINGS_KEY = "settings"
 #   4  The input actions hold an Open Pinball Device's buttons, as a fresh install does.
 #   5  The media kinds a new library starts without are switched on in a file that
 #      predates them, so an existing library keeps every kind it showed.
+#   6  A list's `repair` runs once over a file that predates it: the launchers list
+#      loses the untouched copies of a default launcher that a fresh install wrote twice.
 #
 # The JSON side counted 1, 2, 3 during 3.0 development, one bump per shape change while
 # the format was being designed. None of those shipped, so they collapse into the single
 # generation users will actually receive.
-CONFIG_SCHEMA = 5
+CONFIG_SCHEMA = 6
 
 # (key, what generation 2 defaulted to, what it defaults to now) for [capture]. A file
 # older than generation 3 holding the old default moves to the new one; a value the
@@ -499,6 +510,18 @@ class ConfigStore:
             self._schema = CONFIG_SCHEMA
             changed = True
 
+        if self._loaded_schema < 6:
+            for spec in config_schema.lists():
+                held = self.top_level.get(spec.key)
+                if spec.repair is not None and isinstance(held, list):
+                    repaired = spec.repair(held)
+                    if repaired != held:
+                        logger.info("Repaired the %s list: %d of %d items kept",
+                                    spec.key, len(repaired), len(held))
+                        self.top_level[spec.key] = repaired
+            self._schema = CONFIG_SCHEMA
+            changed = True
+
         # Add any missing default options
         for section, defaults in self.defaults.items():
             if not self.config.has_section(section):
@@ -511,10 +534,14 @@ class ConfigStore:
 
         # A list the file has no key for holds its default, written now. A key that is
         # there, even empty, is what the person has.
-        for spec in config_schema.lists():
-            if spec.key not in self.top_level:
-                self.top_level[spec.key] = self._prepared(spec, spec.default())
-                changed = True
+        _SEEDING.depth = getattr(_SEEDING, "depth", 0) + 1
+        try:
+            for spec in config_schema.lists():
+                if spec.key not in self.top_level:
+                    self.top_level[spec.key] = self._prepared(spec, spec.default())
+                    changed = True
+        finally:
+            _SEEDING.depth -= 1
 
         # Remove legacy Logger.file option; logs always go to the standard config dir file.
         if self.config.has_option('logger', 'file'):
