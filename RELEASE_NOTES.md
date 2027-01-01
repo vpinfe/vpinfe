@@ -2,12 +2,21 @@
 
 ### New in 3.4
 
+### Highlights
+- **Manager** - New installs can finish Setup again. A new install starts with one Visual Pinball X launcher instead of two of the same name, and Setup no longer stops at the Visual Pinball step.
+- **Manager** - Rotation on the Backglass, Score View and Topper turns a window that is mounted on its side.
+- **Manager** - Backups shows a small picture of each kept image, what it is and why it was kept, and sets it beside what is there now.
+
 ### What's New
 - **Manager** - Rotation on the Backglass, Score View and Topper in Settings > Hardware > Displays turns a window that is mounted on its side, and it applies while the window is open. Take Picture and recording save it the right way up.
+- **Manager** - Backups lists each copy with a small picture of the old image, what it is, its game, when and why it was kept. Its panel shows the copy beside what is there now, says when they are the same, and turns Restore off then.
+- **Manager** - A game's Media page has a Backups button on each image that opens that image's newest backup.
 - **Core** - A theme's Backglass, Score View and Topper pages can follow that turn by marking the element that holds their page `vpinfe-upright`.
+- **Core** - The Backups listing gains the media kind and label of a copy, and a new route serves the file a copy was taken from as it is now.
 
 ### Fixes
 - **Manager** - A new install starts with one Visual Pinball X launcher, so Setup goes past the Visual Pinball step. An install that started with two loses the one nobody changed.
+- **Frontend** - Chrome's translate offer no longer covers a frontend window when the system language is not English.
 
 ### New in 3.3
 
