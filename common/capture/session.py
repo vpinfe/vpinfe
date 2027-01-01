@@ -14,7 +14,7 @@ from typing import Any
 
 from common import events, service_errors
 from common.apps.contract import VIEW_CABINET, VIEW_DESKTOP, VIEW_FSS
-from common.config.config_access import MediaConfig, cfg_get
+from common.config.config_access import MediaConfig, cfg_get, window_rotation
 from common.failures import why
 from common.games import asset_origin
 from common.host import launch, launch_state, tools
@@ -457,7 +457,7 @@ class Session:
     def _turn(self, window: str, base: geometry.Turn) -> geometry.Turn:
         if window == adapters.PLAYFIELD:
             return playfield_turn(self.config, base, self.chosen.playfield_orientation)
-        return geometry.screen(base)
+        return geometry.screen(base, window_rotation(self.config, window))
 
     def _made(self, kind: str, argv: list[str], dest: Path,
               made: dict[str, Path]) -> None:

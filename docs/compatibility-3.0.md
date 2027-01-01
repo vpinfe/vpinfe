@@ -1711,6 +1711,12 @@ reads the same shape. *Why:* a file that never had an orientation set stores lan
 a tall screen drew as wide. Covered by `tests/config/test_playfield_shape.py` and
 `tests/invariants/test_parity.py`.
 
+**PAR-122 - A theme can ask which way up a secondary window is drawn.** One WebSocket method,
+`get_window_rotation(window)`, answers the quarter turn the person set for the Backglass, Score
+View or Topper in the Manager, as 0, 90, 180 or 270. Core applies it to `vin.layout.uprightRotation`
+on those windows, so a theme that lets core handle layout turns with it. *Why:* a screen mounted
+on its side showed these windows turned. Covered by `tests/invariants/test_parity.py`.
+
 ## Explicitly *not* exceptions
 
 The theme-facing payload (`tables_json` keys, media path fields, stable values) and

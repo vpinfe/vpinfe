@@ -111,6 +111,17 @@ class OrientationRuleTests(unittest.TestCase):
 
                 self.assertEqual(run(turn.filters, buffer), UPRIGHT_TABLE)
 
+    def test_a_window_the_person_turned_is_stored_upright(self) -> None:
+        """The window's UI is turned clockwise by its Rotation, and the saved file undoes it."""
+        for transform, quarters in BUFFER_FROM_SCREEN.items():
+            for rotation in (0, 90, 180, 270):
+                with self.subTest(transform=transform, rotation=rotation):
+                    shown = turned(UPRIGHT_TABLE, rotation // 90)
+                    buffer = turned(shown, quarters)
+                    turn = geometry.screen(geometry.sway_transform(transform), rotation)
+
+                    self.assertEqual(run(turn.filters, buffer), UPRIGHT_TABLE)
+
 
 ALL = [Turn(flip, ccw) for flip in (False, True) for ccw in (0, 90, 180, 270)]
 

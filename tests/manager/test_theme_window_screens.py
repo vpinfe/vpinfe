@@ -108,7 +108,8 @@ class ServedAsSettingsTests(ATheme):
 
     def test_its_screen_is_picked_from_the_screens_like_the_others(self) -> None:
         sections = self._sections()
-        [topper] = sections["windows.topper"]["options"]
+        [topper] = [option for option in sections["windows.topper"]["options"]
+                    if option["key"] == "screen_id"]
         [scoreview] = [option for option in sections["windows.scoreview"]["options"]
                         if option["key"] == "screen_id"]
 
@@ -123,7 +124,7 @@ class ServedAsSettingsTests(ATheme):
         response = self.client.put("/config", json=body)
 
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["settings"]["windows.topper"], {"screen_id": 1})
+        self.assertEqual(response.json()["settings"]["windows.topper"]["screen_id"], 1)
         self.assertEqual(
             DisplayConfig.from_config(ConfigStore(self.ini)).window_screen_id(
                 theme_windows.screen_key("topper")),

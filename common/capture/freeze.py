@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from common import events
-from common.config.config_access import cfg_get
+from common.config.config_access import cfg_get, window_rotation
 from common.host import launch, launch_state, tools
 
 from . import adapters, compose, geometry, placing, preflight
@@ -122,7 +122,8 @@ def aim(playing: Playing | None = None, config: Any = None) -> Aim | None:
         placed[window] = screen.output
         as_shown = adapter.still_turn(screen.output)
         turns[window] = geometry.playfield(as_shown, rotation, geometry.UPRIGHT) \
-            if window == adapters.PLAYFIELD else geometry.screen(as_shown)
+            if window == adapters.PLAYFIELD \
+            else geometry.screen(as_shown, window_rotation(config, window))
     if not placed:
         logger.warning("Take Picture: no screen here can be pictured")
         return None

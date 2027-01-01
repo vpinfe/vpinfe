@@ -55,6 +55,19 @@ def without_drawn(blocks: Sequence[dict]) -> list[dict]:
     return [block for block in kept if block["options"]]
 
 
+TURNABLE = ("windows.backglass", "windows.scoreview", "windows.topper")
+
+
+def rotation_shown(section: str, options: Sequence[dict],
+                   values: Mapping[str, Any]) -> list[dict]:
+    """A window's options without its Rotation while it has no screen: there is no window
+    to turn."""
+    screen_id = (values.get(section) or {}).get("screen_id")
+    if section not in TURNABLE or number_of(screen_id) is not None:
+        return list(options)
+    return [one for one in options if one.get("key") != "rotation"]
+
+
 def stored(values: Mapping[str, Any], schema: Sequence[dict], section: str, key: str) -> Any:
     """A setting as the page reads it: what is stored, else what the schema defaults to."""
     held = values.get(section) or {}
@@ -213,9 +226,10 @@ def rows(values: Mapping[str, Any], schema: Sequence[dict], monitors: Sequence[A
     async def move(moved: dict[str, picture.Placement]) -> bool:
         lost = any(isinstance(number, int) and not any(one.number == number for one in here)
                    for number in held.values())
-        # The Bezel Opening is listed only while Score View has a screen.
-        lost = lost or (isinstance(held.get("scoreview"), int)
-                        != isinstance(moved.get("scoreview", held.get("scoreview")), int))
+        # Rotation and the Bezel Opening are listed only while their window has a screen.
+        lost = lost or any(isinstance(held.get(part), int)
+                           != isinstance(moved.get(part, held.get(part)), int)
+                           for part in ("backglass", "scoreview", "topper"))
         before = now()
         found = writes(moved, here, turned["rotation"])
         dropped = await _outgrown(moved, held, here, opening)

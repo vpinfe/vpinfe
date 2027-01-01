@@ -137,14 +137,14 @@ class WithoutDrawnTests(unittest.TestCase):
         kept = {block["name"]: [one["key"] for one in block["options"]]
                 for block in displays.without_drawn(self._blocks())}
 
-        self.assertEqual(kept["windows.backglass"], ["override"])
-        self.assertEqual(kept["windows.scoreview"], ["override", "opening"])
+        self.assertEqual(kept["windows.backglass"], ["rotation", "override"])
+        self.assertEqual(kept["windows.scoreview"], ["rotation", "override", "opening"])
+        self.assertEqual(kept["windows.topper"], ["rotation"])
 
     def test_a_section_with_nothing_left_is_dropped(self) -> None:
         left = [block["name"] for block in displays.without_drawn(self._blocks())]
 
         self.assertNotIn("windows.playfield", left)
-        self.assertNotIn("windows.topper", left)
 
     def test_a_section_the_picture_does_not_draw_is_whole(self) -> None:
         [dmd] = [block for block in displays.without_drawn(self._blocks())
@@ -169,6 +169,29 @@ class WithoutDrawnTests(unittest.TestCase):
             for key in keys:
                 with self.subTest(section=section, key=key):
                     self.assertIn((section, key), declared)
+
+
+class RotationShownTests(unittest.TestCase):
+    def _options(self, section: str) -> list[dict]:
+        [block] = [block for block in SCHEMA if block["name"] == section]
+        return list(block["options"])
+
+    def test_a_window_with_a_screen_keeps_its_rotation(self) -> None:
+        keys = [one["key"] for one in displays.rotation_shown(
+            "windows.topper", self._options("windows.topper"), _values(topper={"screen_id": 1}))]
+
+        self.assertEqual(keys, ["screen_id", "rotation"])
+
+    def test_a_window_with_no_screen_has_nothing_to_turn(self) -> None:
+        keys = [one["key"] for one in displays.rotation_shown(
+            "windows.backglass", self._options("windows.backglass"), _values())]
+
+        self.assertNotIn("rotation", keys)
+
+    def test_the_playfield_is_left_as_it_is(self) -> None:
+        options = self._options("windows.playfield")
+
+        self.assertEqual(displays.rotation_shown("windows.playfield", options, _values()), options)
 
 
 class WritesTests(unittest.TestCase):
@@ -324,7 +347,21 @@ class RowsTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await drawn["move"]({"backglass": 2}))
 
         self.write.assert_awaited_once_with({"windows.backglass": {"screen_id": 1}})
+
+    async def test_a_part_moved_between_screens_does_not_redraw_the_page(self) -> None:
+        drawn = self._drawn(_values(backglass={"screen_id": 0}))
+
+        await drawn["move"]({"backglass": 2})
+
         self.refill.assert_not_called()
+
+    async def test_a_window_gaining_or_losing_its_screen_redraws_the_page(self) -> None:
+        drawn = self._drawn(_values(topper={"screen_id": 0}))
+
+        await drawn["move"]({"backglass": 2})
+        self.assertEqual(self.refill.call_count, 1)
+        await drawn["move"]({"topper": picture.INSIDE})
+        self.assertEqual(self.refill.call_count, 2)
 
     async def test_a_write_that_fails_says_so_and_holds_nothing(self) -> None:
         self.write.return_value = False

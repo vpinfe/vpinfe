@@ -568,6 +568,15 @@ vpin.layout = {
 }
 ```
 
+On the Backglass, Score View and Topper windows `uprightRotation` is that window's own
+Rotation from the Manager's Displays page, and `surface` is the shape of the picture after
+that turn: a panel that is portrait as the OS gives it, with Rotation 90, reads `"landscape"`.
+A window left at 0 reads the shape it measures, as it always has. Core's own window pages
+take the turn without any marking; a page your theme draws takes it the same way the
+playfield does, with `core_layout` on and `vpinfe-upright` on the element that holds the
+UI. A person changing Rotation while the window is open sends
+[`WindowRotationChanged`](#event-types) after `vpin.layout` has been replaced.
+
 **`surface` is the one you want.** It is identical in setups A and B — a portrait device
 reads `"portrait"` whether the OS turned the screen or VPinFE turns the UI — so one layout
 serves both. Design for `surface` and the difference stops being yours to handle.
@@ -931,6 +940,7 @@ Events are sent between windows via `receiveEvent()`. These are the built-in eve
 | `TableLaunchComplete` | — | The launched game has exited and frontend input routing is restored. Use this to fade back in, resume audio. |
 | `AudioLevelsChanged` | — | The person changed Media Volume or Theme Volume, or turned Mute Frontend Audio on or off. It carries no level: call [`themeAudioLevel`](#themeaudiolevelkind) for each kind of sound you play, and `mediaAudioLevel` if you play a game's audio yourself. Core has already applied the change to the audio it plays. |
 | `ThemeOptionsChanged` | `theme` | A person changed one of the theme's settings in the Manager while it plays, or is dragging a slider for one. `theme` is the folder of the theme that is set. Core asks for the settings again, and the message reaches you only when something is different and `theme` is your own folder, with `vpin.themeConfig` already replaced. Redraw from it. Only a setting that is declared to follow changes (`"applies": "now"`, see [Configuration Schema](#configuration-schema-optionsjson)) shows at once; the Manager says the others wait for the windows to reopen. |
+| `WindowRotationChanged` | — | The person turned this window from the Manager while it is open, and it is not the playfield. Core has already replaced `vpin.layout` and the attributes `core_layout` publishes, so reading them again is enough. Redraw what depends on `surface`. |
 | `PlayersChanged` | `state` | The roster changed - a player added, removed, or who is up. `state` is the same shape `vpin.players` holds, and core updates that property from it before your handler runs, so reading `vpin.players` again is enough; nothing needs to come from the message itself. |
 
 **What `TableIndexUpdate` carries.** Every one of these is on every index message — a step,
@@ -1779,6 +1789,7 @@ change it — `set_tables_by_collection` and the lists above are what a theme ne
 | `get_theme_index_page` | — | `string` | Returns the full URL for this window's theme index page. |
 | `get_playfield_orientation` | — | `string` | Returns the playfield orientation from config (`"landscape"` or `"portrait"`). |
 | `get_playfield_rotation` | — | `number` | Returns the playfield rotation angle in degrees from config (default `0`). |
+| `get_window_rotation` | `window: string` | `number` | Returns the rotation in degrees (`0`, `90`, `180` or `270`) the person set for a window, by its name. The Backglass, Score View and Topper have one. The playfield answers with its own rotation, and a window your theme names itself answers `0`. Core reads this for the window it is in: `vpin.layout.uprightRotation` is the answer. |
 | `get_playfield_shape` | — | `string` | Returns which way up the playfield is drawn, `"portrait"` or `"landscape"`, from the stored orientation, the screen Playfield is on and VPinFE's own turn. `vpin.layout.surface` on the controller window is this value. |
 
 ##### URL Query Parameters

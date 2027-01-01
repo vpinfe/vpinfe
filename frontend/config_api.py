@@ -16,6 +16,7 @@ from common.config.config_access import (
     cfg_get,
     cfg_int,
     cfg_set,
+    window_rotation,
 )
 from common.config.playfield_shape import playfield_shape_of, playfield_view_of
 from common.devices import serving
@@ -26,7 +27,7 @@ from common.host.display_service import get_display_monitors
 from common.media import launch_media, theme_collection_screens, theme_loading
 from common.security import access_keys
 from common.values import is_truthy
-from frontend import theme_api
+from frontend import theme_api, theme_windows
 
 if TYPE_CHECKING:
     from frontend.api import API
@@ -256,6 +257,10 @@ def get_playfield_shape(config: ConfigSource) -> str:
 
 def get_playfield_rotation(config: ConfigSource) -> int:
     return DisplayConfig.from_config(config).playfield_rotation
+
+
+def get_window_rotation(config: ConfigSource, window: str) -> int:
+    return window_rotation(config, theme_windows.canonical(str(window)))
 
 
 def get_playfield_media_rotation(config: ConfigSource) -> str:

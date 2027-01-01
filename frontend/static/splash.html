@@ -44,6 +44,7 @@
 
       #splash-root {
         position: relative;
+        flex: none;
         transform-origin: center center;
         visibility: hidden;
       }
@@ -175,10 +176,21 @@
         } else {
           splashVideo.classList.add("hidden");
           splashImage.classList.remove("hidden");
-          splashRoot.style.width = "100vw";
-          splashRoot.style.height = "100vh";
-          splashRoot.style.transform = "none";
-          splashRoot.style.visibility = "visible";
+          let turn = 0;
+          try {
+            turn = Number(await vpin.call("get_window_rotation", vpin.windowName)) || 0;
+          } catch (_error) {
+            turn = 0;
+          }
+          if (turn !== 0) {
+            applyRotation(turn);
+            window.addEventListener("resize", () => applyRotation(turn));
+          } else {
+            splashRoot.style.width = "100vw";
+            splashRoot.style.height = "100vh";
+            splashRoot.style.transform = "none";
+            splashRoot.style.visibility = "visible";
+          }
         }
 
         setTimeout(fadeOutAndRedirect, 15000);

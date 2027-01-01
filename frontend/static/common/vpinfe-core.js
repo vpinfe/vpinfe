@@ -1100,6 +1100,9 @@ class VPinFECore {
     // should read.
     this.playfieldOrientation = 'landscape'; // default, will be updated from config
     this.playfieldRotation = 0; // default, will be updated from config
+    // How far the person turned this window's picture. Only a window that is not the
+    // controller reads it: the controller turns by the playfield's own rotation.
+    this.windowRotation = 0;
 
     // The three questions every theme was answering for itself, answered once. Seeded so
     // a theme laying out before the bridge answers gets the documented types.
@@ -2271,6 +2274,10 @@ class VPinFECore {
       if (!await this.#readThemeOptions(message)) return;
       // The theme hears it too, to redraw whatever it made from a setting.
       await this.#runEventHandlers(message);
+      return;
+    }
+    if (message.type === "WindowRotationChanged") {
+      await this.#followWindowRotation(message);
       return;
     }
     if (message.type === "CollectionScreensChanged") {
@@ -3768,6 +3775,7 @@ class VPinFECore {
     // Load display config
     this.playfieldOrientation = await this.call("get_playfield_orientation");
     this.playfieldRotation = await this.call("get_playfield_rotation");
+    this.windowRotation = await this.#readWindowRotation();
     try {
       this.playfieldShape = await this.call("get_playfield_shape");
     } catch (_e) {
@@ -5104,11 +5112,39 @@ class VPinFECore {
       ? turned
       : this.#unusable("playfieldrotation", this.playfieldRotation, 0);
 
+    // Any other window turns by its own Rotation, and the shape it measures is the
+    // window's, so a quarter turn puts the picture on the opposite one.
+    const own = [90, 180, 270].includes(Number(this.windowRotation)) ? Number(this.windowRotation) : 0;
+    const measured = this.#measuredSurface();
+    const sideways = own === 90 || own === 270;
+    const otherSurface = sideways ? (measured === "portrait" ? "landscape" : "portrait") : measured;
+
     return {
       cabinet: !!cabMode,
-      uprightRotation: this.isController() ? uprightRotation : 0,
-      surface: this.isController() ? orientation : this.#measuredSurface(),
+      uprightRotation: this.isController() ? uprightRotation : own,
+      surface: this.isController() ? orientation : otherSurface,
     };
+  }
+
+  // This window's Rotation. A host that predates the call, or a window with no setting, is 0.
+  async #readWindowRotation() {
+    if (this.isController()) return 0;
+    try {
+      return Number(await this.call("get_window_rotation", this._windowName)) || 0;
+    } catch (_e) {
+      return 0;
+    }
+  }
+
+  // The person turned this window while it was open: read it again and lay the page out anew.
+  async #followWindowRotation(message) {
+    if (this.isController()) return;
+    const was = this.windowRotation;
+    this.windowRotation = await this.#readWindowRotation();
+    if (this.windowRotation === was) return;
+    this.layout = this.#resolveLayout(await this.call("get_cab_mode"));
+    this.#publishLayout();
+    await this.#runEventHandlers(message);
   }
 
   /**
@@ -5120,7 +5156,9 @@ class VPinFECore {
    */
   #publishLayout() {
     const root = document.documentElement;
-    if (!root || !this.enabled("core_layout")) return;
+    // A page core draws itself has no theme to opt in, so it always takes the layout.
+    const ownPage = !!root && root.hasAttribute("data-vpinfe-core-page");
+    if (!root || !(ownPage || this.enabled("core_layout"))) return;
 
     root.dataset.vpinfeSurface = this.layout.surface;
     root.dataset.vpinfeUpright = String(this.layout.uprightRotation);

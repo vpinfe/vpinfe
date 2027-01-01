@@ -372,6 +372,13 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             suggest=SUGGEST_SCREENS,
         ),
         ConfigOption(
+            "rotation",
+            applies=APPLIES_NOW,
+            type="choice",
+            default="0",
+            choices=("0", "90", "180", "270"),
+        ),
+        ConfigOption(
             "override",
             applies=APPLIES_WINDOWS,
             type="string",
@@ -389,6 +396,13 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             default="",
             legacy=(("Displays", "dmdscreenid"),),
             suggest=SUGGEST_SCREENS,
+        ),
+        ConfigOption(
+            "rotation",
+            applies=APPLIES_NOW,
+            type="choice",
+            default="0",
+            choices=("0", "90", "180", "270"),
         ),
         ConfigOption(
             "override",
@@ -415,6 +429,13 @@ CONFIG_OPTIONS: tuple[ConfigOption, ...] = (
             type="int",
             default="",
             suggest=SUGGEST_SCREENS,
+        ),
+        ConfigOption(
+            "rotation",
+            applies=APPLIES_NOW,
+            type="choice",
+            default="0",
+            choices=("0", "90", "180", "270"),
         ),
     ),
     # Seven Visual Pinball settings left this section for the launcher that owns them:
