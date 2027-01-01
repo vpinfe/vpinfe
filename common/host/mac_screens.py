@@ -23,6 +23,7 @@ logger = logging.getLogger("vpinfe.common.host.mac_screens")
 
 NAMES_FLAG = "--mac-screen-names"
 NAMES_TIMEOUT_SECONDS = 10
+WAKE_HOLD_SECONDS = 5
 _MAX_DISPLAYS = 32
 
 
@@ -62,6 +63,32 @@ def active() -> list[MacScreen]:
             int(display), int(bounds.origin.x), int(bounds.origin.y), int(bounds.size.width),
             int(bounds.size.height), float(millimeters.width), float(millimeters.height)))
     return found
+
+
+def asleep() -> bool:
+    """Whether Core Graphics lists displays and every one of them sleeps, the state in
+    which `active()` is empty. A Mac with no display at all is not asleep. Raises OSError
+    where Core Graphics cannot be asked."""
+    try:
+        import Quartz
+    except ImportError as exc:
+        raise OSError from exc
+    error, online, _ = Quartz.CGGetOnlineDisplayList(_MAX_DISPLAYS, None, None)
+    if error:
+        raise OSError(error)
+    return bool(online) and all(Quartz.CGDisplayIsAsleep(one) for one in online)
+
+
+def wake() -> subprocess.Popen[bytes] | None:
+    """Turns the displays on and holds them on for `WAKE_HOLD_SECONDS`. Returns the
+    process that holds them, or None where it cannot start."""
+    try:
+        return subprocess.Popen(
+            ["caffeinate", "-u", "-t", str(WAKE_HOLD_SECONDS)], stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        logger.warning("Could not wake the displays", exc_info=True)
+        return None
 
 
 def read_names() -> dict[int, str]:

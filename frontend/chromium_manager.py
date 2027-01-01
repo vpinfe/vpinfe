@@ -504,11 +504,49 @@ def get_mac_screens() -> list[MonitorInfo]:
 
 SCREEN_WAIT_S = 5.0
 SCREEN_POLL_S = 0.2
+SCREEN_WAKE_WAIT_S = 10.0
+
+
+def _mac_screens_after_waking(wanted: int) -> list[Any]:
+    """Wake the displays, then read the screens until there are `wanted` of them and the
+    list has stopped changing, or `SCREEN_WAKE_WAIT_S` is up, whichever is first."""
+    from common.host import mac_screens
+
+    waking = mac_screens.wake()
+    deadline = time.monotonic() + SCREEN_WAKE_WAIT_S
+    previous: list[Any] | None = None
+    try:
+        while True:
+            monitors: list[Any] = get_mac_screens()
+            if len(monitors) >= wanted and monitors == previous:
+                return monitors
+            if time.monotonic() >= deadline:
+                return monitors
+            previous = monitors
+            time.sleep(SCREEN_POLL_S)
+    finally:
+        if waking is not None:
+            if waking.poll() is None:
+                waking.terminate()
+            waking.wait()
+
+
+def _every_mac_display_asleep() -> bool:
+    from common.host import mac_screens
+
+    try:
+        return mac_screens.asleep()
+    except OSError:
+        logger.debug("Could not tell whether the displays are asleep", exc_info=True)
+        return False
 
 
 def _screens(wanted: int) -> list[Any]:
     if sys.platform == "darwin":
         monitors: list[Any] = get_mac_screens()
+        if not monitors and _every_mac_display_asleep():
+            logger.info("Every display is asleep, waking them")
+            monitors = _mac_screens_after_waking(wanted)
         logger.info("Detected %s macOS screens: %s", len(monitors), monitors)
         return monitors
 
