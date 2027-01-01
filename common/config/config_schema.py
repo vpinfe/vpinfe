@@ -1603,6 +1603,9 @@ class ConfigList:
     home: str = ""
     variant: ListVariant | None = None
     default: Callable[[], list[dict[str, Any]]] = list
+    # Run once over a stored list when the file predates the schema generation that added
+    # it. Returns the list to keep; it reads only what the items hold.
+    repair: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] | None = None
 
     def clean(self, item: Any) -> dict[str, Any]:
         """`item` with every declared field present and typed, or a ConfigListError."""
@@ -1717,6 +1720,40 @@ def _default_launchers() -> list[dict[str, Any]]:
              "owns_ini": False, "tables": [], "settings": {}}]
 
 
+def _blank_setting(value: Any) -> bool:
+    return value in ("", None, False) or value == [] or value == {}
+
+
+def _is_unchanged_default(item: dict[str, Any]) -> bool:
+    """A launcher nobody has touched: on, nothing listed on it, no setting filled in."""
+    settings = item.get("settings")
+    return (bool(item.get("enabled")) and not item.get("owns_ini")
+            and not item.get("tables")
+            and (not isinstance(settings, dict)
+                 or all(_blank_setting(value) for value in settings.values())))
+
+
+def _forget_unchanged_twins(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Of launchers with one app and one name, those nobody has touched go, except that
+    one stays when every member is untouched. A twin that holds a setting or a table is
+    somebody's and is kept."""
+    def key(item: dict[str, Any]) -> tuple[str, str]:
+        return str(item.get("app") or ""), str(item.get("name") or "").strip().casefold()
+
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for item in items:
+        if isinstance(item, dict):
+            groups.setdefault(key(item), []).append(item)
+    drop: set[int] = set()
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        unchanged = [one for one in members if _is_unchanged_default(one)]
+        spare = unchanged[1:] if len(unchanged) == len(members) else unchanged
+        drop.update(id(one) for one in spare)
+    return [item for item in items if id(item) not in drop]
+
+
 CONFIG_LISTS: tuple[ConfigList, ...] = (
     ConfigList(
         "launchers",
@@ -1730,6 +1767,7 @@ CONFIG_LISTS: tuple[ConfigList, ...] = (
         home="launchers",
         variant=ListVariant("app", _launcher_kinds, _launcher_fields),
         default=_default_launchers,
+        repair=_forget_unchanged_twins,
     ),
     ConfigList(
         "locations",
