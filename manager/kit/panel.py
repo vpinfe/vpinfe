@@ -2504,6 +2504,8 @@ class Verb:
     not ship. `group` names what an entry acts on: a rule is drawn where it changes.
     `lead` takes the entry out of the panel header's menu and into buttons at the top of the
     panel (`lead_actions`); a grid's row menu still lists it.
+    `status` is a state the subject is in and not something to do: a word beside the
+    buttons in the panel header, with no place in any menu.
     """
     label: str
     run: Callable[[], Any] | None = None
@@ -2520,6 +2522,7 @@ class Verb:
     block_mark: Callable[[], None] | None = None
     group: str = ""
     lead: bool = False
+    status: bool = False
 
 
 def for_selection(entries: Sequence[Verb], count: int) -> list[Verb]:
@@ -2579,6 +2582,8 @@ def verb_entries(entries: Sequence[Verb], close: Callable[[], Any] | None = None
     blocks: dict[str, list[Verb]] = {"": []}
     marks: dict[str, Callable[[], None] | None] = {}
     for one in entries:
+        if one.status:
+            continue
         blocks.setdefault(one.block, []).append(one)
         marks.setdefault(one.block, one.block_mark)
     for name, held in blocks.items():
@@ -2649,11 +2654,13 @@ def subject_menu(slot: Any, entries: Sequence[Verb], *, lead: bool = False) -> N
     at the end of the name, the place a game's Play has.
     """
     slot.clear()
-    shown = [one for one in entries if one.in_panel and not one.lead]
-    main = [one for one in entries if one.in_panel and one.lead][:1] if lead else []
+    shown = [one for one in entries if one.in_panel and not one.lead and not one.status]
+    leading = [one for one in entries if one.in_panel and one.lead]
+    first = next((one for one in leading if not one.status), None)
+    main = [one for one in leading if one.status or one is first] if lead else []
     with slot:
         for one in main:
-            _lead_button(one, primary=True)
+            _lead_button(one, primary=not one.danger)
         if not shown:
             return
         _button, menu = menu_button(verbs.MORE, t("word.actions"))
@@ -2664,13 +2671,19 @@ def subject_menu(slot: Any, entries: Sequence[Verb], *, lead: bool = False) -> N
 def _lead_button(one: Verb, *, primary: bool) -> None:
     """One main verb as a button in words: filled when it is the panel's first, else plain.
 
-    A verb with `draw` opens its own menu from the button instead of acting.
+    A verb with `draw` opens its own menu from the button instead of acting. A `status` is
+    a word, not a button.
     """
+    if one.status:
+        ui.label(one.label).classes("manager-playing-status")
+        return
     props = "dense no-caps no-wrap size=sm " + (
         "unelevated color=primary" if primary else "flat")
     button = ui.button(one.label, icon=one.icon or verbs.MORE,
                        on_click=one.run if one.draw is None else None) \
         .props(props).classes("manager-action")
+    if one.danger:
+        button.classes("manager-action--danger")
     if one.run is None and one.draw is None:
         button.disable()
         if one.hint:

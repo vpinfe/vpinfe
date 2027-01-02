@@ -736,6 +736,7 @@ def launch_game(game: Game, ini_config: ConfigStore, *, source: str,
             launch_state.set_launching(
                 game.game_dir_name, source=source,
                 game_id=game_identity.game_id(game) or None,
+                table_id=table_id or None,
                 controls=None if capturing else _controls_of(launcher, binary))
             folder = _capture_folder() if capturing else None
             cmd, marker = _plan(replace(playing, names=dict(around.values)), binary,

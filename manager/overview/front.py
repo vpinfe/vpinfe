@@ -13,11 +13,10 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from nicegui import run, ui
+from nicegui import ui
 
 from common import icons
 from common.config.labels import humanize
-from common.failures import why
 from common.i18n import t
 from manager.kit import (
     art,
@@ -30,6 +29,7 @@ from manager.kit import (
     verbs,
     when,
 )
+from manager.kit import playing as playing_now
 from manager.kit.api import ApiClient
 from manager.kit.data import FRONT_FRESH_S, Library
 from manager.kit.on_page import on_page
@@ -40,7 +40,7 @@ POLL_S = FRONT_FRESH_S
 
 
 def _playing(front: dict[str, Any]) -> bool:
-    return bool((front.get("play") or {}).get("launching"))
+    return playing_now.is_played(front.get("play") or {})
 
 
 def _address(game_id: str) -> str:
@@ -167,8 +167,8 @@ def now(state: dict[str, Any], front: dict[str, Any]) -> None:
 
 def _signature(front: dict[str, Any]) -> tuple[Any, ...]:
     play = front.get("play") or {}
-    minute = int(time.time() // 60) if play.get("launching") else 0
-    return (bool(play.get("launching")), play.get("game_id"), bool(play.get("paused")), minute,
+    minute = int(time.time() // 60) if playing_now.is_played(play) else 0
+    return (playing_now.is_played(play), play.get("game_id"), bool(play.get("paused")), minute,
             tuple((one.get("id"), int(float(one.get("pct") or 0)), one.get("message"))
                   for one in front.get("jobs") or []))
 
@@ -179,12 +179,10 @@ def top(library: Library, state: dict[str, Any], go: Callable[[str], None]) -> N
 
     @on_page
     async def quit_table() -> None:
-        try:
-            await run.io_bound(ApiClient().stop_play)
-        except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
-            ui.notify(t("manager.remote.quit_failed"), caption=why(exc), type="negative")
+        if not await playing_now.quit_table(library):
             return
-        library.forget_front()
+        if callable(again := state.get("refresh_playing")):
+            await again()
         if state.get("view") == "overview":
             go("overview")
 
@@ -204,7 +202,7 @@ def top(library: Library, state: dict[str, Any], go: Callable[[str], None]) -> N
             return
         before = front.get("play") or {}
         library.refresh_front(play, listed)
-        if bool(play.get("launching")) != bool(before.get("launching")) \
+        if playing_now.is_played(play) != playing_now.is_played(before) \
                 or play.get("game_id") != before.get("game_id"):
             library.forget_front()
             if state.get("view") == "overview":

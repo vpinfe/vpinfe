@@ -310,7 +310,7 @@ class LifecycleTests(LaunchTests):
 
         self.assertEqual([stamped(one) for one in during],
                          [{"launching": True, "game_name": "Example", "source": "api",
-                           "paused": False, "game_id": None}])
+                           "paused": False, "game_id": None, "table_id": None}])
         self.assertFalse(launch_state.current().launching)
 
 

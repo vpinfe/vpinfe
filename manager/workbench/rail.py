@@ -72,7 +72,7 @@ from manager.workbench.tag import _tag_details, _tag_games
 PICTURE_OWNERS = {"collection": "name", "player": "id"}
 
 # The panels whose main verb sits at the end of the name, not on a row of its own.
-LEAD_IN_HEADER = {"backup", "game"}
+LEAD_IN_HEADER = {"backup", "game", "table"}
 
 # The panels whose subject is the file itself: narrow, they open on the file as it looks
 # and the details come after. The game's panel keeps the map first.

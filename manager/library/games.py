@@ -31,6 +31,7 @@ from manager.kit import (
     media_ownership,
     offload,
     panel,
+    playing,
     renderers,
     report_groups,
     stars,
@@ -453,11 +454,11 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
     updating = state.pop(UPDATES_KEY, None)
     just = state.get(JUST_KEY)
     just_first = state.pop(JUST_OPEN_KEY, False)
-    rows = stamp_just_added(
+    rows = playing.stamp(stamp_just_added(
         stamp_updates(
             stamp_lacking(stamp_unfilled(stamp_new(rows, only_new), unfilled), lacking),
             updating),
-        just)
+        just), state)
     columns = grid_columns(rows, kinds, library)
     if just is not None:
         columns.append(just_added_column())
@@ -706,7 +707,8 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
         await run.io_bound(library.load_games_grid, True)
         renderers.install_collection_looks(library.smart_collections(), table.client)
         again = [row for row in await offload.io(library.game_rows) if row.get("id") in ids]
-        return stamp_just_added(carry_marks(again, by_id), state.get(JUST_KEY))
+        return playing.stamp(
+            stamp_just_added(carry_marks(again, by_id), state.get(JUST_KEY)), state)
 
     async def refresh_game(game_id: str) -> None:
         """Put one game's row back on screen after something changed it.
@@ -721,10 +723,11 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
 
     state["refresh_game"] = refresh_game
 
-    async def refresh_games(ids: list[str]) -> None:
+    async def refresh_games(ids: list[str], *, panel_too: bool = True) -> None:
         """The Collections column of the rows an add or its Undo touched, and the panel
         where it is showing one of them: its rail counts them. A game the library no
-        longer holds leaves the grid. Nothing where the grid has gone."""
+        longer holds leaves the grid. Nothing where the grid has gone. `panel_too` False leaves
+        a panel that is not being redrawn as it is."""
         if table.is_deleted or state.get("view") != "games":
             return
         wanted = set(ids)
@@ -737,6 +740,8 @@ def build(rows: list[dict[str, Any]], kinds: list[str], library: Any,
         viewing["on"] = viewing["on"] and bool(viewing["ids"])
         selected[:] = [one for one in selected if str(one["id"]) in by_id]
         linked()
+        if not panel_too:
+            return
         if viewing["on"] and on_selection is not None and viewing["ids"]:
             selected[:] = [by_id[str(one["id"])] for one in selected if str(one["id"]) in by_id]
             await read_collections()
@@ -1396,7 +1401,9 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
     look = library.thumbnail_look()
     reported = state.pop("reported", None)
     only_new = state.pop(NEW_KEY, None)
-    built = stamp_new(stamp_report(table_rows(rows, look is not None), reported), only_new)
+    built = playing.stamp(
+        stamp_new(stamp_report(table_rows(rows, look is not None), reported), only_new),
+        state, of_table=True)
     # Taken once, as the Games grid takes its own.
     arriving = setting_their_own(rows, str(state.pop("launcher", None) or ""),
                                  str(state.pop("sets", None) or ""))
@@ -1641,10 +1648,11 @@ def build_tables(rows: list[dict[str, Any]], library: Any,
         # blanks four columns on exactly the rows just acted on.
         rows_now = await offload.io(library.load_tables)
         for game_id in set(game_ids):
-            fresh = stamp_new(
+            fresh = playing.stamp(stamp_new(
                 stamp_report(table_rows([item for item in rows_now
                                          if item.get("game_id") == game_id],
-                                        look is not None), reported), only_new)
+                                        look is not None), reported), only_new),
+                state, of_table=True)
             transaction = row_transaction(by_id, game_id, fresh)
             add_index(built, game_id, transaction)
             if transaction:
