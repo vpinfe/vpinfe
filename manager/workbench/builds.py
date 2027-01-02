@@ -108,7 +108,8 @@ async def _draw(container: ui.column, title: ui.column, library: Library,
             title.clear()
             menu = state.get("subject_menu")
             if menu is not None and "rebuild" in context:
-                panel.subject_menu(menu, SUBJECT_VERBS["table" if table_id else "game"](context))
+                panel.subject_menu(menu, SUBJECT_VERBS["table" if table_id else "game"](context),
+                                   lead=True)
             current = context["game"]
             _title(title, current.get("name") or "", game_tables.made(current))
             if chosen is not None:

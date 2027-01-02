@@ -592,6 +592,19 @@ body::before {
   display: block;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.manager-cell-named--up { display: flex; gap: 0; }
+.manager-cell-named--up > .manager-cell-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.manager-cell-named--up > .manager-cell-playing { flex: none; white-space: pre; }
+/* What is up now, after the name in a grid and beside the panel's buttons. */
+.manager-cell-playing, .manager-playing-status {
+  color: var(--positive); font-weight: 600;
+}
+.manager-playing-status { font-size: var(--fs-caption); white-space: nowrap; padding: 0 4px; }
+@media (max-width: 559px) {
+  .manager-playing-status { padding: 0 2px; }
+  .manager-playing-status + .manager-action .block { font-size: 0; }
+  .manager-playing-status + .manager-action .q-icon { margin: 0; }
+}
 .manager-cell-said {
   display: block;
   font-size: var(--fs-caption);

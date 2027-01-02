@@ -27,7 +27,18 @@ from common.i18n import t
 from manager.backups import backup_rows
 from manager.devices import send_to_device
 from manager.extensions import ext_verbs
-from manager.kit import confirm, game_tables, marks_job, offload, panel, stars, undo, verbs, walks
+from manager.kit import (
+    confirm,
+    game_tables,
+    marks_job,
+    offload,
+    panel,
+    playing,
+    stars,
+    undo,
+    verbs,
+    walks,
+)
 from manager.kit import dialog as frame
 from manager.kit.on_page import on_page
 from manager.library import collection_adds, getting_file, media_fill, pinmame_acts, vps_match
@@ -81,6 +92,29 @@ def _only_name(games: list[dict[str, Any]]) -> str:
 # --- games ------------------------------------------------------------------------
 
 
+def playing_verbs(library: Any, state: dict[str, Any]) -> list[panel.Verb]:
+    """What is playing says so, beside the way to end it, in place of a Play."""
+    @on_page
+    async def quit_table() -> None:
+        if await playing.quit_table(library) and callable(again := state.get("refresh_playing")):
+            await again()
+
+    return [panel.Verb(t("manager.games.playing"), one=True, group=PLAY, lead=True, status=True),
+            panel.Verb(t("manager.remote.quit_table"), quit_table, danger=True, one=True,
+                       group=PLAY, lead=True, icon=verbs.STOP)]
+
+
+def play_verbs(library: Any, state: dict[str, Any], launch: Callable[[], Awaitable[None]],
+               game: dict[str, Any] | None) -> list[panel.Verb]:
+    """Play for one game, or for several that cannot be played at once. While a table is up it
+    is that game's Playing and Quit Table, and every other game's Play is off and says why."""
+    up = playing.now(state)
+    if up and game is not None and str(game.get("id")) == up.get("game_id"):
+        return playing_verbs(library, state)
+    return [panel.Verb(t("manager.games.play"), None if up else launch, one=True, group=PLAY,
+                       icon=verbs.RUN, hint=playing.busy_hint(state) if up else "")]
+
+
 def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
               refresh: Refresh, *, rate: Rate | None = None,
               match: Callable[[list[dict[str, Any]]], Awaitable[Any]] | None = None,
@@ -102,6 +136,8 @@ def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
             return
         ui.notify(t("manager.games.starting", name=str(games[0].get("name") or "")),
                   type="positive")
+        if callable(again := state.get("refresh_playing")):
+            await again()
 
     @on_page
     async def mark_private(private: bool) -> None:
@@ -198,8 +234,7 @@ def game_acts(library: Any, games: list[dict[str, Any]], state: dict[str, Any],
             else t("manager.record.title_games", count=len(ids))
         await recorder.ask(library, [(game_id, "") for game_id in ids], title, state, placed)
 
-    offered = [panel.Verb(t("manager.games.play"), launch, one=True, group=PLAY,
-                          icon=verbs.RUN)]
+    offered = play_verbs(library, state, launch, games[0] if len(games) == 1 else None)
     if rate is not None and len(games) > 1:
         offered.append(panel.Verb(t("manager.games.rate"), partial(_rate, games, rate),
                                   group=DETAILS))

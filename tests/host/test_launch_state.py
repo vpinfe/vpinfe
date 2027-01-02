@@ -80,7 +80,8 @@ class LaunchStateTests(unittest.TestCase):
 
         self.assertEqual(launch_state.current().as_dict(),
                          {"launching": False, "game_name": None, "source": None,
-                          "paused": False, "game_id": None, "started_at": None})
+                          "paused": False, "game_id": None, "started_at": None,
+                          "table_id": None})
 
     def test_clearing_when_idle_is_harmless(self) -> None:
         """The remote page clears in a finally and in an except; both can run."""
@@ -207,7 +208,8 @@ class LaunchStateEventTests(unittest.TestCase):
 
         self.assertEqual([stamped(one) for one in self.seen],
                          [{"launching": True, "game_name": "Medieval Madness",
-                           "source": "remote", "paused": False, "game_id": "mm"}])
+                           "source": "remote", "paused": False, "game_id": "mm",
+                           "table_id": None}])
 
     def test_clearing_is_announced(self) -> None:
         launch_state.set_launching("Medieval Madness", source=launch_state.SOURCE_REMOTE)
@@ -215,7 +217,8 @@ class LaunchStateEventTests(unittest.TestCase):
 
         self.assertEqual(self.seen[-1], {"launching": False, "game_name": None,
                                          "source": None, "paused": False,
-                                         "game_id": None, "started_at": None})
+                                         "game_id": None, "started_at": None,
+                                         "table_id": None})
 
     def test_an_unchanged_state_is_not_announced(self) -> None:
         """The remote page clears in both a finally and an except; both can run."""
@@ -231,7 +234,8 @@ class LaunchStateEventTests(unittest.TestCase):
 
         self.assertEqual(stamped(self.seen[-1]),
                          {"launching": True, "game_name": "B", "source": "api",
-                          "paused": False, "game_id": None})
+                          "paused": False, "game_id": None,
+                          "table_id": None})
 
     def test_a_handler_may_read_the_state_back(self) -> None:
         """The event goes out after the lock is released, so this cannot deadlock."""

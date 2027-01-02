@@ -28,7 +28,7 @@ RANK = {
 }
 
 AREAS: dict[str, tuple[str, ...]] = {
-    "kit": ("acting", "api", "data", "offload", "on_page", "panel", "dialog", "confirm",
+    "kit": ("acting", "api", "data", "offload", "on_page", "panel", "playing", "dialog", "confirm",
             "confirm_code", "grid", "dropdown", "busy", "stars", "thumbnails", "undo",
             "views", "verbs", "units", "when", "walks", "failed_together", "renderers",
             "rename", "remembered", "qr", "more_below", "tag_chips", "table_features",

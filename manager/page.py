@@ -51,6 +51,7 @@ from manager.kit import (
     media_ownership,
     offload,
     order_notice,
+    playing,
     remembered,
     report_groups,
     undo,
@@ -1043,6 +1044,7 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
                                  installed_extensions)}
     state["nav_views"] = {key: (label, icon) for key, label, icon, _feature in nav_items}
     away_bar = away.Bar(library, state, loaded["away"], lambda: redraw())
+    playing_watch = playing.Watch(library, state)
     # Before anything is built, so the first render is the place asked for rather than
     # the front door followed by a jump.
     deeplink.apply(state, {"view": view, "game": game, "table": table,
@@ -1221,6 +1223,19 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         with foot:
             sign_in_notice.watch()
         with foot:
+            # The table that is up, above any job. Pressing it opens Overview, where Quit
+            # Table is; a button that ends a table is not kept in reach of every page.
+            play_line = ui.row().classes("items-center justify-center gap-2 w-full no-wrap "
+                                         "manager-job cursor-pointer")
+            with play_line:
+                ui.icon("graphic_eq", size="16px", color="positive").classes("shrink-0")
+                play_text = ui.label("").classes("text-xs min-w-0 truncate")
+            play_line.set_visibility(False)
+            play_line.on("click", lambda: _show_overview())
+            with play_line:
+                play_tip = ui.tooltip(t("manager.games.playing_open", name=""))
+            labels.append(play_text)
+        with foot:
             # What the install is doing, when it is doing anything. Silent otherwise:
             # a line that reads "No active jobs" spends a permanent slot to report
             # nothing, and the one it replaced said that even while a scan ran.
@@ -1285,6 +1300,12 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
         if not await may_leave(state, "jobs"):
             return
         go("jobs")
+
+    @on_page
+    async def _show_overview() -> None:
+        if not await may_leave(state, "overview"):
+            return
+        go("overview")
 
     def _jobs_opened() -> None:
         """Opening Jobs by any route reads what the badge and the failure line were about."""
@@ -1554,6 +1575,54 @@ async def manager_page(view: str = "", game: str = "", table: str = "", section:
     ui.timer(0.1, waiting_bar.refresh, once=True)
     ui.timer(away.POLL_S, away_bar.refresh)
     ui.timer(0.2, away_bar.refresh, once=True)
+    async def _playing_moved(before: dict[str, str], after: dict[str, str]) -> None:
+        """What is up changed: the foot says it, the rows of the games concerned are put
+        back, and the panel open is drawn again, since its Play depends on it."""
+        play_text.text = after.get("name", "")
+        play_tip.text = t("manager.games.playing_open", name=after.get("name", ""))
+        play_line.set_visibility(bool(after))
+        ids = sorted({one for one in (before.get("game_id"), after.get("game_id")) if one})
+        view = state.get("view")
+        hook = {"games": "refresh_games", "tables": "refresh_tables"}.get(str(view), "")
+        if not await _panel_in_use():
+            await _redraw_panel(ids)
+            return
+        if ids and callable(rows := state.get(hook)):
+            await (rows(ids, panel_too=False) if view == "games" else rows(ids))
+        redraw_later.update(ids)
+        redraw_later.add("")
+
+    redraw_later: set[str] = set()
+
+    async def _panel_in_use() -> bool:
+        """Text half typed in the panel, or a picture open full screen: a redraw loses both."""
+        return bool(await ui.run_javascript(
+            "!!document.querySelector('.manager-viewer-stage') || "
+            "/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')"))
+
+    async def _redraw_panel(ids: list[str]) -> None:
+        """Rows of the games concerned put back, then the open panel drawn again, since its
+        Play depends on what is up."""
+        view = state.get("view")
+        hook = {"games": "refresh_games", "tables": "refresh_tables"}.get(str(view), "")
+        if ids and callable(rows := state.get(hook)):
+            await rows(ids)
+        if view == "games" and state.get("game") in ids:
+            return
+        if callable(shown := state.get("panel_rebuild")):
+            await shown()
+
+    async def _redraw_when_free() -> None:
+        if not redraw_later or await _panel_in_use():
+            return
+        ids = sorted(redraw_later - {""})
+        redraw_later.clear()
+        await _redraw_panel(ids)
+
+    playing_watch.listen(_playing_moved)
+    ui.timer(playing.POLL_S, playing_watch.refresh)
+    ui.timer(1.0, _redraw_when_free)
+    ui.timer(0.2, playing_watch.refresh, once=True)
     ui.timer(0.1, power_menu.load, once=True)
     ui.timer(waiting.POLL_S, power_menu.reload)
 

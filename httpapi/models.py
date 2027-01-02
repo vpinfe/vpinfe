@@ -525,6 +525,7 @@ class PlayState(ApiModel):
     paused: bool = False
     game_id: str | None = None
     started_at: str | None = None
+    table_id: str | None = None
 
 
 class PlayStopped(ApiModel):

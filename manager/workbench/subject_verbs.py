@@ -15,7 +15,7 @@ from manager.extensions import extensions as extensions_page
 from manager.frontend import launchers as launchers_page
 from manager.frontend import players as players_page
 from manager.frontend import themes as themes_page
-from manager.kit import deeplink, game_tables, panel, verbs
+from manager.kit import deeplink, game_tables, panel, playing, verbs
 from manager.kit.on_page import on_page
 from manager.library import (
     collection_adds,
@@ -186,8 +186,11 @@ def _table_verbs(context: dict[str, Any]) -> list[panel.Verb]:
         then=partial(_game_redrawn, context))
     target = game_acts.Target(game_id, str(context["game"].get("name") or ""), table,
                               context["tables"])
-    return game_acts.table_acts(library, [target], after, context["state"],
-                                game_acts.collections_of(offer, context["collections"]))
+    up = playing.now(context["state"])
+    lead = game_acts.playing_verbs(library, context["state"]) \
+        if up and up.get("table_id") == table_id else []
+    return lead + game_acts.table_acts(library, [target], after, context["state"],
+                                       game_acts.collections_of(offer, context["collections"]))
 
 
 def _file_after(context: dict[str, Any]) -> Callable[[list[str]], Awaitable[None]]:

@@ -42,11 +42,14 @@ class LaunchState:
     # the folder's name, which two games can share.
     game_id: str | None = None
     started_at: str | None = None
+    # Which of the game's tables is up; None for a table with no id of its own.
+    table_id: str | None = None
 
     def as_dict(self) -> dict:
         return {"launching": self.launching, "game_name": self.game_name,
                 "source": self.source, "paused": self.paused,
-                "game_id": self.game_id, "started_at": self.started_at}
+                "game_id": self.game_id, "started_at": self.started_at,
+                "table_id": self.table_id}
 
 
 @dataclass(frozen=True)
@@ -110,7 +113,7 @@ def _replace(new_state: LaunchState) -> LaunchState:
 
 
 def set_launching(game_name: str | None, *, source: str,
-                  game_id: str | None = None,
+                  game_id: str | None = None, table_id: str | None = None,
                   controls: RunningControls | None = None) -> LaunchState:
     """Record that a launch is starting, for which game, and who asked.
 
@@ -122,7 +125,7 @@ def set_launching(game_name: str | None, *, source: str,
     with _lock:
         _controls = controls
     return _replace(LaunchState(launching=True, game_name=game_name, source=source,
-                                game_id=game_id,
+                                game_id=game_id, table_id=table_id,
                                 started_at=datetime.now(UTC).isoformat()))
 
 
